@@ -82,8 +82,9 @@ class SlotEditorTests(unittest.TestCase):
             tap();self.assertEqual(c.ge_enabled(1),(start+n)%2,n)
         self.settle();self.assertEqual(c.ge_actual_enabled(1),start)
         # a clean tap shorter than the lock still releases (applied from fw_draw)
-        c.ge_foot_edge(1,60);c.ge_foot_edge(0,10);self.assertEqual(c.ge_enabled(1),1-start)
-        c.ge_foot_edge(1,60);self.assertEqual(c.ge_enabled(1),start)    # next tap counts
+        c.ge_foot_edge(1,60);c.ge_foot_edge(0,10);self.assertEqual(c.ge_enabled(1),start)
+        c.ge_advance(30);c.ge_tick_draw();self.assertEqual(c.ge_enabled(1),1-start)   # toggles on the (held-back) release
+        c.ge_foot_edge(1,60);self.assertEqual(c.ge_enabled(1),1-start) # the next press waits for its release
         c.ge_foot_edge(0,60);self.settle();self.assertEqual(c.ge_actual_enabled(1),start)
     def pick(self,category,model,drop=None):
         """Category-then-model picker gesture from an EMPTY slot (UTILITY/CAB,

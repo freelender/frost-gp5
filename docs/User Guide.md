@@ -71,7 +71,7 @@ edit. It does not save the override.
 | PARA turn | Select a block, menu row, preset or song, depending on the screen |
 | PARA short press | Open the selection or enter/leave a value edit |
 | PARA hold on a home screen | Open Global settings |
-| Footswitch tap on a home screen | Bypass the selected block (or toggle assigned effects in CTL mode), advance a preset, or advance a setlist part, depending on the home screen |
+| Footswitch tap on a home screen | Bypass the selected block (or toggle assigned effects in CTL mode), advance a preset, or advance a setlist part, depending on the home screen. The block switches when you lift your foot |
 | Footswitch tap in a menu | Go back one level (same as **BACK**) |
 | Footswitch hold | Open the tuner; Setlist view can instead use Previous Part. With TAP TEMPO → TAP TEMPO ON, on a tempo effect (Chain or Stomp view): a tap sets the tempo and a hold switches the effect on/off |
 
@@ -563,7 +563,8 @@ bypass, as an output correction. Flat global EQ skips its audio processing.
 Leave GLOBAL SETTINGS with BACK to save it with the other settings.
 
 To use the tuner, hold the footswitch on a home screen where the tuner gesture
-is available. In Setlist view, choose TUNER for SETLIST HOLD first. Tap the
+is available. Holding never switches the selected block: bypass happens only
+when a short tap is released. In Setlist view, choose TUNER for SETLIST HOLD first. Tap the
 footswitch to exit. In the tuner, press PARA to unlock reference adjustment,
 turn to choose 425–450 Hz, and press to lock again; the usual reference is 440 Hz.
 

@@ -27,7 +27,7 @@ class TunerUiTests(unittest.TestCase):
         c=self.lib;sel=c.ge_selected();before=[c.ge_actual_enabled(i) for i in range(6)]
         c.ge_foot_hold();self.assertEqual(c.ge_view(),TUNER);self.assertEqual(c.ge_paint(),0)
         self.run_for(60)
-        self.assertEqual([c.ge_actual_enabled(i) for i in range(6)],before)          # the press was undone
+        self.assertEqual([c.ge_actual_enabled(i) for i in range(6)],before)          # no early toggle occurred
         self.assertEqual(c.ge_tuner(3),1);self.assertEqual(c.ge_tuner(6),1)            # DSP tuning (chain skipped, output muted)
         self.run_for(80)
         self.assertEqual(c.ge_tuner(0),1);self.assertAlmostEqual(c.ge_tuner(5)/100,F,delta=0.15)   # within 1.5 cents
@@ -46,9 +46,25 @@ class TunerUiTests(unittest.TestCase):
         c.ge_foot_hold();c.ge_turn(20);self.assertEqual(c.ge_tuner(4),425)
         c.ge_press();c.ge_turn(30);self.assertEqual(c.ge_tuner(4),450)
         c.ge_press();c.ge_turn(-30);self.assertEqual(c.ge_tuner(4),450)
-    def test_short_footswitch_still_toggles_on_press(self):
+    def test_short_footswitch_toggles_only_on_release(self):
         c=self.lib;sel=c.ge_selected();before=c.ge_actual_enabled(sel)
-        c.ge_foot();self.settle();self.assertEqual(c.ge_actual_enabled(sel),1-before);self.assertEqual(c.ge_view(),CHAIN)
+        c.ge_foot_edge(1,50);self.run_for(10)
+        self.assertEqual(c.ge_actual_enabled(sel),before);self.assertEqual(c.ge_enabled(sel),before)
+        c.ge_foot_edge(0,40);self.settle();self.assertEqual(c.ge_actual_enabled(sel),1-before);self.assertEqual(c.ge_view(),CHAIN)
+    def test_hold_never_toggles_before_or_after_tuner_entry(self):
+        c=self.lib;before=[c.ge_actual_enabled(i) for i in range(6)]
+        c.ge_foot_edge(1,50);self.run_for(20)
+        self.assertEqual([c.ge_actual_enabled(i) for i in range(6)],before)
+        c.ge_advance(400);c.ge_tick_draw();self.run_for(30)
+        self.assertEqual(c.ge_view(),TUNER)
+        self.assertEqual([c.ge_actual_enabled(i) for i in range(6)],before)
+        c.ge_foot_edge(0,40);self.run_for(10)
+        self.assertEqual([c.ge_actual_enabled(i) for i in range(6)],before)
+    def test_release_after_hold_threshold_without_draw_opens_tuner(self):
+        c=self.lib;before=[c.ge_actual_enabled(i) for i in range(6)]
+        c.ge_foot_edge(1,50);c.ge_foot_edge(0,701);self.run_for(20)
+        self.assertEqual(c.ge_view(),TUNER)
+        self.assertEqual([c.ge_actual_enabled(i) for i in range(6)],before)
     def test_preset_view_tap_is_next_preset_and_hold_is_tuner(self):
         c=self.lib
         for i in (1,3):self.assertEqual(c.ge_flash_save(i),1);self.settle()

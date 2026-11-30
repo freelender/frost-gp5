@@ -52,7 +52,7 @@ static FrostFcmClient fcm_client;
 static FrostGlobalClient global_client;
 static FrostTunerClient tuner_client;
 /* Stage 2c: footswitch hold on a home screen opens the tuner (docs/User%20Guide.md). */
-static unsigned foot_down,foot_long,foot_toggled,tuner_ref_dirty,tuner_ref_unlocked;
+static unsigned foot_down,foot_long,foot_pending,tuner_ref_dirty,tuner_ref_unlocked;
 static uint32_t foot_down_ms;
 static unsigned tuner_home;                      /* the home view to return to */
 /* Stage 2b: global settings menu, home screens, long press (docs/User%20Guide.md). */
@@ -621,7 +621,7 @@ void fw_init(void)
     settings_menu=settings_pos=0;settings_row=settings_dirty=settings_confirm=para_down=para_long=last_preset_dirty=boot_load_done=0;current_preset=globals.last_preset;
     ctl_mask=recall_ctl_mask=ctl_pending=0;{unsigned i;for(i=0;i<6u;++i)ctl_types[i]=FROST_EMPTY;}
     para_down_ms=last_input_ms=gp5_ms();recall_pending=editor_transport_status=0;
-    tuner_client_init(&tuner_client,gp5_ms());foot_down=foot_long=foot_toggled=tuner_ref_dirty=tuner_ref_unlocked=0;foot_down_ms=gp5_ms();tuner_home=CHAIN;
+    tuner_client_init(&tuner_client,gp5_ms());foot_down=foot_long=foot_pending=tuner_ref_dirty=tuner_ref_unlocked=0;foot_down_ms=gp5_ms();tuner_home=CHAIN;
     editor_init(&editor,gp5_ms());selected=1;view=home_view();parameter=choice=changed=0;pick_category=pick_model=foot_held=0;
     preset_client_init(&preset_client);preset_choice=preset_action=0;
     ram_bank_init();capture_client_init(&capture_client);
@@ -1025,29 +1025,48 @@ static void foot_press(uint32_t now)
     if(view==TUNER){view=tuner_home;tuner_client.want=0;if(tuner_ref_dirty && globals_save(now))tuner_ref_dirty=0;++generation;return;}
     if(!is_home_view(view)){foot_back();++generation;return;}
     if(tap_mode && tap_slot!=selected){tap_mode=0;++generation;}   /* selection changed */
-    if(view==SETLIST_HOME){foot_down=1;foot_long=0;foot_down_ms=now;foot_toggled=0;return;}
+    if(view==SETLIST_HOME){foot_down=1;foot_long=0;foot_down_ms=now;foot_pending=0;return;}
     mode=foot_mode();foot_held=0;
     if(globals.footswitch_ctl && (view==CHAIN || view==STOMP)){
-        ctl_sync();foot_down=1;foot_long=0;foot_down_ms=now;foot_toggled=0;ctl_pending=1;return;
+        ctl_sync();foot_down=1;foot_long=0;foot_down_ms=now;foot_pending=0;ctl_pending=1;return;
     }
     if(tap_tempo_on() && !mode && (view==CHAIN || view==STOMP) && tap_param(editor.types[selected])>=0){
-        foot_down=1;foot_long=0;foot_down_ms=now;foot_toggled=0;tap_pending=1;tap_press_ms=now;return;   /* 32v: tap on release, on/off on hold */
+        foot_down=1;foot_long=0;foot_down_ms=now;foot_pending=0;tap_pending=1;tap_press_ms=now;return;   /* 32v: tap on release, on/off on hold */
     }
     if(is_home_view(view) && !(view!=PRESET_HOME && mode)){        /* hold opens the tuner */
-        foot_down=1;foot_long=0;foot_down_ms=now;foot_toggled=0;
+        foot_down=1;foot_long=0;foot_down_ms=now;foot_pending=0;
         if(view==PRESET_HOME)return;                                  /* next preset on release */
-        if(editor_queue_enable(&editor,selected,!editor.desired_enabled[selected])){foot_toggled=1+selected;changed=1;++generation;}
+        foot_pending=1u+selected;                                     /* toggled on a short release; a hold (tuner) cancels it */
         return;
     }
     if(mode==1){if(editor_queue_parameter(&editor,selected,3,1)){foot_held=1+selected;changed=1;++generation;}return;}
     if(mode==2){if(editor_queue_enable(&editor,selected,1)){foot_held=1+selected;changed=1;++generation;}return;}
     if(editor_queue_enable(&editor,selected,!editor.desired_enabled[selected])){changed=1;++generation;}
 }
-/* Release only ends a momentary action started by fw_foot on the same block. */
+/* Footswitch hold, from fw_draw and again on release (a release can come
+ * before the next draw). A tuner hold drops the pending bypass toggle, so
+ * holding for the tuner never switches the selected block, not even briefly. */
+static void foot_hold_tick(uint32_t now)
+{
+    if(!foot_down || foot_long)return;
+    if(tap_pending){
+        if((uint32_t)(now-foot_down_ms)<FROST_TAP_HOLD_MS)return;
+        foot_long=1;tap_mark=0;tap_count=0;tap_mode=0;                /* 32v: hold = on/off; ends a tap run */
+        if(editor_queue_enable(&editor,selected,!editor.desired_enabled[selected]))changed=1;
+        ++generation;return;
+    }
+    if(!is_home_view(view) || (uint32_t)(now-foot_down_ms)<FROST_LONG_PRESS_MS)return;
+    foot_long=1;foot_pending=0;
+    if(view==SETLIST_HOME && globals.setlist_hold){setlist_step(-1,0);}
+    else {tuner_home=view;view=TUNER;tuner_client.want=1;tuner_client.have=0;tuner_ref_unlocked=0;}++generation;
+}
+/* A short release commits the pending bypass toggle; release also ends a
+ * momentary action started by fw_foot on the same block. */
 static void foot_release(void)
 {
     unsigned slot;
     if(foot_down){
+        foot_hold_tick(gp5_ms());
         foot_down=0;
         if(ctl_pending){unsigned i,mask=0,targets=0;ctl_pending=0;
             if(!foot_long && (view==CHAIN || view==STOMP) && editor_editable(&editor)){ctl_sync();
@@ -1057,6 +1076,8 @@ static void foot_release(void)
                 ++generation;}
             foot_long=0;return;}
         if(tap_pending){tap_pending=0;if(!foot_long)tap_press(tap_press_ms);foot_long=0;return;}   /* 32v: a short press is a tap */
+        if(foot_pending){slot=foot_pending-1u;foot_pending=0;
+            if(!foot_long && (view==CHAIN || view==STOMP) && editor_queue_enable(&editor,slot,!editor.desired_enabled[slot])){changed=1;++generation;}}
         if(!foot_long && view==SETLIST_HOME)setlist_step(1,0);
         if(!foot_long && view==PRESET_HOME){unsigned from=midi_preset<FROST_PRESETS?midi_preset:current_preset;unsigned next=preset_step(from,1);if(next!=255u && midi_load(next))++generation;}
         foot_long=0;return;
@@ -1305,17 +1326,7 @@ int fw_draw(unsigned knob,int force)
         foot_debounce(now);
         if(tap_mode && (int32_t)(now-tap_until)>=0){tap_mode=0;++generation;}
         if(para_down && !para_long && is_home_view(view) && (uint32_t)(now-para_down_ms)>=FROST_LONG_PRESS_MS){para_long=1;settings_open();++generation;}
-        if(foot_down && tap_pending && !foot_long && (uint32_t)(now-foot_down_ms)>=FROST_TAP_HOLD_MS){
-            foot_long=1;tap_mark=0;tap_count=0;tap_mode=0;                /* 32v: hold = on/off; ends a tap run */
-            if(editor_queue_enable(&editor,selected,!editor.desired_enabled[selected]))changed=1;
-            ++generation;
-        }
-        if(foot_down && !tap_pending && !foot_long && is_home_view(view) && (uint32_t)(now-foot_down_ms)>=FROST_LONG_PRESS_MS){
-            foot_long=1;
-            if(foot_toggled){unsigned s=foot_toggled-1u;(void)editor_queue_enable(&editor,s,!editor.desired_enabled[s]);foot_toggled=0;}   /* undo the press */
-            if(view==SETLIST_HOME && globals.setlist_hold){setlist_step(-1,0);}
-            else {tuner_home=view;view=TUNER;tuner_client.want=1;tuner_client.have=0;tuner_ref_unlocked=0;}++generation;
-        }
+        foot_hold_tick(now);
         if(view==CHAIN && globals.home!=HOME_CHAIN && !para_down && !foot_down && (uint32_t)(now-last_input_ms)>=FROST_HOME_RETURN_MS && editor_editable(&editor)){view=home_view();++generation;}
         /* The boot preset is written by last_preset_service once playing pauses. */
         {uint32_t old_crc=set_crc,old_addr=set_addr,old_epoch=set_epoch;unsigned old_count=set_count;setlist_refresh();

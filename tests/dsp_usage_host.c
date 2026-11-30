@@ -49,4 +49,4 @@ API unsigned du_ui_max_y(void){return usage_max_y;}
 API unsigned du_ui_bad_blit(void){return usage_bad_blit;}
 API const uint16_t *du_ui_pixels(void){return usage_pixels;}
 API unsigned du_ui_enabled(unsigned slot){return editor.desired_enabled[slot];}
-API void du_ui_foot(unsigned slot,uint32_t now){selected=slot;usage_now=now;fw_foot();}
+API void du_ui_foot(unsigned slot,uint32_t now){selected=slot;usage_now=now;fw_foot();usage_now=now+40u;fw_foot_release();}   /* a tap: bypass switches on release */
