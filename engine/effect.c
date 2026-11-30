@@ -239,6 +239,18 @@ return frost_ovl_call(&s->sl100,x,p,FROST_SL100);
 return frost_sl100_sample(&s->sl100,x,p);
 #endif
 }
+/* effects/drives2: SD-1, MT-2, HM-2, FZ-2 styles; one overlay module each,
+ * shared per-slot state (FrostDrive2), same wrapper pattern as the extras. */
+#ifdef FROST_OVERLAYS
+#define FROST_DRIVE2_WRAP(name,kernel,type) FROST_XCODE void frost_x_##name##_reset(FrostEffectState *s);FROST_XCODE void frost_x_##name##_reset(FrostEffectState *s){frost_drive2_reset(&s->drive2);} FROST_XCODE float frost_x_##name##_sample(FrostEffectState *s,float x,const float *p);FROST_XCODE float frost_x_##name##_sample(FrostEffectState *s,float x,const float *p){return frost_ovl_call(&s->drive2,x,p,type);}
+#else
+#define FROST_DRIVE2_WRAP(name,kernel,type) FROST_XCODE void frost_x_##name##_reset(FrostEffectState *s);FROST_XCODE void frost_x_##name##_reset(FrostEffectState *s){frost_drive2_reset(&s->drive2);} FROST_XCODE float frost_x_##name##_sample(FrostEffectState *s,float x,const float *p);FROST_XCODE float frost_x_##name##_sample(FrostEffectState *s,float x,const float *p){return kernel(&s->drive2,x,p);}
+#endif
+FROST_DRIVE2_WRAP(sd1,frost_sd1_sample,FROST_SD1)
+FROST_DRIVE2_WRAP(mt2,frost_mt2_sample,FROST_MT2)
+FROST_DRIVE2_WRAP(hm2,frost_hm2_sample,FROST_HM2)
+FROST_DRIVE2_WRAP(fz2,frost_fz2_sample,FROST_FZ2)
+#undef FROST_DRIVE2_WRAP
 /* beta.14: PING ping-pong delay (stereo), same wrapper pattern as the extras. */
 FROST_XCODE void frost_x_pingpong_reset(FrostEffectState *s);
 FROST_XCODE void frost_x_pingpong_reset(FrostEffectState *s){frost_pingpong_reset(&s->pingpong);}
@@ -404,7 +416,11 @@ const FrostEffect frost_effects[FROST_EFFECTS] = {
     FROST_LIB_ENTRY(FROST_SWELL,"SWELL",0,FROST_LIB_SWELL,0,frost_x_swell,sizeof(FrostSwell),0),
     FROST_LIB_ENTRY(FROST_CALI_EQ,"CALIEQ",0,FROST_LIB_CALI_EQ,0,frost_x_cali_eq,sizeof(FrostCaliEq),0),
     FROST_LIB_ENTRY(FROST_PINGPONG,"PING",0,FROST_LIB_PINGPONG,0,frost_x_pingpong,sizeof(FrostPingPong),sizeof(FrostDelay)),
-    FROST_LIB_ENTRY(FROST_SL100,"SL-100",0,FROST_LIB_SL100,0,frost_x_sl100,sizeof(FrostSl100),0)
+    FROST_LIB_ENTRY(FROST_SL100,"SL-100",0,FROST_LIB_SL100,0,frost_x_sl100,sizeof(FrostSl100),0),
+    FROST_LIB_ENTRY(FROST_SD1,"YELLOW",0,FROST_LIB_SD1,0,frost_x_sd1,sizeof(FrostDrive2),0),
+    FROST_LIB_ENTRY(FROST_MT2,"MEGA",0,FROST_LIB_MT2,0,frost_x_mt2,sizeof(FrostDrive2),0),
+    FROST_LIB_ENTRY(FROST_HM2,"SAW",0,FROST_LIB_HM2,0,frost_x_hm2,sizeof(FrostDrive2),0),
+    FROST_LIB_ENTRY(FROST_FZ2,"BLAST",0,FROST_LIB_FZ2,0,frost_x_fz2,sizeof(FrostDrive2),0)
 };
 FROST_CTL_RAM const FrostEffect *frost_effect_find(unsigned type)
 { return type<FROST_EFFECTS?&frost_effects[type]:0; }

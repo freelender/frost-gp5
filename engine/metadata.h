@@ -22,6 +22,7 @@ enum { FROST_GAIN, FROST_GATE, FROST_EQ, FROST_IR, FROST_OVERDRIVE, FROST_DELAY,
        FROST_CALI_EQ,   /* beta.14: effects/cali_eq */
        FROST_PINGPONG,  /* beta.14: effects/pingpong (stereo) */
        FROST_SL100,     /* beta.14: effects/sl100 three-channel lead head */
+       FROST_SD1,FROST_MT2,FROST_HM2,FROST_FZ2,   /* effects/drives2 */
        FROST_EFFECTS,
        FROST_EMPTY = 255, FROST_PARAMETERS = 8 };
 /* Original layout: nine types with at most three parameters. Version-1 preset

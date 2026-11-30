@@ -32,6 +32,7 @@ its own DSP and are not exact reproductions.
 | HORSE | Golden Horse OD | GAIN, TREBLE, OUTPUT | Klon Centaur |
 | BREAK | British Breakup OD | GAIN, TONE, VOLUME | Marshall Bluesbreaker pedal |
 | OBSESS | Obsessive Drive | DRIVE, TONE, VOLUME, PEAK | Fulltone OCD |
+| YELLOW | Super Yellow OD: a screamer-style mid drive with more gain and asymmetric clipping, a little brighter and tighter | DRIVE, TONE, LEVEL | Boss SD-1 Super Overdrive |
 | RANGER | Treble Ranger Boost | BOOST, RANGE, LEVEL | Dallas Rangemaster |
 | BOOST | Clean Boost: 0 to +20 dB, BRIGHT adds a treble lift | GAIN, BRIGHT | — |
 
@@ -42,8 +43,11 @@ its own DSP and are not exact reproductions.
 | ORANGE | Orange Box Dist | DIST, TONE, LEVEL | Boss DS-1 |
 | MOUSE | Mouse Distortion | DIST, FILTER, VOLUME | ProCo RAT |
 | PLUS | Plus Distortion | DIST, OUTPUT | MXR Distortion+ |
+| MEGA | Mega Metal Dist: high-gain distortion with an active EQ; LOW, MIDDLE and HIGH are ±15 dB and MID FREQ (200–5000 Hz) moves the MIDDLE band | DIST, LOW, MIDDLE, MID FREQ, HIGH, LEVEL | Boss MT-2 Metal Zone |
+| SAW | Swedish Saw Dist: hard-clipped distortion with a "color mix" EQ; LOW boosts around 100 Hz, HIGH around 1–2 kHz, 50 is flat; both at 100 is the classic Swedish death-metal "chainsaw" | DIST, LOW, HIGH, LEVEL | Boss HM-2 Heavy Metal |
 | FACE | Round Face Fuzz | FUZZ, VOL, BIAS | Dallas Arbiter Fuzz Face |
 | BIG PI | Big Pi Fuzz: two clipping stages; TONE in the middle scoops the mids | SUSTAIN, TONE, VOLUME | Electro-Harmonix Big Muff Pi |
+| BLAST | Blast Fuzz, three MODEs: BOOST (clean-ish 0 to +20 dB boost), I (classic fuzz) and II (more gain, scooped mids); BASS and TREBLE are ±12 dB with 50 flat | GAIN, BASS, TREBLE, LEVEL, MODE | Boss FZ-2 Hyper Fuzz |
 | CRUSH | Bit Crusher: fewer BITS and a lower RATE (kHz) sound harsher | BITS, RATE, MIX | — |
 
 The overdrive, distortion and fuzz models use anti-aliased clipping, so high

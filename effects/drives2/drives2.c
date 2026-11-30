@@ -1,0 +1,132 @@
+#include "drives2.h"
+#include "../common/frost_dsp.h"
+#include "../../engine/hot_code.h"
+#include "../../engine/overlay_far_on.h"
+/* Topologies follow public circuit descriptions of the inspiring pedals; the
+ * values are Frost's own approximations, not measured from units. Values are
+ * normalized: 1.0 ~ a hot pickup peak. Cache slots start at an impossible
+ * control value (-1000) so the first sample computes every derived gain. */
+#define D2_UNSET (-1000.0f)
+void frost_drive2_reset(FrostDrive2 *s)
+{unsigned i;for(i=0;i<FROST_DRIVE2_STATE;++i)s->z[i]=0.0f;for(i=16;i<FROST_DRIVE2_STATE;i+=2)s->z[i]=D2_UNSET;}
+static inline __attribute__((always_inline)) float d2_out(float y){return frost_rail(y,8.0f);}
+/* Regalia-Mitra peaking section (as CALI EQ / EQ-7): exactly K at the centre,
+ * unity far away; k1 = -cos(w0), k2 = (1-tan(B/2))/(1+tan(B/2)). */
+static inline __attribute__((always_inline)) float d2_peak(float *st,float x,float k1,float k2,float K)
+{
+    float v=x-k2*st[1],u=v-k1*st[0],a=k2*v+st[1];
+    st[1]=k1*u+st[0];st[0]=u;
+    return 0.5f*(1.0f+K)*x+0.5f*(1.0f-K)*a;
+}
+/* Cached knob -> gain: recomputes only when the control moved. */
+static inline __attribute__((always_inline)) float d2_db_cached(float *last,float value,float db)
+{if(value!=last[0]){last[0]=value;last[1]=frost_db_to_gain(db);}return last[1];}
+
+/* SD-1-style: the same non-inverting clipping amp family as the TS (only
+ * content above the 720 Hz 4.7k/47n corner is amplified, the 51 pF feedback
+ * cap narrows the bandwidth as DRIVE rises), but with a 1M DRIVE pot (more
+ * gain) and ASYMMETRIC diodes (one diode one way, two the other: even
+ * harmonics), then a simpler, brighter tone stage. State: 0 hp, 1 bandwidth,
+ * 2 ADAA, 4 tone, 5 high cut, 6 out hp. */
+FROST_HOT FROST_NOINLINE FROST_OVL(sd1) float frost_sd1_sample(FrostDrive2 *s,float x,const float *p)
+{
+    float t=p[0]*0.01f,rd=1e6f*t*t,g=(10e3f+rd)*(1.0f/4.7e3f),fc,v,y,lp,tone=p[1]*0.01f,out;
+    v=frost_hp(&s->z[0],x,frost_onepole(720.0f))*g;
+    fc=1.0f/(2.0f*FROST_PI*(10e3f+rd)*51e-12f);if(fc>16000.0f)fc=16000.0f;
+    v=frost_lp(&s->z[1],v,frost_onepole(fc));
+    /* Asymmetric diodes: knee at 0.45 one way (one diode), 0.9 the other
+     * (two in series); one ADAA state, scale chosen by sign. */
+    y=v>=0.0f?v*(1.0f/0.45f):v*(1.0f/0.9f);
+    y=frost_soft_clip_aa(&s->z[2],y);
+    y=x+(y>=0.0f?0.45f:0.9f)*y;
+    lp=frost_lp(&s->z[4],y,frost_onepole(1000.0f));
+    out=lp+(0.1f+1.2f*tone)*(y-lp);
+    out=frost_lp(&s->z[5],out,frost_onepole(8000.0f));
+    out=frost_hp(&s->z[6],out,frost_onepole(20.0f));
+    return d2_out(0.85f*out*frost_level(p[2]));
+}
+
+/* MT-2-style: a first gain stage whose input is pre-emphasised above
+ * ~700 Hz, light clipping, a second high-gain stage on DIST with hard
+ * clipping, two fixed high cuts against fizz, then the active EQ: LOW shelf
+ * (~120 Hz), a sweepable MIDDLE peak (MID FREQ 200..5000 Hz, ~1.2 octaves)
+ * and a HIGH shelf (~4 kHz), each +/-15 dB. State: 0..7 signal path, 8/9
+ * shelves, 10/11 mid section, 12 out hp, 16.. caches (value, derived). */
+static inline __attribute__((always_inline)) float d2_tan_small(float a){float a2=a*a;return a*(1.0f+a2*(0.33333333f+a2*0.13333333f));}
+FROST_HOT FROST_NOINLINE FROST_OVL(mt2) float frost_mt2_sample(FrostDrive2 *s,float x,const float *p)
+{
+    float h,v,g,gl,gm,gh;
+    if(p[0]!=s->z[16]){s->z[16]=p[0];s->z[17]=frost_taper_log(p[0],0.4f,8.55074679f);}   /* 0.4 .. 150 */
+    if(p[3]!=s->z[24]){float w0=2.0f*FROST_PI*p[3]*(1.0f/FROST_FS),tb=d2_tan_small(0.42794f*w0);
+        s->z[24]=p[3];s->z[25]=-frost_sin01(p[3]*(1.0f/FROST_FS)+0.25f);s->z[26]=(1.0f-tb)/(1.0f+tb);}
+    g=s->z[17];gl=d2_db_cached(&s->z[18],p[1],p[1]);gm=d2_db_cached(&s->z[20],p[2],p[2]);gh=d2_db_cached(&s->z[22],p[4],p[4]);
+    h=frost_hp(&s->z[0],x,frost_onepole(80.0f));
+    v=h+2.0f*frost_hp(&s->z[1],h,frost_onepole(700.0f));
+    v=1.5f*frost_soft_clip_aa(&s->z[2],v*(2.5f/1.5f));
+    v=frost_lp(&s->z[3],v,frost_onepole(6000.0f));
+    v=0.6f*frost_hard_clip_aa(&s->z[4],v*g*(1.0f/0.6f));
+    v=frost_lp(&s->z[6],v,frost_onepole(5500.0f));
+    v=frost_lp(&s->z[7],v,frost_onepole(9000.0f));
+    v+=(gl-1.0f)*frost_lp(&s->z[8],v,frost_onepole(120.0f));
+    v=d2_peak(&s->z[10],v,s->z[25],s->z[26],gm);
+    v+=(gh-1.0f)*frost_hp(&s->z[9],v,frost_onepole(4000.0f));
+    v=frost_hp(&s->z[12],v,frost_onepole(20.0f));
+    return d2_out(0.9f*v*frost_level(p[5]));
+}
+
+/* HM-2-style: transistor input stage, a high-gain stage on DIST with
+ * silicon diodes hard clipping to ground, then the active "color mix": LOW
+ * drives a resonant peak near 100 Hz, HIGH two peaks near 1 kHz and 2.2 kHz.
+ * Each knob is +/-15 dB with 50 flat; both at 100 is the famous saw-like
+ * Swedish tone. State: 0..5 signal path, 6/7 low, 8/9 and 10/11 high peaks,
+ * 12 out hp, 13 final high cut, 16.. caches (22: boost compensation). */
+FROST_HOT FROST_NOINLINE FROST_OVL(hm2) float frost_hm2_sample(FrostDrive2 *s,float x,const float *p)
+{
+    float v,g,kl,kh;
+    if(p[0]!=s->z[16]){s->z[16]=p[0];s->z[17]=frost_taper_log(p[0],2.0f,6.64385619f);}   /* 2 .. 200 */
+    if(p[1]!=s->z[18] || p[2]!=s->z[20]){float dl=0.3f*(p[1]-50.0f),dh=0.3f*(p[2]-50.0f);
+        s->z[18]=p[1];s->z[20]=p[2];s->z[19]=frost_db_to_gain(dl);s->z[21]=frost_db_to_gain(dh);
+        /* Boosts are partly level-compensated (half of HIGH, a quarter of LOW)
+         * so 100/100 stays loud but inside the output rail. */
+        s->z[22]=frost_db_to_gain(-0.5f*(dh>0.0f?dh:0.0f)-0.25f*(dl>0.0f?dl:0.0f));}
+    g=s->z[17];kl=s->z[19];kh=s->z[21];
+    v=3.0f*frost_hp(&s->z[0],x,frost_onepole(50.0f));
+    v=2.0f*frost_soft_clip_aa(&s->z[1],0.5f*v);
+    v=frost_lp(&s->z[2],v,frost_onepole(7000.0f));
+    v=0.5f*frost_hard_clip_aa(&s->z[3],v*g*2.0f);
+    v=frost_lp(&s->z[5],v,frost_onepole(6500.0f));
+    v=d2_peak(&s->z[6],v,-0.999898505f,0.985727483f,kl);    /* 100 Hz, 1.4 oct */
+    v=d2_peak(&s->z[8],v,-0.989867473f,0.913517803f,kh);    /* 1 kHz, 0.9 oct */
+    v=d2_peak(&s->z[10],v,-0.951276412f,0.818693450f,kh);   /* 2.2 kHz, 0.9 oct */
+    v=frost_lp(&s->z[13],v,frost_onepole(9000.0f));
+    v=frost_hp(&s->z[12],v,frost_onepole(20.0f));
+    return d2_out(0.55f*s->z[22]*v*frost_level(p[3]));
+}
+
+/* FZ-2-style: three MODEs. BOOST: a clean-ish 0..+20 dB boost with a soft
+ * ceiling. I: two transistor fuzz stages (biased first stage: asymmetric,
+ * even harmonics; very soft second stage). II: more gain and a fixed mid
+ * scoop near 700 Hz (about -10 dB) for a heavier, modern fuzz. BASS
+ * (~120 Hz) and TREBLE (~2.5 kHz) shelves are +/-12 dB, 50 flat. State: 0..3
+ * signal path, 4/5 scoop, 6/7 shelves, 8 out hp, 16.. caches. */
+FROST_HOT FROST_NOINLINE FROST_OVL(fz2) float frost_fz2_sample(FrostDrive2 *s,float x,const float *p)
+{
+    unsigned mode=p[4]>1.5f?2u:p[4]>0.5f?1u:0u;float h,v,g,gb,gt;
+    if(p[0]!=s->z[16] || p[4]!=s->z[24]){s->z[16]=p[0];s->z[24]=p[4];
+        s->z[17]=mode==0u?frost_taper_log(p[0],1.0f,3.32192809f):frost_taper_log(p[0],mode==1u?8.0f:16.0f,5.32192809f);}
+    g=s->z[17];gb=d2_db_cached(&s->z[18],p[1],0.24f*(p[1]-50.0f));gt=d2_db_cached(&s->z[20],p[2],0.24f*(p[2]-50.0f));
+    h=frost_hp(&s->z[0],x,frost_onepole(40.0f));
+    if(mode==0u)v=1.5f*frost_soft_clip_aa(&s->z[1],h*g*(1.0f/1.5f));
+    else{
+        v=h*g;v=frost_soft_clip_aa(&s->z[1],v>=0.0f?v:v*(1.0f/0.6f));   /* biased stage: lower knee one way */
+        if(v<0.0f)v*=0.6f;
+        v=0.7f*frost_germanium_clip_aa(&s->z[2],v*(4.0f/0.7f));
+        v=frost_lp(&s->z[3],v,frost_onepole(5000.0f));
+        if(mode==2u)v=1.6f*d2_peak(&s->z[4],v,-0.995030775f,0.889916816f,0.31622777f);   /* 700 Hz, 1.6 oct */
+    }
+    v+=(gb-1.0f)*frost_lp(&s->z[6],v,frost_onepole(120.0f));
+    v+=(gt-1.0f)*frost_hp(&s->z[7],v,frost_onepole(2500.0f));
+    v=frost_hp(&s->z[8],v,frost_onepole(20.0f));
+    return d2_out(v*frost_level(p[3])*(mode==0u?1.0f:0.9f));
+}
+#include "../../engine/overlay_far_off.h"

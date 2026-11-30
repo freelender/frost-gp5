@@ -59,7 +59,15 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA={
       * silent (amp cost does not depend on the signal): LEAD 80,959 (the
       * default and the costliest), CRUNCH 67,399 (BRT 68,485), CLEAN 53,305
       * (BRT 54,398). Costed at LEAD. (Per-sample kernel was LEAD 102,021.) */
-     81000
+     81000,
+     /* 62..65 YELLOW MEGA SAW BLAST (effects/drives2): pedal 2026-11-30
+      * (build 0.1.0-dev.drives2), alone in slot 1, defaults, ON, silent: slot-load
+      * meter max YELLOW 30,863, MEGA 44,917, SAW 42,916 (42,894 at LOW/HIGH
+      * 100), BLAST I 46,896, BOOST 30,787, II 49,532 (costed at II). Same run:
+      * MOUSE 43,134, OBSESS 56,100, SCREAM 33,098, ORANGE 39,850, each within
+      * 1.5% under its table value (which includes playing), so costed at the
+      * silent maximum +2%, rounded up. Not yet re-measured while playing. */
+     31500, 45900, 43800, 50600
 };
 typedef char FrostLoadCostTable[(sizeof frost_load_cost/sizeof frost_load_cost[0]==FROST_EFFECTS)?1:-1];
 /* SPACE (RV-6) by MODE 0..4, measured while playing (2026-11-24). */

@@ -402,6 +402,34 @@
       "folder": "effects/sl100",
       "status": "implemented",
       "physical": "not qualified"
+    },
+    {
+      "id": "sd1",
+      "type_id": 62,
+      "folder": "effects/drives2",
+      "status": "implemented",
+      "physical": "not qualified"
+    },
+    {
+      "id": "mt2",
+      "type_id": 63,
+      "folder": "effects/drives2",
+      "status": "implemented",
+      "physical": "not qualified"
+    },
+    {
+      "id": "hm2",
+      "type_id": 64,
+      "folder": "effects/drives2",
+      "status": "implemented",
+      "physical": "not qualified"
+    },
+    {
+      "id": "fz2",
+      "type_id": 65,
+      "folder": "effects/drives2",
+      "status": "implemented",
+      "physical": "not qualified"
     }
   ]
 }

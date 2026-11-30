@@ -483,6 +483,7 @@ For example, COMP+ **2 LEVEL** means use the **Control 2** column.
 | HORSE | **1 GAIN** (0–100); **2 TREBLE** (0–100); **3 OUTPUT** (0–100) |
 | BREAK | **1 GAIN** (0–100); **2 TONE** (0–100); **3 VOLUME** (0–100) |
 | OBSESS | **1 DRIVE** (0–100); **2 TONE** (0–100); **3 VOLUME** (0–100); **4 PEAK** (LP / HP) |
+| YELLOW | **1 DRIVE** (0–100); **2 TONE** (0–100); **3 LEVEL** (0–100) |
 | DRIVE | **1 GAIN** (0–100); **2 TONE** (0–100); **3 VOL** (0–100) |
 | RANGER | **1 BOOST** (0–100); **2 RANGE** (0–100); **3 LEVEL** (0–100) |
 | BOOST | **1 GAIN** (0–20 dB); **2 BRIGHT** (OFF / ON) |
@@ -494,8 +495,11 @@ For example, COMP+ **2 LEVEL** means use the **Control 2** column.
 | ORANGE | **1 DIST** (0–100); **2 TONE** (0–100); **3 LEVEL** (0–100) |
 | MOUSE | **1 DIST** (0–100); **2 FILTER** (0–100); **3 VOLUME** (0–100) |
 | PLUS | **1 DIST** (0–100); **2 OUTPUT** (0–100) |
+| MEGA | **1 DIST** (0–100); **2 LOW** (-15–15 dB); **3 MIDDLE** (-15–15 dB); **4 MID FREQ** (200–5000 hz); **5 HIGH** (-15–15 dB); **6 LEVEL** (0–100) |
+| SAW | **1 DIST** (0–100); **2 LOW** (0–100); **3 HIGH** (0–100); **4 LEVEL** (0–100) |
 | FACE | **1 FUZZ** (0–100); **2 VOL** (0–100); **3 BIAS** (0–100) |
 | BIG PI | **1 SUSTAIN** (0–100); **2 TONE** (0–100); **3 VOLUME** (0–100) |
+| BLAST | **1 GAIN** (0–100); **2 BASS** (0–100); **3 TREBLE** (0–100); **4 LEVEL** (0–100); **5 MODE** (BOOST / I / II) |
 | CRUSH | **1 BITS** (2–16); **2 RATE** (1–44.1 khz); **3 MIX** (0–100) |
 
 ### Delay

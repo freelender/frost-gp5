@@ -25,6 +25,7 @@
 #include "../effects/cali_eq/cali_eq.h"
 #include "../effects/pingpong/pingpong.h"
 #include "../effects/sl100/sl100.h"
+#include "../effects/drives2/drives2.h"
 #include "stereo.h"
 #include "../effects/foxx/foxx.h"
 #include "../effects/tape/tape.h"
@@ -85,6 +86,7 @@ typedef union {
     FrostCaliEq cali_eq;   /* beta.14 */
     FrostPingPong pingpong;   /* beta.14 */
     FrostSl100 sl100;   /* beta.14 */
+    FrostDrive2 drive2;   /* effects/drives2 (SD-1, MT-2, HM-2, FZ-2 styles) */
 
 } FrostEffectState;
 typedef struct {

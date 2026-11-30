@@ -37,6 +37,7 @@
 #include "../effects/cali_eq/cali_eq.c"
 #include "../effects/pingpong/pingpong.c"
 #include "../effects/sl100/sl100.c"
+#include "../effects/drives2/drives2.c"
 #include "../effects/foxx/foxx.c"
 #include "../effects/tape/tape.c"
 #include "../effects/vintage_fuzz/vintage_fuzz.c"

@@ -34,6 +34,7 @@ add_library(frost_dsp STATIC
   effects/cali_eq/cali_eq.c
   effects/pingpong/pingpong.c
   effects/sl100/sl100.c
+  effects/drives2/drives2.c
   effects/foxx/foxx.c
   effects/tape/tape.c
   effects/vintage_fuzz/vintage_fuzz.c
