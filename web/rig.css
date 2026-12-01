@@ -674,7 +674,10 @@ button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
 
 /* ---- Stock GP-5 layout comparison (stock_view.js): hidden until the Stock GP-5 button is on ---- */
 .stockpanel[hidden] { display: none; }
-.rig.stock-on { grid-template-rows: minmax(0, 1fr) auto minmax(0, .9fr); }
+/* While it is on, the stock strip takes the inspector's place, so the pedals keep their full size (each pedal still
+   has its own knobs and switch); turning it off brings the inspector back. */
+.rig.stock-on { grid-template-rows: minmax(0, 1fr) auto; }
+.rig.stock-on > .inspector { display: none; }
 .stockpanel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(180px, 250px); gap: 6px 14px; min-height: 0; padding: 8px 12px; border: 1px dashed var(--rig-line); border-radius: 14px; background: color-mix(in srgb, var(--rig-bg) 82%, transparent); }
 .stock-main { min-width: 0; display: grid; gap: 5px; align-content: start; }
 .stock-title { margin: 0; font: 700 11px/1.2 var(--head); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
