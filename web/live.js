@@ -157,6 +157,24 @@ export class LiveView extends EventTarget {
     const U = Math.max(innerWidth <= 900 ? 84 : 48, Math.min(H * 0.72, (H - padY) / tallest, W / units));
     strip.style.setProperty('--gap', `${Math.round(gap * U)}px`);
     for (const b of blocks) { const [a, h] = GEAR_SHAPE[b.dataset.kind] || GEAR_SHAPE.pedal; const w = Math.round(a * h * U); b.style.width = `${w}px`; b.style.height = `${Math.round(h * U)}px`; b.style.setProperty('--bw', `${w}px`); }
+    this.groupLabels(row, blocks);
+  }
+  /** "Before the amp" / "Amp & cab" / "After the amp" over the blocks, as a bracket above the model buttons. No amp, no labels. */
+  groupLabels(row, blocks) {
+    let box = row.querySelector(':scope > .chain-groups');
+    if (!box) { box = el('div', 'chain-groups'); box.setAttribute('aria-hidden', 'true'); row.appendChild(box); }
+    box.textContent = '';
+    const kinds = blocks.map(b => b.dataset.kind), a = kinds.findIndex(k => k === 'amp' || k === 'capture');
+    if (a < 0 || !row.getBoundingClientRect) return;
+    let s = a, e = a;
+    if (kinds[a + 1] === 'cab') e = a + 1; else if (kinds[a - 1] === 'cab') s = a - 1;
+    const rr = row.getBoundingClientRect();
+    for (const [from, to, text] of [[0, s - 1, 'Before the amp'], [s, e, 'Amp & cab'], [e + 1, blocks.length - 1, 'After the amp']]) {
+      if (to < from) continue;
+      const l = blocks[from].getBoundingClientRect(), r = blocks[to].getBoundingClientRect(), g = el('div', 'chain-group');
+      g.style.left = `${Math.round(l.left - rr.left)}px`; g.style.width = `${Math.round(r.right - l.left)}px`;
+      g.append(el('span', '', text)); box.appendChild(g);
+    }
   }
   get attached() { return !!this.live; }
   async attach(ask) {
@@ -168,7 +186,7 @@ export class LiveView extends EventTarget {
     if (!c) { this.live = null; return false; }
     this.selected = c.order[0]; this.refusalsSeen = c.refusals; await this.render(c); this.poll(); return true;
   }
-  detach() { clearTimeout(this.timer); this.timer = null; this.live = null; this.chainState = null; this.vals = {}; this.clearHistory(); this.strip.textContent = ''; this.inspector.textContent = ''; }
+  detach() { clearTimeout(this.timer); this.timer = null; this.live = null; this.chainState = null; this.vals = {}; this.clearHistory(); this.strip.textContent = ''; this.strip.parentElement?.querySelector(':scope > .chain-groups')?.replaceChildren(); this.inspector.textContent = ''; }
   /** Pause polling. pause(true) returns a promise that settles when a poll already in flight is over: `await live.pause(true)` before a save, recall or upload so nothing overlaps. */
   pause(on) { this.paused = on; return on ? (this.inflight || Promise.resolve()) : undefined; }
   /** The pedal's refusal count has moved: show its popup once (website edits and pedal edits alike). */
