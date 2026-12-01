@@ -223,3 +223,43 @@
   [data-skin="studio"] .sidebar { width: auto; height: auto; margin: 8px; position: static; }
   [data-skin="studio"] .nav { flex-direction: row; flex-wrap: wrap; }
 }
+
+/* ---- edit on the rig: the pedal's own switch, model button and knobs ---- */
+[data-skin="studio"] .rig .block-sw { width: 34px; height: 20px; background: #ffffff2e; box-shadow: inset 0 0 0 1px #ffffff1a; }
+[data-skin="studio"] .rig .block-sw-thumb { top: 2px; left: 2px; width: 16px; height: 16px; background: #fff; box-shadow: 0 2px 4px #0006; }
+[data-skin="studio"] .rig .block-sw[aria-checked="true"] { background: #34c759; box-shadow: none; }
+[data-skin="studio"] .rig .block-sw[aria-checked="true"] .block-sw-thumb { transform: translateX(14px); }
+[data-skin="studio"] .rig .block-model { height: 24px; padding: 0 9px 0 10px; border: 0; background: var(--st-glass), #ffffff0d; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); box-shadow: var(--st-shine), 0 0 0 1px var(--st-edge); color: #fff; font-weight: 600; letter-spacing: 0; text-transform: none; font-size: 11px; }
+[data-skin="studio"] .rig .block-model:hover:not(:disabled) { background: #ffffff24; }
+[data-skin="studio"] .rig .block-dot { width: 8px; height: 8px; background: var(--effect-color, #8e8e93); box-shadow: 0 0 6px color-mix(in srgb, var(--effect-color, #8e8e93) 70%, transparent); }
+[data-skin="studio"] .rig .block-caret { opacity: .6; }
+[data-skin="studio"] .rig .block-state-text { color: #ffffff99; letter-spacing: .06em; }
+[data-skin="studio"] .rig .block.active .block-state-text { color: #fff; }
+[data-skin="studio"] .rig .block-knobs .knoblabel { font-size: 8.5px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: #ffffff99; }
+[data-skin="studio"] .rig .block-knobs .knobvalue { color: #ffffffcc; }
+
+/* ---- preset header, compare and save-as ---- */
+[data-skin="studio"] #view-live .editor-heading .presetnav { padding: 8px 10px; border: 0; border-radius: 24px; background: var(--st-glass); box-shadow: var(--st-shine), 0 0 0 1px var(--st-edge); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
+[data-skin="studio"] #view-live .editor-heading .presetnav > .btn { border-radius: 16px; }
+[data-skin="studio"] #view-live .editor-heading .presetnavname { height: 54px; font-size: 25px; font-weight: 700; letter-spacing: -0.022em; color: #fff; border-radius: 16px; }
+[data-skin="studio"] .presetnum { color: #fff; font-size: 40px; font-weight: 700; letter-spacing: -0.035em; opacity: .92; }
+[data-skin="studio"] button.presetnavname:hover:not(:disabled), [data-skin="studio"] button.presetnavname[aria-expanded=true] { background: #ffffff1a; border-color: transparent; }
+[data-skin="studio"] .presetcaret { color: #ffffff99; }
+[data-skin="studio"] .presetdot { background: #ffd60a; box-shadow: 0 0 10px #ffd60a99; }
+[data-skin="studio"] .presetstate { color: #ffffff99; font-size: 13px; }
+[data-skin="studio"] .presetstate.dirty { color: var(--warn); }
+[data-skin="studio"] .comparebanner { border: 0; border-radius: 14px; background: #0a84ff33; box-shadow: 0 0 0 1px #0a84ff99; color: #fff; }
+[data-skin="studio"] .comparebanner small { color: #ffffffb3; }
+[data-skin="studio"] .demobadge { border: 0; background: #ffffff14; box-shadow: 0 0 0 1px var(--st-edge); color: #ffffffcc; }
+[data-skin="studio"] #view-live.comparing .rigstage { box-shadow: inset 0 0 0 2px #0a84ff, 0 0 0 1px var(--st-edge); }
+[data-skin="studio"] .rigbar .edittools #compare-saved[aria-pressed="true"] { background: #fff; border-color: #fff; color: #000; }
+[data-skin="studio"] .saveas { border: 0; border-radius: 18px; background: var(--st-glass-strong); -webkit-backdrop-filter: blur(30px); backdrop-filter: blur(30px); box-shadow: var(--st-shine), 0 0 0 1px var(--st-edge), 0 18px 50px #00000080; }
+[data-skin="studio"] .presetpick { border: 0; border-radius: 20px; background: var(--st-glass-strong); -webkit-backdrop-filter: blur(30px); backdrop-filter: blur(30px); box-shadow: var(--st-shine), 0 0 0 1px var(--st-edge), 0 18px 50px #00000080; }
+[data-skin="studio"] .presetpicklist li:hover, [data-skin="studio"] .presetpicklist li.active { background: #ffffff1c; }
+[data-skin="studio"] .presetpicklist li.current { box-shadow: inset 3px 0 0 #fff; }
+
+@media (max-height: 820px) {
+  [data-skin="studio"] #view-live .editor-heading .presetnav { padding: 4px 6px; }
+  [data-skin="studio"] #view-live .editor-heading .presetnavname { height: 42px; font-size: 21px; }
+  [data-skin="studio"] .presetnum { font-size: 32px; }
+}

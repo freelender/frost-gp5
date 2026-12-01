@@ -1,11 +1,21 @@
 // index.html?demo: a simulated pedal for the live effects editor (7E 14..18,
 // same replies as firmware/controller/live_host.h), to try the page without
 // hardware. Nothing here talks to a real pedal.
-export function simulatedPedal(catalog) {
+import { buildPresetRecord, readPresetRecord } from './demo_store.js?v=1.11.0';
+
+// store (optional, a demo_store.js DemoStore): the presets 7E 1C / 1D / 20 recall and save, all in memory.
+export function simulatedPedal(catalog, store = null) {
   const types = [34, 13, 33, 3, 22, 19], order = [0, 1, 2, 3, 4, 5], enabled = [1, 1, 1, 1, 0, 1];
   const values = types.map(t => (catalog.effects[t]?.params || []).map(p => p.initial));
   const cabs=Array(6).fill(0);
-  let revision = 1;
+  let revision = 1, current = store ? 0 : 255;
+  const apply = rec => {
+    const p = readPresetRecord(rec);
+    types.splice(0, 6, ...p.types); order.splice(0, 6, ...p.order); enabled.splice(0, 6, ...p.enabled); cabs.splice(0, 6, ...p.cabs);
+    values.splice(0, 6, ...p.types.map((t, s) => (catalog.effects[t]?.params || []).map((q, k) => p.values[s][k] ?? q.initial)));
+    revision++;
+  };
+  if (store?.has(0)) apply(store.record(0));
   return {
     async ask(q) {
       await new Promise(r => setTimeout(r, 15));
@@ -22,6 +32,14 @@ export function simulatedPedal(catalog) {
       if (op === 0x15 && ok) { const p = catalog.effects[types[s]]?.params[a]; if (p) { let x = (lo | (hi << 8)) << 16 >> 16; values[s][a] = Math.max(p.min, Math.min(p.max, x)); } return Uint8Array.from([0x7e, 0x15, p ? 1 : 0]); }
       if (op === 0x16 && ok) { enabled[s] = a ? 1 : 0; return Uint8Array.from([0x7e, 0x16, 1]); }
       if (op === 0x1f && q.length === 8) { const o = [...q.slice(2)], good = [...o].sort().join() === '0,1,2,3,4,5'; if (good) { order.splice(0, 6, ...o); revision++; } return Uint8Array.from([0x7e, 0x1f, good ? 1 : 0]); }
+      if (op === 0x1c && store) return Uint8Array.from([0x7e, 0x1c, 1, current, 255, 0, 0, 0, 100, 1]);   // idle, ready
+      if (op === 0x1d && store) { const rec = s >= 0 && s < 60 && store.has(s) ? store.record(s) : null; if (rec) { apply(rec); current = s; } return Uint8Array.from([0x7e, 0x1d, rec ? 1 : 0]); }
+      if (op === 0x20 && store && q.length > 2) {   // save: the live sound becomes preset s, in memory
+        const name = new TextDecoder().decode(Uint8Array.from(q.slice(3))).replace(/\u0000.*$/s, '');
+        if (!(s >= 0 && s < 60)) return Uint8Array.from([0x7e, 0x20, 0]);
+        store.put(s, buildPresetRecord(name, { types, enabled, values, order, cabs })); current = s;
+        return Uint8Array.from([0x7e, 0x20, 1]);
+      }
       if (op === 0x20) return q.length === 2 ? Uint8Array.from([0x7e, 0x20, 1, 0, 0, 255, 0, 0]) : Uint8Array.from([0x7e, 0x20, 0]);   // the demo cannot save
       if (op === 0x17 && ok) { types[s] = a; values[s] = (catalog.effects[a]?.params || []).map(p => p.initial); enabled[s] = 0; revision++; return Uint8Array.from([0x7e, 0x17, 1]); }
       return null;

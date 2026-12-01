@@ -102,10 +102,13 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
  * ui: { state(text), edited(), refused(text), lost(), limit(kind), changed(chain) }
  * limit(1 | 2): the pedal refused a chain (CHAIN TOO BIG / DSP LIMIT), as its popup.
  */
-export class LiveView {
+export class LiveView extends EventTarget {
   constructor(strip, inspector, ui) {
-    Object.assign(this, { strip, inspector, ui, live: null, timer: null, busy: false, paused: false, misses: 0, selected: null, inspType: null, pending: new Map() });
+    super();
+    Object.assign(this, { strip, inspector, ui, live: null, timer: null, busy: false, paused: false, misses: 0, selected: null, inspType: null, pending: new Map(), vals: {}, hist: { undo: [], redo: [] } });
     strip.addEventListener('keydown', e => this.key(e));
+    // Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y anywhere on the page (text fields keep their own undo).
+    if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('keydown', e => this.histKey(e));
     this.fxCategory = -1; this.fxPage = 0;
     this.fxSearch = document.getElementById('fx-search');
     this.fxResults = document.getElementById('fx-results');
@@ -139,20 +142,24 @@ export class LiveView {
     // Never taller than the row minus its padding, where the tags above and the names below sit: on a short row
     // (1024x768) the tallest block overflowed it and the tags were cut off at the top. A narrow screen keeps pedals
     // wide enough for their tags (rig.css: the chain scrolls sideways there).
+    // (rig.css reserves the model name and tag above the pedals and the switch and knobs below them in that padding.)
     const padY = st ? (parseFloat(st.paddingTop) || 0) + (parseFloat(st.paddingBottom) || 0) : 72;
     const tallest = Math.max(...blocks.map(b => (GEAR_SHAPE[b.dataset.kind] || GEAR_SHAPE.pedal)[1]));
     const U = Math.max(innerWidth <= 900 ? 84 : 48, Math.min(H * 0.66, (H - padY) / tallest, W / units));
     strip.style.setProperty('--gap', `${Math.round(gap * U)}px`);
-    for (const b of blocks) { const [a, h] = GEAR_SHAPE[b.dataset.kind] || GEAR_SHAPE.pedal; b.style.width = `${Math.round(a * h * U)}px`; b.style.height = `${Math.round(h * U)}px`; }
+    for (const b of blocks) { const [a, h] = GEAR_SHAPE[b.dataset.kind] || GEAR_SHAPE.pedal; const w = Math.round(a * h * U); b.style.width = `${w}px`; b.style.height = `${Math.round(h * U)}px`; b.style.setProperty('--bw', `${w}px`); }
   }
   get attached() { return !!this.live; }
   async attach(ask) {
-    this.live = new LiveChain(ask); this.misses = 0; await loadCatalog();
+    this.live = new LiveChain(ask); this.misses = 0; this.vals = {}; this.clearHistory(); await loadCatalog();
+    // Loading a preset replaces the whole chain: what was edited before cannot be undone onto it.
+    const load = this.live.loadPreset.bind(this.live), live = this.live;
+    live.loadPreset = async (...a) => { try { return await load(...a); } finally { if (this.live === live) this.clearHistory(); } };
     const c = await this.live.chain();
     if (!c) { this.live = null; return false; }
     this.selected = c.order[0]; this.refusalsSeen = c.refusals; await this.render(c); this.poll(); return true;
   }
-  detach() { clearTimeout(this.timer); this.timer = null; this.live = null; this.chainState = null; this.strip.textContent = ''; this.inspector.textContent = ''; }
+  detach() { clearTimeout(this.timer); this.timer = null; this.live = null; this.chainState = null; this.vals = {}; this.clearHistory(); this.strip.textContent = ''; this.inspector.textContent = ''; }
   pause(on) { this.paused = on; }
   /** The pedal's refusal count has moved: show its popup once (website edits and pedal edits alike). */
   noteRefusals(c) {
@@ -174,7 +181,7 @@ export class LiveView {
         if (!c) { if (++this.misses >= 3) { this.ui.lost(); return; } }
         else {
           this.misses = 0; this.noteRefusals(c);
-          try { if (this.changed(c)) { await this.render(c); this.ui.changed?.(c); } else await this.refresh(c); } catch { /* next round */ }
+          try { if (this.changed(c)) { if (this.chainState && (this.chainState.types.join() !== c.types.join() || this.chainState.order.join() !== c.order.join())) this.clearHistory(); await this.render(c); this.ui.changed?.(c); } else await this.refresh(c); } catch { /* next round */ }
         }
       }
       this.poll();
@@ -185,22 +192,68 @@ export class LiveView {
     return !o || o.revision !== c.revision || o.editable !== c.editable || ['types', 'order', 'enabled'].some(k => o[k].join() !== c[k].join());
   }
 
+  /** Read every non-empty block (in parallel) into this.vals, so the pedals can show their own knobs. */
+  async loadValues(c) {
+    if (!this.live) return;
+    const got = await Promise.all(c.order.map(s => catalog.effects[c.types[s]] ? this.live.slot(s).catch(() => null) : null));
+    this.vals ??= {};
+    c.order.forEach((s, k) => { if (got[k]) this.vals[s] = got[k]; else if (!catalog.effects[c.types[s]]) delete this.vals[s]; });
+  }
+  /** The knobs shown on a pedal: its first three range parameters (choices and the NAM model stay in the inspector). */
+  miniParams(type, eff) {
+    const out = [];
+    eff.params.forEach((p, i) => { if (!p.labels && !(type === 33 && i === 0) && out.length < 3) out.push([i, p]); });
+    return out;
+  }
   async render(c) {
     this.chainState = c;
     this.ui.state(c.editable ? 'Live: changes apply immediately.' : 'The pedal is busy (a menu or transfer). Editing resumes when it is idle.');
     if (!c.order.includes(this.selected)) this.selected = c.order[0];
+    const mark = this.renderMark = (this.renderMark || 0) + 1;
+    try { await this.loadValues(c); } catch { /* the pedals show their default knob values */ }
+    if (mark !== this.renderMark || !this.live) return;
+    const was = document.activeElement, back = was && this.strip.contains?.(was) ? { slot: was.closest?.('.block')?.dataset.slot, sw: was.classList?.contains('block-sw') } : null;
     this.strip.textContent = '';
     const nth = {};                                    // blocks so far per category, for the tags (OD 1, OD 2, ...)
     c.order.forEach((s, pos) => {
       const type = c.types[s], eff = catalog.effects[type], empty = !eff, on = !!c.enabled[s], kind = gearKind(type, eff);
-      const b = el('button', 'block' + (empty ? ' empty' : on ? '' : ' off') + (s === this.selected ? ' active' : ''));
-      b.type = 'button'; b.dataset.slot = s; b.dataset.kind = kind; b.setAttribute('aria-pressed', s === this.selected);
+      // A group, not a button: it holds the switch, the model name and the knobs, which are buttons and inputs themselves.
+      const b = el('div', 'block' + (empty ? ' empty' : on ? '' : ' off') + (s === this.selected ? ' active' : ''));
+      b.setAttribute('role', 'group'); b.tabIndex = 0; b.dataset.slot = s; b.dataset.kind = kind;
+      if (s === this.selected) b.setAttribute('aria-current', 'true');
       if (!empty) b.style.setProperty('--effect-color', catalog.colors[eff.category]);
       b.setAttribute('aria-label', `Block ${pos + 1}: ${empty ? 'empty' : `${eff.name}, ${on ? 'on' : 'off'}`}`);
       if (!empty) nth[eff.category] = (nth[eff.category] || 0) + 1;
       const art = el('span', 'gear-art'); art.innerHTML = gearSvg(type, eff, empty ? '' : catalog.colors[eff.category], on);
-      b.append(el('span', 'gear-halo'), el('span', 'gear-chip', empty ? `${pos + 1}` : gearChip(type, eff, nth[eff.category])), art,
-        el('span', 'gear-name', empty ? 'Empty slot' : eff.name));
+      b.append(el('span', 'gear-halo'), el('span', 'gear-chip', empty ? `${pos + 1}` : gearChip(type, eff, nth[eff.category])), art);
+      if (empty) b.append(el('span', 'gear-name', 'Empty slot'));
+      else {
+        // Above the pedal: its model, a button that opens the picker.
+        const model = el('button', 'block-model'); model.type = 'button'; model.disabled = !c.editable;
+        model.title = 'Change the effect model (M)'; model.setAttribute('aria-label', `${eff.name}: choose another effect`);
+        model.append(el('span', 'block-dot'), el('span', 'block-model-name', eff.name), el('span', 'block-caret', '▾'));
+        model.onclick = async e => { e.stopPropagation(); await this.select(s); this.openLibrary(); };
+        // Below it: the switch and its state, then the first knobs, the same controls as the inspector's.
+        const foot = el('div', 'block-foot'), row = el('div', 'block-state');
+        const sw = el('button', 'block-sw'); sw.type = 'button'; sw.setAttribute('role', 'switch'); sw.setAttribute('aria-checked', on);
+        sw.setAttribute('aria-label', `${eff.name} on`); sw.title = 'Switch this block on or off (Space)'; sw.disabled = !c.editable;
+        sw.append(el('span', 'block-sw-thumb'));
+        sw.onclick = e => { e.stopPropagation(); if (this.selected !== s) this.select(s); this.toggle(s, sw.getAttribute('aria-checked') !== 'true'); };
+        row.append(sw, el('span', 'block-state-text', `${eff.short} ${on ? 'on' : 'off'}`));
+        foot.append(row);
+        const mini = this.miniParams(type, eff), knobs = el('div', 'block-knobs');
+        const values = this.vals?.[s]?.values || [];
+        for (const [i, p] of mini) { const f = this.field(s, i, p, values[i] ?? p.initial, true); const inp = f.querySelector?.('input,select'); if (inp) inp.disabled = !c.editable; knobs.append(f); }
+        if (mini.length) foot.append(knobs);
+        b.append(model, foot);
+        // A press on a control must not start dragging the pedal (and so must not reorder the chain).
+        b.addEventListener('pointerdown', e => {
+          if (!e.target.closest?.('.block-foot, .block-model')) return;
+          b.draggable = false;
+          const restore = () => { b.draggable = c.editable; removeEventListener('pointerup', restore, true); removeEventListener('pointercancel', restore, true); };
+          addEventListener('pointerup', restore, true); addEventListener('pointercancel', restore, true);
+        });
+      }
       b.onclick = async () => {
         await this.select(s);
         if (empty && c.editable) this.openLibrary();
@@ -208,7 +261,10 @@ export class LiveView {
       // Drag a block onto another position to reorder the chain (7E 1F).
       b.draggable = c.editable;
       // An effect card dragged from the library onto a block loads it there (7E 15).
-      b.ondragstart = e => { this.dragging = s; b.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(s)); };
+      b.ondragstart = e => {
+        if (e.target !== b) { e.preventDefault(); return; }
+        this.dragging = s; b.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(s));
+      };
       b.ondragend = () => this.clearDrag();
       b.ondragover = e => {
         if (this.dragEffect != null) {
@@ -230,6 +286,7 @@ export class LiveView {
     });
     this.layoutChain();
     this.renderLibrary();
+    if (back) { const blk = this.strip.querySelector(`[data-slot="${back.slot}"]`); (back.sw ? blk?.querySelector('.block-sw') : blk)?.focus?.({ preventScroll: true }); }
     await this.renderInspector();
   }
   clearDrag() {
@@ -241,19 +298,120 @@ export class LiveView {
   async loadInto(s, t) {
     if (this.busy || this.paused || this.pending.size || !this.chainState?.editable) return;
     if (this.selected !== s) await this.select(s);
-    if (this.chainState.types[s] === t) return;
+    const from = this.chainState.types[s];
+    if (from === t) return;
     this.fxResults.setAttribute('aria-busy', 'true');
-    try { await this.act(() => this.live.setType(s, t), 'effect', true); } finally { this.fxResults.removeAttribute('aria-busy'); }
+    try { if (await this.act(() => this.live.setType(s, t), 'effect', true)) this.record({ kind: 'type', s, p: 0, from, to: t }); } finally { this.fxResults.removeAttribute('aria-busy'); }
   }
   /** Move block `slot` to chain position `pos` (0..5); the other blocks keep their order. */
   moveTo(slot, pos) {
-    const order = this.chainState.order.filter(x => x !== slot);
+    const was = this.chainState.order, order = was.filter(x => x !== slot);
     order.splice(Math.max(0, Math.min(5, pos)), 0, slot);
-    if (order.join() === this.chainState.order.join()) return;
+    if (order.join() === was.join()) return;
     this.selected = slot;
-    return this.act(() => this.live.setOrder(order), 'order', true);
+    const done = this.act(() => this.live.setOrder(order), 'order', true);
+    done.then(ok => { if (ok) this.record({ kind: 'order', s: slot, p: 0, from: [...was], to: order }); });
+    return done;
+  }
+  /**
+   * Switch block `s` on or off: the inspector's switch, the pedal's own switch and the Space key all come here.
+   * The pedal and the inspector change at once; the chain is read back (and redrawn) when the pedal has answered.
+   */
+  toggle(s, on, { record = true } = {}) {
+    if (!this.live || !this.chainState?.editable || !catalog?.effects[this.chainState.types[s]]) return;
+    const was = this.vals?.[s]?.enabled ?? !!this.chainState.enabled[s];
+    if (was === on) return;
+    if (this.vals?.[s]) this.vals[s].enabled = on;
+    this.paintSwitch(s, on);
+    const done = this.act(() => this.live.setEnabled(s, on), 'switch', true);
+    if (record) done.then(ok => { if (ok) this.record({ kind: 'switch', s, p: 0, from: was, to: on }); });
+    return done;
+  }
+  /** Show block `s` on or off on its pedal and, when selected, in the inspector. */
+  paintSwitch(s, on) {
+    const b = this.strip?.querySelector?.(`[data-slot="${s}"]`), eff = catalog?.effects[this.chainState?.types[s]];
+    if (b) {
+      b.classList.toggle('off', !on);
+      b.querySelector('.block-sw')?.setAttribute('aria-checked', on);
+      const t = b.querySelector('.block-state-text'); if (t && eff) t.textContent = `${eff.short} ${on ? 'on' : 'off'}`;
+      if (eff) b.setAttribute('aria-label', `Block ${this.chainState.order.indexOf(s) + 1}: ${eff.name}, ${on ? 'on' : 'off'}`);
+    }
+    if (this.selected === s) {
+      this.switchEl?.setAttribute('aria-checked', on);
+      this.inspector.querySelector?.('.pedalface')?.classList.toggle('bypassed', !on);
+    }
+  }
+  /** Show a parameter value on the other copy of its knob (the pedal's and the inspector's stay equal). */
+  mirror(s, p, v) {
+    const roots = [this.strip?.querySelector?.(`[data-slot="${s}"]`), this.selected === s ? this.inspector : null];
+    for (const r of roots) {
+      const inp = r?.querySelector?.(`[data-p="${p}"]`);
+      if (inp && Number(inp.value) !== v) { inp.value = v; inp.dispatchEvent(new Event('sync')); }
+    }
+  }
+
+  // ---- Undo / redo: the edits made on this page, sent back through the same protocol calls. ----
+  get canUndo() { return !!this.hist?.undo.length; }
+  get canRedo() { return !!this.hist?.redo.length; }
+  emitHistory() { try { this.dispatchEvent(new CustomEvent('history', { detail: { canUndo: this.canUndo, canRedo: this.canRedo } })); } catch { /* no event target */ } }
+  clearHistory() {
+    const had = this.canUndo || this.canRedo;
+    this.hist = { undo: [], redo: [] };
+    if (had) this.emitHistory();
+  }
+  /** Remember an edit {kind: param|switch|type|order, s, p, from, to}. Turns of one control within 1 s become one step. */
+  record(e) {
+    const h = this.hist ??= { undo: [], redo: [] }, now = Date.now(), last = h.undo[h.undo.length - 1];
+    if (last && (e.kind === 'param' || e.kind === 'switch') && last.kind === e.kind && last.s === e.s && last.p === e.p && now - last.at < 1000) {
+      last.to = e.to; last.at = now;
+      if (last.from === last.to) h.undo.pop();
+    } else { h.undo.push({ ...e, at: now }); if (h.undo.length > 200) h.undo.shift(); }
+    h.redo.length = 0;
+    this.emitHistory();
+  }
+  undo() { return this.step('undo'); }
+  redo() { return this.step('redo'); }
+  async step(dir) {
+    const h = this.hist, src = dir === 'undo' ? h?.undo : h?.redo, dst = dir === 'undo' ? h?.redo : h?.undo;
+    if (!src?.length || !this.live || !this.chainState?.editable || this.busy || this.stepping || this.locked) return false;   // locked: the page is playing a saved version (Compare)
+    this.stepping = true;
+    const e = src.pop(), v = dir === 'undo' ? e.from : e.to; let ok = true;
+    try {
+      if (e.kind === 'order') ok = await this.act(() => this.live.setOrder(v), 'order', true);
+      else {
+        if (this.selected !== e.s) await this.select(e.s);
+        if (e.kind === 'param') this.queue(e.s, e.p, v, false);
+        else if (e.kind === 'switch') ok = (await this.toggle(e.s, v, { record: false })) !== false;
+        else ok = await this.act(() => this.live.setType(e.s, v), 'effect', true);
+      }
+    } catch { ok = false; } finally { this.stepping = false; }
+    (ok ? dst : src).push(e); e.at = 0;           // the next edit of this control starts a new step
+    this.emitHistory();
+    return ok;
+  }
+  histKey(e) {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || !this.live || !this.chainState || this.locked) return;
+    const k = String(e.key).toLowerCase(), dir = k === 'z' ? (e.shiftKey ? 'redo' : 'undo') : k === 'y' && !e.shiftKey ? 'redo' : null;
+    if (!dir || !this.strip.getClientRects?.().length) return;
+    if (e.target?.closest?.('input:not([type="range"]), textarea, select, [contenteditable="true"], dialog')) return;
+    e.preventDefault(); this[dir]();
   }
   key(e) {
+    const t = e.target, blk = t.closest?.('.block');
+    if (t.closest?.('input, select, textarea') || e.ctrlKey || e.metaKey) return;          // a knob's own arrow keys, text fields, shortcuts
+    const slot = blk ? Number(blk.dataset.slot) : this.selected;
+    if ((e.key === ' ' || e.key === 'Spacebar') && !t.closest?.('button') && !e.altKey) {   // Space: switch the block (a focused button keeps its own)
+      e.preventDefault();
+      if (!this.chainState || slot == null) return;
+      if (!catalog?.effects[this.chainState.types[slot]]) { blk?.click(); return; }
+      if (this.selected !== slot) this.select(slot);
+      this.toggle(slot, !(this.vals?.[slot]?.enabled ?? !!this.chainState.enabled[slot]));
+      return;
+    }
+    if (e.key === 'Enter' && t === blk) { e.preventDefault(); blk.click(); return; }
+    if ((e.key === 'm' || e.key === 'M') && !e.altKey && this.chainState && slot != null && !t.closest?.('dialog')) {   // M: the model picker
+      e.preventDefault(); this.select(slot).then(() => this.openLibrary()); return;
+    }
     if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && this.chainState?.editable) {   // Alt+arrow moves the block
       e.preventDefault(); const pos = this.chainState.order.indexOf(this.selected);
       this.moveTo(this.selected, pos + (e.key === 'ArrowLeft' ? -1 : 1))?.then(() => this.strip.querySelector(`[data-slot="${this.selected}"]`)?.focus());
@@ -268,7 +426,7 @@ export class LiveView {
   }
   async select(s) {
     this.selected = s;
-    for (const b of this.strip.children) { const on = Number(b.dataset.slot) === s; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on); }
+    for (const b of this.strip.children) { const on = Number(b.dataset.slot) === s; b.classList.toggle('active', on); if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); }
     this.renderLibrary();
     await this.renderInspector();
   }
@@ -322,6 +480,7 @@ export class LiveView {
     const s = this.selected, d = await this.live?.slot(s);
     if (s !== this.selected) return;
     this.inspector.textContent = '';
+    if (d) (this.vals ??= {})[s] = d;
     if (!d) { this.inspType = null; this.switchEl = null; this.inspector.appendChild(el('p', 'noparams', 'Could not read this block from the pedal.')); return; }
     const c = this.chainState, eff = catalog.effects[d.type], pos = c.order.indexOf(s), kind = gearKind(d.type, eff);
     this.inspType = d.type;
@@ -339,12 +498,12 @@ export class LiveView {
     if (eff) {
       const sw = el('button', 'switch'); sw.type = 'button'; sw.setAttribute('role', 'switch'); sw.setAttribute('aria-checked', d.enabled);
       sw.setAttribute('aria-label', `${eff.name} on`); sw.title = 'Switch this block on or off'; sw.disabled = !c.editable;
-      sw.onclick = () => { const on = sw.getAttribute('aria-checked') !== 'true'; sw.setAttribute('aria-checked', on); box.classList.toggle('bypassed', !on); this.act(() => this.live.setEnabled(s, on), 'switch', true); };
+      sw.onclick = () => this.toggle(s, sw.getAttribute('aria-checked') !== 'true');
       const rm = el('button', 'btn small danger', 'Remove'); rm.type = 'button'; rm.disabled = !c.editable;
       rm.title = 'Remove this effect from the chain'; rm.setAttribute('aria-label', `Remove ${eff.name} from block ${pos + 1}`);
       rm.onclick = async () => {
         const yes = this.ui.confirm ? await this.ui.confirm(`Remove ${eff.name}?`, `Block ${pos + 1} becomes empty. Like every live edit, this is not saved until you save a preset on the pedal.`) : confirm(`Remove ${eff.name}?`);
-        if (yes && this.selected === s) this.act(() => this.live.setType(s, EMPTY), 'effect', true);
+        if (yes && this.selected === s) this.loadInto(s, EMPTY);
       };
       const left = el('button', 'btn small ghost', '◀'), right = el('button', 'btn small ghost', '▶');
       left.type = right.type = 'button'; left.title = 'Move this block one place earlier (or drag it in the chain)'; right.title = 'Move this block one place later';
@@ -427,8 +586,8 @@ export class LiveView {
    * value, the keyboard control and what refresh()/'sync' update. Drag up/down or
    * use the wheel to turn it (Shift: fine), double-click: back to the default.
    */
-  field(s, i, p, v) {
-    const id = `p-${s}-${i}`, label = el('label', 'knoblabel', p.name);
+  field(s, i, p, v, mini = false) {
+    const id = `${mini ? 'm' : 'p'}-${s}-${i}`, label = el('label', 'knoblabel', p.name);
     label.htmlFor = id;
     if (p.labels && p.labels.length === 2) {
       // A two-way choice is a bat-lever toggle over the same <select> (value, keyboard and 'sync' stay on it).
@@ -453,7 +612,7 @@ export class LiveView {
       wrap.append(inp, el('span', 'choicecaret', '▾'));
       row.append(el('div', 'knobvalue choicehead', ' '), wrap, label); return row;
     }
-    const row = el('div', 'field knobfield'), out = el('output', 'knobvalue'), inp = el('input', 'knobinput');
+    const row = el('div', 'field knobfield' + (mini ? ' minifield' : '')), out = el('output', 'knobvalue'), inp = el('input', 'knobinput');
     inp.type = 'range'; inp.min = p.min; inp.max = p.max; inp.step = p.step; inp.id = id; inp.value = v; inp.dataset.p = i;
     out.htmlFor = id;
     const knob = el('div', 'knob');
@@ -497,6 +656,7 @@ export class LiveView {
   }
   async refresh(c) {
     this.chainState = c;
+    if (this.strip?.querySelector) await this.syncStrip(c);
     const s = this.selected, d = await this.live?.slot(s);
     if (!d || s !== this.selected || this.busy || this.pending.size) return;
     if (d.type !== this.inspType) { await this.renderInspector(); return; }
@@ -513,7 +673,25 @@ export class LiveView {
     });
   }
 
-  queue(s, p, v) {
+  /** Poll: bring the knobs and switches on the pedals up to date with the pedal (what was changed there). */
+  async syncStrip(c) {
+    try { await this.loadValues(c); } catch { return; }
+    if (this.busy || this.pending.size) return;
+    for (const b of this.strip.children) {
+      const s = Number(b.dataset.slot), d = this.vals?.[s];
+      if (!d || d.type !== c.types[s]) continue;
+      this.paintSwitch(s, d.enabled);
+      d.values.forEach((v, p) => {
+        const inp = b.querySelector(`[data-p="${p}"]`);
+        if (inp && document.activeElement !== inp && Number(inp.value) !== v) { inp.value = v; inp.dispatchEvent(new Event('sync')); }
+      });
+    }
+  }
+
+  queue(s, p, v, record = true) {
+    const d = this.vals?.[s];
+    if (d) { const was = d.values[p]; if (record && was !== undefined && was !== v) this.record({ kind: 'param', s, p, from: was, to: v }); d.values[p] = v; }
+    this.mirror(s, p, v);
     const key = `${s}:${p}`, was = this.pending.get(key); this.pending.set(key, v);
     if (was !== undefined) return;
     const send = async () => {
@@ -533,6 +711,7 @@ export class LiveView {
       : what === 'order' ? 'The pedal did not accept the new order (it may be busy). Reordering from the website needs Frost 32p or later.'
       : 'The pedal is busy; try again in a moment.');
     if ((rerender || !ok) && this.live) { const c = await this.live.chain(); if (c) { this.noteRefusals(c); await this.render(c); } }
+    return ok;
   }
 }
 

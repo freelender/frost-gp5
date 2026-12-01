@@ -7,6 +7,7 @@ import { LiveView, loadCatalog } from './live.js?v=1.11.0';
 import { initFirmware, isBusy } from './firmware.js?v=1.11.0';
 import { SetlistView } from './setlist_view.js?v=1.11.0';
 import { simulatedPedal } from './sim.js?v=1.11.0';
+import { DemoStore } from './demo_store.js?v=1.11.0';
 import { libraryRoute, fileKind, matchingSlots, useLibraryFile } from './model_library.js?v=1.11.0';
 import { startI18n, keepName } from './i18n.js?v=1.11.0';
 import { startSkins } from './skin.js?v=1.11.0';
@@ -24,6 +25,7 @@ const state = {
   op: null,           // a running device operation ('firmware', 'Writing MODEL 03', ...): blocks conflicting ones
   pedal: null, files: null, store: null, models: {}, cabs: {}, presets: {},
   record: null, nam: null, worker: null, cab: null, dirty: false, train: null,
+  compare: null,      // while comparing with the saved preset: { index, snap (the edited chain), hist (its undo history) }
 };
 $('version').textContent = VERSION;
 startDiagnostics();
@@ -104,6 +106,7 @@ function show(view, focus = false) {
   const route = libraryRoute(view); view = route.view;
   if (route.kind) libraryKind = route.kind;
   if (!TITLES[view]) view = 'live';
+  if (view !== 'live' && state.compare) endCompare(true);   // leaving the Editor: the page goes back to the edits
   for (const s of document.querySelectorAll('.view')) s.hidden = s.id !== 'view-' + view;
   for (const a of document.querySelectorAll('[data-view]')) { const on = a.dataset.view === view; a.classList.toggle('active', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
   for (const kind of ['amps', 'cabs']) {
@@ -130,13 +133,33 @@ const live = new LiveView($('chain-strip'), $('inspector'), {
   confirm: (title, text) => ask(title, text, 'Remove', { danger: true }),
   lost: () => lost(),
 });
+live.addEventListener('history', () => renderEditTools());
 function renderDirty() {
-  const p = $('edit-state'), s = $('save-state'), live = state.mode === 'frost' || state.mode === 'demo';
-  p.hidden = !live;
-  p.className = 'pill ' + (state.dirty ? 'warn' : 'ok');
-  p.textContent = state.dirty ? '● UNSAVED LIVE CHANGES' : state.mode === 'demo' ? 'DEMO' : '● LIVE';
-  s.className = 'savestate' + (state.dirty ? ' dirty' : '');
-  s.textContent = state.dirty ? 'You changed the chain from this page. To keep it, save it as a preset:' : 'No changes from this page yet. To save the current sound:';
+  const p = $('edit-state'), shown = state.mode === 'frost' || state.mode === 'demo', cmp = !!state.compare;
+  p.hidden = !shown || cmp;
+  p.className = 'presetstate ' + (state.dirty ? 'dirty' : 'clean');
+  p.textContent = state.dirty ? 'Unsaved changes' : 'No unsaved changes';
+  $('compare-banner').hidden = !(shown && cmp);
+  $('demo-badge').hidden = state.mode !== 'demo';
+  $('preset-dirty').hidden = !(shown && state.dirty);
+  $('view-live').classList.toggle('comparing', cmp);
+  renderEditTools();
+}
+/** Undo, Redo, Compare, Discard and the save buttons: what each can do right now. */
+function renderEditTools() {
+  const op = state.op || isBusy(), idle = live.attached && !op, cmp = !!state.compare, cur = state.current;
+  const saved = cur != null && cur < PRESETS && !!state.presets[cur], store = !!state.store;
+  $('undo-edit').disabled = !idle || cmp || !live.canUndo;
+  $('redo-edit').disabled = !idle || cmp || !live.canRedo;
+  $('discard-edits').disabled = !idle || !store || !state.dirty || !saved;
+  $('compare-saved').setAttribute('aria-pressed', cmp);
+  $('compare-saved').disabled = !idle || !store || !(cmp || (state.dirty && saved));
+  $('save-preset').disabled = !idle || !store || cmp || !saved;
+  $('save-preset').textContent = saved ? `Save to slot ${pad2(cur + 1)}` : 'Save to slot';
+  $('save-as-go').disabled = !idle || !store || cmp;
+  $('save-as-toggle').disabled = !store || cmp;
+  if (cmp || !store || op) saveAsOpen(false);
+  $('save-why').textContent = !store || !live.attached ? '' : op ? `Waiting for "${state.op || 'firmware'}" to finish.` : cmp ? '' : !saved ? 'No saved preset is playing. Use Save as…' : '';
 }
 function setLivePanel() {
   const on = live.attached;
@@ -212,6 +235,7 @@ function disconnect() {
   for (const kind of ['amps', 'cabs']) {
     delete importTargets[kind]; delete uploadedTargets[kind]; $(libraryPrefix(kind) + '-result').hidden = true;
   }
+  state.compare = null; live.locked = false;
   Object.assign(state, { pedal: null, files: null, store: null, mode: 'off', detectedFrost: false, models: {}, cabs: {}, presets: {}, dirty: false });
   setlists.attach(null, {}); setLivePanel(); renderLists(); updateButtons();
 }
@@ -223,10 +247,12 @@ function lost() {
 async function demo(open = true) {
   if (state.op || isBusy()) return;
   disconnect(); notice('');
-  const sim = simulatedPedal(await loadCatalog());
-  state.mode = 'demo'; await live.attach(q => sim.ask(q));
+  const catalog = await loadCatalog(), store = new DemoStore(catalog), sim = simulatedPedal(catalog, store);
+  state.mode = 'demo'; state.store = store;   // presets in memory only (demo_store.js): the preset header, list and Save work, nothing reaches a pedal
+  await live.attach(q => sim.ask(q));
+  await refreshAll();
   setLivePanel(); renderLists(); showStatus(); updateButtons(); if (open) go('live');
-  toast('Demo: a simulated pedal. Nothing is sent to a real GP-5.');
+  toast('Demo: a simulated pedal. Presets stay in this page only; nothing is sent to a real GP-5.');
 }
 $('connect').onclick = connect;
 document.querySelector('[data-connect]').onclick = connect;
@@ -257,10 +283,13 @@ async function refreshAll() {
     state.cabs = await state.store.irs();
     state.presets = await state.store.presets();
     try { state.current = (await live.live?.presetStatus())?.current; } catch { state.current = null; }
-    await setlists.attach(state.store, state.presets);
+    await attachSetlists();
   } catch (e) { notice('Could not read the pedal: ' + (e.message || e)); }
   renderLists();
 }
+/** The setlist editor reads the pedal's storage: never in the demo (it only learns the preset names). */
+const attachSetlists = () => setlists.attach(state.mode === 'demo' ? null : state.store, state.presets);
+const hardware = () => state.mode === 'frost' && !!state.store;
 function renderLists() { renderAmps(); renderCabs(); renderPresets(); fillSlots(); fillPresetSlots(); renderPresetNav(); }
 // beta.12: preset work reads back only the presets (the AMP and cabinet groups are
 // most of the storage and took seconds to read after every move).
@@ -269,13 +298,14 @@ async function refreshPresets() {
   try {
     state.presets = await state.store.presets();
     await readCurrent();
-    await setlists.attach(state.store, state.presets);
+    await attachSetlists();
   } catch (e) { notice('Could not read the pedal: ' + (e.message || e)); }
   renderPresets(); fillPresetSlots(); renderPresetNav();
 }
 async function readCurrent() { try { state.current = (await live.live?.presetStatus())?.current; } catch { state.current = null; } }
 async function refreshCurrent() {
   const was = state.current; await readCurrent();
+  if (state.compare && state.compare.index !== state.current) { dropCompare(); updateButtons(); }   // the pedal moved to another preset: the comparison is over
   if (state.current !== was) { renderPresets(); fillPresetSlots(); renderPresetNav(); }
 }
 /** The pedal's own refusal popup, mirrored (slot_editor.h popup: CHAIN TOO BIG / DSP LIMIT). */
@@ -290,7 +320,7 @@ function limitPopup(kind) {
 $('limit-close').onclick = () => { clearTimeout(limitTimer); $('limit-popup').hidden = true; };
 
 // ---------- shared list rendering ----------
-const offlineText = () => state.mode === 'demo' ? 'The demo has no storage. Connect a pedal running Frost to see it.' : 'Connect a pedal running Frost to see what is on it.';
+const offlineText = () => state.mode === 'demo' ? 'The demo has no AMP models or cabinets. Connect a pedal running Frost to see them.' : 'Connect a pedal running Frost to see what is on it.';
 function list(ul, rows, empty) {
   ul.textContent = '';
   if (!rows.length) { const li = document.createElement('li'); li.className = 'empty'; li.textContent = empty; ul.appendChild(li); return; }
@@ -392,8 +422,8 @@ function renderAmps() {
     ['Remove', 'danger', async () => {
     if (await ask(`Remove MODEL ${pad2(i)}?`, `"${state.models[i].label}" is deleted from the pedal. An AMP block set to it plays the default model.`, 'Remove', { danger: true }))
       if (await exclusive(`Removing MODEL ${pad2(i)}`, () => state.store.ampRemove(i))) toast(`MODEL ${pad2(i)} removed.`, 'ok');
-  }, `Remove MODEL ${pad2(i)}`]] })), state.store ? (all.length ? 'No matching models.' : 'No amp models yet. Choose Add model to import one.') : offlineText());
-  $('amps-summary').textContent = state.store ? `${all.length} of 63 used · MODEL 00 is the built-in amp` : 'Not connected';
+  }, `Remove MODEL ${pad2(i)}`]] })), hardware() ? (all.length ? 'No matching models.' : 'No amp models yet. Choose Add model to import one.') : offlineText());
+  $('amps-summary').textContent = hardware() ? `${all.length} of 63 used · MODEL 00 is the built-in amp` : state.mode === 'demo' ? 'Not in the demo' : 'Not connected';
 }
 function fillSlots() {
   const fill = (sel, n, first, used, fmt) => {
@@ -497,8 +527,8 @@ function renderCabs() {
     ['Remove', 'danger', async () => {
     if (await ask(`Remove CAB ${pad2(i + 1)}?`, `"${state.cabs[i].label}" is deleted from the pedal. IR blocks set to it play the built-in cabinet until it is filled again.`, 'Remove', { danger: true }))
       if (await exclusive(`Removing CAB ${pad2(i + 1)}`, () => state.store.irRemove(i))) toast(`CAB ${pad2(i + 1)} removed.`, 'ok');
-  }, `Remove CAB ${pad2(i + 1)}`]] })), state.store ? (all.length ? 'No matching cabinets.' : 'No cabinets yet. Choose Add cabinet to import one.') : offlineText());
-  $('cabs-summary').textContent = state.store ? `${all.length} of 63 used · CAB 00 is the built-in cabinet` : 'Not connected';
+  }, `Remove CAB ${pad2(i + 1)}`]] })), hardware() ? (all.length ? 'No matching cabinets.' : 'No cabinets yet. Choose Add cabinet to import one.') : offlineText());
+  $('cabs-summary').textContent = hardware() ? `${all.length} of 63 used · CAB 00 is the built-in cabinet` : state.mode === 'demo' ? 'Not in the demo' : 'Not connected';
 }
 let cabSource = null;
 function processCab() {
@@ -524,16 +554,86 @@ $('cab-write').onclick = async () => {
 
 // ---------- presets ----------
 /** Load preset i (0..59) on the pedal; asks first when live edits would be lost. */
-async function loadPreset(i) {
-  if (state.dirty && !await ask(`Load preset ${pad2(i + 1)}?`, 'Unsaved live edits will be replaced.', 'Load')) return false;
+async function loadPreset(i, { force = false } = {}) {
+  if (!force && state.dirty && !await ask(`Load preset ${pad2(i + 1)}?`, 'Unsaved live edits will be replaced.', 'Load')) return false;
   const ok = await exclusive('Loading preset', async () => {
+    dropCompare();   // another preset (or a discard) ends a comparison: the edits it kept are gone
     try { await live.live.loadPreset(i); } finally { await live.ackRefusals(); }   // its own error says why; no second popup
     state.dirty = false; renderDirty();
     const c = await live.live.chain(); if (c) await live.render(c);
   }, refreshCurrent);
-  if (ok) toast(`Preset ${pad2(i + 1)} loaded.`, 'ok');
+  if (ok) toast(force ? `Edits discarded. Preset ${pad2(i + 1)} reloaded.` : `Preset ${pad2(i + 1)} loaded.`, 'ok');
   return ok;
 }
+$('discard-edits').onclick = () => { const i = state.current; if (state.dirty && i != null && state.presets[i]) loadPreset(i, { force: true }); };
+$('undo-edit').onclick = () => live.undo();
+$('redo-edit').onclick = () => live.redo();
+
+// ---------- compare with the saved preset (A/B) ----------
+// Compare plays the saved version of the current preset and keeps the edited chain in memory; pressing it again
+// writes that chain back to the pedal block by block. Nothing is saved either way.
+const wait = ms => new Promise(r => setTimeout(r, ms));
+function dropCompare() { if (!state.compare) return; state.compare = null; live.locked = false; }
+/** The chain the pedal plays now: block order and every block's type, switch, parameters and cabinet. */
+async function readChain() {
+  const c = await live.live.chain(); if (!c) throw new Error('The pedal did not answer.');
+  const slots = [];
+  for (let s = 0; s < 6; s++) {
+    const d = await live.live.slot(s); if (!d) throw new Error('A block could not be read from the pedal.');
+    const cab = d.type === 3 ? await live.live.cab(s) : null;
+    slots.push({ type: d.type, enabled: d.enabled, values: [...d.values], cab: cab ? cab.number : null });
+  }
+  return { order: [...c.order], slots };
+}
+/** Put a readChain() snapshot back: per block the effect, then its parameters (and cabinet), then its switch; the order last. Returns how many steps the pedal refused. */
+async function restoreChain(snap) {
+  let failed = 0;
+  for (let s = 0; s < 6; s++) {
+    const want = snap.slots[s]; let now = await live.live.slot(s);
+    if (!now) { failed++; continue; }
+    if (now.type !== want.type) { if (!await live.live.setType(s, want.type)) { failed++; continue; } now = await live.live.slot(s); if (!now) { failed++; continue; } }
+    if (want.type === 255) continue;
+    for (let p = 0; p < want.values.length; p++) if (now.values[p] !== want.values[p] && !await live.live.setParam(s, p, want.values[p])) failed++;
+    if (want.cab != null) { const cab = await live.live.cab(s); if (cab && cab.number !== want.cab && !await live.live.setCab(s, want.cab)) failed++; }
+    if (now.enabled !== want.enabled && !await live.live.setEnabled(s, want.enabled)) failed++;
+  }
+  const c = await live.live.chain();
+  if (c && c.order.join() !== snap.order.join() && !await live.live.setOrder(snap.order)) failed++;
+  return failed;
+}
+async function toggleCompare() {
+  if (state.op || isBusy() || !live.attached) return;
+  if (state.compare) { endCompare(true); return; }
+  const i = state.current;
+  if (!state.dirty || i == null || !state.presets[i]) return;
+  for (let k = 0; k < 20 && (live.busy || live.pending.size); k++) await wait(50);   // let the last knob turn reach the pedal first
+  const hist = live.hist;
+  if (await exclusive('Loading the saved version', async () => {
+    const snap = await readChain();
+    state.compare = { index: i, snap, hist };
+    try { try { await live.live.loadPreset(i); } finally { await live.ackRefusals(); } }
+    catch (e) { dropCompare(); throw e; }
+    live.locked = true;
+    const c = await live.live.chain(); if (c) await live.render(c);
+  }, refreshCurrent)) toast('Playing the saved version. Press Compare to go back to your edits.', 'ok');
+}
+/** Leave the comparison: restore = true writes the edited chain back to the pedal (dirty stays true). */
+async function endCompare(restore) {
+  const cmp = state.compare; if (!cmp) return true;
+  if (!restore) { dropCompare(); return true; }
+  if (state.op || isBusy()) return false;
+  let failed = 0;
+  const ok = await exclusive('Returning to your edits', async () => {
+    failed = await restoreChain(cmp.snap);
+    dropCompare();
+    live.hist = cmp.hist;   // the undo history the comparison's recall cleared
+    const c = await live.live.chain(); if (c) await live.render(c);
+    live.emitHistory();
+  }, refreshCurrent);
+  if (ok) toast(failed ? `Back to your edits, but the pedal refused ${failed} step${failed > 1 ? 's' : ''}.` : 'Back to your edits.', failed ? 'bad' : 'ok');
+  return ok;
+}
+$('compare-saved').onclick = toggleCompare;
 /** Previous/next stored preset from the current one, wrapping like the pedal's PRESET home screen. */
 function presetStep(dir) {
   const used = Object.keys(state.presets).map(Number).sort((a, b) => a - b);
@@ -543,13 +643,16 @@ function presetStep(dir) {
 }
 function renderPresetNav() {
   const nav = $('preset-nav'), on = !!state.store && live.attached, cur = state.current, p = cur != null ? state.presets[cur] : null;
-  nav.hidden = !on; if (!on) return;
-  keepName($('preset-nav-name'), !!(cur != null && cur < PRESETS && p?.name));
-  $('preset-nav-name').textContent = cur != null && cur < PRESETS ? `${pad2(cur + 1)} · ${p ? p.name || '(no name)' : 'empty'}` : 'No preset';
+  nav.hidden = !on; if (!on) { renderDirty(); return; }
+  const known = cur != null && cur < PRESETS;
+  keepName($('preset-nav-name'), !!(known && p?.name));
+  $('preset-nav-num').hidden = !known; $('preset-nav-num').textContent = known ? pad2(cur + 1) : '';
+  $('preset-nav-name').textContent = known ? (p ? p.name || '(no name)' : 'empty') : 'No preset';
   const none = !Object.keys(state.presets).length || !!state.op;
   $('preset-prev').disabled = $('preset-next').disabled = none;
   $('preset-nav-open').disabled = !!state.op;
   if (!pick.el.hidden) { if (state.op) pickOpen(false); else pickRender(); }
+  renderDirty();
 }
 // Preset picker: the live editor's preset name opens a searchable list; one click loads.
 const pick = { el: $('preset-pick'), list: $('preset-pick-list'), search: $('preset-pick-search'), active: -1, rows: [] };
@@ -639,11 +742,46 @@ function fillPresetSlots() {
 }
 $('save-slot').onchange = () => { delete $('save-name').dataset.edited; fillPresetSlots(); };
 $('save-name').oninput = () => { $('save-name').value = $('save-name').value.replace(/[^\x20-\x7e]/g, ''); $('save-name').dataset.edited = '1'; };
-$('save-preset').onclick = async () => {
-  const i = Number($('save-slot').value), name = ($('save-name').value.trim() || `PRESET ${pad2(i + 1)}`).slice(0, 16), old = state.presets[i];
-  if (!(await ask(`Save as preset ${pad2(i + 1)}?`, `The current sound is saved on the pedal as "${name}"${old ? `, replacing "${old.name}"` : ''}.`, 'Save'))) return;
-  if (await exclusive('Saving a preset', async () => { await live.live.savePreset(i, name); state.dirty = false; renderDirty(); delete $('save-name').dataset.edited; }, refreshPresets)) toast(`Saved as preset ${pad2(i + 1)}.`, 'ok');
+async function savePresetTo(i, name, confirm = true) {
+  const old = state.presets[i];
+  if (confirm && !(await ask(`Save as preset ${pad2(i + 1)}?`, `The current sound is saved ${state.mode === 'demo' ? 'in the demo (this page only)' : 'on the pedal'} as "${name}"${old ? `, replacing "${old.name}"` : ''}.`, 'Save'))) return false;
+  const ok = await exclusive('Saving a preset', async () => { await live.live.savePreset(i, name); state.dirty = false; renderDirty(); delete $('save-name').dataset.edited; }, refreshPresets);
+  if (ok) toast(`Saved as preset ${pad2(i + 1)}.`, 'ok');
+  return ok;
+}
+/** Save to slot NN: the current preset goes back to its own slot, under its own name. */
+$('save-preset').onclick = () => {
+  const i = state.current;
+  if ($('save-preset').disabled || i == null || !state.presets[i]) return;
+  savePresetTo(i, (state.presets[i].name || `PRESET ${pad2(i + 1)}`).slice(0, 16), false);
 };
+/** Save as...: another slot and/or name (asks before it replaces anything). */
+function saveAsOpen(on) {
+  const box = $('save-as'); if (box.hidden === !on) return;
+  box.hidden = !on; $('save-as-toggle').setAttribute('aria-expanded', on);
+  if (!on) return;
+  const free = [...Array(PRESETS).keys()].find(k => !state.presets[k]);
+  if (free !== undefined) { $('save-slot').value = String(free); delete $('save-name').dataset.edited; }
+  fillPresetSlots(); $('save-name').focus(); $('save-name').select();
+}
+$('save-as-toggle').onclick = () => saveAsOpen($('save-as').hidden);
+$('save-as-go').onclick = async () => {
+  const i = Number($('save-slot').value), name = ($('save-name').value.trim() || `PRESET ${pad2(i + 1)}`).slice(0, 16);
+  if (await savePresetTo(i, name)) saveAsOpen(false);
+};
+$('savebox').addEventListener('keydown', e => { if (e.key === 'Escape' && !$('save-as').hidden) { e.stopPropagation(); saveAsOpen(false); $('save-as-toggle').focus(); } });
+document.addEventListener('pointerdown', e => { if (!$('save-as').hidden && !$('savebox').contains(e.target)) saveAsOpen(false); });
+// Ctrl+S saves to the current slot; Ctrl+[ and Ctrl+] step to the previous and next preset (not while typing).
+document.addEventListener('keydown', e => {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || $('view-live').hidden || !live.attached || document.querySelector('dialog[open]')) return;
+  const bracket = e.key === '[' || e.code === 'BracketLeft' ? -1 : e.key === ']' || e.code === 'BracketRight' ? 1 : 0;
+  if (e.key.toLowerCase() === 's' && !e.shiftKey) { e.preventDefault(); if (!e.repeat && !$('save-preset').disabled) $('save-preset').click(); }
+  else if (bracket && !e.shiftKey && !e.target.closest?.('input, select, textarea, [contenteditable="true"]')) {
+    e.preventDefault();
+    if (e.repeat || state.op || !state.store) return;
+    const i = presetStep(bracket); if (i != null) loadPreset(i);
+  }
+});
 /* AMP models and cabinets included in a preset file: where each goes by default
  * (the number already holding the identical file, else its own number when
  * empty, else the first empty number, else its own number, replacing) and the
@@ -717,7 +855,7 @@ async function detectInstalledFrost() {
   } finally { state.checking = false; showStatus(); updateButtons(); }
 }
 function updateButtons() {
-  const on = !!state.store, op = state.op || (isBusy() ? 'firmware' : null), conv = !!state.worker;
+  const on = !!state.store, hw = hardware(), op = state.op || (isBusy() ? 'firmware' : null), conv = !!state.worker;
   const offline = state.mode === 'demo' ? 'The demo cannot write. Connect a pedal running Frost.' : 'Connect a pedal running Frost to write.';
   const why = (id, text) => { $(id).textContent = text || ''; };
   const returning = state.detectedFrost || state.mode === 'frost';
@@ -746,18 +884,17 @@ function updateButtons() {
     $(prefix + '-use').disabled = !!op;
   }
   $('train-file').disabled = conv; $('train-pick').classList.toggle('disabled', conv); $('train-clear').disabled = conv;
-  $('amp-write').disabled = !on || !state.record || conv || !!op;
-  why('amp-why', !state.record ? '' : !on ? offline : op ? `Waiting for "${op}" to finish.` : '');
-  $('cab-write').disabled = !on || !state.cab || !!op;
-  why('cab-why', !state.cab ? '' : !on ? offline : op ? `Waiting for "${op}" to finish.` : '');
-  $('backup').disabled = !on || !!op;
-  const canSave = on && !!live.attached && !op;
-  $('save-preset').disabled = !canSave; $('save-slot').disabled = $('save-name').disabled = !on;
-  why('save-why', state.mode === 'demo' ? 'The demo cannot save. Connect a pedal running Frost.' : !on ? '' : op ? `Waiting for "${op}" to finish.` : '');
-  $('import-label').classList.toggle('disabled', !on || !!op); $('import-file').disabled = !on || !!op;
-  $('restore-label').classList.toggle('disabled', !on || !!op);
-  $('restore-file').disabled = !on || !!op;
+  $('amp-write').disabled = !hw || !state.record || conv || !!op;
+  why('amp-why', !state.record ? '' : !hw ? offline : op ? `Waiting for "${op}" to finish.` : '');
+  $('cab-write').disabled = !hw || !state.cab || !!op;
+  why('cab-why', !state.cab ? '' : !hw ? offline : op ? `Waiting for "${op}" to finish.` : '');
+  $('backup').disabled = !hw || !!op;
+  $('save-slot').disabled = $('save-name').disabled = !on || !!state.compare;
+  $('import-label').classList.toggle('disabled', !hw || !!op); $('import-file').disabled = !hw || !!op;
+  $('restore-label').classList.toggle('disabled', !hw || !!op);
+  $('restore-file').disabled = !hw || !!op;
   $('live-panel').inert = !!op;
+  $('chain-strip').inert = $('inspector').inert = !!state.compare;   // playing the saved version: nothing to edit
   $('setlist-editor').inert = !!op;
   for (const b of document.querySelectorAll('.library .btn')) b.disabled = !!op || b.dataset.off === '1';
   renderPresetNav();
