@@ -2,7 +2,7 @@
 // 7E 20 save in slot_editor.h): the pedal's
 // editor does the work, so the pedal screen, SAVE and the DSP stay in sync.
 // effects.json is generated from the firmware catalog (tools/export_effects.py).
-import { gearKind, gearChip, gearSvg, cabSvg, knobSvg, toggleSvg, GEAR_SHAPE } from './gear.js?v=1.11.0';
+import { gearKind, gearChip, gearSvg, cabSvg, knobSvg, toggleSvg, gearShape, niceName } from './gear.js?v=1.11.0';
 import { keepName } from './i18n.js?v=1.11.0';
 const EMPTY = 255;
 let catalog = null;
@@ -130,6 +130,8 @@ export class LiveView extends EventTarget {
     try { this.buildStage(); } catch { /* no page around it (tests) */ }
     // Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y anywhere on the page (text fields keep their own undo).
     if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('keydown', e => this.histKey(e));
+    // A skin change redraws the board (the Studio skin has its own gear art and Title Case names).
+    if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('skinchange', () => { if (this.live && this.chainState) this.render(this.chainState); });
     this.fxCategory = -1; this.fxPage = 0;
     this.fxSearch = document.getElementById('fx-search');
     this.fxResults = document.getElementById('fx-results');
@@ -173,13 +175,31 @@ export class LiveView extends EventTarget {
     if (!row || !blocks.length || !row.getBoundingClientRect) return;
     const st = typeof getComputedStyle === 'function' ? getComputedStyle(row) : null;
     const padX = st ? (parseFloat(st.paddingLeft) || 0) + (parseFloat(st.paddingRight) || 0) : 32;
-    const padY = st ? (parseFloat(st.paddingTop) || 0) + (parseFloat(st.paddingBottom) || 0) : 150;
-    const W = row.clientWidth - padX, H = row.clientHeight - padY, gap = 0.3;
-    const shape = b => GEAR_SHAPE[b.dataset.kind] || GEAR_SHAPE.pedal;
-    const units = blocks.reduce((t, b) => t + shape(b)[0] * shape(b)[1], 0) + gap * (blocks.length - 1);
+    const studio = typeof document !== 'undefined' && document.documentElement?.dataset?.skin === 'studio';
+    if (!studio) { row.style.paddingBottom = ''; row.style.paddingTop = ''; strip.style.removeProperty('--sknob'); }
+    let padB = st ? parseFloat(st.paddingBottom) || 0 : 126, padT = st ? parseFloat(st.paddingTop) || 0 : 24;
+    // Studio: the knobs under each pedal grow with the board (about 56-64px at 1440x900); the room under the pedal follows them.
+    if (studio) {
+      const knob = Math.max(34, Math.min(64, Math.round(row.clientHeight * 0.15)));
+      padT = 48; padB = blocks.some(b => b.querySelector('.block-knobs > *')) ? knob + 78 : 62;
+      row.style.paddingTop = `${padT}px`; row.style.paddingBottom = `${padB}px`; strip.style.setProperty('--sknob', `${knob}px`);
+    }
+    const W = row.clientWidth - padX, H = row.clientHeight - padT - padB, gap = 0.3;
+    const shape = b => gearShape(b.dataset.kind);
+    const sum = blocks.reduce((t, b) => t + shape(b)[0] * shape(b)[1], 0);
     const tallest = Math.max(...blocks.map(b => shape(b)[1]));
-    const U = Math.max(innerWidth <= 900 ? 84 : 56, Math.min(H / tallest, W / units, 360));
-    strip.style.setProperty('--gap', `${Math.round(gap * U)}px`);
+    const minU = innerWidth <= 900 ? 84 : 56;
+    let U = Math.max(minU, Math.min(H / tallest, W / (sum + gap * (blocks.length - 1)), 420)), gapPx = Math.round(gap * U);
+    if (studio && blocks.length > 1) {   // the knobs under a pedal may be wider than the pedal: widen the gaps so neighbours never overlap
+      const knob = parseFloat(strip.style.getPropertyValue('--sknob')) || 48, nk = Math.max(0, ...blocks.map(b => b.querySelector('.block-knobs')?.children.length || 0));
+      const kw = Math.max(nk ? nk * (knob + 4) + (nk - 1) * 8 + 8 : 0, ...blocks.map(b => (b.querySelector('.block-state')?.offsetWidth || 0) + 8));
+      for (let i = 0; i < 3; i++) {
+        const pw = Math.min(...blocks.map(b => shape(b)[0] * shape(b)[1])) * U;
+        gapPx = Math.max(Math.round(gap * U), Math.round(kw - pw + 6));
+        U = Math.max(minU, Math.min(H / tallest, (W - gapPx * (blocks.length - 1)) / sum, 420));
+      }
+    }
+    strip.style.setProperty('--gap', `${gapPx}px`);
     for (const b of blocks) { const [a, h] = shape(b); const w = Math.round(a * h * U); b.style.width = `${w}px`; b.style.height = `${Math.round(h * U)}px`; b.style.setProperty('--bw', `${w}px`); }
   }
   /** "Before the amp" / "Amp & cab" / "After the amp", from where the amp is. Without an amp: one group. */
@@ -227,7 +247,7 @@ export class LiveView extends EventTarget {
       for (const s of g.slots) {
         const type = c.types[s], eff = catalog.effects[type], on = !!c.enabled[s];
         const t = el('span', 'ovthumb' + (eff ? '' : ' empty') + (eff && !on ? ' off' : '')); t.dataset.slot = s; t.dataset.kind = gearKind(type, eff);
-        t.title = eff ? `${eff.name}${on ? '' : ' (off)'}` : 'Empty slot';
+        t.title = eff ? `${niceName(eff.name)}${on ? '' : ' (off)'}` : 'Empty slot';
         t.innerHTML = gearSvg(type, eff, eff ? catalog.colors[eff.category] : '', on);
         t.onclick = e => { e.stopPropagation(); this.select(s); };
         row.append(t);
@@ -346,8 +366,8 @@ export class LiveView extends EventTarget {
       else {
         // Above the pedal: its model, a button that opens the picker.
         const model = el('button', 'block-model'); model.type = 'button'; model.disabled = !c.editable;
-        model.title = `${eff.name} - change the effect model (M)`; model.setAttribute('aria-label', `${eff.name}: choose another effect`);
-        model.append(el('span', 'block-dot'), el('span', 'block-model-name', eff.name), el('span', 'block-caret', '▾'));
+        model.title = `${niceName(eff.name)} - change the effect model (M)`; model.setAttribute('aria-label', `${eff.name}: choose another effect`);
+        model.append(el('span', 'block-dot'), el('span', 'block-model-name', niceName(eff.name)), el('span', 'block-caret', '▾'));
         model.onclick = async e => { e.stopPropagation(); await this.select(s); this.openLibrary(); };
         // Below it: the switch and its state, then the first knobs, the same controls as the inspector's.
         const foot = el('div', 'block-foot'), row = el('div', 'block-state');
@@ -575,7 +595,7 @@ export class LiveView extends EventTarget {
   renderLibrary() {
     if (!catalog || !this.chainState) return;
     const c=this.chainState,s=this.selected,pos=c.order.indexOf(s),current=c.types[s];
-    document.getElementById('fx-target').textContent=`Slot ${pos+1} · ${catalog.effects[current]?.name || 'Empty'}${c.editable?'':' · Pedal busy'}`;
+    document.getElementById('fx-target').textContent=`Slot ${pos+1} · ${niceName(catalog.effects[current]?.name) || 'Empty'}${c.editable?'':' · Pedal busy'}`;
     const filters=document.getElementById('fx-filters');
     if (!filters.children.length) ['All',...catalog.categories].forEach((name,i)=>{
       const b=el('button','fx-filter',name);b.type='button';b.dataset.category=i-1;
@@ -593,7 +613,7 @@ export class LiveView extends EventTarget {
       b.ondragstart=ev=>{this.dragEffect=t;this.dragging=null;b.classList.add('dragging');ev.dataTransfer.effectAllowed='copy';ev.dataTransfer.setData('text/plain',e.name);};
       b.ondragend=()=>this.clearDrag();
       const art=el('span','fx-mini');art.setAttribute('aria-hidden','true');art.innerHTML=gearSvg(t,e,catalog.colors[e.category],true);
-      const info=el('span','fx-info');info.append(el('strong','',e.name),el('small','',catalog.categories[e.category]));
+      const info=el('span','fx-info');info.append(el('strong','',niceName(e.name)),el('small','',catalog.categories[e.category]));
       b.append(art,info,el('span','fx-add',t===current?'✓':'+'));
       b.setAttribute('aria-label',`${e.name}, ${t===current?'currently loaded':'load into slot '+(pos+1)}`);
       b.title=t===current?'Loaded in the selected block':'Click to load into the selected block, or drag onto any block';
@@ -629,7 +649,7 @@ export class LiveView extends EventTarget {
     this.inspector.style.setProperty('--effect-color', eff ? catalog.colors[eff.category] : '#56606b');
     const head = el('div', 'inspectorhead'), title = el('div', 'bandtitle');
     const cat = eff ? catalog.categories[eff.category] : '';
-    title.append(el('h2', '', eff ? eff.name : 'Empty slot'), el('div', 'eyebrow', eff ? (kind === 'cab' ? 'Cabinet' : kind === 'amp' ? 'Amp head' : kind === 'capture' ? 'NAM capture' : cat) : `Block ${pos + 1}`));
+    title.append(el('h2', '', eff ? niceName(eff.name) : 'Empty slot'), el('div', 'eyebrow', eff ? (kind === 'cab' ? 'Cabinet' : kind === 'amp' ? 'Amp head' : kind === 'capture' ? 'NAM capture' : cat) : `Block ${pos + 1}`));
     const box = el('fieldset', 'pedalface' + (eff ? '' : ' emptyface') + (eff && !d.enabled ? ' bypassed' : '')); box.disabled = !c.editable;
     box.dataset.kind = kind;
     if (eff) box.style.setProperty('--effect-color', catalog.colors[eff.category]);

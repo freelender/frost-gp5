@@ -390,3 +390,17 @@
 [data-skin="studio"] .overview { border: 0; background: #00000066; box-shadow: 0 0 0 1px var(--st-edge); }
 [data-skin="studio"] .ovlabel { color: #ffffffb3; }
 [data-skin="studio"] .ovgroup.sel .ovlabel, [data-skin="studio"] .boardname { color: #fff; }
+
+/* ---- Studio board: larger pedals; knobs scale with the board (--sknob is set by live.js layoutChain, ~56-64px at 1440x900) ---- */
+[data-skin="studio"] .boardstage { padding-top: 48px; }
+[data-skin="studio"] #view-live .rig .block-model { bottom: calc(100% + 12px); }
+[data-skin="studio"] #view-live .rig .block-foot { top: calc(100% + 12px); width: max-content; min-width: calc(100% + var(--gap, 16px) * .6); gap: 8px; }
+[data-skin="studio"] #view-live .rig .block-knobs { gap: 8px; align-items: flex-end; justify-content: center; }
+[data-skin="studio"] #view-live .rig .block-knobs > .field { --knob: var(--sknob, 56px); gap: 3px; flex: none; min-width: calc(var(--sknob, 56px) * .8); }
+[data-skin="studio"] #view-live .rig .block-knobs .knobvalue { font-size: 12px; line-height: 1.1; color: #fff; }
+[data-skin="studio"] #view-live .rig .block-knobs .knoblabel { font-size: 12px; line-height: 1.1; font-weight: 600; letter-spacing: .04em; color: #ffffffa6; max-width: none; overflow: visible; }
+[data-skin="studio"] #view-live .rig .block-state-text { font-size: 12px; }
+[data-skin="studio"] #view-live .rig .block-sw { width: 40px; height: 22px; }
+[data-skin="studio"] #view-live .rig .block-sw-thumb { width: 18px; height: 18px; }
+[data-skin="studio"] #view-live .rig .block-sw[aria-checked="true"] .block-sw-thumb { transform: translateX(18px); }
+[data-skin="studio"] .rig .block:not(.empty) .block-knobs .knoblabel, [data-skin="studio"] .rig .block:not(.empty) .block-state-text { display: block; }   /* the narrow-pedal container query would hide them */
