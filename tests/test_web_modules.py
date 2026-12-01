@@ -45,3 +45,11 @@ class WebModuleTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which('node'),'Node.js needed')
     def test_live_reorder_and_save_preset(self):
         subprocess.run(['node',str(ROOT/'tests/js/live_order_save.mjs')],cwd=ROOT,check=True,capture_output=True,text=True)
+
+    @unittest.skipUnless(shutil.which('node'),'Node.js needed')
+    def test_demo_store_and_simulated_presets(self):
+        subprocess.run(['node',str(ROOT/'tests/js/demo_store.mjs')],cwd=ROOT,check=True,capture_output=True,text=True)
+
+    @unittest.skipUnless(shutil.which('node'),'Node.js needed')
+    def test_live_undo_redo_history(self):
+        subprocess.run(['node',str(ROOT/'tests/js/live_history.mjs')],cwd=ROOT,check=True,capture_output=True,text=True)
