@@ -125,11 +125,7 @@
 .rig .block-sw-thumb { position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #f3f6f9; box-shadow: 0 1px 2px #0008; transition: transform .15s; }
 .rig .block-sw[aria-checked="true"] { background: var(--effect-color, var(--blue)); }
 .rig .block-sw[aria-checked="true"] .block-sw-thumb { transform: translateX(14px); }
-.rig .block-knobs { display: flex; justify-content: center; align-items: flex-start; gap: 3px; width: 100%; }
-.rig .block-knobs > .field { --knob: clamp(24px, calc((var(--bw, 90px) + var(--gap, 16px) - 12px) / 3 - 5px), 38px); gap: 1px; margin: 0; }
-.rig .block-knobs .knoblabel { max-width: calc(var(--knob) + 8px); overflow: hidden; text-overflow: clip; white-space: nowrap; font: 600 8.5px/1.1 var(--head); letter-spacing: .08em; color: var(--muted); }
-.rig .block-knobs .knobvalue { min-width: 0; max-width: calc(var(--knob) + 8px); overflow: hidden; text-overflow: clip; white-space: nowrap; padding: 0; background: none; font: 600 9px/1.1 var(--head); color: var(--chip-text); }
-.rig .block.off .block-model, .rig .block.off .block-knobs, .rig .block.off .block-state-text { opacity: .55; }   /* bypassed pedals stay dimmed (the switch stays readable) */
+.rig .block.off .block-model, .rig .block.off .block-state-text { opacity: .55; }   /* bypassed pedals stay dimmed (the switch stays readable) */
 /* Narrow desktops: slimmer input/output ends leave the pedals more of the row. */
 @media (min-width: 761px) and (max-width: 1180px) { .rig .chainend { min-width: 52px; padding: 8px 6px; } .rig .signal { padding-inline: 10px; } }
 
@@ -682,71 +678,99 @@ button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
 .edittools #stock-compare[aria-pressed="true"] { background: var(--blue); border-color: var(--blue); color: #06121c; }
 
 
-/* ---- Rig layout: an overview of the chain on top, the selected group as a large board, the selected block's strip below (live.js) ---- */
+/* ---- Rig board: INPUT, the six blocks in signal order and OUTPUT in one row with a cable between each, then the amp's strip (live.js) ---- */
 .rigstage { grid-template-rows: auto minmax(0, 1fr); }
 .rigbar { padding: 6px 14px 0; min-height: 22px; }
-.rig .signal { position: relative; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 4px; margin: 0; padding: 4px 14px 8px; background: none; border: 0; overflow: hidden; }
-.overview { position: relative; display: flex; align-items: center; gap: 16px; height: 92px; padding: 4px 14px; border-radius: 14px; background: #0000003a; border: 1px solid var(--rig-line); min-width: 0; }
-.overview::before { content: ""; position: absolute; left: 96px; right: 96px; top: 53px; height: 2px; border-radius: 2px; background: var(--cable-outer); opacity: .55; pointer-events: none; }
-.overview .chainend { position: relative; z-index: 1; flex: none; display: flex; flex-direction: row; align-items: center; gap: 8px; min-width: 0; width: auto; padding: 0; background: none; border: 0; box-shadow: none; font: 700 11px/1 var(--head); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
-.overview .chainend svg { width: 26px; height: 26px; }
-.ovgroups { flex: 1; min-width: 0; display: flex; justify-content: center; align-items: center; gap: clamp(10px, 2.2vw, 40px); }
-.ovgroup { position: relative; z-index: 1; flex: none; display: grid; justify-items: center; gap: 4px; padding: 5px 12px 6px; border: 2px solid transparent; border-radius: 14px; cursor: pointer; background: transparent; transition: background .15s, border-color .15s; }
-.ovgroup:hover { background: #ffffff0d; }
-.ovgroup:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.ovgroup.sel { border-color: var(--ov-sel, #fff); background: #ffffff10; }
-.ovlabel { font: 600 11px/14px var(--head); letter-spacing: .02em; color: var(--muted); white-space: nowrap; }
-.ovgroup.sel .ovlabel { color: var(--txt); }
-.ovrow { display: flex; align-items: center; gap: 7px; height: 54px; }
-.ovthumb { display: block; height: 52px; flex: none; opacity: .92; }
-.ovthumb[data-kind="amp"], .ovthumb[data-kind="capture"] { height: 45px; }
-.ovthumb[data-kind="cab"] { height: 54px; }
-.ovthumb svg { height: 100%; width: auto; display: block; overflow: visible; filter: drop-shadow(0 3px 4px #0009); }
-.ovthumb.off svg { filter: saturate(.15) brightness(.55) drop-shadow(0 3px 4px #0009); }
-.ovthumb.active { opacity: 1; }
-.ovthumb.active svg { filter: drop-shadow(0 0 5px var(--ov-sel, #fff)) drop-shadow(0 3px 4px #0009); }
-.ovthumb.off.active svg { filter: saturate(.15) brightness(.6) drop-shadow(0 0 5px var(--ov-sel, #fff)); }
-
-.groupboard { min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); }
-.boardhead { display: flex; align-items: baseline; gap: 14px; padding: 8px 12px 0; min-width: 0; }
-.boardname { flex: none; font: 700 18px/1.2 var(--head); letter-spacing: -.01em; color: var(--txt); }
-.boardhint { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--muted); }
-.boardkeys { flex: none; font-size: 11px; color: var(--muted); white-space: nowrap; }
-.boardkeys kbd { font: 600 10px/1 var(--head); padding: 3px 6px; margin: 0 2px 0 6px; border-radius: 6px; background: var(--chip-bg); border: 1px solid var(--chip-line); color: var(--chip-text); }
-.boardkeys kbd:first-child { margin-left: 0; }
-.boardstage { position: relative; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 46px 16px 126px; overflow: hidden; }
-.boardstage[data-group="amp"] { padding-bottom: 56px; }
-.rig .chainstrip { position: relative; z-index: 1; flex: none; display: flex; align-items: center; gap: var(--gap, 18px); padding: 0; margin: 0; background: none; border: 0; overflow: visible; }
-.rig .chainstrip .block[hidden] { display: none; }
-#view-live .rig .block:not(.empty) .gear-chip { display: none; }
-#view-live .rig .block:not(.empty) .gear-name { display: none; }
+.rig .signal { position: relative; min-height: 0; display: flex; align-items: center; justify-content: safe center; gap: var(--gap, 18px); margin: 0; padding: 46px 16px 60px; background: none; border: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+.rig .signal .chainend { flex: none; display: grid; justify-items: center; align-content: center; gap: 6px; width: 56px; min-width: 0; padding: 0; background: none; border: 0; box-shadow: none; font: 700 11px/1 var(--head); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.rig .signal .chainend svg { width: 34px; height: 34px; }
+.rig .chainstrip { position: relative; z-index: 3; flex: none; display: flex; align-items: center; gap: var(--gap, 18px); padding: 0; margin: 0; background: none; border: 0; overflow: visible; }
+/* the cables: from each block's output jack to the next block's input jack (the first block's reaches back to INPUT, the last one's on to OUTPUT) */
+.rig .chainstrip .block::before, .rig .chainstrip .block::after { content: ""; display: block; position: absolute; top: 50%; width: var(--gap, 18px); height: 6px; margin-top: -3px; border-radius: 3px; pointer-events: none;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--cable-outer) 55%, #fff), var(--cable-outer) 38%, var(--cable-inner)); box-shadow: 0 2px 3px #0009; }
+.rig .chainstrip .block::before { right: 100%; display: none; }
+.rig .chainstrip .block:first-child::before { display: block; }
+.rig .chainstrip .block::after { left: 100%; }
+#view-live .rig .block:not(.empty) .gear-chip, #view-live .rig .block:not(.empty) .gear-name { display: none; }
 #view-live .rig .block .gear-art svg { filter: drop-shadow(0 12px 14px #000b); }
 #view-live .rig .block.off .gear-art svg { filter: saturate(.15) brightness(.55) drop-shadow(0 12px 14px #000b); }
+.rig .block.off .pedalkit { opacity: .55; filter: saturate(.3); }
+.rig .block.more-open { z-index: 20; }
 
 /* the model button above each block: a wide selector, as in the amp's strip */
 #view-live .rig .block-model { bottom: calc(100% + 12px); width: calc(100% + var(--gap, 16px) * .8); min-width: 0; max-width: none; height: 30px; padding: 0 12px; justify-content: flex-start; gap: 8px; font: 600 12.5px/1 var(--head); letter-spacing: .01em; text-transform: none; }
 #view-live .rig .block-model-name { flex: 1; text-align: left; }
 #view-live .rig .block-caret { margin-left: auto; font-size: 10px; }
 #view-live .rig .block-dot { width: 9px; height: 9px; }
-/* the controls under it: knobs (value above, name below), then the switch */
-#view-live .rig .block-foot { top: calc(100% + 12px); width: calc(100% + var(--gap, 16px) * .6); gap: 10px; }
-#view-live .rig .block-knobs { gap: 4px; align-items: flex-end; justify-content: center; }
-#view-live .rig .block-knobs > .field { --knob: clamp(34px, calc((var(--bw, 120px) + var(--gap, 16px) * .6) / 3 - 8px), 54px); gap: 3px; min-width: 0; }
-#view-live .rig .block-knobs .knobvalue { order: -1; display: block; min-width: 0; max-width: none; background: none; font: 600 12px/1.1 var(--head); color: var(--txt); }
-#view-live .rig .block-knobs .knoblabel { order: 3; max-width: none; overflow: visible; font: 700 9px/1.1 var(--head); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+/* under it: the switch and its state, and the button for the controls that did not fit on the pedal */
+#view-live .rig .block-foot { top: calc(100% + 12px); width: max-content; min-width: 100%; gap: 6px; }
+#view-live .rig .block-state { gap: 8px; }
 #view-live .rig .block-sw { width: 40px; height: 22px; }
 #view-live .rig .block-sw-thumb { width: 16px; height: 16px; top: 3px; left: 3px; }
 #view-live .rig .block-sw[aria-checked="true"] .block-sw-thumb { transform: translateX(18px); }
 #view-live .rig .block-state-text { font-size: 11px; }
+.rig .block-more { all: unset; box-sizing: border-box; flex: none; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; background: var(--chip-bg); border: 1px solid var(--chip-line); color: var(--chip-text); font: 700 14px/1 var(--head); cursor: pointer; }
+.rig .block-more:hover, .rig .block-more[aria-expanded="true"] { border-color: var(--effect-color, var(--blue)); }
+.rig .block-more:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
-/* the amp strip: the selected block's controls */
+/* the working controls ON the pedal: 1 unit = 1% of the pedal's width (the block is a size container), the same
+   coordinates as the drawn art (gear.js pedalSvg): knobs in the recessed panel with their names printed under them,
+   small switches under the panel */
+.rig .block .pedalkit { position: absolute; inset: 0; pointer-events: none; cursor: default; -webkit-user-select: none; user-select: none;
+  --knob-cap1: #565b63; --knob-cap2: #27292e; --knob-cap3: #0e0f11; --knob-skirt: #111214; --knob-pointer: #f4f6f8; --knob-tick: color-mix(in srgb, var(--ink, #10161d) 60%, transparent); --knob-lever: #e9e9ec; }
+#view-live .rig .pedalkit > .field { position: absolute; left: calc(var(--x) * 1cqw); top: calc(var(--y) * 1cqw); margin: 0; pointer-events: auto; transform: translateX(-50%); display: block; }
+#view-live .rig .pedalkit .knobfield { --knob: calc(var(--k, 28) * 1cqw); width: var(--knob); height: calc(var(--knob) * .86 + 7cqw); }
+#view-live .rig .pedalkit .knobdial { width: var(--knob); }
+#view-live .rig .pedalkit .knob .knob-svg { overflow: visible; }
+#view-live .rig .pedalkit .knoblabel, #view-live .rig .pedalkit .knobvalue { position: absolute; left: 50%; top: calc(var(--knob) * .86 + .6cqw); transform: translateX(-50%); width: max-content; max-width: 34cqw; margin: 0; text-align: center; line-height: 1; white-space: nowrap; pointer-events: none; }
+#view-live .rig .pedalkit .knoblabel { order: 0; font: 700 5.3cqw/1 var(--head); letter-spacing: .03em; text-transform: uppercase; color: var(--ink, #10161d); opacity: .88; transition: opacity .1s; }
+#view-live .rig .pedalkit .knobvalue { order: 0; min-width: 0; padding: .9cqw 2cqw; border-radius: 1.6cqw; border: 0; background: #0d0e10; box-shadow: none; text-shadow: none; text-transform: none; font: 700 5.4cqw/1 var(--head); color: #fff; opacity: 0; transition: opacity .1s; }
+#view-live .rig .pedalkit .knobfield:is(:hover, :focus-within, :has(.knob.turning)) .knobvalue { opacity: 1; }
+#view-live .rig .pedalkit .knobfield:is(:hover, :focus-within, :has(.knob.turning)) .knoblabel { opacity: 0; }
+.rig .pedalkit .knobdial:focus-within .knob { outline-offset: 0; }
+/* the small slide switches (two-way choices: TAIL, MODE ...) */
+#view-live .rig .pedalkit .pedalswitch { display: grid; justify-items: center; gap: 1.4cqw; width: 26cqw; }
+.rig .pswitch { all: unset; box-sizing: border-box; position: relative; width: 15cqw; height: 7.6cqw; border-radius: 99px; background: #101113; box-shadow: inset 0 0 0 .5cqw #0006, 0 .4cqw 0 #ffffff33; cursor: pointer; transition: background .15s; }
+.rig .pswitch::after { content: ""; position: absolute; inset: -2cqw -1cqw; }
+.rig .pswitch-thumb { position: absolute; top: 1cqw; left: 1cqw; width: 5.6cqw; height: 5.6cqw; border-radius: 50%; background: #f4f5f7; box-shadow: 0 .3cqw .6cqw #0008; transition: transform .15s; }
+.rig .pswitch[aria-checked="true"] { background: #101113; }
+.rig .pswitch[aria-checked="true"] .pswitch-thumb { transform: translateX(7.4cqw); background: #fff; box-shadow: 0 0 0 .7cqw var(--effect-color, #fff), 0 .3cqw .6cqw #0008; }
+.rig .pswitch:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+#view-live .rig .pedalkit .pedalswitch .knoblabel { position: static; transform: none; font-size: 5cqw; }
+.rig .pedalkit .pedalswitch .togglevalue { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+/* "More controls": what did not fit on the pedal, in a small popover over the block */
+.rig .morepop { position: absolute; z-index: 30; left: 50%; top: 10%; transform: translateX(-50%); width: max(100%, 244px); max-height: 80%; overflow: auto; display: grid; gap: 8px; padding: 10px 12px 12px; border-radius: 12px; background: #15171cf2; border: 1px solid var(--chip-line); color: var(--txt); box-shadow: 0 18px 40px #000c; cursor: default; font-size: 12px; text-align: left; }
+.rig .morehead { display: flex; align-items: center; gap: 8px; }
+.rig .morehead b { flex: 1; min-width: 0; font: 700 13px/1.2 var(--head); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rig .morex { all: unset; box-sizing: border-box; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; cursor: pointer; color: var(--muted); font-size: 12px; }
+.rig .morex:hover { background: #ffffff1a; color: var(--txt); }
+.rig .morex:focus-visible { outline: 2px solid var(--focus); }
+.rig .morebody { all: unset; display: grid; gap: 10px; min-width: 0; }
+.rig .morebody:disabled { opacity: .7; }
+.rig .moreknobs { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 10px 6px; justify-items: center; align-items: end; }
+.rig .moreknobs > .field { --knob: 46px; }
+.rig .moreknobs .knobvalue { order: -1; min-width: 0; background: none; font: 600 12px/1.1 var(--head); color: var(--txt); }
+.rig .moreknobs .knoblabel { order: 3; font: 700 10px/1.1 var(--head); letter-spacing: .08em; color: var(--muted); }
+.rig .morebody .picker { max-width: none; }
+.rig .morebody .picker select { min-width: 0; width: 100%; height: 32px; }
+.rig .morebody .inputlabel { margin: 0; font-size: 10px; letter-spacing: .14em; color: var(--muted); }
+.rig .morebody .noparams { margin: 0; font-size: 11px; color: var(--muted); }
+.rig .moreacts { display: flex; gap: 6px; justify-content: flex-end; }
+.rig .moreacts .btn { height: 26px; padding: 0 10px; font-size: 12px; }
+
+/* the amp strip: the amp's controls (a block you pick on the board only takes the strip when the chain has no amp) */
 .rig .inspector { grid-template-rows: auto minmax(0, 1fr); }
 .rig .inspectorhead { padding: 4px 12px 0; min-height: 30px; background: none; border: 0; }
-.rig .stripcap { flex: 1; min-width: 0; font: 600 12px/1.2 var(--head); letter-spacing: .04em; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rig .stripcap { flex: 1; min-width: 0; font: 600 12px/1.2 var(--head); letter-spacing: .02em; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rig .headbtns .btn { height: 26px; padding: 0 10px; font-size: 12px; }
 .rig .inspector fieldset.pedalface { gap: clamp(10px, 1.6vw, 28px); padding: 0 clamp(14px, 2vw, 28px) 8px; }
 .rig .stripleft { position: relative; flex: none; width: clamp(150px, 15vw, 230px); display: grid; align-content: center; gap: 8px; }
 .rig .stripleft:empty { display: none; }
+.rig .stripleft:has(> .stripinput:only-child) { width: clamp(60px, 6vw, 90px); }
+.rig .stripinput { display: grid; justify-items: center; gap: 6px; }
+.rig .stripinput svg { width: clamp(30px, 3vw, 44px); height: auto; }
+.rig .stripinput .inputlabel { margin: 0; font: 700 10px/1 var(--head); letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
 .rig .stripleft .typepick { display: grid; gap: 4px; }
 .rig .stripleft .picker { max-width: none; gap: 4px; }
 .rig .stripleft select, .rig .stripleft .picker select, .rig .stripleft .typepick select { width: 100%; min-width: 0; height: 32px; }
@@ -757,10 +781,12 @@ button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
 .rig .knobrow .knobvalue { order: -1; min-width: 0; background: none; font: 600 15px/1.1 var(--head); color: var(--face-ink); }
 .rig .knobrow .knoblabel { order: 3; font: 700 12px/1.1 var(--head); letter-spacing: .12em; }
 .rig .stripright { position: relative; flex: none; display: flex; align-items: center; gap: 20px; padding-left: clamp(12px, 1.6vw, 26px); border-left: 1px solid #ffffff1f; align-self: stretch; }
-.rig .stripright .bandtitle { display: grid; gap: 4px; align-content: center; flex: none; max-width: clamp(160px, 26vw, 420px); }
-.rig .stripright .bandtitle h2 { font: 800 clamp(24px, 2.5vw, 36px)/1.05 var(--face-font, var(--head)); letter-spacing: -.02em; text-transform: none; color: var(--face-ink); text-shadow: none; white-space: normal; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.rig .stripright .bandtitle { display: grid; gap: 4px; align-content: center; flex: none; max-width: clamp(220px, 34vw, 520px); }
+.rig .stripright .bandtitle h2 { font: italic 800 clamp(26px, 2.9vw, 44px)/1.04 var(--face-font, var(--head)); letter-spacing: -.02em; text-transform: none; color: var(--face-ink); text-shadow: none; white-space: normal; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .rig .stripright .bandtitle .eyebrow { margin: 0; font: 700 11px/1 var(--head); letter-spacing: .16em; text-transform: uppercase; color: var(--effect-color, var(--muted)); }
 .rig .stripsw { display: grid; justify-items: center; gap: 6px; }
+.rig .stripled { width: 9px; height: 9px; border-radius: 50%; background: #4a1512; box-shadow: inset 0 0 0 1px #0006; }
+.rig .stripled.lit { background: #ff3b30; box-shadow: 0 0 8px #ff3b30; }
 .rig .stripsw .switch { width: 58px; height: 32px; }
 .rig .stripsw .switch::after { top: 4px; left: 4px; width: 22px; height: 22px; }
 .rig .stripsw .switch[aria-checked="true"]::after { left: 30px; }
@@ -768,20 +794,21 @@ button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
 .rig .switchcap { font: 700 11px/1 var(--head); letter-spacing: .14em; color: var(--face-ink); }
 .rig .inspector fieldset.pedalface.bypassed .stripright .bandtitle { opacity: .7; }
 
-/* Short windows: a lower board and strip, smaller type */
+/* Short windows: a lower strip, smaller type */
 @media (max-height: 820px) {
   .rig { grid-template-rows: minmax(0, 1fr) 146px; }
-  .overview { height: 80px; }
-  .overview::before { top: 47px; }
-  .ovthumb { height: 44px; } .ovthumb[data-kind="amp"], .ovthumb[data-kind="capture"] { height: 38px; } .ovthumb[data-kind="cab"] { height: 46px; }
-  .ovrow { height: 46px; }
-  .boardstage { padding: 40px 12px 112px; } .boardstage[data-group="amp"] { padding-bottom: 50px; }
+  .rig .signal { padding: 42px 12px 54px; }
   #view-live .rig .block-model { height: 26px; font-size: 11.5px; }
-  #view-live .rig .block-knobs > .field { --knob: clamp(30px, calc((var(--bw, 120px) + var(--gap, 16px) * .6) / 3 - 8px), 42px); }
 }
-@media (max-width: 1100px) { .boardkeys { display: none; } }
+@media (max-height: 740px) {
+  .rig { grid-template-rows: minmax(0, 1fr) 134px; }
+  .rig .signal { padding: 38px 10px 50px; }
+  #view-live .rig .block-model { height: 24px; }
+  #view-live .rig .block-foot { top: calc(100% + 8px); gap: 4px; }
+  #view-live .rig .block-model { bottom: calc(100% + 8px); }
+  .rig .stripright .bandtitle h2 { font-size: 26px; }
+}
 @media (max-width: 900px) {
-  .overview::before { display: none; }
   .rig .stripright { flex: 1 1 100%; border-left: 0; padding-left: 0; }
 }
 
@@ -798,17 +825,7 @@ button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
 @media (min-width: 761px) and (max-width: 1300px) { #view-live .editor-heading .presetnavname { width: clamp(150px, 16vw, 240px); } .edittools { gap: 4px; } .edittools .iconbtn { width: 30px; } }
 @media (min-width: 900px) and (max-width: 1100px) { #view-live .editor-heading .presetnavname { width: 112px; } .edittools .btn, .savebar .btn { padding: 0 8px; font-size: 12px; } .savebar .savesplit #save-as-toggle { padding: 0 8px; } #view-live .editor-heading { gap: 8px; } #view-live .editor-heading .headingbuttons { gap: 6px; } }
 
-/* A narrow pedal keeps its switch, without the state text, so neighbours never overlap. */
+/* Every non-empty block is a size container: the controls on a pedal scale with its width (cqw). */
 .rig .chainstrip .block:not(.empty) { container-type: inline-size; }
-@container (max-width: 118px) { .block-state-text, .block-knobs .knoblabel { display: none; } .block-dot { display: none; } }
-@media (max-height: 740px) {
-  .rig { grid-template-rows: minmax(0, 1fr) 134px; }
-  .overview { height: 68px; } .overview::before { top: 41px; }
-  .ovthumb { height: 36px; } .ovthumb[data-kind="amp"], .ovthumb[data-kind="capture"] { height: 31px; } .ovthumb[data-kind="cab"] { height: 38px; }
-  .ovrow { height: 38px; }
-  .boardstage { padding: 36px 10px 96px; } .boardstage[data-group="amp"] { padding-bottom: 44px; }
-  #view-live .rig .block-model { height: 24px; }
-  #view-live .rig .block-knobs > .field { --knob: clamp(26px, calc((var(--bw, 120px) + var(--gap, 16px) * .6) / 3 - 8px), 38px); }
-  #view-live .rig .block-foot { gap: 6px; }
-  .rig .stripright .bandtitle h2 { font-size: 26px; }
-}
+/* A narrow pedal (small windows) keeps its switch and the "more" button, without the state text, so neighbours never overlap. */
+@container (max-width: 125px) { .block-state-text { display: none; } .block-dot { display: none; } }

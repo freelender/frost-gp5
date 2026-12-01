@@ -519,3 +519,128 @@
 [data-skin="studio"] #view-live .editor-heading .presetmeta .presetstate { display: block; }
 [data-skin="studio"] #view-live .editor-heading .presetmeta .presetstate[hidden] { display: none; }
 [data-skin="studio"] .skinpick { min-width: 104px; white-space: nowrap; }
+
+
+/* =====================================================================================================
+ * Studio shell pass 3: the brand at the window edge, the preset capsule pinned in the title bar, the
+ * title-bar controls on the right and the fixed status bar. Every rule stays inside the Studio skin.
+ * ===================================================================================================== */
+
+/* The glass rail starts under the title bar; its brand is gone (the title bar carries the logo). */
+[data-skin="studio"] .sidebar { padding-top: 64px; }
+
+/* Frost logo (28px tall) + "Frost Studio" at the far left of the title bar, over the top of the rail. */
+[data-skin="studio"] .studiobrand {
+  position: fixed; top: 10px; left: 16px; z-index: 7;
+  height: 40px; display: flex; align-items: center; gap: 10px;
+}
+[data-skin="studio"] .studiobrand img { width: auto; height: 28px; object-fit: contain; }
+[data-skin="studio"] .studiobrand b { color: #fff; font-size: 16px; font-weight: 700; white-space: nowrap; }
+
+/* The preset switcher only exists on screen in the Live editor: there it floats in the title bar. */
+[data-skin="studio"] .studiopreset { display: none; }
+[data-skin="studio"]:has(#view-live:not([hidden])) .studiopreset { display: block; }
+[data-skin="studio"] .studiopreset #preset-nav:not([hidden]) {
+  position: fixed; top: 10px; left: 230px; z-index: 30;
+  height: 40px; padding: 0 3px; gap: 2px;
+  border: 0; border-radius: 20px;
+  background: var(--st-glass);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  backdrop-filter: blur(20px) saturate(160%);
+  box-shadow: var(--st-shine), 0 0 0 1px var(--st-edge);
+}
+[data-skin="studio"] .studiopreset #preset-nav > .btn {
+  width: 34px; height: 34px; padding: 0; border: 0; border-radius: 17px;
+  background: transparent; color: #ffffffb3; font-size: 11px;
+}
+[data-skin="studio"] .studiopreset #preset-nav > .btn:hover:not(:disabled) { background: #ffffff1a; color: #fff; }
+[data-skin="studio"] .studiopreset #preset-nav .presetnavname {
+  width: clamp(150px, 20vw, 300px); min-width: 0; max-width: none;
+  height: 34px; padding: 0 12px; gap: 9px;
+  border-radius: 17px; justify-content: flex-start;
+  font-size: 16px; font-weight: 600; letter-spacing: 0; color: #fff;
+}
+[data-skin="studio"] .studiopreset #preset-nav .presetnavname > #preset-nav-name {
+  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left;
+}
+[data-skin="studio"] .studiopreset #preset-nav .presetnum {
+  font-size: 14px; font-weight: 600; letter-spacing: 0; opacity: .6; font-variant-numeric: tabular-nums;
+}
+[data-skin="studio"] .studiopreset #preset-nav .presetcaret { margin-left: auto; }
+[data-skin="studio"] .studiopreset #preset-nav .presetpick { left: 0; right: auto; top: calc(100% + 8px); }
+
+/* Right side: Search, the GP-5 device chip, Connect, then the settings menus as compact pills. */
+[data-skin="studio"] .topright > #install-start { display: none; }
+[data-skin="studio"] .topright > #studio-search { order: 1; }
+[data-skin="studio"] .topright > #status { order: 2; }
+[data-skin="studio"] .topright > #connect { order: 3; }
+[data-skin="studio"] .topright > #skin { order: 4; }
+[data-skin="studio"] .topright > .lang { order: 5; }
+[data-skin="studio"] .topright .skinpick { min-width: 0; max-width: 104px; }
+[data-skin="studio"] .topright .lang select { max-width: 84px; }
+
+/* Device chip: bold GP-5, muted state, a green LED while a pedal (or the demo) is there. */
+[data-skin="studio"] .status { --c: var(--ok); max-width: 196px; }
+[data-skin="studio"] .status[data-kind="off"] { --c: #ffffff59; }
+[data-skin="studio"] .status[data-kind="busy"] { --c: var(--warn); }
+[data-skin="studio"] .status[data-kind="error"] { --c: var(--bad); }
+[data-skin="studio"] .status #status-text { color: #ffffff99; font-weight: 500; }
+
+/* Status bar: fixed under the content, after the rail, with the keyboard hints on the right. */
+[data-skin="studio"] .main { padding-bottom: 44px; }
+[data-skin="studio"] .footer {
+  left: calc(92px + 10px + 16px); right: 16px; bottom: 8px;
+  height: 28px; font-size: 12px; color: #ffffff80;
+}
+[data-skin="studio"] .footer .stkeys > span:nth-child(n) { display: inline-flex; align-items: center; }
+
+@media (max-width: 1180px) {
+  [data-skin="studio"] .studiopreset #preset-nav .presetnavname { width: clamp(120px, 16vw, 240px); }
+}
+@media (max-width: 1099px) {
+  [data-skin="studio"] .studiobrand b { display: none; }
+}
+@media (max-width: 900px) {
+  [data-skin="studio"] .studiopreset { display: none !important; }
+  [data-skin="studio"] .studiobrand { display: none; }
+  [data-skin="studio"] .sidebar { padding-top: 14px; }
+}
+@media (max-width: 760px) {
+  [data-skin="studio"] .footer { left: 12px; right: 12px; bottom: 4px; }
+  [data-skin="studio"] .main { padding-bottom: 34px; }
+}
+
+@media (max-width: 1340px) {
+  [data-skin="studio"] .studiopreset #preset-nav .presetnavname { width: clamp(120px, 16vw, 240px); }
+}
+
+/* Title bar at laptop widths: the device chip keeps its state text and the Search pill keeps its kbd;
+ * the Connect button steps aside (the Editor's empty state still offers "Connect GP-5"). */
+[data-skin="studio"] .status { max-width: 230px; }
+@media (max-width: 1180px) {
+  [data-skin="studio"] .topright > #connect { display: none; }
+  [data-skin="studio"] .studiosearch kbd { display: inline-block; }
+  [data-skin="studio"] .studiosearch span { display: none; }
+  [data-skin="studio"] .status #status-text { display: inline; }
+  [data-skin="studio"] .studiopreset #preset-nav .presetnavname { width: clamp(120px, 15vw, 220px); }
+}
+
+/* =====================================================================================================
+ * Studio rig: ONE board with the whole chain (input, six blocks, output, cables), the working knobs ON the
+ * pedals, and the bottom strip showing the amp.
+ * ===================================================================================================== */
+[data-skin="studio"] .rig .signal.board { border: 1px solid var(--st-edge); border-radius: 16px; }
+[data-skin="studio"] .rig .signal .chainend { color: #ffffffb3; }
+[data-skin="studio"] .rig .signal .chainend span { font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; }
+[data-skin="studio"] .rig { --cable-outer: #55565c; --cable-inner: #121214; }
+[data-skin="studio"] .rig .stripcap { color: #fffc; font-weight: 500; }
+[data-skin="studio"] .rig .headbtns .btn.primary { border: 0; border-radius: 999px; background: var(--st-glass), #ffffff14; box-shadow: var(--st-shine), 0 0 0 1px var(--st-edge); color: #fff; }
+[data-skin="studio"] .rig .headbtns .btn.primary:hover:not(:disabled) { background: #ffffff26; }
+[data-skin="studio"] .rig .stripright .bandtitle h2 { font-size: clamp(28px, 3.1vw, 48px); font-weight: 800; font-style: italic; letter-spacing: -.03em; }
+[data-skin="studio"] .rig .stripright .bandtitle .eyebrow { color: #ff453a; }
+[data-skin="studio"] .rig .stripled.lit { background: #ff3b30; }
+[data-skin="studio"] .rig .block-more { border: 0; background: var(--st-glass), #ffffff0d; box-shadow: var(--st-shine), 0 0 0 1px var(--st-edge); color: #ffffffcc; }
+[data-skin="studio"] .rig .block-more:hover, [data-skin="studio"] .rig .block-more[aria-expanded="true"] { background: #ffffff26; color: #fff; }
+[data-skin="studio"] .rig .morepop { background: var(--st-glass-strong), #131316; -webkit-backdrop-filter: blur(26px); backdrop-filter: blur(26px); border: 0; box-shadow: var(--st-shine), 0 0 0 1px var(--st-edge), 0 22px 50px #000c; }
+[data-skin="studio"] .rig .moreknobs .knoblabel { color: #ffffffa6; }
+@container (max-width: 125px) { [data-skin="studio"] .rig .block:not(.empty) .block-state-text { display: none; } }

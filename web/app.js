@@ -681,9 +681,8 @@ function presetStep(dir) {
   return dir > 0 ? (used.find(i => i > from) ?? used[0]) : ([...used].reverse().find(i => i < from) ?? used[used.length - 1]);
 }
 function renderPresetNav() {
-  studioTitle();
   const nav = $('preset-nav'), on = !!state.store && live.attached, cur = state.current, p = cur != null ? state.presets[cur] : null;
-  nav.hidden = !on; if (!on) { renderDirty(); return; }
+  nav.hidden = !on; if (!on) { renderDirty(); studioTitle(); return; }
   const known = cur != null && cur < PRESETS;
   keepName($('preset-nav-name'), !!(known && p?.name));
   $('preset-nav-num').hidden = !known; $('preset-nav-num').textContent = known ? pad2(cur + 1) : '';
@@ -692,7 +691,7 @@ function renderPresetNav() {
   $('preset-prev').disabled = $('preset-next').disabled = none;
   $('preset-nav-open').disabled = !!state.op;
   if (!pick.el.hidden) { if (state.op) pickOpen(false); else pickRender(); }
-  renderDirty();
+  renderDirty(); studioTitle();
 }
 // Preset picker: the live editor's preset name opens a searchable list; one click loads.
 const pick = { el: $('preset-pick'), list: $('preset-pick-list'), search: $('preset-pick-search'), active: -1, rows: [] };
@@ -977,7 +976,12 @@ function placePresetNav() {
 }
 new MutationObserver(placePresetNav).observe(document.documentElement, { attributes: true, attributeFilter: ['data-skin'] });
 placePresetNav(); studioTitle(); studioDevice();
-$('studio-search').onclick = () => { const nav = $('preset-nav'); if (nav.hidden) return toast('Connect a pedal or open the demo to search presets.'); if (pick.el.hidden) $('preset-nav-open').click(); else pick.search.focus(); };
+$('studio-search').onclick = () => {
+  const nav = $('preset-nav');
+  if (nav.hidden) return toast('Connect a pedal or open the demo to search presets.');
+  if ($('view-live').hidden) { history.replaceState(null, '', '#live'); show('live'); }   // search lives on the Editor
+  if (pick.el.hidden) $('preset-nav-open').click(); else pick.search.focus();
+};
 // Ctrl+K opens the preset list (Studio), not while typing.
 document.addEventListener('keydown', e => {
   if (!isStudioSkin() || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'k') return;
