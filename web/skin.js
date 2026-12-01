@@ -1,6 +1,6 @@
 // Frost web: the skin of the drawn gear and panels (rig.css, [data-skin] on <html>). Frost is the default;
 // the choice is remembered in this browser.
-const SKINS = ['frost', 'vintage', 'noir'];
+const SKINS = ['frost', 'vintage', 'noir', 'studio'];
 const KEY = 'frost.skin';
 
 export function startSkins() {
