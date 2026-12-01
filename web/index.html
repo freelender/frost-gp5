@@ -10,9 +10,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=1.11.0">
-<link rel="stylesheet" href="rig.css?v=1.11.0">
-<link rel="stylesheet" href="studio.css?v=1.11.0">
+<link rel="stylesheet" href="style.css?v=1.12.0">
+<link rel="stylesheet" href="rig.css?v=1.12.0">
+<link rel="stylesheet" href="studio.css?v=1.12.0">
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
@@ -45,11 +45,14 @@
 
 <div class="main">
   <header class="topbar">
+    <div class="studiobrand"><img src="frost_logo.png" alt="" width="26" height="26"><b>Frost Studio</b></div>
+    <div class="studiopreset" id="studio-preset-slot"></div>
     <div class="breadcrumb" id="breadcrumb">STUDIO / LIVE EDITOR</div>
     <div class="topright">
+      <button class="studiosearch" id="studio-search" type="button" title="Search presets (Ctrl+K)"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l4 4"/></svg><span>Search</span><kbd>Ctrl K</kbd></button>
       <select class="skinpick" id="skin" aria-label="Skin"><option value="frost">Skin · Frost</option><option value="vintage">Skin · Vintage</option><option value="noir">Skin · Noir</option><option value="studio">Skin · Studio</option></select>
       <label class="lang"><span class="langicon" aria-hidden="true">🌐</span><select data-lang-select aria-label="Language"><option value="en">English</option></select></label>
-      <div class="status" id="status" data-kind="off" role="status" aria-live="polite"><span class="dot"></span><span id="status-text">Not connected</span></div>
+      <div class="status" id="status" data-kind="off" role="status" aria-live="polite"><span class="dot"></span><b class="statusdev">GP-5</b><span id="status-text">Not connected</span></div>
       <a class="btn primary" id="install-start" href="#firmware">Install Frost</a>
       <button class="btn ghost" id="connect">Connect GP-5</button>
     </div>
@@ -62,6 +65,7 @@
     <section id="view-live" class="view" aria-labelledby="h-live">
       <div class="heading editor-heading">
         <h1 id="h-live" class="sr">Editor</h1>
+        <div class="studiotitle" id="studio-title" aria-hidden="true"><span class="stnum" id="studio-title-num"></span><span class="stname" id="studio-title-name"></span></div>
         <div class="eyebrow">Live editor</div>
         <div class="headingbuttons">
           <div class="presetnav" id="preset-nav" role="group" aria-label="Preset on the pedal" hidden>
@@ -101,16 +105,16 @@
         <div class="rigstage">
           <div class="rigbar"><span class="micro" id="live-state">Select a block to edit it.</span>
             <div class="edittools" id="edit-tools" role="group" aria-label="Edit tools">
-              <button id="undo-edit" class="btn small ghost iconbtn" type="button" aria-label="Undo" title="Undo (Ctrl+Z)" disabled>↶</button>
-              <button id="redo-edit" class="btn small ghost iconbtn" type="button" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled>↷</button>
-              <button id="compare-saved" class="btn small ghost" type="button" aria-pressed="false" title="Hear the saved version, then come back to your edits" disabled>Compare</button>
+              <button id="undo-edit" class="btn small ghost iconbtn" type="button" aria-label="Undo" title="Undo (Ctrl+Z)" disabled><span class="glyph">↶</span><svg class="ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4L3 8l4 4"/><path d="M3 8h8a5 5 0 010 10H8"/></svg></button>
+              <button id="redo-edit" class="btn small ghost iconbtn" type="button" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled><span class="glyph">↷</span><svg class="ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 4l4 4-4 4"/><path d="M17 8H9a5 5 0 000 10h3"/></svg></button>
+              <button id="compare-saved" class="btn small ghost" type="button" aria-pressed="false" title="Hear the saved version, then come back to your edits" disabled><svg class="ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h11M11 3l3 3-3 3"/><path d="M17 14H6M9 11l-3 3 3 3"/></svg>Compare</button>
               <button id="discard-edits" class="btn small ghost" type="button" title="Throw the edits away and reload the saved preset" disabled>Discard</button>
               <button id="stock-compare" class="btn small ghost" type="button" aria-pressed="false" aria-controls="stock-panel" title="Show where your Frost blocks would sit in the stock GP-5 chain (layout only)">Stock GP-5</button>
             </div>
             <div class="savebar" id="savebox">
               <div class="savesplit">
                 <button id="save-preset" class="btn primary" type="button" title="Save to the current slot (Ctrl+S)" disabled>Save to slot</button>
-                <button id="save-as-toggle" class="btn ghost" type="button" aria-expanded="false" aria-controls="save-as" title="Save under another slot or name">Save as…</button>
+                <button id="save-as-toggle" class="btn ghost" type="button" aria-expanded="false" aria-controls="save-as" title="Save under another slot or name"><span class="glyph">Save as…</span><svg class="ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg></button>
               </div>
               <div class="saveas" id="save-as" role="group" aria-label="Save as" hidden>
                 <label><span class="inputlabel">Slot</span><select id="save-slot"></select></label>
@@ -313,7 +317,7 @@
       </div>
     </section>
 
-    <footer class="footer">Experimental software. Not affiliated with or endorsed by Valeton. "Valeton" and "GP-5" are Valeton's trademarks. Needs Chrome, Edge or Opera on a computer (Web MIDI).</footer>
+    <footer class="footer"><span class="stled" id="studio-led" title="Experimental software. Not affiliated with or endorsed by Valeton. &quot;Valeton&quot; and &quot;GP-5&quot; are Valeton's trademarks. Needs Chrome, Edge or Opera on a computer (Web MIDI)."></span><span class="legal">Experimental software. Not affiliated with or endorsed by Valeton. "Valeton" and "GP-5" are Valeton's trademarks. Needs Chrome, Edge or Opera on a computer (Web MIDI).</span><span class="stline">Live: every change plays on the pedal, nothing is stored until you save<i aria-hidden="true">|</i><span id="studio-device">No pedal connected</span></span><span class="stkeys" aria-label="Keyboard shortcuts"><span><kbd>&larr; &rarr;</kbd> block</span><span><kbd>Space</kbd> on/off</span><span><kbd>M</kbd> change model</span><span><kbd>Ctrl Z</kbd> undo</span></span></footer>
   </main>
 </div>
 </div>
@@ -334,6 +338,6 @@
   <div class="limithint">REMOVE AN EFFECT</div>
   <button class="btn small ghost" id="limit-close" type="button">OK</button>
 </div>
-<script type="module" src="app.js?v=1.11.0"></script>
+<script type="module" src="app.js?v=1.12.0"></script>
 </body>
 </html>

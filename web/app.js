@@ -1,23 +1,23 @@
 // Frost web: connection, navigation, live editor, AMP models, cabinets, presets, firmware.
 // Device protocols live in pedal.js / store.js / live.js / firmware.js; this file is the page glue.
-import { MidiPedal, PedalFiles, checkRecord, recordLabel } from './pedal.js?v=1.11.0';
-import { Store, PRESETS, parsePresetFile, recordCrc, assetName } from './store.js?v=1.11.0';
-import { convertIr, readWav, irWav } from './ir.js?v=1.11.0';
-import { LiveView, loadCatalog } from './live.js?v=1.11.0';
-import { initFirmware, isBusy } from './firmware.js?v=1.11.0';
-import { SetlistView } from './setlist_view.js?v=1.11.0';
-import { simulatedPedal } from './sim.js?v=1.11.0';
-import { DemoStore } from './demo_store.js?v=1.11.0';
-import { libraryRoute, fileKind, matchingSlots, useLibraryFile } from './model_library.js?v=1.11.0';
-import { startI18n, keepName } from './i18n.js?v=1.11.0';
-import { startSkins } from './skin.js?v=1.11.0';
-import { StockView } from './stock_view.js?v=1.11.0';
-import { ControllerView } from './controller_view.js?v=1.11.0';
-import { LooperView } from './looper_view.js?v=1.11.0';
-import { detectFrost } from './onboarding.js?v=1.11.0';
-import { startDiagnostics, openDiagnostic } from './diagnostic.js?v=1.11.0';
+import { MidiPedal, PedalFiles, checkRecord, recordLabel } from './pedal.js?v=1.12.0';
+import { Store, PRESETS, parsePresetFile, recordCrc, assetName } from './store.js?v=1.12.0';
+import { convertIr, readWav, irWav } from './ir.js?v=1.12.0';
+import { LiveView, loadCatalog } from './live.js?v=1.12.0';
+import { initFirmware, isBusy } from './firmware.js?v=1.12.0';
+import { SetlistView } from './setlist_view.js?v=1.12.0';
+import { simulatedPedal } from './sim.js?v=1.12.0';
+import { DemoStore } from './demo_store.js?v=1.12.0';
+import { libraryRoute, fileKind, matchingSlots, useLibraryFile } from './model_library.js?v=1.12.0';
+import { startI18n, keepName } from './i18n.js?v=1.12.0';
+import { startSkins } from './skin.js?v=1.12.0';
+import { StockView } from './stock_view.js?v=1.12.0';
+import { ControllerView } from './controller_view.js?v=1.12.0';
+import { LooperView } from './looper_view.js?v=1.12.0';
+import { detectFrost } from './onboarding.js?v=1.12.0';
+import { startDiagnostics, openDiagnostic } from './diagnostic.js?v=1.12.0';
 
-export const VERSION = '1.11.0';
+export const VERSION = '1.12.0';
 const $ = id => document.getElementById(id);
 const pad2 = i => String(i).padStart(2, '0');
 const state = {
@@ -36,6 +36,7 @@ startSkins();
 // ---------- feedback: status, toasts, banner, dialog ----------
 function status(kind, text) { $('status').dataset.kind = kind; $('status-text').textContent = text; }
 function showStatus() {
+  studioDevice();
   dispatchEvent(new Event('frost:status'));   // pages that follow the connection (the Controller's light picker)
   if (state.op) return status('busy', state.op === 'firmware' ? 'Installing firmware…' : state.op + '…');
   if (state.mode === 'connecting') return status('busy', 'Connecting…');
@@ -470,7 +471,7 @@ $('amp-name').oninput = () => { $('amp-name').value = $('amp-name').value.replac
 $('amp-convert').onclick = () => {
   if (!state.nam || state.worker) return;
   const name = ($('amp-name').value || 'AMP').slice(0, 15), workers = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1));
-  const w = new Worker(new URL('./convert_worker.js?v=1.11.0', import.meta.url), { type: 'module' }); state.worker = w;
+  const w = new Worker(new URL('./convert_worker.js?v=1.12.0', import.meta.url), { type: 'module' }); state.worker = w;
   const t0 = performance.now(), prog = (s, v) => { $('amp-progress').hidden = false; $('amp-bar').style.width = `${Math.round(100 * v)}%`; $('amp-stage').textContent = `${s} · ${Math.round((performance.now() - t0) / 1000)} s`; };
   const stop = () => { state.worker = null; w.terminate(); updateButtons(); };
   prog('Starting', 0);
@@ -680,6 +681,7 @@ function presetStep(dir) {
   return dir > 0 ? (used.find(i => i > from) ?? used[0]) : ([...used].reverse().find(i => i < from) ?? used[used.length - 1]);
 }
 function renderPresetNav() {
+  studioTitle();
   const nav = $('preset-nav'), on = !!state.store && live.attached, cur = state.current, p = cur != null ? state.presets[cur] : null;
   nav.hidden = !on; if (!on) { renderDirty(); return; }
   const known = cur != null && cur < PRESETS;
@@ -954,3 +956,31 @@ renderLists(); setLivePanel(); updateButtons();
 if (new URLSearchParams(location.search).has('demo')) demo(false);
 else detectInstalledFrost();
 addEventListener('focus', () => detectInstalledFrost());
+
+// ---------- Studio skin: title bar, heading title and status bar wiring ----------
+const isStudioSkin = () => document.documentElement.dataset.skin === 'studio';
+/** The big "NN Name" line of the editor heading (Studio), copied from the preset switcher. */
+function studioTitle() {
+  const n = $('preset-nav-num'), m = $('preset-nav-name');
+  $('studio-title-num').textContent = n.hidden ? '' : n.textContent;
+  $('studio-title-name').textContent = m.textContent;
+}
+/** The device text of the status bar (Studio). */
+function studioDevice() {
+  $('studio-device').textContent = state.mode === 'demo' ? 'Simulated GP-5' : state.mode === 'frost' ? 'GP-5 · Frost' : 'No pedal connected';
+}
+/** In Studio the preset switcher lives in the title bar; every other skin keeps it in the editor heading. */
+function placePresetNav() {
+  const nav = $('preset-nav'), slot = $('studio-preset-slot'), home = document.querySelector('#view-live .headingbuttons');
+  if (isStudioSkin()) { if (nav.parentElement !== slot) slot.append(nav); }
+  else if (nav.parentElement !== home) home.prepend(nav);
+}
+new MutationObserver(placePresetNav).observe(document.documentElement, { attributes: true, attributeFilter: ['data-skin'] });
+placePresetNav(); studioTitle(); studioDevice();
+$('studio-search').onclick = () => { const nav = $('preset-nav'); if (nav.hidden) return toast('Connect a pedal or open the demo to search presets.'); if (pick.el.hidden) $('preset-nav-open').click(); else pick.search.focus(); };
+// Ctrl+K opens the preset list (Studio), not while typing.
+document.addEventListener('keydown', e => {
+  if (!isStudioSkin() || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'k') return;
+  if (e.target.closest?.('input, select, textarea, [contenteditable="true"]') || document.querySelector('dialog[open]')) return;
+  e.preventDefault(); $('studio-search').click();
+});

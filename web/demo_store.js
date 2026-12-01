@@ -2,8 +2,8 @@
 // preset list, Save and Compare can be tried without a pedal. Presets are real 264-byte records
 // (the layout store.js describes), kept in this page's memory only: nothing here reaches a pedal
 // or any storage, and a reload starts again from the seed below.
-import { crc32 } from './pedal.js?v=1.11.0';
-import { PRESETS, checkPreset, presetName, renamePreset } from './store.js?v=1.11.0';
+import { crc32 } from './pedal.js?v=1.12.0';
+import { PRESETS, checkPreset, presetName, renamePreset } from './store.js?v=1.12.0';
 
 const EMPTY = 255, IR = 3, SLOTS = 6;
 const b64enc = b => { let s = ''; for (const x of b) s += String.fromCharCode(x); return btoa(s); };

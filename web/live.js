@@ -2,8 +2,10 @@
 // 7E 20 save in slot_editor.h): the pedal's
 // editor does the work, so the pedal screen, SAVE and the DSP stay in sync.
 // effects.json is generated from the firmware catalog (tools/export_effects.py).
-import { gearKind, gearChip, gearSvg, cabSvg, knobSvg, toggleSvg, gearShape, niceName } from './gear.js?v=1.11.0';
-import { keepName } from './i18n.js?v=1.11.0';
+import { gearKind, gearChip, gearSvg, cabSvg, knobSvg, toggleSvg, gearShape, niceName } from './gear.js?v=1.12.0';
+import { keepName } from './i18n.js?v=1.12.0';
+/** "SQUASH on" (Studio: "Squash on"; short codes such as NR or DST stay as they are). */
+const stateText = (eff, on) => `${eff.short.length > 3 ? niceName(eff.short) : eff.short} ${on ? 'on' : 'off'}`;
 const EMPTY = 255;
 let catalog = null;
 export async function loadCatalog() {
@@ -375,7 +377,7 @@ export class LiveView extends EventTarget {
         sw.setAttribute('aria-label', `${eff.name} on`); sw.title = 'Switch this block on or off (Space)'; sw.disabled = !c.editable;
         sw.append(el('span', 'block-sw-thumb'));
         sw.onclick = e => { e.stopPropagation(); if (this.selected !== s) this.select(s); this.toggle(s, sw.getAttribute('aria-checked') !== 'true'); };
-        row.append(sw, el('span', 'block-state-text', `${eff.short} ${on ? 'on' : 'off'}`));
+        row.append(sw, el('span', 'block-state-text', stateText(eff, on)));
         const mini = kind === 'pedal' ? this.miniParams(type, eff) : [], knobs = el('div', 'block-knobs');
         const values = this.vals?.[s]?.values || [];
         for (const [i, p] of mini) { const f = this.field(s, i, p, values[i] ?? p.initial, true); const inp = f.querySelector?.('input,select'); if (inp) inp.disabled = !c.editable; knobs.append(f); }
@@ -484,7 +486,7 @@ export class LiveView extends EventTarget {
     if (b) {
       b.classList.toggle('off', !on);
       b.querySelector('.block-sw')?.setAttribute('aria-checked', on);
-      const t = b.querySelector('.block-state-text'); if (t && eff) t.textContent = `${eff.short} ${on ? 'on' : 'off'}`;
+      const t = b.querySelector('.block-state-text'); if (t && eff) t.textContent = stateText(eff, on);
       if (eff) b.setAttribute('aria-label', `Block ${this.chainState.order.indexOf(s) + 1}: ${eff.name}, ${on ? 'on' : 'off'}`);
     }
     if (this.selected === s) {
@@ -683,7 +685,7 @@ export class LiveView extends EventTarget {
     if (eff) {
       const pick = el('label', 'typepick'), sel = el('select');
       sel.disabled = !c.editable;
-      for (const t of catalog.picker[eff.category] || []) if (catalog.effects[t] && t !== EMPTY) sel.add(new Option(catalog.effects[t].name, t));
+      for (const t of catalog.picker[eff.category] || []) if (catalog.effects[t] && t !== EMPTY) sel.add(new Option(niceName(catalog.effects[t].name), t));
       sel.value = d.type; sel.onchange = () => this.loadInto(s, Number(sel.value));
       pick.append(el('span', 'inputlabel', 'Type'), sel);
       left.append(pick);
