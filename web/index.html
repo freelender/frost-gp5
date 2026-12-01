@@ -105,6 +105,7 @@
               <button id="redo-edit" class="btn small ghost iconbtn" type="button" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled>↷</button>
               <button id="compare-saved" class="btn small ghost" type="button" aria-pressed="false" title="Hear the saved version, then come back to your edits" disabled>Compare</button>
               <button id="discard-edits" class="btn small ghost" type="button" title="Throw the edits away and reload the saved preset" disabled>Discard</button>
+              <button id="stock-compare" class="btn small ghost" type="button" aria-pressed="false" aria-controls="stock-panel" title="Show where your Frost blocks would sit in the stock GP-5 chain (layout only)">Stock GP-5</button>
             </div>
             <div class="savebar" id="savebox">
               <div class="savesplit">
@@ -131,6 +132,7 @@
             </div>
           </div>
         </div>
+        <section class="stockpanel" id="stock-panel" aria-label="Stock GP-5 layout comparison" hidden></section>
         <div class="inspector" id="inspector" aria-live="polite"></div>
         <dialog class="fx-dialog" id="fx-dialog" aria-labelledby="fx-title">
           <div class="fx-dialoghead"><div><div class="eyebrow">Frost collection</div><h2 id="fx-title">Effects library</h2><p id="fx-target">Select a slot</p></div>

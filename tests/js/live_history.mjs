@@ -41,6 +41,19 @@ try {
   assert.equal(v.canUndo, true);
   v.record({ kind: 'type', s: 0, p: 0, from: 1, to: 2 });   // a new edit drops the redo branch
   assert.equal(v.canRedo, false);
+  // undo/redo of a type change puts the old effect's knobs and switch back
+  v.clearHistory(); sent.length = 0;
+  v.vals = { 3: { type: 7, enabled: true, values: [8, 9] } };
+  v.live.setType = async (s, t) => (sent.push(['type', s, t]), v.vals[s] = { type: t, enabled: true, values: [0, 0] }, true);   // the pedal resets params; render() re-reads them
+  v.record({ kind: 'type', s: 3, p: 0, from: 3, to: 7, before: { type: 3, enabled: false, values: [5, 6] } });
+  assert.equal(await v.undo(), true);
+  assert.deepEqual(sent, [['type', 3, 3], ['param', 3, 0, 5], ['param', 3, 1, 6], ['switch', 3, false]]);
+  sent.length = 0;   // the redo restores what the new effect had
+  assert.equal(await v.redo(), true);
+  assert.deepEqual(sent, [['type', 3, 7], ['param', 3, 0, 8], ['param', 3, 1, 9]]);   // the new effect was already on after setType
+  // toggle() returns false on its guards
+  const real = new LiveView(el(), el(), {});
+  assert.equal(real.toggle(1, true), false);
   // refused when the pedal cannot be edited
   v.chainState = { editable: false }; assert.equal(await v.undo(), false);
 } finally { Date.now = realNow; }

@@ -11,6 +11,7 @@ import { DemoStore } from './demo_store.js?v=1.11.0';
 import { libraryRoute, fileKind, matchingSlots, useLibraryFile } from './model_library.js?v=1.11.0';
 import { startI18n, keepName } from './i18n.js?v=1.11.0';
 import { startSkins } from './skin.js?v=1.11.0';
+import { StockView } from './stock_view.js?v=1.11.0';
 import { ControllerView } from './controller_view.js?v=1.11.0';
 import { LooperView } from './looper_view.js?v=1.11.0';
 import { detectFrost } from './onboarding.js?v=1.11.0';
@@ -126,7 +127,7 @@ const live = new LiveView($('chain-strip'), $('inspector'), {
   cabs: () => state.cabs,
   addFile: (kind, slot) => openImport(kind, slot),
   state: t => { $('live-state').textContent = t; },
-  edited: () => { if (!state.dirty) { state.dirty = true; renderDirty(); } },
+  edited: () => { if (state.partial) clearPartial(); if (!state.dirty) { state.dirty = true; renderDirty(); } },
   refused: t => toast(t, 'bad'),
   limit: kind => limitPopup(kind),
   changed: () => { if (!state.op) refreshCurrent(); },   // the chain changed (maybe a preset switched on the pedal)
@@ -134,6 +135,8 @@ const live = new LiveView($('chain-strip'), $('inspector'), {
   lost: () => lost(),
 });
 live.addEventListener('history', () => renderEditTools());
+// Layout comparison with the stock chain: hidden until switched on (?demo=stock switches it on).
+new StockView({ panel: $('stock-panel'), button: $('stock-compare'), live, toast, force: new URLSearchParams(location.search).get('demo') === 'stock' });
 function renderDirty() {
   const p = $('edit-state'), shown = state.mode === 'frost' || state.mode === 'demo', cmp = !!state.compare;
   p.hidden = !shown || cmp;
@@ -154,12 +157,12 @@ function renderEditTools() {
   $('discard-edits').disabled = !idle || !store || !state.dirty || !saved;
   $('compare-saved').setAttribute('aria-pressed', cmp);
   $('compare-saved').disabled = !idle || !store || !(cmp || (state.dirty && saved));
-  $('save-preset').disabled = !idle || !store || cmp || !saved;
+  $('save-preset').disabled = !idle || !store || cmp || !saved || !!state.partial;
   $('save-preset').textContent = saved ? `Save to slot ${pad2(cur + 1)}` : 'Save to slot';
   $('save-as-go').disabled = !idle || !store || cmp;
   $('save-as-toggle').disabled = !store || cmp;
   if (cmp || !store || op) saveAsOpen(false);
-  $('save-why').textContent = !store || !live.attached ? '' : op ? `Waiting for "${state.op || 'firmware'}" to finish.` : cmp ? '' : !saved ? 'No saved preset is playing. Use Save as…' : '';
+  $('save-why').textContent = !store || !live.attached ? '' : op ? `Waiting for "${state.op || 'firmware'}" to finish.` : cmp ? '' : state.partial ? 'Quick save is off until you reload the preset or edit again.' : !saved ? 'No saved preset is playing. Use Save as…' : '';
 }
 function setLivePanel() {
   const on = live.attached;
@@ -262,7 +265,7 @@ $('demo').onclick = () => demo();
 /** refresh: what to read back afterwards (default everything; preset work reads only the presets). */
 async function exclusive(what, fn, refresh = refreshAll) {
   if (state.op || isBusy()) { toast('Another operation is running. Wait until it finishes.', 'bad'); return false; }
-  state.op = what; live.pause(true); showStatus(); updateButtons();
+  state.op = what; await Promise.resolve(live.pause(true)).catch(() => {}); showStatus(); updateButtons();
   try { await fn(); return true; }
   catch (e) { notice(`${what} failed: ${e.message || e}`); toast(`${what} failed.`, 'bad'); return false; }
   finally { state.op = null; live.pause(false); showStatus(); if (state.store) await refresh(); updateButtons(); }
@@ -306,6 +309,7 @@ async function readCurrent() { try { state.current = (await live.live?.presetSta
 async function refreshCurrent() {
   const was = state.current; await readCurrent();
   if (state.compare && state.compare.index !== state.current) { dropCompare(); updateButtons(); }   // the pedal moved to another preset: the comparison is over
+  if (was != null && state.current != null && state.current !== was) { dropCompare(); state.dirty = false; clearPartial(); live.clearHistory?.(); renderDirty(); }   // another preset is playing: the old edits are not its edits
   if (state.current !== was) { renderPresets(); fillPresetSlots(); renderPresetNav(); }
 }
 /** The pedal's own refusal popup, mirrored (slot_editor.h popup: CHAIN TOO BIG / DSP LIMIT). */
@@ -558,6 +562,7 @@ async function loadPreset(i, { force = false } = {}) {
   if (!force && state.dirty && !await ask(`Load preset ${pad2(i + 1)}?`, 'Unsaved live edits will be replaced.', 'Load')) return false;
   const ok = await exclusive('Loading preset', async () => {
     dropCompare();   // another preset (or a discard) ends a comparison: the edits it kept are gone
+    clearPartial();
     try { await live.live.loadPreset(i); } finally { await live.ackRefusals(); }   // its own error says why; no second popup
     state.dirty = false; renderDirty();
     const c = await live.live.chain(); if (c) await live.render(c);
@@ -565,7 +570,31 @@ async function loadPreset(i, { force = false } = {}) {
   if (ok) toast(force ? `Edits discarded. Preset ${pad2(i + 1)} reloaded.` : `Preset ${pad2(i + 1)} loaded.`, 'ok');
   return ok;
 }
-$('discard-edits').onclick = () => { const i = state.current; if (state.dirty && i != null && state.presets[i]) loadPreset(i, { force: true }); };
+/** The preset the pedal is really on right now (null when it does not answer). */
+async function pedalCurrent() { try { return (await live.live?.presetStatus())?.current ?? null; } catch { return null; } }
+/** The pedal moved to another preset (footswitch) while the page still showed the old one: nothing here belongs to it any more. */
+function pedalSwitched(now) {
+  dropCompare(); state.dirty = false; clearPartial(); live.clearHistory?.(); renderDirty(); updateButtons();
+  toast(`The pedal switched to ${now != null ? 'preset ' + pad2(now + 1) : 'another preset'}. Your edits to the previous preset are no longer shown here, and nothing was written.`, 'bad');
+}
+/** A comparison or restore that did not fully reach the pedal: a persistent warning, and no quick save until a reload or a new edit. */
+function setPartial() {
+  state.partial = true;
+  let b = $('partial-banner');
+  if (!b) {
+    b = document.createElement('span'); b.id = 'partial-banner'; b.className = 'comparebanner'; b.style.borderColor = 'var(--red, #d9534f)'; b.setAttribute('role', 'alert');
+    const ref = $('compare-banner'); ref.parentNode.insertBefore(b, ref);
+  }
+  b.textContent = 'Your edits could only be partly restored on the pedal. Quick save is off: reload the preset (Discard) or make a new edit to continue.';
+  b.hidden = false; updateButtons();
+}
+function clearPartial() { state.partial = false; const b = $('partial-banner'); if (b) b.hidden = true; }
+$('discard-edits').onclick = async () => {
+  const i = state.current; if (!state.dirty || i == null || !state.presets[i]) return;
+  const now = await pedalCurrent();
+  if (now !== i) { if (now != null) { pedalSwitched(now); await refreshCurrent(); } else toast('Could not confirm which preset the pedal is on. Nothing was changed.', 'bad'); return; }
+  if (await ask(`Discard your changes to ${pad2(i + 1)} ${state.presets[i].name}?`, 'The saved version is loaded back onto the pedal.', 'Discard', { danger: true })) loadPreset(i, { force: true });
+};
 $('undo-edit').onclick = () => live.undo();
 $('redo-edit').onclick = () => live.redo();
 
@@ -608,29 +637,38 @@ async function toggleCompare() {
   if (!state.dirty || i == null || !state.presets[i]) return;
   for (let k = 0; k < 20 && (live.busy || live.pending.size); k++) await wait(50);   // let the last knob turn reach the pedal first
   const hist = live.hist;
+  let switched = false;
   if (await exclusive('Loading the saved version', async () => {
+    const now = await pedalCurrent(); if (now !== i) { switched = true; pedalSwitched(now); return; }
     const snap = await readChain();
     state.compare = { index: i, snap, hist };
     try { try { await live.live.loadPreset(i); } finally { await live.ackRefusals(); } }
-    catch (e) { dropCompare(); throw e; }
+    catch (e) {   // the recall may have half happened: put the edits back before dropping the comparison
+      let f = 0; try { f = await restoreChain(snap); if (f) f = await restoreChain(snap); } catch { f = 1; }
+      dropCompare(); live.hist = hist; if (f) setPartial();
+      throw e;
+    }
     live.locked = true;
     const c = await live.live.chain(); if (c) await live.render(c);
-  }, refreshCurrent)) toast('Playing the saved version. Press Compare to go back to your edits.', 'ok');
+  }, refreshCurrent) && !switched) toast('Playing the saved version. Press Compare to go back to your edits.', 'ok');
 }
 /** Leave the comparison: restore = true writes the edited chain back to the pedal (dirty stays true). */
 async function endCompare(restore) {
   const cmp = state.compare; if (!cmp) return true;
   if (!restore) { dropCompare(); return true; }
   if (state.op || isBusy()) return false;
-  let failed = 0;
+  let failed = 0, switched = false;
   const ok = await exclusive('Returning to your edits', async () => {
-    failed = await restoreChain(cmp.snap);
+    const now = await pedalCurrent(); if (now !== cmp.index) { switched = true; pedalSwitched(now); return; }
+    try { failed = await restoreChain(cmp.snap); if (failed) failed = await restoreChain(cmp.snap); }   // refused steps get a second go
+    catch (e) { dropCompare(); live.hist = cmp.hist; setPartial(); throw e; }
     dropCompare();
     live.hist = cmp.hist;   // the undo history the comparison's recall cleared
+    if (failed) setPartial();
     const c = await live.live.chain(); if (c) await live.render(c);
     live.emitHistory();
   }, refreshCurrent);
-  if (ok) toast(failed ? `Back to your edits, but the pedal refused ${failed} step${failed > 1 ? 's' : ''}.` : 'Back to your edits.', failed ? 'bad' : 'ok');
+  if (ok && !switched) toast(failed ? `Back to your edits, but the pedal refused ${failed} step${failed > 1 ? 's' : ''}.` : 'Back to your edits.', failed ? 'bad' : 'ok');
   return ok;
 }
 $('compare-saved').onclick = toggleCompare;
@@ -742,18 +780,27 @@ function fillPresetSlots() {
 }
 $('save-slot').onchange = () => { delete $('save-name').dataset.edited; fillPresetSlots(); };
 $('save-name').oninput = () => { $('save-name').value = $('save-name').value.replace(/[^\x20-\x7e]/g, ''); $('save-name').dataset.edited = '1'; };
-async function savePresetTo(i, name, confirm = true) {
-  const old = state.presets[i];
-  if (confirm && !(await ask(`Save as preset ${pad2(i + 1)}?`, `The current sound is saved ${state.mode === 'demo' ? 'in the demo (this page only)' : 'on the pedal'} as "${name}"${old ? `, replacing "${old.name}"` : ''}.`, 'Save'))) return false;
-  const ok = await exclusive('Saving a preset', async () => { await live.live.savePreset(i, name); state.dirty = false; renderDirty(); delete $('save-name').dataset.edited; }, refreshPresets);
-  if (ok) toast(`Saved as preset ${pad2(i + 1)}.`, 'ok');
-  return ok;
+async function savePresetTo(i, name, confirm = true, verify = false) {
+  const old = state.presets[i], shown = name.replace(/[^ -~]/g, '?');
+  if (confirm && !(await ask(`Save as preset ${pad2(i + 1)}?`, `The current sound is saved ${state.mode === 'demo' ? 'in the demo (this page only)' : 'on the pedal'} as "${shown}"${old ? `, replacing "${old.name}"` : ''}.`, 'Save'))) return false;
+  let aborted = false;
+  const ok = await exclusive('Saving a preset', async () => {
+    if (verify) {   // the quick save is unconfirmed: make sure the pedal is still on the slot the page shows
+      const now = await pedalCurrent();
+      if (now !== i) { aborted = true; if (now != null) pedalSwitched(now); else toast('Could not confirm which preset the pedal is on. Nothing was saved.', 'bad'); return; }
+    }
+    await live.live.savePreset(i, name); state.dirty = false; clearPartial(); renderDirty(); delete $('save-name').dataset.edited;
+  }, refreshPresets);
+  if (ok && !aborted) toast(verify ? `Saved to ${pad2(i + 1)} ${shown}.` : `Saved as preset ${pad2(i + 1)}.`, 'ok');
+  return ok && !aborted;
 }
 /** Save to slot NN: the current preset goes back to its own slot, under its own name. */
 $('save-preset').onclick = () => {
   const i = state.current;
-  if ($('save-preset').disabled || i == null || !state.presets[i]) return;
-  savePresetTo(i, (state.presets[i].name || `PRESET ${pad2(i + 1)}`).slice(0, 16), false);
+  if ($('save-preset').disabled || state.partial || i == null || !state.presets[i]) return;
+  const name = (state.presets[i].name || `PRESET ${pad2(i + 1)}`).slice(0, 16);
+  // a stored name the pedal protocol cannot carry back (non-ASCII) would silently become "?": ask first
+  savePresetTo(i, name, /[^ -~]/.test(name), true);
 };
 /** Save as...: another slot and/or name (asks before it replaces anything). */
 function saveAsOpen(on) {
@@ -775,7 +822,11 @@ document.addEventListener('pointerdown', e => { if (!$('save-as').hidden && !$('
 document.addEventListener('keydown', e => {
   if (!(e.ctrlKey || e.metaKey) || e.altKey || $('view-live').hidden || !live.attached || document.querySelector('dialog[open]')) return;
   const bracket = e.key === '[' || e.code === 'BracketLeft' ? -1 : e.key === ']' || e.code === 'BracketRight' ? 1 : 0;
-  if (e.key.toLowerCase() === 's' && !e.shiftKey) { e.preventDefault(); if (!e.repeat && !$('save-preset').disabled) $('save-preset').click(); }
+  if (e.key.toLowerCase() === 's' && !e.shiftKey) {
+    e.preventDefault(); if (e.repeat) return;
+    if (!$('save-as').hidden) { if (!$('save-as-go').disabled) $('save-as-go').click(); }   // the Save as panel is open: Ctrl+S means that save (it asks first)
+    else if (state.dirty && !state.partial && !$('save-preset').disabled) $('save-preset').click();
+  }
   else if (bracket && !e.shiftKey && !e.target.closest?.('input, select, textarea, [contenteditable="true"]')) {
     e.preventDefault();
     if (e.repeat || state.op || !state.store) return;

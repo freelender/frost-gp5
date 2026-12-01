@@ -94,6 +94,15 @@ export function formatValue(p, v) {
   return x.toFixed(digits) + (p.unit ? ' ' + p.unit.toLowerCase().replace('db', 'dB').replace('hz', 'Hz').replace('ms', 'ms') : '');
 }
 
+/** Short value for the little knobs on a pedal: 0.8, 200, 12k, -3 (the unit and the full value stay in the title/aria). */
+export function compactValue(p, v) {
+  if (p.labels) return p.labels[v - p.min] ?? String(v);
+  let x = v / p.scale; const hz = /^hz$/i.test(p.unit || '');
+  if (hz && Math.abs(x) >= 1000) return `${+(x / 1000).toFixed(Math.abs(x) >= 10000 ? 0 : 1)}k`;
+  const a = Math.abs(x);
+  return String(a >= 100 ? Math.round(x) : +x.toFixed(a >= 10 ? 1 : 2));
+}
+
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
 /**
@@ -145,7 +154,7 @@ export class LiveView extends EventTarget {
     // (rig.css reserves the model name and tag above the pedals and the switch and knobs below them in that padding.)
     const padY = st ? (parseFloat(st.paddingTop) || 0) + (parseFloat(st.paddingBottom) || 0) : 72;
     const tallest = Math.max(...blocks.map(b => (GEAR_SHAPE[b.dataset.kind] || GEAR_SHAPE.pedal)[1]));
-    const U = Math.max(innerWidth <= 900 ? 84 : 48, Math.min(H * 0.66, (H - padY) / tallest, W / units));
+    const U = Math.max(innerWidth <= 900 ? 84 : 48, Math.min(H * 0.72, (H - padY) / tallest, W / units));
     strip.style.setProperty('--gap', `${Math.round(gap * U)}px`);
     for (const b of blocks) { const [a, h] = GEAR_SHAPE[b.dataset.kind] || GEAR_SHAPE.pedal; const w = Math.round(a * h * U); b.style.width = `${w}px`; b.style.height = `${Math.round(h * U)}px`; b.style.setProperty('--bw', `${w}px`); }
   }
@@ -160,7 +169,8 @@ export class LiveView extends EventTarget {
     this.selected = c.order[0]; this.refusalsSeen = c.refusals; await this.render(c); this.poll(); return true;
   }
   detach() { clearTimeout(this.timer); this.timer = null; this.live = null; this.chainState = null; this.vals = {}; this.clearHistory(); this.strip.textContent = ''; this.inspector.textContent = ''; }
-  pause(on) { this.paused = on; }
+  /** Pause polling. pause(true) returns a promise that settles when a poll already in flight is over: `await live.pause(true)` before a save, recall or upload so nothing overlaps. */
+  pause(on) { this.paused = on; return on ? (this.inflight || Promise.resolve()) : undefined; }
   /** The pedal's refusal count has moved: show its popup once (website edits and pedal edits alike). */
   noteRefusals(c) {
     if (c.refusals == null) return;
@@ -175,17 +185,25 @@ export class LiveView extends EventTarget {
     this.timer = setTimeout(async () => {
       if (!this.live) return;
       if (!this.busy && !this.paused && !this.pending.size) {
-        let c = null;
-        try { c = await this.live.chain(); } catch { c = null; }
+        const run = this.inflight = this.pollOnce();
+        try { await run; } catch { /* next round */ } finally { if (this.inflight === run) this.inflight = null; }
         if (!this.live) return;
-        if (!c) { if (++this.misses >= 3) { this.ui.lost(); return; } }
-        else {
-          this.misses = 0; this.noteRefusals(c);
-          try { if (this.changed(c)) { if (this.chainState && (this.chainState.types.join() !== c.types.join() || this.chainState.order.join() !== c.order.join())) this.clearHistory(); await this.render(c); this.ui.changed?.(c); } else await this.refresh(c); } catch { /* next round */ }
-        }
+        if (this.lost) { this.lost = false; this.ui.lost(); return; }
       }
       this.poll();
     }, 1000);
+  }
+  /** One poll round; every step re-checks that the page has not paused (or detached) meanwhile. */
+  async pollOnce() {
+    const live = this.live; let c = null;
+    try { c = await live.chain(); } catch { c = null; }
+    if (this.live !== live || this.paused) return;
+    if (!c) { if (++this.misses >= 3) this.lost = true; return; }
+    this.misses = 0; this.noteRefusals(c);
+    try {
+      if (this.changed(c)) { if (this.chainState && (this.chainState.types.join() !== c.types.join() || this.chainState.order.join() !== c.order.join())) this.clearHistory(); await this.render(c, true); this.ui.changed?.(c); }
+      else await this.refresh(c);
+    } catch { /* next round */ }
   }
   changed(c) {
     const o = this.chainState;
@@ -193,11 +211,24 @@ export class LiveView extends EventTarget {
   }
 
   /** Read every non-empty block (in parallel) into this.vals, so the pedals can show their own knobs. */
-  async loadValues(c) {
+  async loadValues(c, detect = false) {
     if (!this.live) return;
-    const got = await Promise.all(c.order.map(s => catalog.effects[c.types[s]] ? this.live.slot(s).catch(() => null) : null));
     this.vals ??= {};
-    c.order.forEach((s, k) => { if (got[k]) this.vals[s] = got[k]; else if (!catalog.effects[c.types[s]]) delete this.vals[s]; });
+    const live = this.live, seq = this.edits || 0, seen = [];
+    for (const s of c.order) {
+      if (this.live !== live || this.paused) return;      // paused or detached mid-way: stop asking the pedal
+      if (!catalog.effects[c.types[s]]) { delete this.vals[s]; continue; }
+      let d = null; try { d = await live.slot(s); } catch { d = null; }
+      if (d) seen.push([s, d]);
+    }
+    // A slot the history touches that moved without this page: the pedal was edited elsewhere, undo would write stale values.
+    const quiet = detect && seq === (this.edits || 0) && !this.busy && !this.pending.size && !this.stepping && !this.locked;
+    for (const [s, d] of seen) {
+      const o = this.vals[s];
+      if (quiet && o && (o.type !== d.type || o.enabled !== d.enabled || o.values.join() !== d.values.join()) && [...this.hist.undo, ...this.hist.redo].some(e => e.s === s && e.kind !== 'order')) this.clearHistory();
+      this.vals[s] = d;
+    }
+    this.loadedAt = Date.now();
   }
   /** The knobs shown on a pedal: its first three range parameters (choices and the NAM model stay in the inspector). */
   miniParams(type, eff) {
@@ -205,12 +236,12 @@ export class LiveView extends EventTarget {
     eff.params.forEach((p, i) => { if (!p.labels && !(type === 33 && i === 0) && out.length < 3) out.push([i, p]); });
     return out;
   }
-  async render(c) {
+  async render(c, detect = false) {
     this.chainState = c;
     this.ui.state(c.editable ? 'Live: changes apply immediately.' : 'The pedal is busy (a menu or transfer). Editing resumes when it is idle.');
     if (!c.order.includes(this.selected)) this.selected = c.order[0];
     const mark = this.renderMark = (this.renderMark || 0) + 1;
-    try { await this.loadValues(c); } catch { /* the pedals show their default knob values */ }
+    try { await this.loadValues(c, detect); } catch { /* the pedals show their default knob values */ }
     if (mark !== this.renderMark || !this.live) return;
     const was = document.activeElement, back = was && this.strip.contains?.(was) ? { slot: was.closest?.('.block')?.dataset.slot, sw: was.classList?.contains('block-sw') } : null;
     this.strip.textContent = '';
@@ -230,7 +261,7 @@ export class LiveView extends EventTarget {
       else {
         // Above the pedal: its model, a button that opens the picker.
         const model = el('button', 'block-model'); model.type = 'button'; model.disabled = !c.editable;
-        model.title = 'Change the effect model (M)'; model.setAttribute('aria-label', `${eff.name}: choose another effect`);
+        model.title = `${eff.name} - change the effect model (M)`; model.setAttribute('aria-label', `${eff.name}: choose another effect`);
         model.append(el('span', 'block-dot'), el('span', 'block-model-name', eff.name), el('span', 'block-caret', '▾'));
         model.onclick = async e => { e.stopPropagation(); await this.select(s); this.openLibrary(); };
         // Below it: the switch and its state, then the first knobs, the same controls as the inspector's.
@@ -288,6 +319,7 @@ export class LiveView extends EventTarget {
     this.renderLibrary();
     if (back) { const blk = this.strip.querySelector(`[data-slot="${back.slot}"]`); (back.sw ? blk?.querySelector('.block-sw') : blk)?.focus?.({ preventScroll: true }); }
     await this.renderInspector();
+    try { this.dispatchEvent(new CustomEvent('render')); } catch { /* no event target */ }
   }
   clearDrag() {
     this.dragging = null; this.dragEffect = null;
@@ -296,12 +328,23 @@ export class LiveView extends EventTarget {
   }
   /** Load effect type `t` into block `s` (library click or drop); the block becomes selected. */
   async loadInto(s, t) {
-    if (this.busy || this.paused || this.pending.size || !this.chainState?.editable) return;
+    if (this.locked) { this.ui.refused?.('Press Compare to go back to your edits before changing the effect.'); return; }
+    if (this.busy || this.paused || this.pending.size || !this.chainState?.editable) { this.ui.refused?.('The pedal is busy; try again in a moment.'); return; }
     if (this.selected !== s) await this.select(s);
     const from = this.chainState.types[s];
     if (from === t) return;
     this.fxResults.setAttribute('aria-busy', 'true');
-    try { if (await this.act(() => this.live.setType(s, t), 'effect', true)) this.record({ kind: 'type', s, p: 0, from, to: t }); } finally { this.fxResults.removeAttribute('aria-busy'); }
+    const before = this.snap(s, from);
+    try { if (await this.act(() => this.live.setType(s, t), 'effect', true)) this.record({ kind: 'type', s, p: 0, from, to: t, before }); } finally { this.fxResults.removeAttribute('aria-busy'); }
+  }
+  /** The slot's type, switch and knob values as last seen, to put back after an undo/redo of a type change. */
+  snap(s, type) { const d = this.vals?.[s]; return d && d.type === type ? { type, enabled: d.enabled, values: [...d.values] } : null; }
+  async restore(s, snap) {
+    if (!snap) return;
+    const d = this.vals?.[s];
+    if (d && d.type !== snap.type) return;
+    snap.values.forEach((v, i) => { if (d?.values[i] !== v) this.queue(s, i, v, false); });
+    if (d?.enabled !== snap.enabled) await this.toggle(s, snap.enabled, { record: false });
   }
   /** Move block `slot` to chain position `pos` (0..5); the other blocks keep their order. */
   moveTo(slot, pos) {
@@ -318,9 +361,9 @@ export class LiveView extends EventTarget {
    * The pedal and the inspector change at once; the chain is read back (and redrawn) when the pedal has answered.
    */
   toggle(s, on, { record = true } = {}) {
-    if (!this.live || !this.chainState?.editable || !catalog?.effects[this.chainState.types[s]]) return;
+    if (!this.live || !this.chainState?.editable || !catalog?.effects[this.chainState.types[s]]) return false;
     const was = this.vals?.[s]?.enabled ?? !!this.chainState.enabled[s];
-    if (was === on) return;
+    if (was === on) return true;   // already in that state: nothing to do, nothing to record
     if (this.vals?.[s]) this.vals[s].enabled = on;
     this.paintSwitch(s, on);
     const done = this.act(() => this.live.setEnabled(s, on), 'switch', true);
@@ -382,7 +425,11 @@ export class LiveView extends EventTarget {
         if (this.selected !== e.s) await this.select(e.s);
         if (e.kind === 'param') this.queue(e.s, e.p, v, false);
         else if (e.kind === 'switch') ok = (await this.toggle(e.s, v, { record: false })) !== false;
-        else ok = await this.act(() => this.live.setType(e.s, v), 'effect', true);
+        else {
+          if (dir === 'undo') e.after = this.snap(e.s, e.to);
+          ok = await this.act(() => this.live.setType(e.s, v), 'effect', true);
+          if (ok) await this.restore(e.s, dir === 'undo' ? e.before : e.after);
+        }
       }
     } catch { ok = false; } finally { this.stepping = false; }
     (ok ? dst : src).push(e); e.at = 0;           // the next edit of this control starts a new step
@@ -587,8 +634,9 @@ export class LiveView extends EventTarget {
    * use the wheel to turn it (Shift: fine), double-click: back to the default.
    */
   field(s, i, p, v, mini = false) {
-    const id = `${mini ? 'm' : 'p'}-${s}-${i}`, label = el('label', 'knoblabel', p.name);
+    const id = `${mini ? 'm' : 'p'}-${s}-${i}`, label = el('label', 'knoblabel', mini ? p.name.replace(/\s+/g, '').slice(0, 5) : p.name);
     label.htmlFor = id;
+    if (mini) { label.title = p.name; label.setAttribute('aria-label', p.name); }
     if (p.labels && p.labels.length === 2) {
       // A two-way choice is a bat-lever toggle over the same <select> (value, keyboard and 'sync' stay on it).
       const row = el('div', 'field togglefield'), inp = el('select', 'togglevalue'), tog = el('button', 'toggle');
@@ -621,7 +669,7 @@ export class LiveView extends EventTarget {
     const span = p.max - p.min || 1;
     const show = () => {
       const x = Number(inp.value), t = formatValue(p, x), pct = (x - p.min) / span;
-      out.textContent = t; inp.setAttribute('aria-valuetext', t);
+      out.textContent = mini ? compactValue(p, x) : t; if (mini) out.title = `${p.name}: ${t}`; inp.setAttribute('aria-valuetext', t);
       knob.style.setProperty('--pct', pct.toFixed(4));
       pointer?.setAttribute('transform', `rotate(${(-135 + 270 * pct).toFixed(1)} 60 60)`);
     };
@@ -657,8 +705,9 @@ export class LiveView extends EventTarget {
   async refresh(c) {
     this.chainState = c;
     if (this.strip?.querySelector) await this.syncStrip(c);
+    if (this.paused) return;
     const s = this.selected, d = await this.live?.slot(s);
-    if (!d || s !== this.selected || this.busy || this.pending.size) return;
+    if (!d || s !== this.selected || this.busy || this.pending.size || this.paused) return;
     if (d.type !== this.inspType) { await this.renderInspector(); return; }
     this.switchEl?.setAttribute('aria-checked', d.enabled);
     this.inspector.querySelector('.pedalface')?.classList.toggle('bypassed', !d.enabled);
@@ -675,8 +724,8 @@ export class LiveView extends EventTarget {
 
   /** Poll: bring the knobs and switches on the pedals up to date with the pedal (what was changed there). */
   async syncStrip(c) {
-    try { await this.loadValues(c); } catch { return; }
-    if (this.busy || this.pending.size) return;
+    if (Date.now() - (this.loadedAt || 0) >= 4000) { try { await this.loadValues(c, true); } catch { return; } }   // the six slots are read every ~4 s, not every poll
+    if (this.busy || this.pending.size || this.paused) return;
     for (const b of this.strip.children) {
       const s = Number(b.dataset.slot), d = this.vals?.[s];
       if (!d || d.type !== c.types[s]) continue;
@@ -689,6 +738,7 @@ export class LiveView extends EventTarget {
   }
 
   queue(s, p, v, record = true) {
+    this.edits = (this.edits || 0) + 1;
     const d = this.vals?.[s];
     if (d) { const was = d.values[p]; if (record && was !== undefined && was !== v) this.record({ kind: 'param', s, p, from: was, to: v }); d.values[p] = v; }
     this.mirror(s, p, v);
@@ -703,9 +753,9 @@ export class LiveView extends EventTarget {
   }
   async act(fn, what, rerender = false) {
     if (!this.live) return;
-    this.busy = true; let ok = false;
+    this.busy = true; this.edits = (this.edits || 0) + 1; let ok = false;
     try { ok = await fn(); } catch { ok = false; }
-    finally { this.busy = false; }
+    finally { this.busy = false; this.edits++; }
     if (ok) this.ui.edited();
     else this.ui.refused(what === 'effect' ? 'The pedal did not accept that effect in this block (it may be busy, or the chain would not fit).'
       : what === 'order' ? 'The pedal did not accept the new order (it may be busy). Reordering from the website needs Frost 32p or later.'
