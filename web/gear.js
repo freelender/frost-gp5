@@ -39,6 +39,7 @@ export function inkOn(color) {
 }
 /** A stompbox in its category colour: knob panel, LED, name and a metal footswitch. */
 export function pedalSvg(eff, color, on) {
+  if (isStudio()) return studioPedal(eff, color, on);
   const id = ++uid;
   const knobs = (eff.params || []).filter(p => !p.labels && !['TAIL', 'HOLD', 'FOOT'].includes(p.name)).slice(0, 4);
   const n = Math.max(1, knobs.length), xs = n === 1 ? [50] : n === 2 ? [32, 68] : n === 3 ? [24, 50, 76] : [20, 40, 60, 80];
@@ -66,6 +67,7 @@ export function pedalSvg(eff, color, on) {
 /** An amp head (or a NAM capture head): handle, control strip, pilot light, grille and nameplate, the piping
  *  and the nameplate in the category colour. */
 export function headSvg(eff, on, capture, color = '#E8B85A') {
+  if (isStudio()) return studioHead(eff, on, capture, color);
   const id = ++uid;
   const top = capture ? 'NAM CAPTURE' : eff.short.replace('-', ' ');
   const sub = capture ? 'CAPTURE MODEL' : eff.name;
@@ -90,6 +92,7 @@ export function headSvg(eff, on, capture, color = '#E8B85A') {
 
 /** A 4x12 cabinet: the speakers show through the grille cloth; piping and label in the category colour. */
 export function cabSvg(on, label = '4X12', color = '#C5D0DE') {
+  if (isStudio()) return studioCab(on, label, color);
   const id = ++uid;
   return `<svg viewBox="0 0 118 124" aria-hidden="true" focusable="false"><defs>${tolex(id)}${grille(id, 2.4)}
     <radialGradient id="cn${id}"><stop offset="0" stop-color="#7a828c"/><stop offset=".16" stop-color="#24272b"/><stop offset=".24" stop-color="#3a3f45"/><stop offset=".8" stop-color="#16181b"/><stop offset=".93" stop-color="#5b626b"/><stop offset="1" stop-color="#2a2e33"/></radialGradient>
@@ -107,6 +110,60 @@ export function cabSvg(on, label = '4X12', color = '#C5D0DE') {
 }
 
 const emptySvg = () => `<svg viewBox="0 0 100 158" aria-hidden="true" focusable="false"><rect x="5" y="3" width="90" height="150" rx="8" fill="#ffffff05" style="stroke:var(--gear-empty)" stroke-width="1.6" stroke-dasharray="6 5"/><text x="50" y="84" text-anchor="middle" class="gear-font" font-size="30" style="fill:var(--gear-empty)">+</text></svg>`;
+
+// ---- Studio skin: flat, rounded gear (the skin is read at call time, so a switch shows on the next redraw) ----
+// No knobs are drawn on the art: the working knobs are real controls laid out by the editor.
+const isStudio = () => typeof document !== 'undefined' && document.documentElement.dataset.skin === 'studio';
+if (typeof document !== 'undefined') {   // tell the editor to redraw when the skin <select> changes
+  document.addEventListener('change', e => { if (e.target && e.target.id === 'skin') document.dispatchEvent(new CustomEvent('skinchange', { detail: document.documentElement.dataset.skin })); });
+}
+const studioDefs = id => `<radialGradient id="sf${id}" cx="40%" cy="32%"><stop offset="0" stop-color="#f4f5f7"/><stop offset=".55" stop-color="#a8adb4"/><stop offset="1" stop-color="#5b6068"/></radialGradient>` +
+  `<pattern id="sg${id}" width="3.2" height="3.2" patternUnits="userSpaceOnUse"><rect width="3.2" height="3.2" fill="#0b0c0d"/><circle cx="1.6" cy="1.6" r=".7" fill="#2b2d31"/></pattern>`;
+const fitSize = (text, width, max, k = 0.58) => Math.min(max, width / Math.max(1, text.length * k));
+
+function studioPedal(eff, color, on) {
+  const id = ++uid, ink = inkOn(color), name = eff.name, ns = fitSize(name, 62, 11.5), tag = CHIPS[eff.category] || 'FX';
+  return `<svg viewBox="0 0 100 158" aria-hidden="true" focusable="false"><defs>${studioDefs(id)}
+    <linearGradient id="sh${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".22" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+    <ellipse cx="50" cy="156" rx="42" ry="2.2" fill="#000" opacity=".5"/>
+    <rect x="2" y="2" width="96" height="153" rx="20" fill="${color}"/>
+    <rect x="2" y="2" width="96" height="153" rx="20" fill="url(#sh${id})"/>
+    <rect x="2.5" y="2.5" width="95" height="152" rx="19.5" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width=".8"/>
+    <text x="11" y="21" class="gear-font" font-weight="700" font-size="${ns.toFixed(1)}" fill="${ink}">${esc(name)}</text>
+    <text x="90" y="20" text-anchor="end" class="gear-font" font-size="5.4" letter-spacing=".6" fill="${ink}" fill-opacity=".55">${esc(tag)}</text>
+    <rect x="11" y="30" width="78" height="62" rx="9" fill="#000" fill-opacity=".1"/>
+    <circle cx="50" cy="104" r="2.3" fill="${on ? '#ff3b30' : '#4a1512'}"${on ? ' style="filter:drop-shadow(0 0 3px #ff3b30)"' : ''}/>
+    <rect x="34" y="113" width="32" height="5.5" rx="2.7" fill="${on ? '#fff' : '#0b0b0c'}" fill-opacity="${on ? '.95' : '.8'}" stroke="#000" stroke-opacity=".35" stroke-width=".6"/>
+    <circle cx="50" cy="136" r="12" fill="#000" opacity=".25"/>
+    <circle cx="50" cy="135" r="11" fill="url(#sf${id})" stroke="#0006" stroke-width=".8"/>
+    <circle cx="50" cy="135" r="6.5" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width=".8"/>
+  </svg>`;
+}
+
+function studioHead(eff, on, capture, color) {
+  const id = ++uid, name = eff.name, ns = fitSize(name, 140, 21, 0.6);
+  return `<svg viewBox="0 0 170 104" aria-hidden="true" focusable="false"><defs>${studioDefs(id)}</defs>
+    <ellipse cx="85" cy="102" rx="78" ry="2.2" fill="#000" opacity=".5"/>
+    <rect x="3" y="4" width="164" height="95" rx="11" fill="#1a1b1e" stroke="#fff" stroke-opacity=".1" stroke-width="1"/>
+    <rect x="10" y="10" width="150" height="83" rx="6" fill="url(#sg${id})" stroke="#000" stroke-opacity=".6"/>
+    <text x="19" y="${capture ? 50 : 58}" class="gear-font" font-weight="700" font-size="${ns.toFixed(1)}" fill="#fff">${esc(name)}</text>
+    ${capture ? `<text x="19" y="64" class="gear-font" font-size="6" letter-spacing="1.2" fill="${color}">NAM CAPTURE</text>` : ''}
+    <circle cx="150" cy="20" r="3" fill="${on ? '#ff3b30' : '#4a1512'}"${on ? ' style="filter:drop-shadow(0 0 3px #ff3b30)"' : ''}/>
+  </svg>`;
+}
+
+function studioCab(on, label) {
+  const id = ++uid;
+  return `<svg viewBox="0 0 118 124" aria-hidden="true" focusable="false"><defs>${studioDefs(id)}</defs>
+    <ellipse cx="59" cy="122" rx="54" ry="2.2" fill="#000" opacity=".5"/>
+    <rect x="3" y="3" width="112" height="117" rx="11" fill="#1a1b1e" stroke="#fff" stroke-opacity=".1" stroke-width="1"/>
+    <rect x="10" y="10" width="98" height="104" rx="6" fill="url(#sg${id})" stroke="#000" stroke-opacity=".6"/>
+    ${[[35, 36], [83, 36], [35, 80], [83, 80]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="19" fill="#09090a" stroke="#2c2e33" stroke-width="1.2"/><circle cx="${x}" cy="${y}" r="4.6" fill="#000" stroke="#2c2e33" stroke-width=".8"/>`).join('')}
+    <rect x="34" y="104" width="50" height="10" rx="5" fill="#26272b" stroke="#fff" stroke-opacity=".12" stroke-width=".6"/>
+    <text x="59" y="111" text-anchor="middle" class="gear-font" font-weight="600" font-size="5.4" fill="#fff">${esc(label)}</text>
+    ${on ? '' : '<rect x="3" y="3" width="112" height="117" rx="11" fill="#0007"/>'}
+  </svg>`;
+}
 
 /** The drawing of one block. */
 export function gearSvg(type, eff, color, on) {

@@ -328,3 +328,65 @@
 [data-skin="studio"] .fx-dialog .fx-add { top: 6px; right: 6px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; background: #fff; color: #000; font-size: 15px; line-height: 1; }
 [data-skin="studio"] .fx-dialog .fx-pager .btn { width: 32px; height: 32px; padding: 0; border: 1px solid var(--st-edge); border-radius: 50%; background: var(--st-glass); box-shadow: var(--st-shine); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); color: #fff; }
 @media (prefers-reduced-motion: reduce) { [data-skin="studio"] .fx-dialog .fx-card { transition: none; } [data-skin="studio"] .fx-dialog .fx-card:hover, [data-skin="studio"] .fx-dialog .fx-card:focus-visible { transform: none; } }
+
+/* ---- lighting, lit stage, mixed-case type, wide model capsules (studio pass 2) ---- */
+[data-skin="studio"] {
+  --st-ambient:
+    radial-gradient(62% 55% at 6% 0%, #ff3b3066, transparent 68%),
+    radial-gradient(55% 55% at 98% 22%, #3f6dff55, transparent 70%),
+    radial-gradient(70% 45% at 55% 108%, #8b4dff4d, transparent 70%),
+    radial-gradient(40% 40% at 20% 90%, #2dd4bf12, transparent 70%);
+}
+[data-skin="studio"] .groupboard,
+[data-skin="studio"] .rig-board,
+[data-skin="studio"] .rigboard,
+[data-skin="studio"] .board {
+  background:
+    radial-gradient(60% 38% at 50% -6%, #ffffff2e, #ffffff0a 45%, transparent 75%),
+    repeating-linear-gradient(180deg, #ffffff0a 0, #ffffff0a 1px, transparent 1px, transparent 74px, #00000073 74px, #00000073 78px, #ffffff08 78px, #ffffff08 79px, transparent 79px, transparent 86px),
+    linear-gradient(180deg, #17171b 0%, #0d0d10 55%, #08080a 100%);
+  box-shadow: inset 0 0 90px 14px #000000b8, inset 0 1px 0 #ffffff29;
+  border-color: var(--st-edge);
+}
+[data-skin="studio"] .rigstage { background: linear-gradient(180deg, #121215e6, #0a0a0cf2); box-shadow: inset 0 1px 0 #ffffff1f; }
+[data-skin="studio"] .groupboard { position: relative; isolation: isolate; border-radius: 16px; overflow: hidden; }
+[data-skin="studio"] .groupboard::before {
+  content: ""; position: absolute; inset: auto 0 0 0; height: 34%; pointer-events: none; z-index: -1;
+  background: linear-gradient(180deg, transparent, #6b3f1f2e 70%, #8a5a2b3d 100%), repeating-linear-gradient(90deg, #00000026 0 2px, transparent 2px 46px);
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 85%); mask-image: linear-gradient(180deg, transparent, #000 85%);
+}
+
+/* mixed case everywhere except knob labels and tiny category tags */
+[data-skin="studio"] :not(.knoblabel):not(.tag):not(.fx-info small):not(.knobvalue) {
+  text-transform: none;
+  letter-spacing: -0.005em;
+}
+[data-skin="studio"] .knoblabel,
+[data-skin="studio"] .rig .block-knobs .knoblabel { text-transform: uppercase; letter-spacing: .1em; }
+[data-skin="studio"] .tag, [data-skin="studio"] .fx-dialog .fx-info small { text-transform: uppercase; letter-spacing: .08em; }
+[data-skin="studio"] .heading h1, [data-skin="studio"] #view-live .editor-heading .presetnavname,
+[data-skin="studio"] .rig .bandtitle h2, [data-skin="studio"] .fx-dialog .fx-dialoghead h2,
+[data-skin="studio"] .rig .faceid b, [data-skin="studio"] .presetnum { letter-spacing: -0.025em; }
+[data-skin="studio"] .eyebrow, [data-skin="studio"] .rig .bandtitle .eyebrow, [data-skin="studio"] .stock-title,
+[data-skin="studio"] .breadcrumb, [data-skin="studio"] .rig .block-state-text { text-transform: none; letter-spacing: 0; font-weight: 600; }
+[data-skin="studio"] .rig .chain-group span { text-transform: none; letter-spacing: 0; font-size: 11px; font-weight: 600; }
+[data-skin="studio"] .rig .block .gear-name { text-transform: none; letter-spacing: 0; }
+
+/* model capsules: as wide as the pedal, up to pedal plus gap */
+[data-skin="studio"] .rig .block-model {
+  min-width: 100%; max-width: calc(100% + var(--gap, 16px)); width: max-content; justify-content: center;
+  font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; height: 26px;
+}
+[data-skin="studio"] .rig .block-model .block-model-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---- live editor restructure: modest preset header, compact tools on the title line, amp strip ---- */
+[data-skin="studio"] #view-live .editor-heading .presetnav { padding: 3px 5px; border-radius: 14px; }
+[data-skin="studio"] #view-live .editor-heading .presetnav > .btn { height: 30px; }
+[data-skin="studio"] #view-live .editor-heading .presetnavname { height: 30px; font-size: 20px; }
+[data-skin="studio"] .presetnum { font-size: 22px; }
+[data-skin="studio"] .edittools #compare-saved[aria-pressed="true"] { background: #fff; border-color: #fff; color: #000; }
+[data-skin="studio"] .rig .inspectorhead { padding: 4px 12px 0; background: none; border: 0; }
+[data-skin="studio"] .rig .stripright .bandtitle h2 { font-size: clamp(24px, 2.5vw, 36px); font-weight: 800; letter-spacing: -.025em; }
+[data-skin="studio"] .overview { border: 0; background: #00000066; box-shadow: 0 0 0 1px var(--st-edge); }
+[data-skin="studio"] .ovlabel { color: #ffffffb3; }
+[data-skin="studio"] .ovgroup.sel .ovlabel, [data-skin="studio"] .boardname { color: #fff; }

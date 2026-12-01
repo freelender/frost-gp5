@@ -52,7 +52,7 @@
 #view-live .editor-heading .headingbuttons { flex: 1; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 /* The drag hint sits on the title line, right above the chain: in the bar under it, it was squeezed into three
    lines on 1366px screens and made the bar taller. Shown only while the rig is. */
-#view-live .editor-heading .draghint { flex: none; white-space: nowrap; }
+#view-live .editor-heading .draghint { display: none; }
 #view-live:has(> #live-panel[hidden]) .editor-heading .draghint { display: none; }
 .savebar { display: flex; align-items: center; gap: 8px; margin-left: auto; min-width: 0; }
 .savebar label { display: flex; align-items: center; gap: 6px; margin: 0; }
@@ -68,7 +68,7 @@
 .savebar .why { font-size: 10px; line-height: 1.2; color: var(--muted); max-width: 190px; }
 .savebar .why:empty { display: none; }
 
-.rig { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(0, 1.08fr) minmax(0, 1fr); gap: 10px; }
+.rig { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) 160px; gap: 10px; }
 .rigstage { position: relative; min-height: 0; overflow: hidden; display: grid; grid-template-rows: auto minmax(0, 1fr); border: 1px solid var(--rig-line); border-radius: 14px; background: radial-gradient(ellipse at 50% 58%, var(--rig-floor), var(--rig-bg) 72%); }
 .rigbar { display: flex; align-items: center; gap: 12px; padding: 8px 12px 0; color: var(--muted); font-size: 12px; min-width: 0; }
 .rigbar #live-state { flex: none; }
@@ -81,11 +81,6 @@
   .savebar { flex-wrap: wrap; justify-content: flex-end; row-gap: 4px; }
   .savebar .why { flex: 1 1 100%; max-width: none; text-align: right; }
 }
-.rig .signal { position: relative; min-height: 0; display: flex; align-items: center; justify-content: center; gap: var(--gap, 18px); --pad-t: 84px; --pad-b: 106px; padding: var(--pad-t) 16px var(--pad-b); margin: 0; background: none; border: 0; overflow: hidden; }
-.rig .signal::before, .rig .signal::after { content: ""; position: absolute; left: 14px; right: 14px; top: calc(50% + (var(--pad-t) - var(--pad-b)) / 2); border-radius: 3px; pointer-events: none; }
-.rig .signal::before { height: 6px; margin-top: -3px; background: var(--cable-outer); box-shadow: 0 2px 6px #0008; }
-.rig .signal::after { height: 2px; margin-top: -1px; background: var(--cable-inner); }
-.rig .chainstrip { position: relative; z-index: 1; flex: none; display: flex; align-items: center; gap: var(--gap, 18px); padding: 0; margin: 0; background: none; border: 0; overflow: visible; grid-template-columns: none; }
 /* As wide as its icon or word (style.css's fixed 54px left no room inside the padding: the guitar and "ENTRADA" spilled out). */
 .rig .chainend { position: relative; z-index: 1; flex: none; display: grid; justify-items: center; align-content: center; gap: 6px; width: auto; min-width: 72px; padding: 10px 12px; border-radius: 12px; background: #0008; border: 1px solid var(--rig-line); color: var(--muted); font: 600 10px/1.2 var(--head); letter-spacing: .08em; text-transform: uppercase; text-align: center; }
 
@@ -135,24 +130,8 @@
 .rig .block-knobs .knoblabel { max-width: calc(var(--knob) + 8px); overflow: hidden; text-overflow: clip; white-space: nowrap; font: 600 8.5px/1.1 var(--head); letter-spacing: .08em; color: var(--muted); }
 .rig .block-knobs .knobvalue { min-width: 0; max-width: calc(var(--knob) + 8px); overflow: hidden; text-overflow: clip; white-space: nowrap; padding: 0; background: none; font: 600 9px/1.1 var(--head); color: var(--chip-text); }
 .rig .block.off .block-model, .rig .block.off .block-knobs, .rig .block.off .block-state-text { opacity: .55; }   /* bypassed pedals stay dimmed (the switch stays readable) */
-/* Short windows (1024x700): the values are shown in the inspector, the tag sits closer, and the chain gets more of the height. */
-@media (max-height: 820px) {
-  .rig .signal { --pad-t: 72px; --pad-b: 80px; }
-  .rig .block:not(.empty) .gear-chip { bottom: calc(100% + 32px); }
-  .rig .block-knobs .knobvalue { display: none; }
-  .rig .block-knobs > .field { --knob: clamp(22px, calc((var(--bw, 90px) + var(--gap, 16px) - 12px) / 3 - 5px), 32px); }
-}
-/* A narrow pedal (small windows) keeps its switch and name, without the state text and the caret, so neighbours never overlap. */
-.rig .chainstrip .block:not(.empty) { container-type: inline-size; }
-@container (max-width: 72px) {
-  .block-state-text, .block-caret, .block-knobs .knoblabel { display: none; }
-  .block-model { padding: 0 6px; }
-  .rig .block-dot { display: none; }
-}
 /* Narrow desktops: slimmer input/output ends leave the pedals more of the row. */
 @media (min-width: 761px) and (max-width: 1180px) { .rig .chainend { min-width: 52px; padding: 8px 6px; } .rig .signal { padding-inline: 10px; } }
-@media (min-width: 761px) and (max-height: 820px) { .rig { grid-template-rows: minmax(0, 1.2fr) minmax(0, 1fr); } }
-@media (min-width: 761px) and (min-height: 821px) { .rig { grid-template-rows: minmax(0, 1.5fr) minmax(0, 1fr); } }
 
 .rig .inspector { min-height: 0; overflow: hidden; display: grid; grid-template-rows: auto auto minmax(0, 1fr); margin: 0; padding: 0; border: 1px solid var(--rig-line); border-radius: 14px; background: var(--rig-bg); }
 .rig .inspectorhead { display: flex; align-items: center; gap: 12px; margin: 0; padding: 8px 12px; background: linear-gradient(90deg, color-mix(in srgb, var(--effect-color, #56606b) 30%, #0b1016), color-mix(in srgb, var(--effect-color, #56606b) 12%, #0b1016)); border-left: 4px solid var(--effect-color, #56606b); border-bottom: 1px solid #0008; }
@@ -620,10 +599,10 @@
 .diagrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
 /* ---- preset header, as in a desktop editor: the number and the name large, then whether anything is unsaved ---- */
-#view-live .editor-heading .presetnav { padding: 6px 8px; gap: 8px; border-radius: 16px; }
-#view-live .editor-heading .presetnav > .btn { width: 44px; height: 52px; border-radius: 12px; }
-#view-live .editor-heading .presetnavname { height: 52px; width: clamp(220px, 30vw, 400px); justify-content: flex-start; gap: 12px; padding: 0 12px; font-size: 22px; font-weight: 700; line-height: 1; }
-.presetnum { flex: none; font: 800 32px/1 var(--head); color: var(--blue); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+#view-live .editor-heading .presetnav { padding: 3px 4px; gap: 4px; border-radius: 12px; }
+#view-live .editor-heading .presetnav > .btn { width: 30px; height: 30px; border-radius: 9px; }
+#view-live .editor-heading .presetnavname { height: 30px; width: clamp(200px, 24vw, 320px); justify-content: flex-start; gap: 10px; padding: 0 10px; font-size: 20px; font-weight: 700; line-height: 1; }
+.presetnum { flex: none; font: 800 22px/1 var(--head); color: var(--blue); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
 .presetdot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 0 3px #ffd60a24; }
 .presetdot[hidden], .presetnum[hidden], .comparebanner[hidden], .demobadge[hidden], .saveas[hidden] { display: none; }
 button.presetnavname #preset-nav-name { flex: 1; min-width: 0; text-align: left; }
@@ -638,11 +617,11 @@ button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
 #view-live.comparing .rigstage { box-shadow: inset 0 0 0 2px var(--blue); }
 
 /* Undo / Redo / Compare / Discard, and the save button split in two: Save to slot NN | Save as... */
-.rigbar .edittools { display: flex; align-items: center; gap: 6px; margin-left: auto; flex: none; }
-.rigbar .edittools .btn { height: 32px; padding: 0 12px; white-space: nowrap; }
-.rigbar .edittools .iconbtn { width: 34px; padding: 0; font-size: 18px; line-height: 1; }
-.rigbar .edittools #compare-saved[aria-pressed="true"] { background: var(--blue); border-color: var(--blue); color: #06121c; }
-.rigbar .savebar { position: relative; margin-left: 0; flex: none; }
+.edittools { display: flex; align-items: center; gap: 6px; margin-left: auto; flex: none; }
+.edittools .btn { height: 32px; padding: 0 12px; white-space: nowrap; }
+.edittools .iconbtn { width: 34px; padding: 0; font-size: 18px; line-height: 1; }
+.edittools #compare-saved[aria-pressed="true"] { background: var(--blue); border-color: var(--blue); color: #06121c; }
+.savebar { position: relative; margin-left: 0; flex: none; }
 .savesplit { display: flex; align-items: stretch; }
 .savesplit .btn { height: 32px; white-space: nowrap; }
 .savesplit #save-preset { border-radius: 8px 0 0 8px; }
@@ -651,26 +630,21 @@ button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
 .saveas select { min-width: 150px; }
 .saveas input { width: 150px; }
 @media (max-width: 760px) {
-  .rigbar .edittools { margin-left: 0; width: 100%; }
+  .edittools { margin-left: 0; width: 100%; }
   .saveas { left: 0; right: 0; flex-wrap: wrap; }
 }
 
 /* Short or narrow windows: the header and the bar under it stay on one line each, so the pedals keep their room. */
 @media (max-height: 820px) {
-  #view-live .editor-heading .presetnav { padding: 3px 5px; }
-  #view-live .editor-heading .presetnav > .btn, #view-live .editor-heading .presetnavname { height: 40px; }
-  .presetnum { font-size: 26px; }
-  #view-live .editor-heading .presetnavname { font-size: 19px; }
 }
 @media (max-width: 1200px) {
   #view-live .editor-heading .eyebrow { display: none; }
   #view-live .editor-heading .presetnavname { width: clamp(170px, 20vw, 300px); }
-  #view-live .editor-heading .presetnav > .btn { width: 36px; }
   .comparebanner small { display: none; }
   #view-live.comparing .demobadge { display: none; }
 }
 .rigbar #live-state { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rigbar .edittools { flex-wrap: nowrap; }
+.edittools { flex-wrap: nowrap; }
 
 /* ---- Stock GP-5 layout comparison (stock_view.js): hidden until the Stock GP-5 button is on ---- */
 .stockpanel[hidden] { display: none; }
@@ -705,11 +679,136 @@ button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
 @media (max-width: 900px) { .stockpanel { grid-template-columns: 1fr; } .stock-banklist { max-height: 56px; } }
 /* Short windows: the stock strip takes the inspector's place while it is on (the pedals keep their own knobs and switches). */
 @media (max-height: 820px) { .stock-tile { padding: 3px 4px; } .stock-only, .stock-note { font-size: 10px; } .rig.stock-on { grid-template-rows: minmax(0, 1fr) auto; } .rig.stock-on > .inspector { display: none; } }
-.rigbar .edittools #stock-compare[aria-pressed="true"] { background: var(--blue); border-color: var(--blue); color: #06121c; }
+.edittools #stock-compare[aria-pressed="true"] { background: var(--blue); border-color: var(--blue); color: #06121c; }
 
-/* Group labels over the chain, relative to the amp (live.js groupLabels): a muted label over a thin bracket, above the tags. */
-.rig .signal > .chain-groups { position: absolute; inset: 0 0 auto 0; height: 30px; z-index: 1; pointer-events: none; }
-.rig .chain-group { --gl: var(--rig-line, #ffffff33); position: absolute; top: 4px; height: 22px; box-sizing: border-box; display: flex; justify-content: center; align-items: flex-start; }
-.rig .chain-group::after { content: ""; position: absolute; left: 3px; right: 3px; bottom: 0; height: 5px; border: 1px solid var(--gl); border-bottom: 0; border-radius: 4px 4px 0 0; }
-.rig .chain-group span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 9.5px/12px var(--head); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
-@media (max-height: 640px) { .rig .signal > .chain-groups { display: none; } }
+
+/* ---- Rig layout: an overview of the chain on top, the selected group as a large board, the selected block's strip below (live.js) ---- */
+.rigstage { grid-template-rows: auto minmax(0, 1fr); }
+.rigbar { padding: 6px 14px 0; min-height: 22px; }
+.rig .signal { position: relative; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 4px; margin: 0; padding: 4px 14px 8px; background: none; border: 0; overflow: hidden; }
+.overview { position: relative; display: flex; align-items: center; gap: 16px; height: 92px; padding: 4px 14px; border-radius: 14px; background: #0000003a; border: 1px solid var(--rig-line); min-width: 0; }
+.overview::before { content: ""; position: absolute; left: 96px; right: 96px; top: 53px; height: 2px; border-radius: 2px; background: var(--cable-outer); opacity: .55; pointer-events: none; }
+.overview .chainend { position: relative; z-index: 1; flex: none; display: flex; flex-direction: row; align-items: center; gap: 8px; min-width: 0; width: auto; padding: 0; background: none; border: 0; box-shadow: none; font: 700 11px/1 var(--head); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.overview .chainend svg { width: 26px; height: 26px; }
+.ovgroups { flex: 1; min-width: 0; display: flex; justify-content: center; align-items: center; gap: clamp(10px, 2.2vw, 40px); }
+.ovgroup { position: relative; z-index: 1; flex: none; display: grid; justify-items: center; gap: 4px; padding: 5px 12px 6px; border: 2px solid transparent; border-radius: 14px; cursor: pointer; background: transparent; transition: background .15s, border-color .15s; }
+.ovgroup:hover { background: #ffffff0d; }
+.ovgroup:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.ovgroup.sel { border-color: var(--ov-sel, #fff); background: #ffffff10; }
+.ovlabel { font: 600 11px/14px var(--head); letter-spacing: .02em; color: var(--muted); white-space: nowrap; }
+.ovgroup.sel .ovlabel { color: var(--txt); }
+.ovrow { display: flex; align-items: center; gap: 7px; height: 54px; }
+.ovthumb { display: block; height: 52px; flex: none; opacity: .92; }
+.ovthumb[data-kind="amp"], .ovthumb[data-kind="capture"] { height: 45px; }
+.ovthumb[data-kind="cab"] { height: 54px; }
+.ovthumb svg { height: 100%; width: auto; display: block; overflow: visible; filter: drop-shadow(0 3px 4px #0009); }
+.ovthumb.off svg { filter: saturate(.15) brightness(.55) drop-shadow(0 3px 4px #0009); }
+.ovthumb.active { opacity: 1; }
+.ovthumb.active svg { filter: drop-shadow(0 0 5px var(--ov-sel, #fff)) drop-shadow(0 3px 4px #0009); }
+.ovthumb.off.active svg { filter: saturate(.15) brightness(.6) drop-shadow(0 0 5px var(--ov-sel, #fff)); }
+
+.groupboard { min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.boardhead { display: flex; align-items: baseline; gap: 14px; padding: 8px 12px 0; min-width: 0; }
+.boardname { flex: none; font: 700 18px/1.2 var(--head); letter-spacing: -.01em; color: var(--txt); }
+.boardhint { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--muted); }
+.boardkeys { flex: none; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.boardkeys kbd { font: 600 10px/1 var(--head); padding: 3px 6px; margin: 0 2px 0 6px; border-radius: 6px; background: var(--chip-bg); border: 1px solid var(--chip-line); color: var(--chip-text); }
+.boardkeys kbd:first-child { margin-left: 0; }
+.boardstage { position: relative; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 46px 16px 126px; overflow: hidden; }
+.boardstage[data-group="amp"] { padding-bottom: 56px; }
+.rig .chainstrip { position: relative; z-index: 1; flex: none; display: flex; align-items: center; gap: var(--gap, 18px); padding: 0; margin: 0; background: none; border: 0; overflow: visible; }
+.rig .chainstrip .block[hidden] { display: none; }
+#view-live .rig .block:not(.empty) .gear-chip { display: none; }
+#view-live .rig .block:not(.empty) .gear-name { display: none; }
+#view-live .rig .block .gear-art svg { filter: drop-shadow(0 12px 14px #000b); }
+#view-live .rig .block.off .gear-art svg { filter: saturate(.15) brightness(.55) drop-shadow(0 12px 14px #000b); }
+
+/* the model button above each block: a wide selector, as in the amp's strip */
+#view-live .rig .block-model { bottom: calc(100% + 12px); width: calc(100% + var(--gap, 16px) * .8); min-width: 0; max-width: none; height: 30px; padding: 0 12px; justify-content: flex-start; gap: 8px; font: 600 12.5px/1 var(--head); letter-spacing: .01em; text-transform: none; }
+#view-live .rig .block-model-name { flex: 1; text-align: left; }
+#view-live .rig .block-caret { margin-left: auto; font-size: 10px; }
+#view-live .rig .block-dot { width: 9px; height: 9px; }
+/* the controls under it: knobs (value above, name below), then the switch */
+#view-live .rig .block-foot { top: calc(100% + 12px); width: calc(100% + var(--gap, 16px) * .6); gap: 10px; }
+#view-live .rig .block-knobs { gap: 4px; align-items: flex-end; justify-content: center; }
+#view-live .rig .block-knobs > .field { --knob: clamp(34px, calc((var(--bw, 120px) + var(--gap, 16px) * .6) / 3 - 8px), 54px); gap: 3px; min-width: 0; }
+#view-live .rig .block-knobs .knobvalue { order: -1; display: block; min-width: 0; max-width: none; background: none; font: 600 12px/1.1 var(--head); color: var(--txt); }
+#view-live .rig .block-knobs .knoblabel { order: 3; max-width: none; overflow: visible; font: 700 9px/1.1 var(--head); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+#view-live .rig .block-sw { width: 40px; height: 22px; }
+#view-live .rig .block-sw-thumb { width: 16px; height: 16px; top: 3px; left: 3px; }
+#view-live .rig .block-sw[aria-checked="true"] .block-sw-thumb { transform: translateX(18px); }
+#view-live .rig .block-state-text { font-size: 11px; }
+
+/* the amp strip: the selected block's controls */
+.rig .inspector { grid-template-rows: auto minmax(0, 1fr); }
+.rig .inspectorhead { padding: 4px 12px 0; min-height: 30px; background: none; border: 0; }
+.rig .stripcap { flex: 1; min-width: 0; font: 600 12px/1.2 var(--head); letter-spacing: .04em; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rig .headbtns .btn { height: 26px; padding: 0 10px; font-size: 12px; }
+.rig .inspector fieldset.pedalface { gap: clamp(10px, 1.6vw, 28px); padding: 0 clamp(14px, 2vw, 28px) 8px; }
+.rig .stripleft { position: relative; flex: none; width: clamp(150px, 15vw, 230px); display: grid; align-content: center; gap: 8px; }
+.rig .stripleft:empty { display: none; }
+.rig .stripleft .typepick { display: grid; gap: 4px; }
+.rig .stripleft .picker { max-width: none; gap: 4px; }
+.rig .stripleft select, .rig .stripleft .picker select, .rig .stripleft .typepick select { width: 100%; min-width: 0; height: 32px; }
+.rig .stripleft .picker .noparams { font-size: 10px; line-height: 1.25; max-height: 2.5em; overflow: hidden; }
+.rig .stripleft .inputlabel { margin: 0; font-size: 10px; letter-spacing: .14em; }
+.rig .knobrow { flex: 1; min-width: 0; }
+.rig .knobrow > .field { --knob: clamp(34px, min(calc(100cqh - 46px), calc(100cqw / var(--n, 6) - 16px)), 80px); }
+.rig .knobrow .knobvalue { order: -1; min-width: 0; background: none; font: 600 15px/1.1 var(--head); color: var(--face-ink); }
+.rig .knobrow .knoblabel { order: 3; font: 700 12px/1.1 var(--head); letter-spacing: .12em; }
+.rig .stripright { position: relative; flex: none; display: flex; align-items: center; gap: 20px; padding-left: clamp(12px, 1.6vw, 26px); border-left: 1px solid #ffffff1f; align-self: stretch; }
+.rig .stripright .bandtitle { display: grid; gap: 4px; align-content: center; flex: none; max-width: clamp(160px, 26vw, 420px); }
+.rig .stripright .bandtitle h2 { font: 800 clamp(24px, 2.5vw, 36px)/1.05 var(--face-font, var(--head)); letter-spacing: -.02em; text-transform: none; color: var(--face-ink); text-shadow: none; white-space: normal; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.rig .stripright .bandtitle .eyebrow { margin: 0; font: 700 11px/1 var(--head); letter-spacing: .16em; text-transform: uppercase; color: var(--effect-color, var(--muted)); }
+.rig .stripsw { display: grid; justify-items: center; gap: 6px; }
+.rig .stripsw .switch { width: 58px; height: 32px; }
+.rig .stripsw .switch::after { top: 4px; left: 4px; width: 22px; height: 22px; }
+.rig .stripsw .switch[aria-checked="true"]::after { left: 30px; }
+.rig .stripsw .switch[aria-checked="true"] { background: #34c759; border-color: #34c759; }
+.rig .switchcap { font: 700 11px/1 var(--head); letter-spacing: .14em; color: var(--face-ink); }
+.rig .inspector fieldset.pedalface.bypassed .stripright .bandtitle { opacity: .7; }
+
+/* Short windows: a lower board and strip, smaller type */
+@media (max-height: 820px) {
+  .rig { grid-template-rows: minmax(0, 1fr) 146px; }
+  .overview { height: 80px; }
+  .overview::before { top: 47px; }
+  .ovthumb { height: 44px; } .ovthumb[data-kind="amp"], .ovthumb[data-kind="capture"] { height: 38px; } .ovthumb[data-kind="cab"] { height: 46px; }
+  .ovrow { height: 46px; }
+  .boardstage { padding: 40px 12px 112px; } .boardstage[data-group="amp"] { padding-bottom: 50px; }
+  #view-live .rig .block-model { height: 26px; font-size: 11.5px; }
+  #view-live .rig .block-knobs > .field { --knob: clamp(30px, calc((var(--bw, 120px) + var(--gap, 16px) * .6) / 3 - 8px), 42px); }
+}
+@media (max-width: 1100px) { .boardkeys { display: none; } }
+@media (max-width: 900px) {
+  .overview::before { display: none; }
+  .rig .stripright { flex: 1 1 100%; border-left: 0; padding-left: 0; }
+}
+
+/* the title line: preset switcher, state and the edit tools stay on one row (the rig keeps its height) */
+@media (min-width: 900px) {
+  #view-live .editor-heading { flex-wrap: nowrap; gap: 12px; }
+  #view-live .editor-heading .headingbuttons { flex-wrap: nowrap; min-width: 0; gap: 10px; }
+  #view-live .editor-heading .presetmeta { flex: 0 1 auto; min-width: 0; }
+  .savebar { flex-wrap: nowrap; position: relative; }
+  .savebar .why { position: absolute; right: 0; top: calc(100% + 3px); flex: none; max-width: none; white-space: nowrap; z-index: 5; }
+  .edittools .btn { padding: 0 10px; }
+}
+@media (min-width: 761px) and (max-width: 1500px) { #view-live .editor-heading .presetmeta .presetstate, #view-live .editor-heading .presetmeta .demobadge { display: none; } }
+@media (min-width: 761px) and (max-width: 1300px) { #view-live .editor-heading .presetnavname { width: clamp(150px, 16vw, 240px); } .edittools { gap: 4px; } .edittools .iconbtn { width: 30px; } }
+@media (min-width: 900px) and (max-width: 1100px) { #view-live .editor-heading .presetnavname { width: 112px; } .edittools .btn, .savebar .btn { padding: 0 8px; font-size: 12px; } .savebar .savesplit #save-as-toggle { padding: 0 8px; } #view-live .editor-heading { gap: 8px; } #view-live .editor-heading .headingbuttons { gap: 6px; } }
+
+/* A narrow pedal keeps its switch, without the state text, so neighbours never overlap. */
+.rig .chainstrip .block:not(.empty) { container-type: inline-size; }
+@container (max-width: 118px) { .block-state-text, .block-knobs .knoblabel { display: none; } .block-dot { display: none; } }
+@media (max-height: 740px) {
+  .rig { grid-template-rows: minmax(0, 1fr) 134px; }
+  .overview { height: 68px; } .overview::before { top: 41px; }
+  .ovthumb { height: 36px; } .ovthumb[data-kind="amp"], .ovthumb[data-kind="capture"] { height: 31px; } .ovthumb[data-kind="cab"] { height: 38px; }
+  .ovrow { height: 38px; }
+  .boardstage { padding: 36px 10px 96px; } .boardstage[data-group="amp"] { padding-bottom: 44px; }
+  #view-live .rig .block-model { height: 24px; }
+  #view-live .rig .block-knobs > .field { --knob: clamp(26px, calc((var(--bw, 120px) + var(--gap, 16px) * .6) / 3 - 8px), 38px); }
+  #view-live .rig .block-foot { gap: 6px; }
+  .rig .stripright .bandtitle h2 { font-size: 26px; }
+}

@@ -127,6 +127,7 @@ export class LiveView extends EventTarget {
     super();
     Object.assign(this, { strip, inspector, ui, live: null, timer: null, busy: false, paused: false, misses: 0, selected: null, inspType: null, pending: new Map(), vals: {}, hist: { undo: [], redo: [] } });
     strip.addEventListener('keydown', e => this.key(e));
+    try { this.buildStage(); } catch { /* no page around it (tests) */ }
     // Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y anywhere on the page (text fields keep their own undo).
     if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('keydown', e => this.histKey(e));
     this.fxCategory = -1; this.fxPage = 0;
@@ -148,44 +149,99 @@ export class LiveView extends EventTarget {
     this.fxPage = 0; this.renderLibrary(); this.fxSearch.focus();
   }
   closeLibrary() { if (this.fxDialog?.open) this.fxDialog.close(); }
-  /** Block sizes from the room in the stage: pedals, wide amp heads and cabinets keep their proportions. */
-  layoutChain() {
-    const strip = this.strip, row = strip.parentElement, blocks = [...strip.children];
-    if (!row || !blocks.length || !row.getBoundingClientRect) return;
-    const ends = [...row.querySelectorAll('.chainend')].reduce((w, e) => w + e.getBoundingClientRect().width, 0);
-    // Room left for the pedals: the row's padding and the two gaps beside the ends (rig.css), plus 6px for rounding.
-    // A fixed 64px fell 4px short of those 68px, so on 1366px screens the output end stood 2px past the row.
-    const st = typeof getComputedStyle === 'function' ? getComputedStyle(row) : null;
-    const side = st ? (parseFloat(st.paddingLeft) || 0) + (parseFloat(st.paddingRight) || 0) + 2 * (parseFloat(st.columnGap) || 0) + 6 : 64;
-    const W = row.clientWidth - ends - side, H = row.clientHeight, gap = 0.16;
-    const units = blocks.reduce((t, b) => { const [a, h] = GEAR_SHAPE[b.dataset.kind] || GEAR_SHAPE.pedal; return t + a * h; }, 0) + gap * (blocks.length - 1);
-    // Never taller than the row minus its padding, where the tags above and the names below sit: on a short row
-    // (1024x768) the tallest block overflowed it and the tags were cut off at the top. A narrow screen keeps pedals
-    // wide enough for their tags (rig.css: the chain scrolls sideways there).
-    // (rig.css reserves the model name and tag above the pedals and the switch and knobs below them in that padding.)
-    const padY = st ? (parseFloat(st.paddingTop) || 0) + (parseFloat(st.paddingBottom) || 0) : 72;
-    const tallest = Math.max(...blocks.map(b => (GEAR_SHAPE[b.dataset.kind] || GEAR_SHAPE.pedal)[1]));
-    const U = Math.max(innerWidth <= 900 ? 84 : 48, Math.min(H * 0.72, (H - padY) / tallest, W / units));
-    strip.style.setProperty('--gap', `${Math.round(gap * U)}px`);
-    for (const b of blocks) { const [a, h] = GEAR_SHAPE[b.dataset.kind] || GEAR_SHAPE.pedal; const w = Math.round(a * h * U); b.style.width = `${w}px`; b.style.height = `${Math.round(h * U)}px`; b.style.setProperty('--bw', `${w}px`); }
-    this.groupLabels(row, blocks);
+  /** The rig stage: an overview strip of the whole chain on top, the selected group's board under it. */
+  buildStage() {
+    const strip = this.strip, signal = strip.parentElement;
+    if (!signal?.classList || signal.querySelector?.(':scope > .groupboard')) return;
+    const ov = el('div', 'overview'); ov.setAttribute('role', 'group'); ov.setAttribute('aria-label', 'Signal chain overview');
+    const ends = [...signal.querySelectorAll(':scope > .chainend')], inEnd = ends.find(e => e.classList.contains('chainin')), outEnd = ends.find(e => e.classList.contains('chainout'));
+    this.ovGroups = el('div', 'ovgroups');
+    if (inEnd) ov.append(inEnd);
+    ov.append(this.ovGroups);
+    if (outEnd) ov.append(outEnd);
+    const board = el('div', 'groupboard'), head = el('div', 'boardhead'), floor = el('div', 'boardstage');
+    this.boardHead = head; this.boardStage = floor;
+    floor.append(strip); board.append(head, floor);
+    signal.replaceChildren(ov, board);
+    // The undo/redo/Compare/Save tools sit on the title line, beside the preset switcher.
+    const bar = document.querySelector('#view-live .editor-heading .headingbuttons');
+    for (const id of ['edit-tools', 'savebox']) { const t = document.getElementById(id); if (bar && t && t.parentElement !== bar) bar.append(t); }
   }
-  /** "Before the amp" / "Amp & cab" / "After the amp" over the blocks, as a bracket above the model buttons. No amp, no labels. */
-  groupLabels(row, blocks) {
-    let box = row.querySelector(':scope > .chain-groups');
-    if (!box) { box = el('div', 'chain-groups'); box.setAttribute('aria-hidden', 'true'); row.appendChild(box); }
-    box.textContent = '';
-    const kinds = blocks.map(b => b.dataset.kind), a = kinds.findIndex(k => k === 'amp' || k === 'capture');
-    if (a < 0 || !row.getBoundingClientRect) return;
+  /** Blocks in the board, sized from the room in it: pedals, wide amp heads and cabinets keep their proportions. */
+  layoutChain() {
+    const strip = this.strip, row = strip.parentElement, blocks = [...strip.children].filter(b => !b.hidden);
+    if (!row || !blocks.length || !row.getBoundingClientRect) return;
+    const st = typeof getComputedStyle === 'function' ? getComputedStyle(row) : null;
+    const padX = st ? (parseFloat(st.paddingLeft) || 0) + (parseFloat(st.paddingRight) || 0) : 32;
+    const padY = st ? (parseFloat(st.paddingTop) || 0) + (parseFloat(st.paddingBottom) || 0) : 150;
+    const W = row.clientWidth - padX, H = row.clientHeight - padY, gap = 0.3;
+    const shape = b => GEAR_SHAPE[b.dataset.kind] || GEAR_SHAPE.pedal;
+    const units = blocks.reduce((t, b) => t + shape(b)[0] * shape(b)[1], 0) + gap * (blocks.length - 1);
+    const tallest = Math.max(...blocks.map(b => shape(b)[1]));
+    const U = Math.max(innerWidth <= 900 ? 84 : 56, Math.min(H / tallest, W / units, 360));
+    strip.style.setProperty('--gap', `${Math.round(gap * U)}px`);
+    for (const b of blocks) { const [a, h] = shape(b); const w = Math.round(a * h * U); b.style.width = `${w}px`; b.style.height = `${Math.round(h * U)}px`; b.style.setProperty('--bw', `${w}px`); }
+  }
+  /** "Before the amp" / "Amp & cab" / "After the amp", from where the amp is. Without an amp: one group. */
+  computeGroups(c) {
+    const kinds = c.order.map(s => gearKind(c.types[s], catalog.effects[c.types[s]])), a = kinds.findIndex(k => k === 'amp' || k === 'capture');
+    const drag = 'Drag a pedal to reorder.';
+    if (a < 0) return [{ key: 'all', label: 'Signal chain', hint: drag, slots: [...c.order] }];
     let s = a, e = a;
     if (kinds[a + 1] === 'cab') e = a + 1; else if (kinds[a - 1] === 'cab') s = a - 1;
-    const rr = row.getBoundingClientRect();
-    for (const [from, to, text] of [[0, s - 1, 'Before the amp'], [s, e, 'Amp & cab'], [e + 1, blocks.length - 1, 'After the amp']]) {
-      if (to < from) continue;
-      const l = blocks[from].getBoundingClientRect(), r = blocks[to].getBoundingClientRect(), g = el('div', 'chain-group');
-      g.style.left = `${Math.round(l.left - rr.left)}px`; g.style.width = `${Math.round(r.right - l.left)}px`;
-      g.append(el('span', '', text)); box.appendChild(g);
+    return [
+      { key: 'pre', label: 'Before the amp', hint: drag, slots: c.order.slice(0, s) },
+      { key: 'amp', label: 'Amp & cab', hint: "The amp's controls stay in the strip below.", slots: c.order.slice(s, e + 1) },
+      { key: 'post', label: 'After the amp', hint: drag, slots: c.order.slice(e + 1) },
+    ].filter(g => g.slots.length);
+  }
+  groupOf(s) { return (this.groups || []).find(g => g.slots.includes(s)); }
+  /** Show only the selected block's group on the board, and mark it in the overview. */
+  applyGroup() {
+    const g = this.groupOf(this.selected) || this.groups?.[0];
+    this.group = g?.key;
+    for (const b of this.strip.children) b.hidden = !!g && !g.slots.includes(Number(b.dataset.slot));
+    if (this.boardStage?.dataset) this.boardStage.dataset.group = g?.key || '';
+    if (this.boardHead && g) {
+      this.boardHead.textContent = '';
+      const keys = el('span', 'boardkeys'); keys.append(el('kbd', '', '←'), el('kbd', '', '→'), ' block ', el('kbd', '', 'Space'), ' on/off ', el('kbd', '', 'M'), ' change model');
+      this.boardHead.append(el('b', 'boardname', g.label), el('span', 'boardhint', g.hint), keys);
     }
+    this.markOverview();
+    this.layoutChain();
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => this.layoutChain());   // once the page has laid the board out
+  }
+  markOverview() {
+    const box = this.ovGroups; if (!box?.querySelectorAll) return;
+    for (const x of box.querySelectorAll('.ovgroup')) { const on = x.dataset.group === this.group; x.classList.toggle('sel', on); x.setAttribute('aria-pressed', on); }
+    for (const x of box.querySelectorAll('.ovthumb')) x.classList.toggle('active', Number(x.dataset.slot) === this.selected);
+  }
+  /** The overview: every block as a small gear thumbnail, in signal order, grouped. A click picks the group (or the block in it). */
+  renderOverview(c) {
+    const box = this.ovGroups; if (!box) return;
+    box.textContent = '';
+    for (const g of this.groups || []) {
+      const grp = el('div', 'ovgroup'); grp.dataset.group = g.key; grp.setAttribute('role', 'button'); grp.tabIndex = 0;
+      grp.setAttribute('aria-label', `${g.label}: show these blocks on the board`);
+      const row = el('div', 'ovrow');
+      for (const s of g.slots) {
+        const type = c.types[s], eff = catalog.effects[type], on = !!c.enabled[s];
+        const t = el('span', 'ovthumb' + (eff ? '' : ' empty') + (eff && !on ? ' off' : '')); t.dataset.slot = s; t.dataset.kind = gearKind(type, eff);
+        t.title = eff ? `${eff.name}${on ? '' : ' (off)'}` : 'Empty slot';
+        t.innerHTML = gearSvg(type, eff, eff ? catalog.colors[eff.category] : '', on);
+        t.onclick = e => { e.stopPropagation(); this.select(s); };
+        row.append(t);
+      }
+      const pick = () => this.pickGroup(g.key);
+      grp.onclick = pick;
+      grp.onkeydown = e => { if (e.target === grp && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pick(); } };
+      grp.append(el('span', 'ovlabel', g.label), row); box.append(grp);
+    }
+  }
+  /** Show another group on the board; the selection moves into it (to its first block) when it is elsewhere. */
+  async pickGroup(key) {
+    const g = (this.groups || []).find(x => x.key === key); if (!g) return;
+    if (!g.slots.includes(this.selected)) await this.select(g.slots[0]);
   }
   get attached() { return !!this.live; }
   async attach(ask) {
@@ -197,7 +253,7 @@ export class LiveView extends EventTarget {
     if (!c) { this.live = null; return false; }
     this.selected = c.order[0]; this.refusalsSeen = c.refusals; await this.render(c); this.poll(); return true;
   }
-  detach() { clearTimeout(this.timer); this.timer = null; this.live = null; this.chainState = null; this.vals = {}; this.clearHistory(); this.strip.textContent = ''; this.strip.parentElement?.querySelector(':scope > .chain-groups')?.replaceChildren(); this.inspector.textContent = ''; }
+  detach() { clearTimeout(this.timer); this.timer = null; this.live = null; this.chainState = null; this.vals = {}; this.clearHistory(); this.strip.textContent = ''; if (this.ovGroups) this.ovGroups.textContent = ''; this.groups = null; this.inspector.textContent = ''; }
   /** Pause polling. pause(true) returns a promise that settles when a poll already in flight is over: `await live.pause(true)` before a save, recall or upload so nothing overlaps. */
   pause(on) { this.paused = on; return on ? (this.inflight || Promise.resolve()) : undefined; }
   /** The pedal's refusal count has moved: show its popup once (website edits and pedal edits alike). */
@@ -300,11 +356,11 @@ export class LiveView extends EventTarget {
         sw.append(el('span', 'block-sw-thumb'));
         sw.onclick = e => { e.stopPropagation(); if (this.selected !== s) this.select(s); this.toggle(s, sw.getAttribute('aria-checked') !== 'true'); };
         row.append(sw, el('span', 'block-state-text', `${eff.short} ${on ? 'on' : 'off'}`));
-        foot.append(row);
-        const mini = this.miniParams(type, eff), knobs = el('div', 'block-knobs');
+        const mini = kind === 'pedal' ? this.miniParams(type, eff) : [], knobs = el('div', 'block-knobs');
         const values = this.vals?.[s]?.values || [];
         for (const [i, p] of mini) { const f = this.field(s, i, p, values[i] ?? p.initial, true); const inp = f.querySelector?.('input,select'); if (inp) inp.disabled = !c.editable; knobs.append(f); }
         if (mini.length) foot.append(knobs);
+        foot.append(row);   // the knobs first, the switch under them
         b.append(model, foot);
         // A press on a control must not start dragging the pedal (and so must not reorder the chain).
         b.addEventListener('pointerdown', e => {
@@ -344,7 +400,9 @@ export class LiveView extends EventTarget {
       };
       this.strip.appendChild(b);
     });
-    this.layoutChain();
+    this.groups = this.computeGroups(c);
+    try { this.renderOverview(c); } catch { /* no overview on a stub page */ }
+    this.applyGroup();
     this.renderLibrary();
     if (back) { const blk = this.strip.querySelector(`[data-slot="${back.slot}"]`); (back.sw ? blk?.querySelector('.block-sw') : blk)?.focus?.({ preventScroll: true }); }
     await this.renderInspector();
@@ -402,6 +460,7 @@ export class LiveView extends EventTarget {
   /** Show block `s` on or off on its pedal and, when selected, in the inspector. */
   paintSwitch(s, on) {
     const b = this.strip?.querySelector?.(`[data-slot="${s}"]`), eff = catalog?.effects[this.chainState?.types[s]];
+    this.ovGroups?.querySelector?.(`.ovthumb[data-slot="${s}"]`)?.classList.toggle('off', !on);
     if (b) {
       b.classList.toggle('off', !on);
       b.querySelector('.block-sw')?.setAttribute('aria-checked', on);
@@ -409,9 +468,14 @@ export class LiveView extends EventTarget {
       if (eff) b.setAttribute('aria-label', `Block ${this.chainState.order.indexOf(s) + 1}: ${eff.name}, ${on ? 'on' : 'off'}`);
     }
     if (this.selected === s) {
-      this.switchEl?.setAttribute('aria-checked', on);
-      this.inspector.querySelector?.('.pedalface')?.classList.toggle('bypassed', !on);
+      this.paintStrip(on);
     }
+  }
+  /** The strip's switch, its ON/OFF caption and the bypassed look. */
+  paintStrip(on) {
+    this.switchEl?.setAttribute('aria-checked', on);
+    if (this.switchText) this.switchText.textContent = on ? 'ON' : 'OFF';
+    this.inspector.querySelector?.('.pedalface')?.classList.toggle('bypassed', !on);
   }
   /** Show a parameter value on the other copy of its knob (the pedal's and the inspector's stay equal). */
   mirror(s, p, v) {
@@ -503,6 +567,7 @@ export class LiveView extends EventTarget {
   async select(s) {
     this.selected = s;
     for (const b of this.strip.children) { const on = Number(b.dataset.slot) === s; b.classList.toggle('active', on); if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); }
+    if (this.groups) this.applyGroup();
     this.renderLibrary();
     await this.renderInspector();
   }
@@ -552,28 +617,31 @@ export class LiveView extends EventTarget {
     page.textContent=`${this.fxPage+1} / ${pages}`;prev.disabled=this.fxPage===0;next.disabled=this.fxPage>=pages-1;
   }
 
+  /** The amp strip: the selected block's controls in a row of large knobs, its name very large on the right, its switch at the far right. */
   async renderInspector() {
     const s = this.selected, d = await this.live?.slot(s);
     if (s !== this.selected) return;
     this.inspector.textContent = '';
     if (d) (this.vals ??= {})[s] = d;
-    if (!d) { this.inspType = null; this.switchEl = null; this.inspector.appendChild(el('p', 'noparams', 'Could not read this block from the pedal.')); return; }
+    if (!d) { this.inspType = null; this.switchEl = null; this.switchText = null; this.inspector.appendChild(el('p', 'noparams', 'Could not read this block from the pedal.')); return; }
     const c = this.chainState, eff = catalog.effects[d.type], pos = c.order.indexOf(s), kind = gearKind(d.type, eff);
     this.inspType = d.type;
-    // The band (power, name, actions), a Type row, then the device's own panel of controls.
     this.inspector.style.setProperty('--effect-color', eff ? catalog.colors[eff.category] : '#56606b');
     const head = el('div', 'inspectorhead'), title = el('div', 'bandtitle');
-    title.append(el('h2', '', eff ? eff.name : 'Empty slot'), el('div', 'eyebrow', `Block ${pos + 1}${eff ? ' · ' + catalog.categories[eff.category] : ''}`));
+    const cat = eff ? catalog.categories[eff.category] : '';
+    title.append(el('h2', '', eff ? eff.name : 'Empty slot'), el('div', 'eyebrow', eff ? (kind === 'cab' ? 'Cabinet' : kind === 'amp' ? 'Amp head' : kind === 'capture' ? 'NAM capture' : cat) : `Block ${pos + 1}`));
     const box = el('fieldset', 'pedalface' + (eff ? '' : ' emptyface') + (eff && !d.enabled ? ' bypassed' : '')); box.disabled = !c.editable;
     box.dataset.kind = kind;
     if (eff) box.style.setProperty('--effect-color', catalog.colors[eff.category]);
-    this.switchEl = null;
+    this.switchEl = null; this.switchText = null;
     const browse = el('button', 'btn primary small browse-effects', eff ? 'Replace effect' : 'Add Effect');
     browse.type = 'button'; browse.disabled = !c.editable; browse.onclick = () => this.openLibrary();
-    if (!eff) { const side = el('div', 'headbtns'); side.append(browse); head.append(title, side); }
-    if (eff) {
-      const sw = el('button', 'switch'); sw.type = 'button'; sw.setAttribute('role', 'switch'); sw.setAttribute('aria-checked', d.enabled);
-      sw.setAttribute('aria-label', `${eff.name} on`); sw.title = 'Switch this block on or off'; sw.disabled = !c.editable;
+    const caption = el('span', 'stripcap', eff ? `Block ${pos + 1} · ${cat}` : `Block ${pos + 1}`);
+    let sw = null;
+    if (!eff) { const side = el('div', 'headbtns'); side.append(browse); head.append(caption, side); }
+    else {
+      sw = el('button', 'switch'); sw.type = 'button'; sw.setAttribute('role', 'switch'); sw.setAttribute('aria-checked', d.enabled);
+      sw.setAttribute('aria-label', `${eff.name} on`); sw.title = 'Switch this block on or off (Space)'; sw.disabled = !c.editable;
       sw.onclick = () => this.toggle(s, sw.getAttribute('aria-checked') !== 'true');
       const rm = el('button', 'btn small danger', 'Remove'); rm.type = 'button'; rm.disabled = !c.editable;
       rm.title = 'Remove this effect from the chain'; rm.setAttribute('aria-label', `Remove ${eff.name} from block ${pos + 1}`);
@@ -582,41 +650,42 @@ export class LiveView extends EventTarget {
         if (yes && this.selected === s) this.loadInto(s, EMPTY);
       };
       const left = el('button', 'btn small ghost', '◀'), right = el('button', 'btn small ghost', '▶');
-      left.type = right.type = 'button'; left.title = 'Move this block one place earlier (or drag it in the chain)'; right.title = 'Move this block one place later';
+      left.type = right.type = 'button'; left.title = 'Move this block one place earlier (or drag it on the board)'; right.title = 'Move this block one place later';
       left.setAttribute('aria-label', `Move ${eff.name} earlier`); right.setAttribute('aria-label', `Move ${eff.name} later`);
       left.disabled = !c.editable || pos === 0; right.disabled = !c.editable || pos === 5;
       left.onclick = () => this.moveTo(s, pos - 1); right.onclick = () => this.moveTo(s, pos + 1);
       const side = el('div', 'headbtns'); side.append(left, right, rm, browse);
-      this.switchEl = sw; head.append(sw, title, side);
+      this.switchEl = sw; head.append(caption, side);
     }
-    // Type: the other models of the same category, to swap in place.
-    const info = el('div', 'typerow');
+    this.inspector.append(head, box);
+    // Left: what picks a model (type, NAM capture, cabinet). Middle: the knobs. Right: name, category and the switch.
+    const left = el('div', 'stripleft');
     if (eff) {
       const pick = el('label', 'typepick'), sel = el('select');
       sel.disabled = !c.editable;
       for (const t of catalog.picker[eff.category] || []) if (catalog.effects[t] && t !== EMPTY) sel.add(new Option(catalog.effects[t].name, t));
       sel.value = d.type; sel.onchange = () => this.loadInto(s, Number(sel.value));
       pick.append(el('span', 'inputlabel', 'Type'), sel);
-      info.append(pick, el('span', 'typeinfo', catalog.categories[eff.category]));
-    } else info.append(el('span', 'typeinfo', 'Choose an effect to fill this block. A new block starts switched off.'));
-    this.inspector.append(head, info, box);
-    if (!eff) return;
-    const ident = el('div', 'faceid');
-    ident.append(el('b', '', kind === 'cab' ? 'CABINET' : eff.name.split(' ').slice(0, 2).join(' ')),
-      el('small', '', kind === 'amp' ? 'AMP HEAD' : kind === 'capture' ? 'NAM CAPTURE' : kind === 'cab' ? 'IMPULSE RESPONSE' : catalog.categories[eff.category]));
-    box.append(ident);
-    if (!eff.params.length) box.appendChild(el('p', 'noparams', 'This effect has no settings.'));
-    if(d.type===3){
-      const art=el('span','faceart');art.setAttribute('aria-hidden','true');art.innerHTML=cabSvg(d.enabled);box.append(art);
-      const cab=await this.live.cab(s);if(s!==this.selected)return;
-      if(cab)box.appendChild(this.cabField(s,cab));
-      else box.appendChild(el('p','noparams','Cabinet selection requires the IR-control firmware update.'));
+      left.append(pick);
+    } else left.append(el('span', 'typeinfo', 'Choose an effect to fill this block. A new block starts switched off.'));
+    if (eff && d.type === 3) {
+      const cab = await this.live.cab(s); if (s !== this.selected) return;
+      left.appendChild(cab ? this.cabField(s, cab) : el('p', 'noparams', 'Cabinet selection requires the IR-control firmware update.'));
     }
-    if(d.type===33)box.appendChild(this.modelField(s,d.values[0] ?? eff.params[0].initial));
-    const knobs = el('div', 'knobrow');
-    eff.params.forEach((p, i) => { if(d.type!==33 || i!==0)knobs.appendChild(this.field(s, i, p, d.values[i] ?? p.initial)); });
-    if (eff.params.length) box.appendChild(knobs);
-    box.appendChild(el('p', 'knobhint', 'Drag a knob up or down or scroll on it (Shift: fine), double-click for the default, or use the arrow keys.'));
+    if (eff && d.type === 33) left.appendChild(this.modelField(s, d.values[0] ?? eff.params[0].initial));
+    box.append(left);
+    if (eff) {
+      if (!eff.params.length) box.appendChild(el('p', 'noparams', 'This effect has no settings.'));
+      const knobs = el('div', 'knobrow'); knobs.title = 'Drag a knob up or down or scroll on it (Shift: fine), double-click for the default, or use the arrow keys.';
+      eff.params.forEach((p, i) => { if (d.type !== 33 || i !== 0) knobs.appendChild(this.field(s, i, p, d.values[i] ?? p.initial)); });
+      knobs.style.setProperty('--n', Math.max(1, knobs.children.length));
+      if (eff.params.length) box.appendChild(knobs); else box.appendChild(el('span', 'knobrow'));
+      const right = el('div', 'stripright'), pw = el('div', 'stripsw');
+      this.switchText = el('span', 'switchcap', d.enabled ? 'ON' : 'OFF');
+      pw.append(sw, this.switchText);
+      right.append(title, pw);
+      box.append(right);
+    }
   }
   modelField(s,value) {
     const row=el('label','picker'), sel=el('select');
@@ -663,7 +732,7 @@ export class LiveView extends EventTarget {
    * use the wheel to turn it (Shift: fine), double-click: back to the default.
    */
   field(s, i, p, v, mini = false) {
-    const id = `${mini ? 'm' : 'p'}-${s}-${i}`, label = el('label', 'knoblabel', mini ? p.name.replace(/\s+/g, '').slice(0, 5) : p.name);
+    const id = `${mini ? 'm' : 'p'}-${s}-${i}`, label = el('label', 'knoblabel', mini ? p.name.replace(/\s+/g, '').slice(0, 6) : p.name);
     label.htmlFor = id;
     if (mini) { label.title = p.name; label.setAttribute('aria-label', p.name); }
     if (p.labels && p.labels.length === 2) {
@@ -738,8 +807,7 @@ export class LiveView extends EventTarget {
     const s = this.selected, d = await this.live?.slot(s);
     if (!d || s !== this.selected || this.busy || this.pending.size || this.paused) return;
     if (d.type !== this.inspType) { await this.renderInspector(); return; }
-    this.switchEl?.setAttribute('aria-checked', d.enabled);
-    this.inspector.querySelector('.pedalface')?.classList.toggle('bypassed', !d.enabled);
+    this.paintStrip(d.enabled);
     if(d.type===3){const cab=await this.live.cab(s);if(cab && s===this.selected && !this.busy && document.activeElement!==this.inspector.querySelector('[data-cab]'))this.cabSync?.(cab);}
     d.values.forEach((v, p) => {
       const inp = this.inspector.querySelector(`[data-p="${p}"]`);
