@@ -31,7 +31,18 @@ export class LiveChain {
   }
   async setParam(s, p, v) { const r = await this.ask([0x7e, 0x15, s, p, v & 255, (v >> 8) & 255]); return !!(r && r[2]); }
   async setEnabled(s, on) { const r = await this.ask([0x7e, 0x16, s, on ? 1 : 0]); return !!(r && r[2]); }
-  async setType(s, type) { const r = await this.ask([0x7e, 0x17, s, type]); return !!(r && r[2]); }
+  /** Replace block `s`. The pedal rebuilds the block and reports not-ready for a moment (about 100-300 ms, measured on a
+   *  GP-5): parameter and switch writes sent in that window are refused, so this resolves only once it is ready again. */
+  async setType(s, type, { timeout = 3000, delay = ms => new Promise(r => setTimeout(r, ms)) } = {}) {
+    const r = await this.ask([0x7e, 0x17, s, type]);
+    if (!(r && r[2])) return false;
+    for (const until = Date.now() + timeout; Date.now() < until;) {
+      const c = await this.chain();
+      if (c?.ready) return true;
+      await delay(40);
+    }
+    return false;
+  }
   /** order[position] = slot, a permutation of 0..5 (7E 1F; Frost 32p or later). */
   async setOrder(order) { const r = await this.ask([0x7e, 0x1f, ...order]); return !!(r && r.length === 3 && r[2] === 1); }
   /** Save the live sound as preset `index` (0..59) named `name` (7E 20, the pedal's PRESETS -> SAVE). */
