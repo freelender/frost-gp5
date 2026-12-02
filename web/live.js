@@ -2,7 +2,7 @@
 // 7E 20 save in slot_editor.h): the pedal's
 // editor does the work, so the pedal screen, SAVE and the DSP stay in sync.
 // effects.json is generated from the firmware catalog (tools/export_effects.py).
-import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, SWITCH_Y, sliderCells, SLIDER, eqLabel } from './gear.js?v=1.12.0';
+import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, SWITCH_Y, sliderCells, SLIDER, eqLabel, CAB_KNOBS, CAB_PICK, isStudio } from './gear.js?v=1.12.0';
 import { keepName } from './i18n.js?v=1.12.0';
 /** "SQUASH on" (Studio: "Squash on"; short codes such as NR or DST stay as they are). */
 const stateText = (eff, on) => `${eff.short.length > 3 ? niceName(eff.short) : eff.short} ${on ? 'on' : 'off'}`;
@@ -275,6 +275,36 @@ export class LiveView extends EventTarget {
     lay.toggles.forEach((pi, j) => { const p = eff.params[pi]; place(this.field(s, pi, p, values[pi] ?? p.initial, true), sc[j], SWITCH_Y); });
     return kit;
   }
+  /** Studio cabinet face: VOL, LOW CUT and HIGH CUT knobs on the top panel and the IR (CAB) selector under them. */
+  cabKit(s, eff, values, editable) {
+    const kit = el('div', 'pedalkit cabkit'), short = ['VOL', 'LOW', 'HIGH'];
+    const place = (f, x, y, k) => { f.style.setProperty('--x', x); f.style.setProperty('--y', y); if (k) f.style.setProperty('--k', k); kit.append(f); };
+    eff.params.slice(0, 3).forEach((p, i) => {
+      const f = this.field(s, i, p, values[i] ?? p.initial, true), inp = f.querySelector?.('input'), lab = f.querySelector?.('.knoblabel');
+      if (inp) inp.disabled = !editable; if (lab) lab.textContent = short[i];
+      place(f, CAB_KNOBS[i].x, CAB_KNOBS[i].y, CAB_KNOBS[i].k);
+    });
+    const pick = el('div', 'field cabpick'), sel = el('select'); sel.disabled = true; sel.setAttribute('aria-label', 'Cabinet IR (CAB)');
+    sel.add(new Option('CAB …', '')); pick.append(sel); place(pick, CAB_PICK.x, CAB_PICK.y);
+    this.cabFace ??= {};
+    this.live?.cab(s).then(cab => {
+      if (!cab) { sel.options[0].text = 'CAB: needs IR firmware'; return; }
+      const fill = c => {
+        const names = this.ui.cabs?.() || {}, irSlots = this.irSlots || this.live?.irSlots || 63, keep = sel.value;
+        sel.textContent = ''; sel.add(new Option('00 · Built in', 0));
+        for (let i = 1; i <= irSlots; i++) { const n = names[i - 1]?.label || (c.number === i && c.exists ? c.name : ''); if (n || c.number === i) sel.add(new Option(`${String(i).padStart(2, '0')} · ${n || 'Empty'}`, i)); }
+        if (this.ui.addFile) sel.add(new Option('Add a cabinet…', 'add'));
+        sel.value = c.number; sel.dataset.now = c.number; sel.disabled = !editable; sel.title = `CAB ${String(c.number).padStart(2, '0')}${c.exists ? ` · ${c.name}` : ''}`;
+        if (keep !== '' && keep !== String(c.number)) sel.blur?.();
+      };
+      fill(cab); this.cabFace[s] = fill;
+      sel.onchange = () => {
+        if (sel.value === 'add') { sel.value = sel.dataset.now; this.ui.addFile('cabs', s); return; }
+        this.act(() => this.live.setCab(s, Number(sel.value)), 'cabinet', true);
+      };
+    }).catch(() => { sel.options[0].text = 'CAB unavailable'; });
+    return kit;
+  }
   closeMore(focusBack = false) {
     const pop = this.strip?.querySelector?.('.morepop'); if (!pop) return;
     const b = pop.closest('.block'); pop.remove(); b?.classList.remove('more-open');
@@ -354,6 +384,7 @@ export class LiveView extends EventTarget {
         b.append(model, foot);
         // The working knobs and switches sit ON the pedal's panel (same controls as the amp strip's).
         if (kind === 'pedal') b.append(this.pedalKit(s, eff, this.vals?.[s]?.values || [], c.editable));
+        else if (kind === 'cab' && isStudio()) b.append(this.cabKit(s, eff, this.vals?.[s]?.values || [], c.editable));
         // A press on a control must not start dragging the pedal (and so must not reorder the chain).
         b.addEventListener('pointerdown', e => {
           if (!e.target.closest?.('.block-foot, .block-model, .pedalkit, .morepop')) return;
@@ -710,12 +741,6 @@ export class LiveView extends EventTarget {
     };
     return row;
   }
-  /**
-   * One parameter as a pedal control. Choices: a drop-down pill. Ranges: a knob.
-   * The knob is drawn over a real range input (visually hidden), which stays the
-   * value, the keyboard control and what refresh()/'sync' update. Drag up/down or
-   * use the wheel to turn it (Shift: fine), double-click: back to the default.
-   */
   /** A vertical EQ slider on a graphic-EQ pedal. The hidden range input keeps the value, the keyboard control and
    *  what refresh()/'sync' update; drag the track or the cap, scroll (one step), double-click for 0 dB. */
   sliderField(s, i, p, v) {
@@ -754,6 +779,12 @@ export class LiveView extends EventTarget {
     track.append(cap);
     row.append(track, inp, out, label); return row;
   }
+  /**
+   * One parameter as a pedal control. Choices: a drop-down pill. Ranges: a knob.
+   * The knob is drawn over a real range input (visually hidden), which stays the
+   * value, the keyboard control and what refresh()/'sync' update. Drag up/down or
+   * use the wheel to turn it (Shift: fine), double-click: back to the default.
+   */
   field(s, i, p, v, mini = false) {
     const id = `${mini ? 'm' : 'p'}-${s}-${i}`, label = el('label', 'knoblabel', mini ? p.name.replace(/\s+/g, '').slice(0, 6) : p.name);
     label.htmlFor = id;
@@ -846,7 +877,7 @@ export class LiveView extends EventTarget {
     if (!d || s !== this.stripSlot() || this.busy || this.pending.size || this.paused) return;
     if (d.type !== this.inspType) { await this.renderInspector(); return; }
     this.paintStrip(d.enabled);
-    if(d.type===3){const cab=await this.live.cab(s);if(cab && s===this.stripSlot() && !this.busy && document.activeElement!==this.inspector.querySelector('[data-cab]'))this.cabSync?.(cab);}
+    if(d.type===3){const cab=await this.live.cab(s);if(cab && s===this.stripSlot() && !this.busy && document.activeElement!==this.inspector.querySelector('[data-cab]'))this.cabSync?.(cab);if(cab && !this.busy && !document.activeElement?.closest?.('.cabpick'))this.cabFace?.[s]?.(cab);}
     d.values.forEach((v, p) => {
       const inp = this.inspector.querySelector(`[data-p="${p}"]`);
       if (inp && document.activeElement !== inp) {

@@ -188,9 +188,12 @@ export function niceName(name) {
   if (!name || !isStudio()) return name;
   return String(name).replace(/[A-Za-z0-9&+.']+/g, w => KEEP_UP.has(w) || /\d/.test(w) || w !== w.toUpperCase() ? w : w[0] + w.slice(1).toLowerCase());
 }
-// Studio skin: the amp head is as tall as a pedal (a 140 x 175 box).
-const STUDIO_HEAD = [140 / 175, 1];
-export const gearShape = kind => (isStudio() && (kind === 'amp' || kind === 'capture') ? STUDIO_HEAD : GEAR_SHAPE[kind] || GEAR_SHAPE.pedal);
+// Studio skin: the amp head is as tall as a pedal (a 140 x 175 box) and the cabinet is a pedal-size box.
+const STUDIO_HEAD = [140 / 175, 1], STUDIO_CAB = [100 / 175, 1];
+export const gearShape = kind => (isStudio() && (kind === 'amp' || kind === 'capture') ? STUDIO_HEAD : isStudio() && kind === 'cab' ? STUDIO_CAB : GEAR_SHAPE[kind] || GEAR_SHAPE.pedal);
+/** Studio cabinet face (pedal units, 100 x 175): three knobs across the top panel, the IR selector under it. */
+export const CAB_KNOBS = [{ x: 22, y: 12, k: 24 }, { x: 50, y: 12, k: 24 }, { x: 78, y: 12, k: 24 }], CAB_PICK = { x: 50, y: 55 };
+export { isStudio };
 
 function studioHead(eff, on, capture, color) {
   // As tall as a pedal (140 x 175): a control panel with the name, pilot light and knob row, then the speaker grille.
@@ -216,15 +219,18 @@ function studioHead(eff, on, capture, color) {
 }
 
 function studioCab(on, label) {
+  // Pedal size (100 x 175): the knob panel, the IR selector slot (the board puts the working controls over both), the speakers.
   const id = ++uid;
-  return `<svg viewBox="0 0 118 124" aria-hidden="true" focusable="false"><defs>${studioDefs(id)}</defs>
-    <ellipse cx="59" cy="122" rx="54" ry="2.2" fill="#000" opacity=".5"/>
-    <rect x="3" y="3" width="112" height="117" rx="11" fill="#1a1b1e" stroke="#fff" stroke-opacity=".1" stroke-width="1"/>
-    <rect x="10" y="10" width="98" height="104" rx="6" fill="url(#sg${id})" stroke="#000" stroke-opacity=".6"/>
-    ${[[35, 36], [83, 36], [35, 80], [83, 80]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="19" fill="#09090a" stroke="#2c2e33" stroke-width="1.2"/><circle cx="${x}" cy="${y}" r="4.6" fill="#000" stroke="#2c2e33" stroke-width=".8"/>`).join('')}
-    <rect x="34" y="104" width="50" height="10" rx="5" fill="#26272b" stroke="#fff" stroke-opacity=".12" stroke-width=".6"/>
-    <text x="59" y="111" text-anchor="middle" class="gear-font" font-weight="600" font-size="5.4" fill="#fff">${esc(label)}</text>
-    ${on ? '' : '<rect x="3" y="3" width="112" height="117" rx="11" fill="#0007"/>'}
+  return `<svg viewBox="0 0 100 175" aria-hidden="true" focusable="false"><defs>${studioDefs(id)}</defs>
+    <ellipse cx="50" cy="173" rx="46" ry="2.2" fill="#000" opacity=".5"/>
+    <rect x="2" y="2" width="96" height="170" rx="9" fill="#1a1b1e" stroke="#fff" stroke-opacity=".1" stroke-width="1"/>
+    <rect x="7" y="7" width="86" height="44" rx="5" fill="#0d0e10" stroke="#fff" stroke-opacity=".08" stroke-width=".7"/>
+    <rect x="7" y="54" width="86" height="14" rx="4" fill="#000" stroke="#fff" stroke-opacity=".12" stroke-width=".6"/>
+    <rect x="7" y="72" width="86" height="94" rx="6" fill="url(#sg${id})" stroke="#000" stroke-opacity=".6"/>
+    ${[[29, 96], [71, 96], [29, 141], [71, 141]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="17.5" fill="#09090a" stroke="#2c2e33" stroke-width="1.1"/><circle cx="${x}" cy="${y}" r="4.4" fill="#000" stroke="#2c2e33" stroke-width=".8"/>`).join('')}
+    <rect x="35" y="157" width="30" height="7" rx="3.5" fill="#26272b" stroke="#fff" stroke-opacity=".12" stroke-width=".5"/>
+    <text x="50" y="162.2" text-anchor="middle" class="gear-font" font-weight="600" font-size="4.4" fill="#fff">${esc(label)}</text>
+    ${on ? '' : '<rect x="2" y="2" width="96" height="170" rx="9" fill="#0007"/>'}
   </svg>`;
 }
 

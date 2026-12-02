@@ -787,3 +787,17 @@
   [data-skin="studio"] .topright select::picker(select) { min-width: max(160px, anchor-size(width)); }
   [data-skin="studio"] .topright select option { white-space: nowrap; overflow-wrap: normal; }
 }
+
+/* ---- Studio cabinet face: knobs on the top panel, the IR selector in the slot under it (live.js cabKit) ---- */
+#view-live .rig .pedalkit > .cabpick { width: 84cqw; height: 12cqw; transform: translateX(-50%); }
+#view-live .rig .cabpick select, #view-live .rig .cabpick select:not([multiple]):not([size]) {
+  display: flex; align-items: center; justify-content: space-between; vertical-align: top;
+  box-sizing: border-box; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 0 2.6cqw 0 3cqw; gap: 1.5cqw;
+  border: 0; border-radius: 3cqw; background: transparent; box-shadow: none; color: #fff;
+  font: 700 4.6cqw/1 var(--head); letter-spacing: 0; text-transform: none; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#view-live .rig .cabpick select::picker-icon { width: 3cqw; height: 2cqw; }
+#view-live .rig .cabpick select:disabled { cursor: default; opacity: .7; }
+#view-live .rig .cabpick select:focus-visible { outline: 2px solid var(--focus, #8acdf0); outline-offset: 1px; }
+#view-live .rig .cabkit .knoblabel { color: #ffffffd9; }
+@supports (appearance: base-select) { #view-live .rig .cabpick select::picker(select) { min-width: 220px; } #view-live .rig .cabpick select option { white-space: nowrap; overflow-wrap: normal; } }
