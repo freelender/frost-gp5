@@ -225,7 +225,7 @@ async function connect() {
       return;
     }
     pedal.onlost = () => lost();
-    Object.assign(state, { pedal, files, store: who.storage >= 2 ? new Store(files) : null, mode: 'frost', dirty: false });
+    Object.assign(state, { pedal, files, store: who.storage >= 2 ? new Store(files, who.storage) : null, mode: 'frost', dirty: false });
     showStatus(); toast('Connected to the GP-5.', 'ok');
     if (state.store) await state.store.migrate();
     if (!(await live.attach(p => pedal.ask(p)))) notice('This Frost version has no live editing yet (needs 31y18 or later). Install the latest Frost from the Firmware page.');
@@ -439,7 +439,7 @@ function fillSlots() {
     sel.value = keep && sel.querySelector(`option[value="${keep}"]`) ? keep : (free ?? first);
   };
   fill($('amp-slot'), 64, 1, state.models, pad2);
-  fill($('cab-slot'), 63, 0, state.cabs, i => pad2(i + 1));
+  fill($('cab-slot'), state.store?.irSlots ?? 63, 0, state.cabs, i => pad2(i + 1));
 }
 function dropZone(zone, input, take) {
   for (const ev of ['dragenter', 'dragover']) zone.addEventListener(ev, e => { e.preventDefault(); zone.classList.add('over'); });
@@ -534,7 +534,7 @@ function renderCabs() {
     if (await ask(`Remove CAB ${pad2(i + 1)}?`, `"${state.cabs[i].label}" is deleted from the pedal. IR blocks set to it play the built-in cabinet until it is filled again.`, 'Remove', { danger: true }))
       if (await exclusive(`Removing CAB ${pad2(i + 1)}`, () => state.store.irRemove(i))) toast(`CAB ${pad2(i + 1)} removed.`, 'ok');
   }, `Remove CAB ${pad2(i + 1)}`]] })), hardware() ? (all.length ? 'No matching cabinets.' : 'No cabinets yet. Choose Add cabinet to import one.') : offlineText());
-  $('cabs-summary').textContent = hardware() ? `${all.length} of 63 used · CAB 00 is the built-in cabinet` : state.mode === 'demo' ? 'Not in the demo' : 'Not connected';
+  $('cabs-summary').textContent = hardware() ? `${all.length} of ${state.store.irSlots ?? 63} used · CAB 00 is the built-in cabinet` : state.mode === 'demo' ? 'Not in the demo' : 'Not connected';
 }
 let cabSource = null;
 function processCab() {
@@ -609,7 +609,7 @@ function dropCompare() { if (!state.compare) return; state.compare = null; live.
 async function readChain() {
   const c = await live.live.chain(); if (!c) throw new Error('The pedal did not answer.');
   const slots = [];
-  for (let s = 0; s < 6; s++) {
+  for (let s = 0; s < c.types.length; s++) {
     const d = await live.live.slot(s); if (!d) throw new Error('A block could not be read from the pedal.');
     const cab = d.type === 3 ? await live.live.cab(s) : null;
     slots.push({ type: d.type, enabled: d.enabled, values: [...d.values], cab: cab ? cab.number : null });
@@ -619,7 +619,7 @@ async function readChain() {
 /** Put a readChain() snapshot back: per block the effect, then its parameters (and cabinet), then its switch; the order last. Returns how many steps the pedal refused. */
 async function restoreChain(snap) {
   let failed = 0;
-  for (let s = 0; s < 6; s++) {
+  for (let s = 0; s < snap.slots.length; s++) {
     const want = snap.slots[s]; let now = await live.live.slot(s);
     if (!now) { failed++; continue; }
     if (now.type !== want.type) { if (!await live.live.setType(s, want.type)) { failed++; continue; } now = await live.live.slot(s); if (!now) { failed++; continue; } }
@@ -776,7 +776,7 @@ const libShown = () => {
 };
 function libChainEl(i) {
   const c = libChain(i), box = hx('span', 'libchain'); box.setAttribute('aria-hidden', 'true');
-  for (let k = 0; k < 6; k++) {
+  for (let k = 0; k < (c?.blocks.length || state.store?.slots || 6); k++) {
     const b = c?.blocks[k], q = hx('i', 'sq' + (!state.presets[i] ? ' empty' : !b ? ' unknown' : !b.eff ? ' empty' : b.on ? '' : ' off'));
     if (b?.eff) { q.style.setProperty('--sq', b.color); q.title = `${niceName(b.eff.name)}${b.on ? '' : ' (bypassed)'}`; }
     box.append(q);
@@ -1015,14 +1015,16 @@ document.addEventListener('keydown', e => {
  * empty, else the first empty number, else its own number, replacing) and the
  * choices offered. `stored` is state.models (MODEL n at n) or state.cabs (CAB n
  * at n-1). */
-const NUMBERS = [...Array(63).keys()].map(k => k + 1);
+// MODEL 1..63; CAB 1..63, or 1..42 on nine-slot pedals.
+const numbers = a => [...Array(a.kind === 'CAB' && state.store ? state.store.irSlots : 63).keys()].map(k => k + 1);
 const sameFile = (a, s) => !!s && s.crc === a.crc && s.label === a.name;
 function importTarget(a) {
   const at = n => a.stored[a.at(n)];
-  return NUMBERS.find(n => sameFile(a, at(n))) ?? (!at(a.number) ? a.number : NUMBERS.find(n => !at(n)) ?? a.number);
+  const list = numbers(a);
+  return list.find(n => sameFile(a, at(n))) ?? (!at(a.number) && list.includes(a.number) ? a.number : list.find(n => !at(n)) ?? list[list.length - 1]);
 }
 function importOptions(a) {
-  return NUMBERS.map(n => {
+  return numbers(a).map(n => {
     const s = a.stored[a.at(n)], what = !s ? 'empty' : sameFile(a, s) ? `${s.label} (already here)` : `${s.label || '(no name)'} (replace)`;
     return [n, `${a.kind} ${pad2(n)} · ${what}`];
   });

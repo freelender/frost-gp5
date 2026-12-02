@@ -73,8 +73,8 @@ async function settle() {   // the page is idle (status back to demo) and the pe
   throw new Error('page never settled');
 }
 const chainKey = async () => {
-  const c = await raw([0x7e, 0x18]), out = [[...c.slice(3, 15)].join()];
-  for (let s = 0; s < 6; s++) out.push([...await raw([0x7e, 0x14, s])].join());
+  const c = await raw([0x7e, 0x18]), n = (c.length - 10) / 3, out = [[...c.slice(3, 3 + 2 * n)].join()];
+  for (let s = 0; s < n; s++) out.push([...await raw([0x7e, 0x14, s])].join());
   return out.join('|');
 };
 const dirty = () => byId('edit-state').textContent === 'Unsaved changes';
@@ -90,7 +90,7 @@ async function edit(s, p, delta) {   // a real website edit: sends the value, ma
 async function editedChain() {   // several kinds of edit; returns the chain key the pedal then holds
   await edit(2, 0, 7); await edit(0, 0, 3);
   assert.equal(await V.live.setEnabled(1, !(await V.live.slot(1)).enabled), true); V.ui.edited();
-  assert.equal(await V.live.setOrder([1, 0, 2, 3, 4, 5]), true);
+  assert.equal(await V.live.setOrder([1, 0, 2, 3, 4, 5, 6, 7, 8]), true);   // the demo pedal has nine slots
   return chainKey();
 }
 async function reset(i = 0) {   // back to a clean, saved preset i with nothing pending

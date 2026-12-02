@@ -8,6 +8,8 @@ import unittest
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
 from host import build
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+import frost_layout as L
 def bits(x):return struct.unpack('<I',struct.pack('<f',x))[0]
 
 class SlotEditorTests(unittest.TestCase):
@@ -28,13 +30,15 @@ class SlotEditorTests(unittest.TestCase):
     def wire(self,cmd,p):
         a=(ct.c_uint8*len(p))(*p);self.assertEqual(self.lib.ge_wire(cmd,a,len(p)),1)
     def remote_route(self,types=(0,1,2,3,255,255),order=(0,1,2,3,4,5),pre=3,token=8000):
-        self.wire(0x7f42,struct.pack('<HH4I12B',0x7f42,32,1,token,self.lib.ge_actual_revision(),pre,*types,*order))
+        """Route write 0x7f42; six-entry types/order, extended with EMPTY blocks in place."""
+        self.wire(0x7f42,struct.pack('<HH4I%dB%dx'%(2*L.N,L.ROUTE_PAD),0x7f42,L.ROUTE_WRITE,1,token,self.lib.ge_actual_revision(),pre,
+                                     *L.slots(*types[:6]),*L.ext_order(order)))
     def remote_parameter(self,slot,type,p,value,token=9000):
         self.wire(0x7f40,struct.pack('<HH8I',0x7f40,36,1,token,1,self.lib.ge_actual_revision(),slot,type,p,bits(value)))
     def select(self,slot):
         c=self.lib
         self.assertEqual(c.ge_view(),0)
-        for _ in range(6):
+        for _ in range(16):   # up to one turn per block (nine on a nine-slot pedal)
             if c.ge_selected()==slot:return
             c.ge_turn(1)
         self.fail('slot not selectable')
@@ -143,6 +147,21 @@ class SlotEditorTests(unittest.TestCase):
         self.assertEqual(c.ge_global(1),97)
         self.assertEqual([c.ge_enabled(i) for i in range(6)],enabled)
         self.assertEqual(c.ge_paint(),0)
+    def test_para_reaches_every_block_and_every_position(self):
+        """Nine slots (2026-12-01, user report): PARA on CHAIN wrapped after block 6, and POSITION
+        only offered 1..6."""
+        c=self.lib;self.settle();N=L.N
+        start=c.ge_selected();pos0=[c.ge_order(i) for i in range(N)].index(start)
+        seen=[]
+        for _ in range(N):c.ge_turn(1);seen.append(c.ge_selected())
+        self.assertEqual(sorted(seen),list(range(N)));self.assertEqual(seen[-1],start)   # every block, then back
+        c.ge_press();n=c.ge_human_count(c.ge_type(start));c.ge_turn(n+1)
+        self.assertEqual(c.ge_row_kind(c.ge_parameter()),self.ROW_POSITION)
+        c.ge_press();self.assertEqual(c.ge_choice(),pos0)
+        c.ge_turn(N-1-pos0);self.assertEqual(c.ge_choice(),N-1)                         # position N
+        c.ge_turn(1);self.assertEqual(c.ge_choice(),0)                                   # then 1
+        c.ge_turn(-1);c.ge_press();c.ge_pump(20);self.settle()
+        self.assertEqual(c.ge_order(N-1),start)
     def test_remove_effect_row_asks_then_empties_only_the_selected_slot(self):
         c=self.lib;self.settle();c.ge_press()                 # PARA menu of slot 1
         n=c.ge_human_count(c.ge_type(1));self.assertEqual(c.ge_row_total(),n+7)
@@ -164,7 +183,7 @@ class SlotEditorTests(unittest.TestCase):
         c=self.lib;self.settle()
         self.remote_route(types=(2,0,2,3,255,255),order=(3,2,1,0,4,5),pre=1)
         c.ge_pump(40);self.settle()
-        self.assertEqual([c.ge_order(i) for i in range(6)],[3,2,1,0,4,5])
+        self.assertEqual([c.ge_order(i) for i in range(L.N)],list(L.ext_order((3,2,1,0,4,5))))
         self.assertEqual(c.ge_type(0),2);self.assertEqual(c.ge_type(2),2)
         self.assertEqual(c.ge_queue_raw(0,2,250),1);self.settle()
         self.assertAlmostEqual(c.ge_actual_value(0,2),.25)
@@ -354,7 +373,7 @@ class SlowIdlePollTests(unittest.TestCase):
             c.ge_pump(1)
             if c.ge_ready():break
         self.assertTrue(c.ge_ready())
-        self.assertEqual(c.ge_web_order(0,1,3,2,4,5),1)   # move block 3 one place later
+        o=L.ext_order((0,1,3,2,4,5));self.assertEqual(c.ge_web_order((ct.c_uint8*L.N)(*o),L.N),1)   # move block 3 one place later
         for _ in range(25):                                # 0.5 s of 20 ms main-loop passes
             c.ge_pump(1)
             if c.ge_ready():break

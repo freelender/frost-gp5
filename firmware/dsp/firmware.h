@@ -22,6 +22,10 @@ int frost_ovl_fits(const unsigned *types);
 #ifdef FROST_IR_LINK
 #define FROST_IRL_REQUIRE_REMOTE 1       /* playable chains budget for controller IR */
 #define FROST_IRL_CLOCK() REG(0xE0001004u)   /* DWT cycle counter */
+/* IR-link exchange spacing below this counts as "near" in the link status (ir_link.h);
+ * the block period is 278,494. FROST_IRL_MIN_GAP (skip sooner exchanges) is opt-in. */
+#define FROST_IRL_NEAR_GAP 240000u
+#define FROST_IRL_LAST_TOTAL() (frost_timing.records[FROST_TIMING_LAST].total)
 #define FROST_EDIT_BLOCKS 1                     /* 31y9: block paths while knobs move */
 #define FROST_LOAD_ADMIT 1                      /* 32i: refuse chains over the DSP budget (engine/load_budget.h) */
 #define FROST_LINE_LATE_RELEASE 1378u          /* 31y14: overload mute releases after 2 s on time */
@@ -129,7 +133,12 @@ static FrostModulation frost_modulation_pool[FROST_MOD_WORKSPACES];
 static FrostReverbWorkspace frost_reverb_workspace;
 #endif
 static FrostSlotProtocol slot_protocol;
+#ifdef GP5_LARGE
+/* Nine slots: pending preset and quick-request buffer live in LARGE; VARS is full. */
+static FrostPresetTransfer preset_transfer GP5_LARGE;
+#else
 static FrostPresetTransfer preset_transfer;
+#endif
 static uint32_t rejected,commands,sample_number;
 #if defined(FROST_IR_FFT_SPLIT_SPECTRUM) && !(defined(FROST_IR_LINK) && defined(GP5_LARGE))
 #ifdef GP5_LARGE
@@ -149,7 +158,7 @@ static float frost_ir_fft_spectrum[FROST_IR_FFT_PARTS][FROST_IR_FFT_SIZE];
  * (frost_ovl_fits, the loader's own size arithmetic; FROST_SLOT_CHAIN_FULL
  * otherwise). Before the first load every entry is NULL and overlay types
  * pass their input; a module that still does not fit counts an overflow. */
-#define FROST_OVL_POOL 7856u   /* 32l: was 8960; 256 bytes to frost_ovl_kernel; beta.10: 768 to the tail code (LARGE); drives2: 16 and BASS-era: 64 to frost_ovl_kernel (room for 16 more effects) */
+#define FROST_OVL_POOL 10048u  /* half-rate SPACE wrapper in LARGE: -64 (2026-12-01). nine slots: +2256 from the 750 ms delay ring (was 7856). 32l: was 8960; 256 bytes to frost_ovl_kernel; beta.10: 768 to the tail code (LARGE); drives2: 16 and BASS-era: 64 to frost_ovl_kernel (room for 16 more effects) */
 static uint32_t frost_ovl_pool[FROST_OVL_POOL/4u] GP5_LARGE;
 #define FROST_OVL_MODULES(M) \
     M(ts,FROST_TS,frost_ts_sample) \
@@ -234,7 +243,7 @@ FROST_COLD void frost_ovl_load(const void *chain)
     if(~frost_ovl_loaded_inv==want)return;
     frost_ovl_loaded_inv=~want;
     for(i=0;i<FROST_EFFECTS;++i)frost_ovl_kernel[i]=0;
-    frost_fcm_block_kernel=0;frost_amphead_block_kernel=0;frost_sl100_block_kernel=0;
+    frost_fcm_block_kernel=0;frost_amphead_block_kernel=0;frost_sl100_block_kernel=0;frost_ts_block_kernel=0;frost_dd3_block_kernel=0;
     for(m=0;m<sizeof frost_ovl_modules/sizeof frost_ovl_modules[0];++m){
         const FrostOvlModule *o=&frost_ovl_modules[m];unsigned used=0,n=(unsigned)(o->end-o->start);
         for(i=0;i<FROST_SLOTS;++i)if(frost_ovl_type(c->slots[i].type)==o->type)used=1;
@@ -246,6 +255,8 @@ FROST_COLD void frost_ovl_load(const void *chain)
         if(o->type==FROST_DELUXE)frost_amphead_block_kernel=(FrostBlockFn)(uintptr_t)(pos+((uintptr_t)frost_amphead_block-(uintptr_t)o->start));
         if(o->type==FROST_FCM)frost_fcm_block_kernel=(FrostFcmBlockFn)(uintptr_t)(pos+((uintptr_t)frost_fcm_block-(uintptr_t)o->start));
         if(o->type==FROST_SL100)frost_sl100_block_kernel=(FrostBlockFn)(uintptr_t)(pos+((uintptr_t)frost_sl100_block-(uintptr_t)o->start));
+        if(o->type==FROST_TS)frost_ts_block_kernel=(FrostBlockFn)(uintptr_t)(pos+((uintptr_t)frost_ts_block-(uintptr_t)o->start));
+        if(o->type==FROST_DD3)frost_dd3_block_kernel=(FrostBlockFn)(uintptr_t)(pos+((uintptr_t)frost_dd3_block-(uintptr_t)o->start));
         pos+=(n+7u)&~7u;
     }
     frost_ovl_loaded_bytes=(uint32_t)(pos-(uint8_t *)frost_ovl_pool);
@@ -684,9 +695,21 @@ static int fw_command(uint32_t cmd,const uint8_t *p,uint32_t n)
             uint32_t op=gp5_get32(p+8);
             if(op==FROST_IRL_LOADER_QUIET)frost_irl_quiet();else frost_irl_flash_control(op);
         }
+#ifdef FROST_IRL_CAPTURE
+        if(p && n==12 && gp5_get32(p+8)==FROST_IRL_CAPTURE_READ){   /* capture instead of status, then re-arm it */
+            r[0]=1;r[1]=st->cap_n;r[2]=st->frames_bad;for(i=0;i<15;++i)r[3+i]=st->cap[i];FROST_IRL->cap_n=0;
+            reply[0]=0x4e;reply[1]=0x7f;reply[2]=76;reply[3]=0;
+            for(i=0;i<18;++i)for(b=0;b<4;++b)reply[4+4*i+b]=(uint8_t)(r[i]>>(8*b));
+            gp5_reply(reply,sizeof(reply));return 1;
+        }
+#endif
         r[0]=1;r[1]=st->quiet;r[2]=frost_ir_remote;r[3]=st->frames_ok;r[4]=st->frames_bad;r[5]=st->busy;r[6]=st->switches;
         r[7]=st->ctl_cycles;r[8]=st->block;r[9]=st->ready;r[10]=st->version[0]|(st->version[1]<<8);
-        r[11]=st->sync_seen;r[12]=st->magic_ok;r[13]=st->last_lag;r[14]=st->last_tag;r[15]=st->raw0;r[16]=st->raw1;r[17]=st->resyncs;
+        r[11]=st->sync_seen;r[12]=st->magic_ok;r[13]=st->last_lag;r[14]=st->last_tag;
+        /* 2026-12-01: words 15/16 were raw RX diagnostics; now exchange spacing since the last status read:
+         * shortest gap (cycles), then skipped | near-minimum starts << 16. */
+        r[15]=st->kick_min;r[16]=(st->kick_skips&0xffffu)|(st->kick_near<<16);r[17]=st->resyncs;
+        FROST_IRL->kick_min=0xffffffffu;
         reply[0]=0x4e;reply[1]=0x7f;reply[2]=76;reply[3]=0;
         for(i=0;i<18;++i)for(b=0;b<4;++b)reply[4+4*i+b]=(uint8_t)(r[i]>>(8*b));
         gp5_reply(reply,sizeof(reply));return 1;

@@ -20,6 +20,9 @@
 #ifndef FROST_IRL_ASSETS_BUSY
 #define FROST_IRL_ASSETS_BUSY 0
 #endif
+#ifndef FROST_IRL_LAST_TOTAL
+#define FROST_IRL_LAST_TOTAL() 0u      /* the previous audio block's total cycles (firmware.h) */
+#endif
 #define FROST_IRL_GOOD_BLOCKS 64u      /* valid frames before switching to remote (93 ms) */
 #define FROST_IRL_BAD_BLOCKS 690u      /* invalid frames before falling back to local (1 s) */
 #define FROST_IRL_BOOT_BLOCKS 256u     /* first exchange after boot (0.37 s) */
@@ -28,10 +31,18 @@
  * the pedal: valid for 5 s, then sync found in ~4% of frames for good). The
  * controller re-arms cleanly only after 20 ms WITHOUT exchanges, so after
  * this many bad frames in a row the DSP stops exchanging for PAUSE blocks. */
+/* 2026-12-01 (nine slots): on heavy chains a late block makes the controller finish a frame late
+ * and the sync offset drifts past PAD within a few frames (first-bad-frame capture: tag -1, then
+ * lag 25 -> 28 -> 30 -> no sync). Recovery was 32 bad + 64 quiet blocks plus a controller re-arm by
+ * two DSP commands (~0.15 s of cabinet, and the commands caused the next break). Now 8 bad frames
+ * (12 ms) and 28 quiet blocks (41 ms): the controller re-arms locally after 20 ms of quiet. */
 #ifndef FROST_IRL_RESYNC_BAD
-#define FROST_IRL_RESYNC_BAD 32u       /* 46 ms */
+#define FROST_IRL_RESYNC_BAD 8u        /* 12 ms */
 #endif
-#define FROST_IRL_RESYNC_PAUSE 64u     /* 93 ms of silence on the wire */
+#define FROST_IRL_RESYNC_PAUSE 28u     /* 41 ms of silence on the wire */
+#ifndef FROST_IRL_NEAR_GAP
+#define FROST_IRL_NEAR_GAP 240000u
+#endif
 typedef struct {
     float out[FROST_IRL_STREAMS][FROST_IRL_BLOCK];    /* what the IR block mixes (gain-ramped) */
 #if defined(FROST_USB_AUDIO) && !defined(FROST_IRL_HOST)
@@ -51,6 +62,12 @@ typedef struct {
     uint32_t sync_seen,magic_ok,last_lag,last_tag,raw0,raw1;   /* diagnostics (0x7F4E status) */
     uint32_t pause,bad_seq,resyncs;   /* resync: exchanges paused after a run of bad frames */   /* DSP link cycles per block: running window max */
     uint32_t frames_ok,frames_bad,busy,ctl_cycles,switches;
+    uint32_t kick_at,kicked,kick_min,kick_skips,kick_near,skip_block;   /* exchange spacing (FROST_IRL_MIN_GAP) */
+    /* First-bad-frame capture (op FROST_IRL_CAPTURE_READ): why the last check failed (0 ok, 1 DMA busy,
+     * 2 no sync word, 3 bad magic, 4 wrong tag, 5 not started), its sync offset, tag and the exchange
+     * age; on a bad frame after >= 64 good ones: header (block, previous block total, good run) and
+     * up to 6 entries {why<<24 | lag<<16 | (tag - expected)&0xffff, age | (block total>>12)<<20}. */
+    uint32_t why,why_lag,why_tag,why_age,cap_n,cap[15];
 } FrostIrlState;
 
 #ifdef FROST_USB_AUDIO
@@ -160,6 +177,7 @@ void frost_irl_init(void)
     for(i=0;i<FROST_IRL_BLOCK;++i)FROST_MEDIA_RECORD[i]=FROST_MEDIA_PLAY[i]=0;
 #endif
     s->generation=frost_ir_generation;s->dirty=3u;    /* fingerprint everything first */
+    s->kick_min=0xffffffffu;
     FROST_IRL_SPI_INIT();
     FROST_IRL_TX[0]=(int32_t)FROST_IRL_SYNC_D;
 }
@@ -211,13 +229,21 @@ FROST_AUDIO_RAM void frost_irl_check(void)
 {
     FrostIrlState *s=FROST_IRL;const uint8_t *r;unsigned o;
     s->checked=1;s->frame_ok=0;
+#ifdef FROST_IRL_CAPTURE
+    s->why=5u;s->why_lag=0xffu;s->why_tag=0;s->why_age=FROST_IRL_CLOCK()-s->kick_at;
+#define FROST_IRL_WHY(v) (s->why=(v))
+#else
+#define FROST_IRL_WHY(v) ((void)0)
+#endif
     if(!s->started){return;}
+    FROST_IRL_WHY(1u);
     /* Match the platform's spi1_block(): close the preceding SPI transfer
      * before testing DMA completion, then KICK clears this bit for the next
      * transfer. Without this boundary an interrupted slave exchange can stay
      * shifted across every subsequent DMA re-arm. Keep it before BUSY too. */
     FROST_IRL_FINISH();
     if(FROST_IRL_BUSY()){++s->busy;return;}
+    FROST_IRL_WHY(2u);
     __asm__ volatile("" ::: "memory");   /* the DMA finished: read the buffer now */
     r=FROST_IRL_RXB;
     {const volatile uint8_t *v=(const volatile uint8_t *)r;
@@ -226,11 +252,18 @@ FROST_AUDIO_RAM void frost_irl_check(void)
            v[o+2]==(uint8_t)(FROST_IRL_SYNC_N>>16) && v[o+3]==(uint8_t)(FROST_IRL_SYNC_N>>24))break;}
     s->raw0=frost_irl_ld(r);s->raw1=frost_irl_ld(r+4u);
     if(o>FROST_IRL_PAD)return;
-    ++s->sync_seen;s->last_lag=o;
+    ++s->sync_seen;s->last_lag=o;FROST_IRL_WHY(3u);
+#ifdef FROST_IRL_CAPTURE
+    s->why_lag=o;
+#endif
     r+=o+4u;s->rxoff=o+4u;  /* byte offset of word 0 */
     if(frost_irl_ld(r+4u*FROST_IRL_W_MAGIC)!=FROST_IRL_MAGIC_N)return;
-    ++s->magic_ok;s->last_tag=frost_irl_ld(r+4u*FROST_IRL_W_TAG);
+    ++s->magic_ok;s->last_tag=frost_irl_ld(r+4u*FROST_IRL_W_TAG);FROST_IRL_WHY(4u);
+#ifdef FROST_IRL_CAPTURE
+    s->why_tag=s->last_tag;
+#endif
     if(s->last_tag!=s->block-2u)return;
+    FROST_IRL_WHY(0u);
     s->ready=frost_irl_ld(r+4u*FROST_IRL_W_FLAGS);s->ctl_cycles=frost_irl_ld(r+4u*FROST_IRL_W_SIDE);s->frame_ok=1;
 #ifdef FROST_USB_AUDIO
     /* Snapshot before any new exchange can replace this RX buffer. */
@@ -286,6 +319,19 @@ FROST_AUDIO_RAM void frost_irl_send(void)
      * recording latency keeps Frost's original early IR exchange boundary. */
     for(n=0;n<FROST_IRL_BLOCK;++n)t[FROST_IRL_W_USB+n]=(int32_t)FROST_MEDIA_RECORD[n];
 #endif
+    /* Exchange spacing statistics (0x7f4e status words 15/16). 2026-12-01: an opt-in
+     * FROST_IRL_MIN_GAP skips an exchange that would start sooner. On the pedal it did not
+     * stop the link breaking during edits on heavy chains, and on a light chain the spacing
+     * often drops to ~207k cycles with no harm, so it is off by default. */
+    {uint32_t now=FROST_IRL_CLOCK(),gap=now-s->kick_at;
+     if(s->kicked){
+        if(gap<s->kick_min)s->kick_min=gap;
+#ifdef FROST_IRL_MIN_GAP
+        if(gap<FROST_IRL_MIN_GAP){if(s->skip_block!=s->block){s->skip_block=s->block;++s->kick_skips;}return;}   /* blocks, not attempts */
+#endif
+        if(gap<FROST_IRL_NEAR_GAP)++s->kick_near;
+     }
+     s->kick_at=now;s->kicked=1;}
     t[FROST_IRL_W_TAG]=(int32_t)s->block;
     FROST_IRL_KICK();s->started=1;s->written|=0x100u;  /* bit 8: sent this block */
 }
@@ -356,6 +402,14 @@ FROST_AUDIO_RAM void frost_irl_block_end(void)
     if(!(s->written&0x100u)){s->written&=3u;frost_irl_send();}
     c+=FROST_IRL_CLOCK()-t0;if(c>s->cyc_max)s->cyc_max=c;
     if(++s->cyc_blocks>=689u){s->cyc_prev=s->cyc_max;s->cyc_max=0;s->cyc_blocks=0;}
+#ifdef FROST_IRL_CAPTURE   /* diagnostic builds (2026-12-01: LARGE RAM is full in the release) */
+    if(!s->frame_ok && s->started && (s->cap_n || s->good_run>=64u) && s->cap_n<6u){
+        if(!s->cap_n){s->cap[0]=s->block;s->cap[1]=FROST_IRL_LAST_TOTAL();s->cap[2]=s->good_run;}
+        s->cap[3u+2u*s->cap_n]=(s->why<<24)|((s->why_lag&0xffu)<<16)|((s->why_tag-(s->block-2u))&0xffffu);
+        s->cap[4u+2u*s->cap_n]=(s->why_age&0xfffffu)|((FROST_IRL_LAST_TOTAL()>>12)<<20);
+        ++s->cap_n;
+    }
+#endif
     if(s->frame_ok){++s->frames_ok;++s->good_run;s->bad_run=0;s->bad_seq=0;}
     else{if(s->started)++s->frames_bad;++s->bad_run;s->good_run=0;
         if(s->started && !s->pause && ++s->bad_seq>=FROST_IRL_RESYNC_BAD){
@@ -366,7 +420,7 @@ FROST_AUDIO_RAM void frost_irl_block_end(void)
     if(s->pause && !--s->pause){
         /* Rebuild both DMA descriptors after a genuine quiet interval. */
         FROST_IRL_SPI_INIT();FROST_IRL_TX[0]=(int32_t)FROST_IRL_SYNC_D;
-        s->started=s->frame_ok=s->zeroed=0;s->ready=0;s->bad_seq=0;
+        s->started=s->frame_ok=s->zeroed=0;s->ready=0;s->bad_seq=0;s->kicked=0;
     }
 #ifndef FROST_IRL_REQUIRE_REMOTE
     if(!frost_ir_remote && s->good_run>=FROST_IRL_GOOD_BLOCKS){if(frost_chain_request_ir_remote(&frost_chain,1))++s->switches;}
@@ -386,7 +440,7 @@ void frost_irl_flash_control(uint32_t op)
     if(op==FROST_IRL_FLASH_PAUSE && !s->quiet){s->quiet=2;FROST_IRL_SPI_QUIET();}
     else if(op==FROST_IRL_FLASH_RESUME && s->quiet==2u){
         FROST_IRL_SPI_INIT();FROST_IRL_TX[0]=(int32_t)FROST_IRL_SYNC_D;
-        s->started=s->frame_ok=s->zeroed=s->ready=s->bad_seq=s->pause=0;
+        s->started=s->frame_ok=s->zeroed=s->ready=s->bad_seq=s->pause=s->kicked=0;
         s->good_run=0;++s->resyncs;s->quiet=0;
     }
 }

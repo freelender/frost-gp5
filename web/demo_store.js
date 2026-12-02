@@ -1,47 +1,50 @@
 // Demo mode (index.html?demo): an in-memory stand-in for store.js's Store, so the preset header, the
-// preset list, Save and Compare can be tried without a pedal. Presets are real 264-byte records
+// preset list, Save and Compare can be tried without a pedal. Presets are real nine-slot (version 2) records
 // (the layout store.js describes), kept in this page's memory only: nothing here reaches a pedal
 // or any storage, and a reload starts again from the seed below.
 import { crc32 } from './pedal.js?v=1.12.0';
-import { PRESETS, checkPreset, presetName, renamePreset } from './store.js?v=1.12.0';
+import { PRESETS, checkPreset, presetName, renamePreset, recordSlots } from './store.js?v=1.12.0';
 
-const EMPTY = 255, IR = 3, SLOTS = 6;
+const EMPTY = 255, IR = 3, SLOTS = 9;   // the demo is a nine-slot pedal (sim.js): blocks 7 to 9 start empty
 const b64enc = b => { let s = ''; for (const x of b) s += String.fromCharCode(x); return btoa(s); };
 
 /**
- * A preset record from a chain: chain = { types[6], enabled[6], values[6][], order[6] (order[position] = slot),
- * cabs[6] (CAB number per IR block, 0 = built in) }. Block i sits at 32 + 36 * i (type, enabled, -, count,
- * float32 parameters), the order at 21.., the first two IR blocks' cabinets at 248 / 250.
+ * A preset record from a chain of N blocks (6, or 7 to 9): chain = { types[N], enabled[N], values[N][], order[N]
+ * (order[position] = slot), cabs[N] (CAB number per IR block, 0 = built in) }. Block i sits at 32 + 36 * i (type,
+ * enabled, -, count, float32 parameters), the order at 21... Six blocks make a version-1 record (264 bytes, the first
+ * two IR blocks' cabinets at 248 / 250); more make a version-2 record (40 + 36N bytes, N at 3, cabinets at 32 + 36N).
  */
 export function buildPresetRecord(name, chain) {
-  const r = new Uint8Array(264), dv = new DataView(r.buffer);
-  r[0] = 0x46; r[1] = 0x50; r[2] = 1;
+  const n = chain.types.length, v2 = n > 6, size = v2 ? 40 + 36 * n : 264, refs = v2 ? 32 + 36 * n : 248;
+  const r = new Uint8Array(size), dv = new DataView(r.buffer);
+  r[0] = 0x46; r[1] = 0x50; r[2] = v2 ? 2 : 1; r[3] = v2 ? n : 0;
   r.set(new TextEncoder().encode(String(name).replace(/[^\x20-\x7e]/g, '?')).subarray(0, 16), 4);
-  r[20] = SLOTS;
-  for (let k = 0; k < SLOTS; k++) r[21 + k] = chain.order[k];
-  dv.setUint16(248, 0xffff, true); dv.setUint16(250, 0xffff, true);
+  r[20] = n;
+  for (let k = 0; k < n; k++) r[21 + k] = chain.order[k];
+  dv.setUint16(refs, 0xffff, true); dv.setUint16(refs + 2, 0xffff, true);
   let ir = 0;
-  for (let i = 0; i < SLOTS; i++) {
+  for (let i = 0; i < n; i++) {
     const o = 32 + 36 * i, v = (chain.values[i] || []).slice(0, 8);
     r[o] = chain.types[i]; r[o + 1] = chain.enabled[i] ? 1 : 0; r[o + 3] = v.length;
     v.forEach((x, k) => dv.setFloat32(o + 4 + 4 * k, x, true));
-    if (chain.types[i] === IR && ir < 2) { const cab = chain.cabs?.[i] || 0; dv.setUint16(248 + 2 * ir++, cab ? cab - 1 : 0xffff, true); }
+    if (chain.types[i] === IR && ir < 2) { const cab = chain.cabs?.[i] || 0; dv.setUint16(refs + 2 * ir++, cab ? cab - 1 : 0xffff, true); }
   }
-  dv.setUint32(260, crc32(r.subarray(0, 260)), true);
+  dv.setUint32(size - 4, crc32(r.subarray(0, size - 4)), true);
   return r;
 }
-/** The chain a record holds (the inverse of buildPresetRecord). */
+/** The chain a record holds (the inverse of buildPresetRecord): arrays of recordSlots(rec) blocks. */
 export function readPresetRecord(rec) {
   checkPreset(rec);
+  const n = recordSlots(rec), refs = n > 6 ? 32 + 36 * n : 248, irSlots = n > 6 ? 42 : 63;
   const dv = new DataView(rec.buffer, rec.byteOffset, rec.length), out = { name: presetName(rec), types: [], enabled: [], values: [], order: [], cabs: [] };
-  for (let k = 0; k < SLOTS; k++) out.order.push(rec[21 + k]);
+  for (let k = 0; k < n; k++) out.order.push(rec[21 + k]);
   let ir = 0;
-  for (let i = 0; i < SLOTS; i++) {
-    const o = 32 + 36 * i, n = Math.min(8, rec[o + 3]);
+  for (let i = 0; i < n; i++) {
+    const o = 32 + 36 * i, c = Math.min(8, rec[o + 3]);
     out.types.push(rec[o]); out.enabled.push(rec[o + 1] ? 1 : 0);
-    out.values.push(Array.from({ length: n }, (_, k) => Math.round(dv.getFloat32(o + 4 + 4 * k, true))));
+    out.values.push(Array.from({ length: c }, (_, k) => Math.round(dv.getFloat32(o + 4 + 4 * k, true))));
     let cab = 0;
-    if (rec[o] === IR && ir < 2) { const ref = dv.getUint16(248 + 2 * ir++, true); cab = ref < 63 ? ref + 1 : 0; }
+    if (rec[o] === IR && ir < 2) { const ref = dv.getUint16(refs + 2 * ir++, true); cab = ref < irSlots ? ref + 1 : 0; }
     out.cabs.push(cab);
   }
   return out;
@@ -62,11 +65,12 @@ const SEED = [
 export class DemoStore {
   /** catalog: effects.json (live.js loadCatalog), for the parameters' starting values. */
   constructor(catalog) {
-    this.demo = true;
+    this.demo = true; this.slots = SLOTS; this.irSlots = 42;
     this.records = new Map();
     SEED.forEach(([name, blocks], i) => {
-      const values = blocks.map(([t, , set]) => (catalog.effects[t]?.params || []).map(p => set[p.name] ?? p.initial));
-      this.records.set(i, buildPresetRecord(name, { types: blocks.map(b => b[0]), enabled: blocks.map(b => b[1]), values, order: [0, 1, 2, 3, 4, 5], cabs: Array(SLOTS).fill(0) }));
+      const full = [...blocks, ...Array(SLOTS - blocks.length).fill([EMPTY, 0, {}])];
+      const values = full.map(([t, , set]) => (catalog.effects[t]?.params || []).map(p => set[p.name] ?? p.initial));
+      this.records.set(i, buildPresetRecord(name, { types: full.map(b => b[0]), enabled: full.map(b => b[1]), values, order: [...Array(SLOTS).keys()], cabs: Array(SLOTS).fill(0) }));
     });
   }
   // Synchronous access for the simulated pedal (sim.js).
