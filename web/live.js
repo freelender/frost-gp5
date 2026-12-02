@@ -413,15 +413,24 @@ export class LiveView extends EventTarget {
         sw.onclick = e => { e.stopPropagation(); if (this.selected !== s) this.select(s); this.toggle(s, sw.getAttribute('aria-checked') !== 'true'); };
         const more = el('button', 'block-more', '⋯'); more.type = 'button'; more.title = 'More controls'; more.setAttribute('aria-label', `More controls: ${eff.name}`); more.setAttribute('aria-haspopup', 'true'); more.setAttribute('aria-expanded', 'false');
         more.onclick = e => { e.stopPropagation(); if (this.selected !== s) this.select(s); this.openMore(b, s); };
-        row.append(sw, el('span', 'block-state-text', stateText(eff, on)), more);
+        row.append(...(isReal() ? [] : [sw]), el('span', 'block-state-text', stateText(eff, on)), more);
         foot.append(row);
         b.append(model, foot);
+        if (isReal()) {   // the footswitch on the picture is the switch (a wide pedal has two: the second one presses the first)
+          const F = realFace(pedalLayout(eff)), u = 100 / F.W;
+          F.feet.forEach((f, i) => {
+            const p = i ? el('button', 'foot2') : sw;
+            if (i) { p.type = 'button'; p.tabIndex = -1; p.setAttribute('aria-hidden', 'true'); p.disabled = !c.editable; p.onclick = e => { e.stopPropagation(); sw.click(); }; }
+            p.classList.add('footsw'); p.style.left = `${(f.x * u).toFixed(2)}cqw`; p.style.top = `${(f.y * u).toFixed(2)}cqw`; p.style.width = p.style.height = `${(f.k * u).toFixed(2)}cqw`;
+            b.append(p);
+          });
+        }
         // The working knobs and switches sit ON the pedal's panel (same controls as the amp strip's).
         if (kind === 'pedal' || (isReal() && kind !== 'cab')) b.append(this.pedalKit(s, eff, this.vals?.[s]?.values || [], c.editable));
         else if (kind === 'cab' && isStudio()) b.append(this.cabKit(s, eff, this.vals?.[s]?.values || [], c.editable));
         // A press on a control must not start dragging the pedal (and so must not reorder the chain).
         b.addEventListener('pointerdown', e => {
-          if (!e.target.closest?.('.block-foot, .block-model, .pedalkit, .morepop')) return;
+          if (!e.target.closest?.('.block-foot, .block-model, .pedalkit, .morepop, .footsw')) return;
           b.draggable = false;
           const restore = () => { b.draggable = c.editable; removeEventListener('pointerup', restore, true); removeEventListener('pointercancel', restore, true); };
           addEventListener('pointerup', restore, true); addEventListener('pointercancel', restore, true);

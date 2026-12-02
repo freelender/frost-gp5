@@ -36,9 +36,9 @@ export function realLayout(eff, graphicEq) {
   return { knobs, toggles, rest, sliders: [], size, display };
 }
 // What the pictures fix: the tape, the footswitch and the place of the LED (millimetres from the art box's top left).
-const at = (x, w, lx) => ({ label: { x, y: TOP + 74.5, w, h: 10.2 }, led: { x: lx, y: TOP + 103.7, k: 6.8 } });
-const FIX = { XS: at(3.4, 34.4, 7), S: at(4.2, 58.8, 16.3), M: at(5, 83, 28.8), L: at(5.6, 110.2, 38.5) };
-/** The face in millimetres: knobs {x, y, k} (centre, box size), switches {x, y}, the slider band, the display, the tape, the LED. */
+const at = (x, w, lx, ...feet) => ({ label: { x, y: TOP + 74.5, w, h: 10.2 }, led: { x: lx, y: TOP + 103.7, k: 6.8 }, feet: feet.map(f => ({ x: f, y: TOP + 103.7, k: 21 })) });
+const FIX = { XS: at(3.4, 34.4, 7, 21), S: at(4.2, 58.8, 16.3, 34), M: at(5, 83, 28.8, 46.5), L: at(5.6, 110.2, 38.5, 21.3, 100.1) };
+/** The face in millimetres: knobs {x, y, k} (centre, box size), switches {x, y}, the slider band, the display, the tape, the LED, the footswitches. */
 export function realFace(lay) {
   const W = SIZES[lay.size], mid = W / 2, n = lay.knobs.length, t = lay.toggles.length, d = lay.display >= 0;
   const row = (m, y, k, pad = 0) => Array.from({ length: m }, (_, i) => ({ x: pad + (W - 2 * pad) * (i + 0.5) / m, y, k }));
@@ -70,7 +70,7 @@ const tapeColor = color => mix(color, '#f4f1e8', 0.34);
 /** The pictures of an effect's knob, bottom to top: [shadow, body or null, what turns]. */
 const layers = eff => { const c = SHAPES[eff?.category] ? eff.category : 6, sh = SHAPES[c][hash(eff?.short) % 2]; return [pic('knob-shadow'), STILL.has(sh) ? pic(`knob-${c}-${sh}-base`) : null, pic(`knob-${c}-${sh}-turn`)]; };
 /** The working knob: the last layer carries .knob-sprite, which css rotates with the value. */
-export const realKnobHtml = eff => layers(eff).map((u, i) => (u ? `<img class="${i === 2 ? 'knob-sprite' : 'knob-still'}" src="${u}" alt="" draggable="false">` : '')).join('');
+export const realKnobHtml = eff => layers(eff).map((u, i) => (u ? `<img class="${i === 2 ? 'knob-sprite' : i ? 'knob-still' : 'knob-cast'}" src="${u}" alt="" draggable="false">` : '')).join('');
 /** The working toggle switch (css turns it over for "down"). */
 export const realToggleHtml = () => `<img class="bat" src="${pic('toggle')}" alt="" draggable="false">`;
 
@@ -111,7 +111,7 @@ export const switchText = p => (/^off$/i.test(p.labels[0]) && /^on$/i.test(p.lab
 /** A whole pedal. `bare` (the board): the working knobs, switches, sliders and display are laid over it by live.js. */
 export function realPedal(eff, color, on, bare, lay) {
   const F = realFace(lay), W = F.W, l = F.led, id = ++uid, t = rgb(tapeColor(color)).map(v => (v / 255 / 0.85).toFixed(3));
-  const blue = lay.size === 'XS', bulb = `led-${blue ? 'blue' : 'red'}-${on ? 'on' : 'off'}`;
+  const blue = lay.size === 'XS', bulb = lit => `<g class="led-${lit ? 'lit' : 'dark'}">` + img(pic(`led-${blue ? 'blue' : 'red'}-${lit ? 'on' : 'off'}`), l.x - l.k / 2, l.y - l.k / 2, l.k, l.k) + (lit ? `<circle cx="${l.x}" cy="${l.y}" r="4.6" fill="${blue ? '#4d9bff' : '#ff3b2a'}" opacity=".22"/>` : '') + '</g>';
   let art = '';
   if (F.display) art += img(pic('display'), F.display.x, F.display.y, F.display.w, F.display.h);
   if (eff.short === 'IR') art += img(pic('display'), 6, TOP + 45, W - 12, 15, ' preserveAspectRatio="none"');
@@ -119,7 +119,7 @@ export function realPedal(eff, color, on, bare, lay) {
     const K = eff.short === 'IR' ? REAL_CAB.map(c => ({ x: c.x * W / 100, y: (c.y + c.k / 2) * W / 100, k: c.k * W / 100 })) : F.knobs;
     art += K.map((c, j) => {
       const p = eff.params[lay.knobs[j]], a = -135 + 270 * ((p.initial - p.min) / ((p.max - p.min) || 1)), x = c.x - c.k / 2, y = c.y - c.k / 2, [sh, body, turn] = layers(eff);
-      return img(sh, x, y, c.k, c.k) + (body ? img(body, x, y, c.k, c.k) : '') + img(turn, x, y, c.k, c.k, ` transform="rotate(${a.toFixed(1)} ${c.x} ${c.y})"`) + hand(c.x, c.y + c.k * 0.42 + 6.4, 6.8, p.name.slice(0, 8));
+      return img(sh, c.x - c.k * 0.75, c.y - c.k * 0.75, c.k * 1.5, c.k * 1.5) + (body ? img(body, x, y, c.k, c.k) : '') + img(turn, x, y, c.k, c.k, ` transform="rotate(${a.toFixed(1)} ${c.x} ${c.y})"`) + hand(c.x, c.y + c.k * 0.42 + 6.4, 6.8, p.name.slice(0, 8));
     }).join('');
     art += F.switches.map((c, j) => { const [a, b] = switchText(eff.params[lay.toggles[j]]); return img(pic('toggle'), c.x - 6.5, c.y - 7.2, 13, 14.4) + hand(c.x, c.y - 8.4, F.swText, a) + hand(c.x, c.y + 8.2 + F.swText * 0.76, F.swText, b); }).join('');
     if (F.slider) art += sliderXs(lay.sliders.length, W).map((x, j) => {
@@ -129,7 +129,7 @@ export function realPedal(eff, color, on, bare, lay) {
     if (F.display) art += `<svg x="${F.display.x}" y="${F.display.y}" width="${F.display.w}" height="${F.display.h}" viewBox="0 0 44 15.8">${realDisplaySvg(eff.params[lay.display].initial)}</svg>`;
   }
   return `<svg viewBox="0 0 ${W} ${TALL}" class="realpedal" aria-hidden="true" focusable="false"><defs><filter id="tp${id}" color-interpolation-filters="sRGB"><feColorMatrix values="${t[0]} 0 0 0 0  0 ${t[1]} 0 0 0  0 0 ${t[2]} 0 0  0 0 0 1 0"/></filter></defs>
-    ${enclosure(lay.size)}${art}${labels(eff.name, F.label, lay.size, `tp${id}`)}${img(pic(bulb), l.x - l.k / 2, l.y - l.k / 2, l.k, l.k)}${on ? `<circle cx="${l.x}" cy="${l.y}" r="4.6" fill="${blue ? '#4d9bff' : '#ff3b2a'}" opacity=".22"/>` : ''}</svg>`;
+    ${enclosure(lay.size)}${art}${labels(eff.name, F.label, lay.size, `tp${id}`)}${bare ? bulb(true) + bulb(false) : bulb(on)}</svg>`;
 }
 /** The outline of a free place on the board. */
 export const realEmpty = () => `<svg viewBox="0 0 ${SIZES.XS} ${TALL}" aria-hidden="true" focusable="false"><rect x="1.5" y="${TOP + 1}" width="${SIZES.XS - 3}" height="${BODY - 2}" rx="4.6" fill="#0003" stroke="#fff" stroke-opacity=".28" stroke-width=".7" stroke-dasharray="3 2.4"/><text x="${SIZES.XS / 2}" y="${TOP + 66}" text-anchor="middle" class="gear-font" font-size="15" fill="#fff" fill-opacity=".45">+</text></svg>`;
