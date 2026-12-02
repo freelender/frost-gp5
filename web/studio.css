@@ -756,11 +756,12 @@
 [data-skin="studio"] .topright > .status, [data-skin="studio"] .topright > .btn {
   box-sizing: border-box; height: 40px; min-height: 40px; margin: 0; border-radius: 20px; display: inline-flex; align-items: center;
 }
-[data-skin="studio"] .topright > .skinpick { padding: 0 32px 0 14px; background-position: right 12px center; }
+[data-skin="studio"] .topright > .skinpick { width: auto; max-width: none; padding: 0 14px 0 16px; gap: 8px; background-position: right 12px center; }
 [data-skin="studio"] .topright > .lang { padding: 0 6px 0 12px; gap: 6px; }
 [data-skin="studio"] .topright > .lang select { height: 100%; border: 0; background-color: transparent; }
 [data-skin="studio"] .topright > .btn { padding: 0 16px; }
-[data-skin="studio"] .studiopreset #preset-nav:not([hidden]) { box-sizing: border-box; height: 40px; top: 8px; padding: 0 3px; border-radius: 20px; align-items: center; }
+[data-skin="studio"] .studiopreset #preset-nav:not([hidden]) { box-sizing: border-box; height: 40px; top: 8px; left: 120px;   /* the left edge of the preset title under it */
+  padding: 0 3px; border-radius: 20px; align-items: center; }
 [data-skin="studio"] .studiopreset #preset-nav .presetnavname { width: var(--namew, clamp(120px, 12vw, 260px)); }   /* --namew: app.js fitPresetNav */
 [data-skin="studio"] .topright > .lang select:not([multiple]):not([size]) { height: 100%; padding: 0 6px; border: 0; background: transparent; box-shadow: none; }
 
@@ -779,3 +780,10 @@
 .rig .sliderfield .eqvalue { padding: .6cqw 1.2cqw; border-radius: 1.2cqw; background: #0d0e10; font: 700 4cqw/1 var(--head); color: #fff; opacity: 0; z-index: 2; transition: opacity .1s; }
 .rig .sliderfield:is(:hover, :focus-within, .sliding) .eqvalue { opacity: 1; }
 .rig .sliderfield:is(:hover, :focus-within, .sliding) .eqlabel { opacity: 0; }
+
+/* skin and language menus: the chevron inside the pill, and a menu wide enough for one line per choice */
+[data-skin="studio"] .topright > .lang select:not([multiple]):not([size]) { gap: 8px; padding: 0 8px 0 4px; max-width: none; }
+@supports (appearance: base-select) {
+  [data-skin="studio"] .topright select::picker(select) { min-width: max(160px, anchor-size(width)); }
+  [data-skin="studio"] .topright select option { white-space: nowrap; overflow-wrap: normal; }
+}
