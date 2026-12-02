@@ -673,3 +673,52 @@
     radial-gradient(circle at calc(100% - 14px) 50%, #9aa0a8 0 2.5px, transparent 3px) 0 0 / 100% 72px repeat-y,
     repeating-linear-gradient(180deg, #2a2c31 0 2px, #1c1d21 2px 62px, #0b0b0d 62px 70px, #3a3d43 70px 72px);
 }
+
+/* =====================================================================================================
+ * Presets: the Library. Glass columns, a pill filter, white selection and the effect colours on the chain squares.
+ * ===================================================================================================== */
+[data-skin="studio"] #view-presets .libstop { display: none; }
+[data-skin="studio"] #view-presets .libhead h1 { font-size: 40px; font-weight: 800; letter-spacing: -0.03em; padding-left: 6px; }
+[data-skin="studio"] #view-presets .libside, [data-skin="studio"] #view-presets .libmain, [data-skin="studio"] #view-presets .libdetail { border: 0; border-radius: 24px; }
+[data-skin="studio"] #view-presets .libmain { background: var(--st-glass), #0e0e11b8; box-shadow: var(--st-shine), 0 0 0 1px var(--st-edge); }
+[data-skin="studio"] #view-presets .libside { background: transparent; padding: 4px 4px 8px 6px; gap: 12px; }
+[data-skin="studio"] #view-presets .libdetail { background: transparent; padding: 6px 4px 6px 8px; }
+[data-skin="studio"] #view-presets .libsidetitle { font-size: 17px; font-weight: 700; padding: 6px 4px 2px; }
+[data-skin="studio"] #view-presets .libcard { border: 0; border-radius: 16px; background: var(--st-glass), #ffffff0a; box-shadow: var(--st-shine), 0 0 0 1px var(--st-edge); }
+[data-skin="studio"] #view-presets .libcard:hover { filter: none; background: #ffffff1f; }
+[data-skin="studio"] #view-presets .libcard svg { color: #fff; }
+[data-skin="studio"] #view-presets .libimportslot select { border-radius: 12px; }
+[data-skin="studio"] #view-presets .libtitle { font-size: 17px; }
+[data-skin="studio"] #view-presets .libseg { background: var(--st-well); border: 0; box-shadow: 0 0 0 1px var(--st-edge); }
+[data-skin="studio"] #view-presets .libseg button { color: #ffffffb3; }
+[data-skin="studio"] #view-presets .libseg button[aria-pressed="true"] { background: #ffffff2e; color: #fff; box-shadow: var(--st-shine); }
+[data-skin="studio"] #view-presets .libsearch { border: 0; background: var(--st-well); box-shadow: 0 0 0 1px var(--st-edge); }
+[data-skin="studio"] #view-presets .libsearch:focus-within { box-shadow: 0 0 0 1.5px #fff; }
+[data-skin="studio"] #view-presets .libbar { border-color: #ffffff12; }
+[data-skin="studio"] #view-presets .libact.danger { color: #ff6b62; }
+[data-skin="studio"] #view-presets .libtable th { background: #17171bf2; color: #ffffff99; letter-spacing: .09em; text-transform: uppercase; font-size: 11.5px; }
+[data-skin="studio"] #view-presets .libtable .c-slot { color: #ffffffb3; }
+[data-skin="studio"] #view-presets .librow.sel td { background: #ffffff1a; box-shadow: inset 0 1px 0 #ffffff1f, inset 0 -1px 0 #ffffff1f; }
+[data-skin="studio"] #view-presets .librow.sel td:first-child { box-shadow: inset 1px 1px 0 #ffffff26, inset 0 -1px 0 #ffffff26; }
+[data-skin="studio"] #view-presets .librow.sel td:last-child { box-shadow: inset -1px 1px 0 #ffffff26, inset 0 -1px 0 #ffffff26; }
+[data-skin="studio"] #view-presets .libcheck input:checked + i, [data-skin="studio"] #view-presets .libcheck input:indeterminate + i { background: #fff; border-color: #fff; }
+[data-skin="studio"] #view-presets .libcheck i { border-color: #ffffff59; }
+[data-skin="studio"] #view-presets .libchain { gap: 4px; }
+[data-skin="studio"] #view-presets .libchain .sq { width: 14px; height: 14px; border-radius: 3px; }
+[data-skin="studio"] #view-presets .libdname { font-size: 34px; font-weight: 700; letter-spacing: -0.03em; }
+[data-skin="studio"] #view-presets .libdchain { background: #00000052; border: 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--st-edge); }
+[data-skin="studio"] #view-presets .libdchain .code { color: #ffffffcc; letter-spacing: .06em; }
+[data-skin="studio"] #view-presets .libdchain .val { color: #ffffffa3; }
+[data-skin="studio"] #view-presets .libdsec { font-size: 15px; }
+[data-skin="studio"] #view-presets .libacts > .btn.primary { border-radius: 999px; }
+[data-skin="studio"] #view-presets .libacts2 .btn { border: 0; border-radius: 999px; background: var(--st-glass), #ffffff0f; box-shadow: var(--st-shine), 0 0 0 1px var(--st-edge); color: #fff; }
+[data-skin="studio"] #view-presets .libacts2 .btn:hover:not(:disabled) { background: #ffffff26; }
+[data-skin="studio"] #view-presets .libacts2 .btn.danger { color: #ff6b62; }
+[data-skin="studio"] #view-presets .libbackup .btn.primary { height: 44px; padding: 0 20px; border-radius: 999px; background: var(--st-glass), #ffffff14; box-shadow: var(--st-shine), 0 0 0 1px var(--st-edge); color: #fff; }
+[data-skin="studio"] #view-presets .libbackup .btn.primary:hover:not(:disabled) { background: #ffffff26; }
+[data-skin="studio"] #view-presets .liblast b { color: #fff; }
+@media (max-width: 1240px) {
+  [data-skin="studio"] #view-presets .libside { padding: 4px 4px 0; background: transparent; }
+  [data-skin="studio"] #view-presets .libdname { font-size: 28px; }
+  [data-skin="studio"] #view-presets .libhead h1 { font-size: 34px; }
+}

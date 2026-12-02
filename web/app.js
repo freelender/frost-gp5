@@ -3,11 +3,12 @@
 import { MidiPedal, PedalFiles, checkRecord, recordLabel } from './pedal.js?v=1.12.0';
 import { Store, PRESETS, parsePresetFile, recordCrc, assetName } from './store.js?v=1.12.0';
 import { convertIr, readWav, irWav } from './ir.js?v=1.12.0';
-import { LiveView, loadCatalog } from './live.js?v=1.12.0';
+import { LiveView, loadCatalog, formatValue } from './live.js?v=1.12.0';
+import { niceName, gearKind } from './gear.js?v=1.12.0';
 import { initFirmware, isBusy } from './firmware.js?v=1.12.0';
 import { SetlistView } from './setlist_view.js?v=1.12.0';
 import { simulatedPedal } from './sim.js?v=1.12.0';
-import { DemoStore } from './demo_store.js?v=1.12.0';
+import { DemoStore, readPresetRecord } from './demo_store.js?v=1.12.0';
 import { libraryRoute, fileKind, matchingSlots, useLibraryFile } from './model_library.js?v=1.12.0';
 import { startI18n, keepName } from './i18n.js?v=1.12.0';
 import { startSkins } from './skin.js?v=1.12.0';
@@ -732,42 +733,217 @@ pick.search.onkeydown = e => {
 document.addEventListener('pointerdown', e => { if (!pick.el.hidden && !$('preset-nav').contains(e.target)) pickOpen(false); });
 $('preset-prev').onclick = () => { const i = presetStep(-1); if (i != null) loadPreset(i); };
 $('preset-next').onclick = () => { const i = presetStep(1); if (i != null) loadPreset(i); };
+/* ---------- Presets: the Library (table of all slots, detail of the selected one) ---------- */
+const lib = { sel: null, checked: new Set(), filter: 'all', recs: new Map(), seen: null, token: 0, catalog: null };
+loadCatalog().then(c => { lib.catalog = c; renderPresets(); }).catch(() => {});
+const CAT_CODE = ['DRV', 'DST', 'DLY', 'RVB', 'MOD', 'DYN', 'UTL', 'AMP', 'PIT'];
+const SVG = {
+  pencil: '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 16.5l.8-3.6L13.6 3.6a1.6 1.6 0 012.3 0l.5.5a1.6 1.6 0 010 2.3L7.1 15.7z"/><path d="M12 5.2l2.8 2.8"/></svg>',
+  trash: '<svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h12M8 6V4h4v2M5.5 6l.8 10h7.4l.8-10M8.5 9v4.5M11.5 9v4.5"/></svg>',
+};
+const hx = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+/** The chain of preset i as the table and the detail show it, or null when its record is not read yet. */
+function libChain(i) {
+  const d = lib.recs.get(i), cat = lib.catalog; if (!d || !cat) return null;
+  const blocks = d.order.map(slot => {
+    const type = d.types[slot], eff = type === 255 ? null : cat.effects[type] || null, on = !!d.enabled[slot];
+    const p = eff?.params?.[0], v = d.values[slot]?.[0];
+    return { type, eff, on, color: eff ? cat.colors[eff.category] : null, param: p && v != null ? `${niceName(p.name)} ${formatValue(p, v)}` : '', code: !eff ? '' : type === 3 ? 'CAB' : type === 33 ? 'NAM' : CAT_CODE[eff.category] || '', v };
+  });
+  const amp = blocks.find(b => b.eff && gearKind(b.type, b.eff) === 'amp'), nam = blocks.find(b => b.type === 33);
+  let ampName = amp ? niceName(amp.eff.name) : '';
+  if (!ampName && nam) { const n = Math.round(nam.v || 0), m = n >= 1 ? state.models[n] : null; ampName = m?.label || 'NAM capture'; }
+  return { blocks, amp: ampName };
+}
+/** Read preset i's record (cached). The demo is in memory; on a pedal only the selected row is read, one presetGet. */
+async function libRead(i) {
+  if (lib.recs.has(i) || !state.store || !state.presets[i]) return;
+  if (state.mode !== 'demo' && state.op) return;
+  const read = async () => { try { lib.recs.set(i, readPresetRecord(await state.store.presetGet(i))); } catch { lib.recs.set(i, null); } };
+  if (state.mode === 'demo') await read(); else await exclusive('Reading a preset', read, async () => {});
+}
+function libSeen() { if (lib.seen !== state.presets) { lib.seen = state.presets; lib.recs.clear(); } }
+function libSwapCache(a, b) { const x = lib.recs.get(a), y = lib.recs.get(b); lib.recs.delete(a); lib.recs.delete(b); if (y) lib.recs.set(a, y); if (x) lib.recs.set(b, x); }
+const libShown = () => {
+  const q = ($('preset-search').value || '').trim().toLowerCase(), out = [];
+  for (let i = 0; i < PRESETS; i++) {
+    const p = state.presets[i];
+    if (lib.filter === 'used' && !p || lib.filter === 'empty' && p) continue;
+    if (q) { const amp = (libChain(i)?.amp || '').toLowerCase(); if (!p || !((p.name || '').toLowerCase().includes(q) || amp.includes(q) || pad2(i + 1).includes(q) || String(i + 1) === q)) continue; }
+    out.push(i);
+  }
+  return out;
+};
+function libChainEl(i) {
+  const c = libChain(i), box = hx('span', 'libchain'); box.setAttribute('aria-hidden', 'true');
+  for (let k = 0; k < 6; k++) {
+    const b = c?.blocks[k], q = hx('i', 'sq' + (!state.presets[i] ? ' empty' : !b ? ' unknown' : !b.eff ? ' empty' : b.on ? '' : ' off'));
+    if (b?.eff) { q.style.setProperty('--sq', b.color); q.title = `${niceName(b.eff.name)}${b.on ? '' : ' (bypassed)'}`; }
+    box.append(q);
+  }
+  return box;
+}
+function libRow(i) {
+  const p = state.presets[i], tr = hx('tr', 'librow' + (p ? '' : ' isempty')); tr.dataset.i = i; tr.tabIndex = 0; tr.setAttribute('aria-label', `Preset ${pad2(i + 1)} ${p ? p.name : 'empty'}`);
+  const ck = hx('td', 'c-check'), lab = hx('label', 'libcheck'), inp = hx('input'); inp.type = 'checkbox'; inp.setAttribute('aria-label', `Select preset ${pad2(i + 1)}`); inp.tabIndex = -1;
+  lab.append(inp, hx('i')); ck.append(lab);
+  const nm = keepName(hx('td', 'c-name', p ? p.name || '(no name)' : 'Empty'), !!p?.name);
+  const amp = hx('td', 'c-amp'), a = libChain(i)?.amp;
+  if (a) amp.append(hx('i', 'ampdot'), hx('span', 'ampname', a));
+  if (i === state.current && p) amp.append(hx('span', 'libactive', 'Active'));
+  const ch = hx('td', 'c-chain'); ch.append(libChainEl(i));
+  tr.append(ck, hx('td', 'c-slot', pad2(i + 1)), nm, ch, amp);
+  return tr;
+}
+function libPaintSel() {
+  for (const tr of $('preset-list').children) {
+    const i = Number(tr.dataset.i), on = lib.checked.has(i);
+    tr.classList.toggle('sel', i === lib.sel); tr.classList.toggle('checked', on);
+    const c = tr.querySelector('input'); if (c) c.checked = on;
+    tr.setAttribute('aria-selected', i === lib.sel);
+  }
+  const n = lib.checked.size, shown = libShown();
+  $('lib-bar').hidden = !n; $('lib-selcount').textContent = `${n} selected`;
+  $('lib-move').hidden = n !== 1;
+  $('lib-all').checked = n > 0 && shown.every(i => lib.checked.has(i)); $('lib-all').indeterminate = n > 0 && !$('lib-all').checked;
+  for (const id of ['lib-export', 'lib-move', 'lib-clear']) $(id).disabled = !!state.op || !state.store;
+  $('lib-export').hidden = $('lib-clear').hidden = ![...lib.checked].some(i => state.presets[i]);
+}
+async function exportPresets(idx) {
+  const s = state.store, done = [];
+  await exclusive('Downloading a preset', async () => {
+    for (const i of idx) {
+      const p = await s.presetFile(i);
+      save(new TextEncoder().encode(JSON.stringify(p, null, 1)), `frost-preset-${pad2(i + 1)}-${slug(p.name, 'preset')}.frostpreset`); done.push(i);
+      if (idx.length > 1) await new Promise(r => setTimeout(r, 250));   // browsers drop downloads started in the same instant
+    }
+  }, async () => {});
+  if (done.length) toast(done.length === 1 ? `Preset ${pad2(done[0] + 1)} exported.` : `${done.length} presets exported.`, 'ok');
+}
+async function renameAt(i) {
+  const n = await ask(`Rename preset ${pad2(i + 1)}`, '', 'Rename', { input: { label: 'Name (up to 16 characters)', value: state.presets[i].name } });
+  if (n != null && n.trim()) if (await exclusive('Renaming a preset', () => state.store.presetRename(i, n.slice(0, 16)), refreshPresets)) toast('Preset renamed.', 'ok');
+}
+async function clearPresets(idx) {
+  idx = idx.filter(i => state.presets[i]); if (!idx.length) return;
+  const one = idx.length === 1, name = state.presets[idx[0]].name;
+  if (!(await ask(one ? `Delete preset ${pad2(idx[0] + 1)}?` : `Delete ${idx.length} presets?`, (one ? `"${name}" is deleted from the pedal.` : `${idx.map(i => pad2(i + 1)).join(', ')} are deleted from the pedal.`) + ' This cannot be undone unless you have a backup. Song parts that use a deleted preset number will play nothing.', 'Delete', { danger: true }))) return;
+  if (await exclusive('Deleting a preset', async () => { for (const i of idx) await state.store.presetDelete(i); }, refreshPresets)) { toast(one ? 'Preset deleted.' : `${idx.length} presets deleted.`, 'ok'); lib.checked.clear(); }
+}
+const slotOptions = skip => [...Array(PRESETS).keys()].filter(k => k !== skip).map(k => [k, `${pad2(k + 1)} · ${state.presets[k] ? state.presets[k].name + ' (replace)' : 'empty'}`]);
+async function moveTo(i) {
+  const free = [...Array(PRESETS).keys()].find(k => !state.presets[k] && k !== i) ?? (i === 0 ? 1 : 0);
+  const pick = await ask(`Move preset ${pad2(i + 1)}`, `"${state.presets[i].name}" goes to the slot you choose; a preset already there takes its place. Song parts that use these numbers play the other preset.`, 'Move', { selects: [{ label: 'To slot', options: slotOptions(i), value: free }] });
+  if (pick && pick[0] !== i) { const j = pick[0]; if (await swapPresets(i, j)) { lib.sel = j; lib.checked = new Set([j]); renderPresets(); } }
+}
+async function duplicateTo(i) {
+  const free = [...Array(PRESETS).keys()].find(k => !state.presets[k]);
+  if (free === undefined) { toast('Every slot is used. Delete a preset first.', 'bad'); return; }
+  const pick = await ask(`Duplicate preset ${pad2(i + 1)}`, `A copy of "${state.presets[i].name}" is written to the slot you choose.`, 'Duplicate', { selects: [{ label: 'To slot', options: slotOptions(i), value: free }] });
+  if (!pick) return; const j = pick[0];
+  if (state.presets[j] && !(await ask(`Replace preset ${pad2(j + 1)}?`, `"${state.presets[j].name}" is overwritten with the copy.`, 'Replace', { danger: true }))) return;
+  if (await exclusive('Duplicating a preset', async () => { const r = await state.store.presetGet(i); if (!r) throw new Error('the preset could not be read'); await state.store.presetPut(j, r); }, refreshPresets)) { lib.sel = j; renderPresets(); toast(`Copied to preset ${pad2(j + 1)}.`, 'ok'); }
+}
+async function openInEditor(i) { if (i === state.current || await loadPreset(i)) go('live'); }
+function libDetail() {
+  const box = $('lib-detail'), i = lib.sel; box.textContent = '';
+  const p = i != null ? state.presets[i] : null;
+  if (!state.store) { box.append(hx('p', 'libnone', offlineText())); return; }
+  if (i == null) { box.append(hx('p', 'libnone', 'Select a preset to see its chain.')); return; }
+  const head = hx('div', 'libdhead');
+  head.append(keepName(hx('h2', 'libdname', p ? p.name || '(no name)' : 'Empty slot'), !!p?.name));
+  if (p) { const pen = hx('button', 'libicon'); pen.type = 'button'; pen.innerHTML = SVG.pencil; pen.title = 'Rename'; pen.setAttribute('aria-label', `Rename preset ${pad2(i + 1)}`); pen.disabled = !!state.op; pen.onclick = () => renameAt(i); head.append(pen); }
+  box.append(head, hx('div', 'libdsub', `Slot ${i + 1} on GP-5${p ? (i === state.current ? ' · playing now' : '') : ' · empty'}`));
+  const acts = hx('div', 'libacts');
+  if (!p) {
+    box.append(hx('p', 'libnone', 'Nothing is stored in this slot. Import a preset file here, or save a sound to it from the Editor.'));
+    const b = hx('button', 'btn primary', 'Import preset here'); b.type = 'button'; b.disabled = !!state.op || $('import-file').disabled; b.onclick = () => { $('import-slot').value = String(i); $('import-file').click(); };
+    acts.append(b); box.append(acts); return;
+  }
+  box.append(hx('h3', 'libdsec', 'Chain'));
+  const ul = hx('ul', 'libdchain'), c = libChain(i);
+  if (!c) ul.append(hx('li', 'libnone', lib.recs.has(i) ? 'The chain could not be read.' : 'Reading the chain…'));
+  else for (const b of c.blocks) {
+    if (!b.eff) continue;
+    const li = hx('li', b.on ? '' : 'off'), sw = hx('i', 'sw'); sw.style.setProperty('--sq', b.color);
+    li.append(sw, hx('span', 'code', b.code), hx('span', 'fx', niceName(b.eff.name)), hx('span', 'val', b.param), hx('i', 'led' + (b.on ? ' on' : ''))); ul.append(li);
+  }
+  box.append(ul);
+  const open = hx('button', 'btn primary', 'Open in Editor'); open.type = 'button'; open.disabled = !!state.op; open.onclick = () => openInEditor(i); acts.append(open);
+  const row = hx('div', 'libacts2'); acts.append(row);
+  const sub = (txt, fn, label, cls = 'ghost') => { const b = hx('button', 'btn ' + cls, txt); b.type = 'button'; b.disabled = !!state.op; if (label) b.setAttribute('aria-label', label); b.onclick = fn; row.append(b); return b; };
+  const moved = j => ok => { if (ok) { lib.sel = j; lib.checked = new Set(); renderPresets(); } };
+  sub('Export', () => exportPresets([i]), `Export preset ${pad2(i + 1)}`);
+  sub('Duplicate to…', () => duplicateTo(i));
+  const up = sub('↑', () => swapPresets(i, i - 1).then(moved(i - 1)), `Move preset ${pad2(i + 1)} up`, 'ghost narrow'); up.disabled ||= i === 0;
+  const dn = sub('↓', () => swapPresets(i, i + 1).then(moved(i + 1)), `Move preset ${pad2(i + 1)} down`, 'ghost narrow'); dn.disabled ||= i === PRESETS - 1;
+  const del = sub('', () => clearPresets([i]), `Delete preset ${pad2(i + 1)}`, 'danger narrow'); del.innerHTML = SVG.trash;
+  box.append(acts);
+}
+function libSelect(i) {
+  lib.sel = i; libPaintSel(); libDetail();
+  if (i != null && state.presets[i] && !lib.recs.has(i)) libRead(i).then(() => { if (state.presets[i] && lib.recs.has(i)) { libRefreshRow(i); if (lib.sel === i) libDetail(); } });
+}
+function libRefreshRow(i) { const tr = $('preset-list').querySelector(`tr[data-i="${i}"]`); if (tr) { tr.replaceWith(libRow(i)); libPaintSel(); } }
 $('preset-search').oninput = () => renderPresets();
-/** Move preset i by d (-1 up, +1 down): the list changes at once, the pedal follows. */
-function movePreset(i, d) {
-  const j = i + d, s = state.store, a = state.presets[i], b = state.presets[j];
+for (const b of document.querySelectorAll('.libseg button')) b.onclick = () => { lib.filter = b.dataset.f; renderPresets(); };
+{
+  const tb = $('preset-list'), toggle = i => { if (lib.checked.has(i)) lib.checked.delete(i); else lib.checked.add(i); };
+  tb.onclick = e => {
+    const tr = e.target.closest?.('tr[data-i]'); if (!tr) return; const i = Number(tr.dataset.i);
+    if (e.target.closest('.libcheck')) toggle(i);
+    libSelect(i); libPaintSel();
+  };
+  tb.ondblclick = e => { const tr = e.target.closest?.('tr[data-i]'); if (!tr || e.target.closest('.libcheck')) return; const i = Number(tr.dataset.i); if (state.presets[i]) loadPreset(i); };
+  tb.onkeydown = e => {
+    const tr = e.target.closest?.('tr[data-i]'); if (!tr) return; const i = Number(tr.dataset.i), rows = [...tb.children], at = rows.indexOf(tr);
+    if (e.key === 'Enter') { e.preventDefault(); if (state.presets[i]) loadPreset(i); }
+    else if (e.key === ' ') { e.preventDefault(); toggle(i); libSelect(i); libPaintSel(); }
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const n = rows[at + (e.key === 'ArrowDown' ? 1 : -1)]; if (n) { n.focus(); libSelect(Number(n.dataset.i)); } }
+    else if (e.key === 'F2' && state.presets[i]) { e.preventDefault(); renameAt(i); }
+    else if (e.key === 'Delete' && state.presets[i] && !state.op) { e.preventDefault(); clearPresets(lib.checked.size ? [...lib.checked] : [i]); }
+  };
+}
+$('lib-all').onchange = () => { const on = $('lib-all').checked; for (const i of libShown()) { if (on) lib.checked.add(i); else lib.checked.delete(i); } libPaintSel(); };
+$('lib-export').onclick = () => exportPresets([...lib.checked].filter(i => state.presets[i]).sort((a, b) => a - b));
+$('lib-clear').onclick = () => clearPresets([...lib.checked].sort((a, b) => a - b));
+$('lib-move').onclick = () => { const i = [...lib.checked][0]; if (i != null && state.presets[i]) moveTo(i); };
+$('backup-card').onclick = () => { if (!$('backup').disabled) $('backup').click(); };
+function libHead() {
+  let when = null; try { when = localStorage.getItem('frost.lastBackup'); } catch {}
+  const d = when ? new Date(when) : null, last = $('lib-last');
+  last.hidden = !d || isNaN(d);
+  if (!last.hidden) { last.textContent = ''; last.append('Last backup ', hx('b', '', d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }))); }
+  $('lib-count').textContent = state.store ? `${Object.keys(state.presets).length} of ${PRESETS} slots used` : '';
+}
+/** Swap presets i and j (either may be empty; a move to an empty slot is a swap with it). The list changes at once, the pedal follows. */
+function swapPresets(i, j) {
+  const s = state.store, a = state.presets[i], b = state.presets[j];
   return exclusive('Moving a preset', async () => {
     if (b) state.presets[i] = b; else delete state.presets[i];
     if (a) state.presets[j] = a; else delete state.presets[j];
-    renderPresets();
+    libSwapCache(i, j); renderPresets();
     await s.presetSwap(i, j);
   }, refreshPresets);
 }
 function renderPresets() {
-  const q = ($('preset-search').value || '').trim().toLowerCase(), s = state.store;
-  const all = Object.keys(state.presets).map(Number).sort((a, b) => a - b);
-  const idx = all.filter(i => !q || (state.presets[i].name || '').toLowerCase().includes(q) || pad2(i + 1).includes(q) || String(i + 1) === q);
-  list($('preset-list'), idx.map(i => ({ tag: pad2(i + 1), name: state.presets[i].name || '(no name)', own: !!state.presets[i].name, sub: `Preset ${pad2(i + 1)} · ${i === state.current ? 'playing now' : 'saved on the pedal'}`, current: i === state.current, buttons: [
-    ['Load', 'primary', () => loadPreset(i), `Load preset ${pad2(i + 1)}`],
-    ['↑', 'ghost', () => movePreset(i, -1), `Move preset ${pad2(i + 1)} up`, i === 0],
-    ['↓', 'ghost', () => movePreset(i, 1), `Move preset ${pad2(i + 1)} down`, i === PRESETS - 1],
-    ['Download', 'ghost', () => exclusive('Downloading a preset', async () => {
-      const p = await s.presetFile(i), name = p.name;
-      const extra = [p.models.length && `${p.models.length} AMP model${p.models.length > 1 ? 's' : ''}`, p.cabs.length && `${p.cabs.length} cabinet${p.cabs.length > 1 ? 's' : ''}`].filter(Boolean);
-      save(new TextEncoder().encode(JSON.stringify(p, null, 1)), `frost-preset-${pad2(i + 1)}-${slug(name, 'preset')}.frostpreset`);
-      toast(`Preset ${pad2(i + 1)} downloaded${extra.length ? ' with ' + extra.join(' and ') : ''}.`, 'ok');
-    }, async () => {}), `Download preset ${pad2(i + 1)}`],
-    ['Rename', 'ghost', async () => {
-      const n = await ask(`Rename preset ${pad2(i + 1)}`, '', 'Rename', { input: { label: 'Name (up to 16 characters)', value: state.presets[i].name } });
-      if (n != null && n.trim()) if (await exclusive('Renaming a preset', () => s.presetRename(i, n.slice(0, 16)), refreshPresets)) toast('Preset renamed.', 'ok');
-    }, `Rename preset ${pad2(i + 1)}`],
-    ['Delete', 'danger', async () => {
-      if (await ask(`Delete preset ${pad2(i + 1)}?`, `"${state.presets[i].name}" is deleted from the pedal. This cannot be undone unless you have a backup.`, 'Delete', { danger: true }))
-        if (await exclusive('Deleting a preset', () => s.presetDelete(i), refreshPresets)) toast('Preset deleted.', 'ok');
-    }, `Delete preset ${pad2(i + 1)}`],
-  ] })), !state.store ? offlineText() : all.length ? `No preset matches "${$('preset-search').value.trim()}".` : 'No presets yet. Save one from the Live editor or on the pedal: PRESETS → SAVE.');
-  $('presets-summary').textContent = state.store ? `${all.length} of ${PRESETS} used` + (q ? ` · ${idx.length} shown` : '') : 'Not connected';
-  $('preset-search').disabled = !state.store;
+  libSeen();
+  const s = state.store, used = Object.keys(state.presets).length, idx = s ? libShown() : [], tb = $('preset-list'), q = ($('preset-search').value || '').trim();
+  if (!s) lib.sel = null;
+  for (const i of [...lib.checked]) if (!state.presets[i]) lib.checked.delete(i);
+  if (s && (lib.sel == null || lib.sel >= PRESETS)) lib.sel = state.current != null && state.presets[state.current] ? state.current : Object.keys(state.presets).map(Number).sort((a, b) => a - b)[0] ?? null;
+  tb.textContent = '';
+  if (!idx.length) {
+    const tr = hx('tr', 'libempty'), td = hx('td', '', !s ? offlineText() : q ? `No preset matches "${q}".` : !used ? 'No presets yet. Save one from the Editor or on the pedal: PRESETS → SAVE.' : 'Nothing to show.');
+    td.colSpan = 5; tr.append(td); tb.append(tr);
+  } else for (const i of idx) tb.append(libRow(i));
+  $('presets-summary').textContent = s ? `${used} used, ${PRESETS - used} empty` : 'Not connected';
+  for (const b of document.querySelectorAll('.libseg button')) b.setAttribute('aria-pressed', b.dataset.f === lib.filter);
+  $('preset-search').disabled = !s;
+  libHead(); libPaintSel(); libDetail();
+  if (!s) return;
+  const want = state.mode === 'demo' ? Object.keys(state.presets).map(Number) : lib.sel != null && state.presets[lib.sel] ? [lib.sel] : [];
+  for (const i of want) if (!lib.recs.has(i)) libRead(i).then(() => { if (state.store && lib.recs.get(i)) { libRefreshRow(i); if (i === lib.sel) libDetail(); } });
 }
 function fillPresetSlots() {
   for (const id of ['save-slot', 'import-slot']) {
@@ -884,7 +1060,7 @@ $('import-file').onchange = async e => {
 function save(bytes, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes])); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
 $('backup').onclick = () => exclusive('Backing up', async () => {
   $('backup-state').textContent = 'Reading everything from the pedal…';
-  try { save(new TextEncoder().encode(await state.store.backup()), `frost-${new Date().toISOString().slice(0, 10)}.frostbackup`); $('backup-state').textContent = 'Backup saved to your downloads.'; toast('Backup saved.', 'ok'); }
+  try { save(new TextEncoder().encode(await state.store.backup()), `frost-${new Date().toISOString().slice(0, 10)}.frostbackup`); $('backup-state').textContent = 'Backup saved to your downloads.'; try { localStorage.setItem('frost.lastBackup', new Date().toISOString()); } catch {} libHead(); toast('Backup saved.', 'ok'); }
   catch (e) { $('backup-state').textContent = 'Backup failed: ' + (e.message || e); throw e; }
 });
 $('restore-file').onchange = async e => {

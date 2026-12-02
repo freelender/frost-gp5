@@ -826,3 +826,128 @@ button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
 .rig .chainstrip .block:not(.empty) { container-type: inline-size; }
 /* A narrow pedal (small windows) keeps its switch and the "more" button, without the state text, so neighbours never overlap. */
 @container (max-width: 125px) { .block-state-text { display: none; } .block-dot { display: none; } }
+
+/* ---------- Presets: the Library (all skins; Studio restyles it at the end of studio.css) ---------- */
+#view-presets .libhead { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 14px; flex-wrap: wrap; }
+#view-presets .libhead h1 { font: 700 clamp(28px, 3vw, 40px)/1.1 var(--head); letter-spacing: -0.04em; margin: 0; }
+#view-presets .libbackup { display: flex; align-items: center; gap: 14px; text-align: right; }
+#view-presets .liblast, #view-presets .libsub { font-size: 12px; color: var(--muted); line-height: 1.5; }
+#view-presets .liblast[hidden] { display: none; }
+#view-presets .liblast b { color: var(--txt); font-weight: 700; }
+#view-presets .libbackup .btn { white-space: nowrap; }
+#view-presets .lib { display: grid; grid-template-columns: 230px minmax(0, 1fr) 320px; gap: 14px; align-items: stretch; min-height: 0; }
+#view-presets .libside, #view-presets .libmain, #view-presets .libdetail { background: var(--surface); border: 1px solid var(--stroke); border-radius: 14px; min-width: 0; min-height: 0; }
+#view-presets .libside { padding: 14px; display: flex; flex-direction: column; gap: 10px; overflow: auto; scrollbar-width: thin; }
+#view-presets .libsidetitle, #view-presets .libtitle { font: 700 16px var(--head); margin: 0; letter-spacing: -0.015em; }
+#view-presets .libcard { display: flex; align-items: center; gap: 12px; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--stroke); background: var(--surface2); color: var(--txt); cursor: pointer; text-align: left; font: inherit; width: 100%; }
+#view-presets .libcard:hover { border-color: var(--stroke2); filter: brightness(1.12); }
+#view-presets .libcard svg { flex: none; color: var(--blue); }
+#view-presets .libcardtext { display: grid; gap: 2px; min-width: 0; }
+#view-presets .libcardtext b { font-size: 13.5px; font-weight: 700; }
+#view-presets .libcardtext small { font-size: 11.5px; color: var(--muted); line-height: 1.3; }
+#view-presets .libcard.disabled, #view-presets:has(#backup:disabled) #backup-card { opacity: .45; pointer-events: none; }
+#view-presets .libimportslot { display: grid; gap: 4px; }
+#view-presets .libimportslot select { height: 36px; }
+#view-presets .libnote { font-size: 11.5px; color: var(--muted); line-height: 1.5; margin: 4px 0 0; }
+#view-presets .libside .why:empty { display: none; }
+#view-presets .libmain { display: flex; flex-direction: column; overflow: hidden; }
+#view-presets .libmainhead { display: flex; align-items: center; gap: 10px 14px; padding: 12px 14px; flex-wrap: wrap; }
+#view-presets .libmainhead .libsub { margin-right: auto; }
+#view-presets .libseg { display: inline-flex; padding: 3px; border-radius: 999px; background: #00000040; border: 1px solid var(--stroke); }
+#view-presets .libseg button { border: 0; background: transparent; color: var(--muted); font: 600 12.5px var(--head); padding: 6px 14px; border-radius: 999px; cursor: pointer; }
+#view-presets .libseg button[aria-pressed="true"] { background: var(--blue); color: #04121d; }
+#view-presets .libsearch { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--stroke2); background: #00000030; color: var(--muted); min-width: 0; width: 230px; }
+#view-presets .libsearch input { all: unset; flex: 1; min-width: 0; color: var(--txt); font-size: 13px; }
+#view-presets .libsearch:focus-within { border-color: var(--focus); }
+#view-presets .libbar { display: flex; align-items: center; gap: 6px 14px; padding: 6px 14px; border-top: 1px solid var(--stroke); border-bottom: 1px solid var(--stroke); font-size: 13px; flex-wrap: wrap; }
+#view-presets .libbar[hidden] { display: none; }
+#view-presets .libact { border: 0; background: transparent; color: var(--txt); font: 600 13px var(--head); padding: 6px 8px; border-radius: 8px; cursor: pointer; }
+#view-presets .libact:hover:not(:disabled) { background: #ffffff14; }
+#view-presets .libact:disabled { opacity: .45; cursor: not-allowed; }
+#view-presets .libact.danger { color: var(--bad); margin-left: auto; }
+#view-presets .libact[hidden] { display: none; }
+#view-presets .libscroll { flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin; padding: 0 8px 8px; }
+#view-presets .libtable { width: 100%; border-collapse: separate; border-spacing: 0 2px; font-size: 13.5px; }
+#view-presets .libtable th { position: sticky; top: 0; z-index: 1; background: var(--surface); text-align: left; font: 600 11px var(--head); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); padding: 8px 8px; }
+#view-presets .libtable td { padding: 0 8px; height: 38px; white-space: nowrap; }
+#view-presets .libtable .c-check { width: 34px; padding-left: 10px; }
+#view-presets .libtable .c-slot { width: 44px; color: var(--muted); font-variant-numeric: tabular-nums; }
+#view-presets .libtable .c-name { font-weight: 700; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+#view-presets .libtable .c-chain { width: 1%; }
+#view-presets .libtable .c-amp { overflow: hidden; text-overflow: ellipsis; max-width: 240px; }
+#view-presets .librow { cursor: default; outline: none; }
+#view-presets .librow td:first-child { border-radius: 10px 0 0 10px; }
+#view-presets .librow td:last-child { border-radius: 0 10px 10px 0; }
+#view-presets .librow:hover td { background: #ffffff0a; }
+#view-presets .librow.sel td, #view-presets .librow:focus-visible td { background: #ffffff17; }
+#view-presets .librow:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: 10px; }
+#view-presets .librow.isempty .c-name { color: var(--muted); font-weight: 500; }
+#view-presets .libempty td { height: 80px; text-align: center; color: var(--muted); white-space: normal; }
+#view-presets .libchain { display: inline-flex; gap: 3px; vertical-align: middle; }
+#view-presets .libchain .sq { width: 13px; height: 13px; border-radius: 3px; background: var(--sq, #56606b); display: block; }
+#view-presets .libchain .sq.off { background: transparent; box-shadow: inset 0 0 0 1.5px var(--sq, #56606b); opacity: .6; }
+#view-presets .libchain .sq.empty { background: #00000070; box-shadow: inset 0 0 0 1px var(--stroke); }
+#view-presets .libchain .sq.unknown { background: transparent; box-shadow: inset 0 0 0 1px var(--stroke2); opacity: .55; }
+#view-presets .ampdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #ff453a; margin-right: 8px; vertical-align: 1px; }
+#view-presets .ampname { display: inline-block; max-width: calc(100% - 96px); overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+#view-presets .libactive { float: right; color: var(--ok); font-size: 12px; font-weight: 600; margin-left: 10px; }
+#view-presets .libactive::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); margin-right: 6px; box-shadow: 0 0 6px var(--ok); }
+/* the check box: a rounded square, filled when checked */
+#view-presets .libcheck { display: inline-block; position: relative; width: 18px; height: 18px; cursor: pointer; vertical-align: middle; }
+#view-presets .libcheck input { position: absolute; inset: 0; opacity: 0; margin: 0; width: 100%; height: 100%; cursor: pointer; }
+#view-presets .libcheck i { position: absolute; inset: 0; border-radius: 6px; border: 1.5px solid var(--stroke2); pointer-events: none; }
+#view-presets .libcheck input:checked + i, #view-presets .libcheck input:indeterminate + i { background: var(--blue); border-color: var(--blue); }
+#view-presets .libcheck input:checked + i::after { content: ""; position: absolute; left: 5px; top: 1.5px; width: 4px; height: 8px; border: solid #04121d; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+#view-presets .libcheck input:indeterminate + i::after { content: ""; position: absolute; left: 3.5px; right: 3.5px; top: 7px; height: 2px; background: #04121d; }
+#view-presets .libcheck input:focus-visible + i { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* detail */
+#view-presets .libdetail { padding: 18px 16px 14px; display: flex; flex-direction: column; overflow: hidden; }
+#view-presets .libdhead { display: flex; align-items: center; gap: 10px; }
+#view-presets .libdname { font: 700 clamp(24px, 2.4vw, 32px)/1.1 var(--head); letter-spacing: -0.03em; margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#view-presets .libicon { flex: none; width: 30px; height: 30px; border-radius: 50%; border: 0; background: transparent; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
+#view-presets .libicon:hover:not(:disabled) { color: var(--txt); background: #ffffff14; }
+#view-presets .libdsub { color: var(--muted); font-size: 13px; margin: 4px 0 14px; }
+#view-presets .libdsec { font: 700 14px var(--head); margin: 0 0 8px; }
+#view-presets .libnone { color: var(--muted); font-size: 13px; line-height: 1.5; }
+#view-presets .libdchain { list-style: none; margin: 0 0 12px; padding: 4px 10px; border-radius: 12px; background: #00000038; border: 1px solid var(--stroke); flex: 0 1 auto; min-height: 0; overflow: auto; scrollbar-width: thin; }
+#view-presets .libdchain li { display: grid; grid-template-columns: 20px 36px minmax(0, 1fr) auto 10px; align-items: center; gap: 8px; height: 33px; font-size: 13px; }
+#view-presets .libdchain li.off { opacity: .6; }
+#view-presets .libdchain .sw { width: 14px; height: 14px; border-radius: 4px; background: var(--sq); display: block; margin: auto; }
+#view-presets .libdchain li.off .sw { background: transparent; box-shadow: inset 0 0 0 1.5px var(--sq); }
+#view-presets .libdchain .code { font-weight: 700; font-size: 12px; letter-spacing: .05em; color: var(--muted); }
+#view-presets .libdchain .fx { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#view-presets .libdchain .val { color: var(--muted); font-size: 12px; white-space: nowrap; }
+#view-presets .libdchain .led { width: 7px; height: 7px; border-radius: 50%; background: #6b7480; }
+#view-presets .libdchain .led.on { background: var(--ok); box-shadow: 0 0 6px var(--ok); }
+#view-presets .libacts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: auto; }
+#view-presets .libacts > .btn { width: 100%; height: 42px; }
+#view-presets .libacts2 { display: flex; gap: 6px; flex-wrap: wrap; min-width: 0; }
+#view-presets .libacts2 .btn { flex: 1 1 auto; min-width: 0; height: 36px; padding: 0 10px; white-space: nowrap; }
+#view-presets .libacts2 .btn.narrow { flex: 0 0 34px; width: 34px; padding: 0; }
+#view-presets .libacts2 .btn svg { display: block; }
+@media (min-width: 761px) {
+  .main:has(#view-presets:not([hidden])) { height: max(100dvh, 640px); }
+  .main:has(#view-presets:not([hidden])) .container { flex: 1; min-height: 0; max-width: none; padding: 12px 18px 14px; display: flex; flex-direction: column; }
+  .main:has(#view-presets:not([hidden])) .footer { padding-top: 8px; }
+  #view-presets:not([hidden]) { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  #view-presets .lib { flex: 1; }
+}
+@media (max-width: 1240px) {
+  #view-presets .lib { grid-template-columns: minmax(0, 1fr) 290px; grid-template-rows: auto minmax(0, 1fr); }
+  #view-presets .libside { grid-column: 1 / -1; flex-direction: row; align-items: center; overflow: visible; padding: 8px 12px; flex-wrap: wrap; }
+  #view-presets .libsidetitle { margin-right: 6px; }
+  #view-presets .libcard { width: auto; padding: 7px 12px; flex: none; }
+  #view-presets .libcard small, #view-presets .libnote, #view-presets .libcard svg { display: none; }
+  #view-presets .libimportslot { grid-auto-flow: column; align-items: center; gap: 8px; }
+  #view-presets .libimportslot select { width: 150px; height: 32px; white-space: nowrap; text-overflow: ellipsis; }
+  #view-presets .libmainhead { padding: 8px 12px; }
+  #view-presets .libtable .c-name { max-width: 150px; }
+  #view-presets .libside .why { margin: 0; }
+  #view-presets .libsearch { width: 190px; }
+}
+@media (max-width: 760px) {
+  #view-presets .lib { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  #view-presets .libscroll { max-height: 60vh; }
+  #view-presets .libdetail { min-height: 360px; }
+  #view-presets .libtable .c-amp { display: none; }
+}
