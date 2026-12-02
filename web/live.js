@@ -2,7 +2,7 @@
 // 7E 20 save in slot_editor.h): the pedal's
 // editor does the work, so the pedal screen, SAVE and the DSP stay in sync.
 // effects.json is generated from the firmware catalog (tools/export_effects.py).
-import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, switchY, sliderCells, sliderGeom, eqLabel, CAB_KNOBS, CAB_PICK, isStudio, studioFace } from './gear.js?v=1.12.0';
+import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, switchY, sliderCells, sliderGeom, eqLabel, CAB_KNOBS, CAB_PICK, isStudio, studioFace, gearAsset } from './gear.js?v=1.12.0';
 import { keepName } from './i18n.js?v=1.12.0';
 /** "SQUASH on" (Studio: "Squash on"; short codes such as NR or DST stay as they are). */
 const stateText = (eff, on) => `${eff.short.length > 3 ? niceName(eff.short) : eff.short} ${on ? 'on' : 'off'}`;
@@ -267,7 +267,8 @@ export class LiveView extends EventTarget {
     const face = isStudio() ? studioFace(eff) : null, kc = face ? face.knobs : cells;
     lay.knobs.forEach((pi, j) => {
       const p = eff.params[pi], f = this.field(s, pi, p, values[pi] ?? p.initial, true), lab = f.querySelector?.('.knoblabel');
-      if (lab) lab.textContent = p.name.replace(/\s+/g, '').slice(0, cols > 2 ? 6 : 8);
+      if (lab) lab.textContent = p.name.replace(/\s+/g, '').slice(0, face || cols > 2 ? 6 : 8);
+      if (face) { const kn = f.querySelector?.('.knob'); if (kn) kn.innerHTML = `<img class="knob-sprite" src="${gearAsset('knob.png')}" alt="" draggable="false">`; }
       place(f, kc[j].x, kc[j].y, kc[j].k);
     });
     const xs = sliderCells(lay.sliders.length);
