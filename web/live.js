@@ -2,7 +2,7 @@
 // 7E 20 save in slot_editor.h): the pedal's
 // editor does the work, so the pedal screen, SAVE and the DSP stay in sync.
 // effects.json is generated from the firmware catalog (tools/export_effects.py).
-import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, SWITCH_Y, sliderCells, SLIDER, eqLabel, CAB_KNOBS, CAB_PICK, isStudio } from './gear.js?v=1.12.0';
+import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, switchY, sliderCells, sliderGeom, eqLabel, CAB_KNOBS, CAB_PICK, isStudio, studioFace } from './gear.js?v=1.12.0';
 import { keepName } from './i18n.js?v=1.12.0';
 /** "SQUASH on" (Studio: "Squash on"; short codes such as NR or DST stay as they are). */
 const stateText = (eff, on) => `${eff.short.length > 3 ? niceName(eff.short) : eff.short} ${on ? 'on' : 'off'}`;
@@ -264,15 +264,16 @@ export class LiveView extends EventTarget {
   pedalKit(s, eff, values, editable) {
     const lay = pedalLayout(eff), kit = el('div', 'pedalkit'), cells = knobCells(lay.knobs.length), cols = lay.knobs.length <= 3 ? lay.knobs.length : lay.knobs.length === 4 ? 2 : 3;
     const place = (f, x, y, k) => { f.style.setProperty('--x', x); f.style.setProperty('--y', y); if (k) f.style.setProperty('--k', k); const inp = f.querySelector?.('input,select'); if (inp) inp.disabled = !editable; kit.append(f); };
+    const face = isStudio() ? studioFace(eff) : null, kc = face ? face.knobs : cells;
     lay.knobs.forEach((pi, j) => {
       const p = eff.params[pi], f = this.field(s, pi, p, values[pi] ?? p.initial, true), lab = f.querySelector?.('.knoblabel');
       if (lab) lab.textContent = p.name.replace(/\s+/g, '').slice(0, cols > 2 ? 6 : 8);
-      place(f, cells[j].x, cells[j].y, cells[j].k);
+      place(f, kc[j].x, kc[j].y, kc[j].k);
     });
     const xs = sliderCells(lay.sliders.length);
-    lay.sliders.forEach((pi, j) => { const p = eff.params[pi]; place(this.sliderField(s, pi, p, values[pi] ?? p.initial), xs[j], SLIDER.top); });
+    lay.sliders.forEach((pi, j) => { const p = eff.params[pi]; const g = sliderGeom(), f = this.sliderField(s, pi, p, values[pi] ?? p.initial); f.style.setProperty('--sh', g.h); place(f, xs[j], g.top); });
     const sc = switchCells(lay.toggles.length);
-    lay.toggles.forEach((pi, j) => { const p = eff.params[pi]; place(this.field(s, pi, p, values[pi] ?? p.initial, true), sc[j], SWITCH_Y); });
+    lay.toggles.forEach((pi, j) => { const p = eff.params[pi]; place(this.field(s, pi, p, values[pi] ?? p.initial, true), face ? face.switches[j].x : sc[j], face ? face.switches[j].y : switchY()); });
     return kit;
   }
   /** Studio cabinet face: VOL, LOW CUT and HIGH CUT knobs on the top panel and the IR (CAB) selector under them. */

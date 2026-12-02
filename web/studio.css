@@ -766,8 +766,8 @@
 [data-skin="studio"] .topright > .lang select:not([multiple]):not([size]) { height: 100%; padding: 0 6px; border: 0; background: transparent; box-shadow: none; }
 
 /* ---- graphic EQ pedal: vertical sliders on the panel (live.js sliderField; units: 1cqw = 1/100 of the pedal width) ---- */
-#view-live .rig .pedalkit > .sliderfield { width: 10cqw; height: 62cqw; transform: translateX(-50%); }
-.rig .sliderfield .eqtrack { position: absolute; left: 50%; top: 0; width: 9cqw; height: 50cqw; transform: translateX(-50%); cursor: ns-resize; touch-action: none; }
+#view-live .rig .pedalkit > .sliderfield { width: 10cqw; height: calc((var(--sh, 50) + 12) * 1cqw); transform: translateX(-50%); }
+.rig .sliderfield .eqtrack { position: absolute; left: 50%; top: 0; width: 9cqw; height: calc(var(--sh, 50) * 1cqw); transform: translateX(-50%); cursor: ns-resize; touch-action: none; }
 .rig .sliderfield .eqtrack::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 1.6cqw; transform: translateX(-50%); border-radius: 1cqw; background: #000c; box-shadow: inset 0 .3cqw .5cqw #000, 0 .2cqw 0 #ffffff26; }
 .rig .sliderfield .eqcap { position: absolute; left: 50%; top: calc(var(--pos, .5) * 100%); width: 7.4cqw; height: 4cqw; transform: translate(-50%, -50%); border-radius: .9cqw; pointer-events: none;
   background: linear-gradient(180deg, #fafbfc, #b9bec5 48%, #8d939b 52%, #d4d8dd); box-shadow: 0 .5cqw .9cqw #000a, inset 0 0 0 .25cqw #00000040; }
@@ -775,7 +775,7 @@
 .rig .sliderfield.sliding .eqcap, .rig .sliderfield .eqtrack:hover .eqcap { box-shadow: 0 0 0 .5cqw #ffffff59, 0 .5cqw .9cqw #000a; }
 .rig .sliderfield > .knobinput { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .rig .sliderfield:has(.knobinput:focus-visible) .eqtrack { outline: 2px solid var(--focus, #8acdf0); outline-offset: 1px; border-radius: 1.5cqw; }
-.rig .sliderfield .eqlabel, .rig .sliderfield .eqvalue { position: absolute; left: 50%; top: 52.5cqw; transform: translateX(-50%); width: max-content; margin: 0; text-align: center; white-space: nowrap; }
+.rig .sliderfield .eqlabel, .rig .sliderfield .eqvalue { position: absolute; left: 50%; top: 52.5cqw; transform: translateX(-50%); width: max-content; margin: 0; text-align: center; white-space: nowrap; top: calc((var(--sh, 50) + 2.5) * 1cqw); }
 .rig .sliderfield .eqlabel { font: 800 3.9cqw/1 var(--head); letter-spacing: 0; color: var(--ink, #10161d); opacity: .9; transition: opacity .1s; }
 .rig .sliderfield .eqvalue { padding: .6cqw 1.2cqw; border-radius: 1.2cqw; background: #0d0e10; font: 700 4cqw/1 var(--head); color: #fff; opacity: 0; z-index: 2; transition: opacity .1s; }
 .rig .sliderfield:is(:hover, :focus-within, .sliding) .eqvalue { opacity: 1; }
@@ -789,15 +789,21 @@
 }
 
 /* ---- Studio cabinet face: knobs on the top panel, the IR selector in the slot under it (live.js cabKit) ---- */
-#view-live .rig .pedalkit > .cabpick { width: 84cqw; height: 12cqw; transform: translateX(-50%); }
+#view-live .rig .pedalkit > .cabpick { width: 86cqw; height: 11cqw; transform: translateX(-50%); }
 #view-live .rig .cabpick select, #view-live .rig .cabpick select:not([multiple]):not([size]) {
   display: flex; align-items: center; justify-content: space-between; vertical-align: top;
   box-sizing: border-box; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 0 2.6cqw 0 3cqw; gap: 1.5cqw;
-  border: 0; border-radius: 3cqw; background: transparent; box-shadow: none; color: #fff;
-  font: 700 4.6cqw/1 var(--head); letter-spacing: 0; text-transform: none; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  border: 0; border-radius: 2.6cqw; background: transparent; box-shadow: none; color: #fff;
+  font: 700 3.8cqw/1 var(--head); letter-spacing: 0; text-transform: none; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 #view-live .rig .cabpick select::picker-icon { width: 3cqw; height: 2cqw; }
 #view-live .rig .cabpick select:disabled { cursor: default; opacity: .7; }
 #view-live .rig .cabpick select:focus-visible { outline: 2px solid var(--focus, #8acdf0); outline-offset: 1px; }
 #view-live .rig .cabkit .knoblabel { color: #ffffffd9; }
 @supports (appearance: base-select) { #view-live .rig .cabpick select::picker(select) { min-width: 220px; } #view-live .rig .cabpick select option { white-space: nowrap; overflow-wrap: normal; } }
+
+/* ---- Studio stompbox face (gear.js studioPedal): cream knob caps on the black panel, labels above the knobs ---- */
+[data-skin="studio"] #view-live .rig .pedalkit:not(.cabkit) { --knob-cap1: #fbf3da; --knob-cap2: #eadcb2; --knob-cap3: #b9a676; --knob-skirt: #0b0b0c; --knob-pointer: #141414; --knob-tick: #ffffff55; }
+[data-skin="studio"] #view-live .rig .pedalkit .knoblabel, [data-skin="studio"] #view-live .rig .pedalkit .knobvalue { top: -5.6cqw; }
+[data-skin="studio"] #view-live .rig .pedalkit .knoblabel { color: #fff; font-size: 4.6cqw; opacity: .92; }
+[data-skin="studio"] #view-live .rig .pedalkit .sliderfield .eqlabel { color: #fff; }
