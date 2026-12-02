@@ -938,10 +938,20 @@ button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
   #view-presets .libsidetitle { margin-right: 6px; }
   #view-presets .libcard { width: auto; padding: 7px 12px; flex: none; }
   #view-presets .libcard small, #view-presets .libnote, #view-presets .libcard svg { display: none; }
-  #view-presets .libimportslot { grid-auto-flow: column; align-items: center; gap: 8px; }
-  #view-presets .libimportslot select { width: 150px; height: 32px; white-space: nowrap; text-overflow: ellipsis; }
+  #view-presets .libimportslot { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; flex: 1 1 240px; max-width: 310px; min-width: 200px; }
+  #view-presets .libimportslot select { width: 100%; min-width: 0; height: 32px; padding: 0 8px; gap: 4px; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #view-presets .libmainhead { padding: 8px 12px; }
-  #view-presets .libtable .c-name { max-width: 150px; }
+  /* nine squares fit: the amp column takes the room that is left, so the table never scrolls sideways */
+  #view-presets .libtable th, #view-presets .libtable td { padding-inline: 6px; }
+  #view-presets .libtable .c-name { max-width: 140px; }
+  #view-presets .libtable .c-amp { width: 99%; max-width: 0; }
+  #view-presets .librow:not(:has(.libactive)) .ampname { max-width: calc(100% - 18px); }
+  #view-presets .librow:has(.libactive) .ampname { max-width: calc(100% - 78px); }
+  #view-presets .libchain, [data-skin="studio"] #view-presets .libchain { gap: 2px; }
+  #view-presets .libchain .sq, [data-skin="studio"] #view-presets .libchain .sq { width: 12px; height: 12px; }
+  #view-presets .libacts2 { flex-wrap: nowrap; gap: 4px; }
+  #view-presets .libacts2 .btn { padding: 0 6px; font-size: 12px; }
+  #view-presets .libacts2 .btn.narrow { flex-basis: 30px; width: 30px; min-width: 30px; }
   #view-presets .libside .why { margin: 0; }
   #view-presets .libsearch { width: 190px; }
 }
