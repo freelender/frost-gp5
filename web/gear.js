@@ -67,7 +67,6 @@ export function knobCells(n) {
 }
 /** Where `n` small switches go under the panel (centres, pedal units). */
 export const switchCells = n => (n === 1 ? [50] : [31, 69]).slice(0, n);
-const jacks = (y, w) => [[-4.5, 0], [w - 0.5, 0]].map(([x]) => `<rect x="${x}" y="${y - 5}" width="5" height="10" rx="1.4" fill="#2b2e32" stroke="#000" stroke-opacity=".5" stroke-width=".5"/><rect x="${x + (x < 0 ? 0.8 : 1.2)}" y="${y - 3}" width="3" height="6" rx="1" fill="#aab2bb"/>`).join('');
 const screw = (x, y) => `<circle cx="${x}" cy="${y}" r="2.3" fill="#8b929a" stroke="#0007" stroke-width=".5"/><path d="M${x - 1.5} ${y + 0.6}L${x + 1.5} ${y - 0.6}" stroke="#2a2e33" stroke-width=".6"/>`;
 /** A stompbox in its category colour. `bare` (the board): no knobs or switches are drawn, the editor puts the working
  *  ones on the panel; otherwise little knobs are drawn on it (library cards). */
@@ -87,7 +86,6 @@ export function pedalSvg(eff, color, on, { bare = false } = {}) {
     <linearGradient id="bd${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="color-mix(in srgb, ${color} 86%, #fff)"/><stop offset=".5" stop-color="${color}"/><stop offset="1" stop-color="color-mix(in srgb, ${color} 72%, #000)"/></linearGradient>
     <linearGradient id="pn${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".42"/><stop offset=".12" stop-color="#000" stop-opacity=".24"/><stop offset="1" stop-color="#000" stop-opacity=".16"/></linearGradient>
     <radialGradient id="fs${id}" cx="40%" cy="32%"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#aab2bb"/><stop offset="1" stop-color="#3e444b"/></radialGradient></defs>
-    ${jacks(87.5, PEDAL_W)}
     <rect x="1" y="1" width="98" height="173" rx="8" style="fill:url(#bd${id})"/>
     ${bare ? `<g clip-path="url(#cp${id})"><rect x="1" y="1" width="98" height="173" filter="url(#nz${id})"/></g>` : ''}
     <rect x="1.5" y="1.5" width="97" height="172" rx="7.5" fill="none" stroke="#fff" stroke-opacity=".38" stroke-width=".8"/>
@@ -129,7 +127,6 @@ export function headSvg(eff, on, capture, color = '#E8B85A') {
     <text x="85" y="69" text-anchor="middle" class="gear-font" font-weight="600" font-size="13" letter-spacing="1" fill="${color}">${esc(top)}</text>
     <text x="85" y="76" text-anchor="middle" class="gear-font" font-size="4.6" letter-spacing="1.2" style="fill:var(--gear-logo)" opacity=".75">${esc(sub.toUpperCase())}</text>
     ${corners([[7, 15], [163, 15], [7, 96], [163, 96]])}
-    ${jacks(52, 170)}
   </svg>`;
 }
 
@@ -147,7 +144,6 @@ export function cabSvg(on, label = '4X12', color = '#C5D0DE') {
     <rect x="10" y="10" width="98" height="103" rx="3" style="fill:url(#gr${id})" opacity=".68"/>
     <rect x="10" y="10" width="98" height="103" rx="3" fill="url(#sh${id})" stroke="${color}" stroke-width="1.6"/>
     <rect x="16" y="102" width="26" height="7" rx="1.2" fill="#0009"/><text x="29" y="107.6" text-anchor="middle" class="gear-font" font-size="5" letter-spacing=".6" fill="${color}">${esc(label)}</text>
-    ${jacks(62, 118)}
     ${corners([[7, 7], [111, 7], [7, 116], [111, 116]])}
     ${on ? '' : '<rect x="3" y="3" width="112" height="117" rx="6" fill="#0006"/>'}
   </svg>`;
@@ -170,18 +166,30 @@ export function niceName(name) {
   if (!name || !isStudio()) return name;
   return String(name).replace(/[A-Za-z0-9&+.']+/g, w => KEEP_UP.has(w) || /\d/.test(w) || w !== w.toUpperCase() ? w : w[0] + w.slice(1).toLowerCase());
 }
-export const gearShape = kind => GEAR_SHAPE[kind] || GEAR_SHAPE.pedal;
+// Studio skin: the amp head is as tall as a pedal (a 140 x 175 box).
+const STUDIO_HEAD = [140 / 175, 1];
+export const gearShape = kind => (isStudio() && (kind === 'amp' || kind === 'capture') ? STUDIO_HEAD : GEAR_SHAPE[kind] || GEAR_SHAPE.pedal);
 
 function studioHead(eff, on, capture, color) {
-  const id = ++uid, name = niceName(eff.name), ns = fitSize(name, 140, 21, 0.6);
-  return `<svg viewBox="0 0 170 104" aria-hidden="true" focusable="false"><defs>${studioDefs(id)}</defs>
-    <ellipse cx="85" cy="102" rx="78" ry="2.2" fill="#000" opacity=".5"/>
-    <rect x="3" y="4" width="164" height="95" rx="11" fill="#1a1b1e" stroke="#fff" stroke-opacity=".1" stroke-width="1"/>
-    <rect x="10" y="10" width="150" height="83" rx="6" fill="url(#sg${id})" stroke="#000" stroke-opacity=".6"/>
-    <text x="19" y="${capture ? 50 : 58}" class="gear-font" font-weight="700" font-size="${ns.toFixed(1)}" fill="#fff">${esc(name)}</text>
-    ${capture ? `<text x="19" y="64" class="gear-font" font-size="6" letter-spacing="1.2" fill="${color}">NAM CAPTURE</text>` : ''}
-    <circle cx="150" cy="20" r="3" fill="${on ? '#ff3b30' : '#4a1512'}"${on ? ' style="filter:drop-shadow(0 0 3px #ff3b30)"' : ''}/>
-    ${jacks(52, 170)}
+  // As tall as a pedal (140 x 175): a control panel with the name, pilot light and knob row, then the speaker grille.
+  const id = ++uid, name = niceName(eff.name), words = name.split(' ');
+  let lines = [name], ns = fitSize(name, 112, 20, 0.6);
+  if (ns < 15 && words.length > 1) {   // a long name goes on two lines
+    const cut = Math.ceil(words.length / 2); lines = [words.slice(0, cut).join(' '), words.slice(cut).join(' ')];
+    ns = Math.min(18, ...lines.map(l => fitSize(l, 112, 18, 0.6)));
+  }
+  const ty = lines.length > 1 ? 30 : 38;
+  return `<svg viewBox="0 0 140 175" aria-hidden="true" focusable="false"><defs>${studioDefs(id)}</defs>
+    <ellipse cx="70" cy="173" rx="64" ry="2.2" fill="#000" opacity=".5"/>
+    <rect x="3" y="3" width="134" height="167" rx="11" fill="#1a1b1e" stroke="#fff" stroke-opacity=".1" stroke-width="1"/>
+    <rect x="10" y="10" width="120" height="60" rx="6" fill="#0d0e10" stroke="#fff" stroke-opacity=".08" stroke-width=".8"/>
+    ${lines.map((l, i) => `<text x="17" y="${ty + i * (ns + 1)}" class="gear-font" font-weight="700" font-size="${ns.toFixed(1)}" fill="#fff">${esc(l)}</text>`).join('')}
+    ${capture ? `<text x="17" y="58" class="gear-font" font-size="6" letter-spacing="1.2" fill="${color}">NAM CAPTURE</text>` : ''}
+    <circle cx="121" cy="20" r="3" fill="${on ? '#ff3b30' : '#4a1512'}"${on ? ' style="filter:drop-shadow(0 0 3px #ff3b30)"' : ''}/>
+    ${Array.from({ length: 6 }, (_, i) => `<circle cx="${24 + i * 18.4}" cy="${capture ? 64 : 60}" r="3.6" style="fill:url(#sf${id})" stroke="#000" stroke-opacity=".5" stroke-width=".5"/>`).join('')}
+    <rect x="10" y="76" width="120" height="87" rx="6" fill="url(#sg${id})" stroke="#000" stroke-opacity=".6"/>
+    <rect x="10" y="76" width="120" height="2" rx="1" fill="${color}" opacity=".8"/>
+    ${on ? '' : '<rect x="3" y="3" width="134" height="167" rx="11" fill="#0007"/>'}
   </svg>`;
 }
 
@@ -194,7 +202,6 @@ function studioCab(on, label) {
     ${[[35, 36], [83, 36], [35, 80], [83, 80]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="19" fill="#09090a" stroke="#2c2e33" stroke-width="1.2"/><circle cx="${x}" cy="${y}" r="4.6" fill="#000" stroke="#2c2e33" stroke-width=".8"/>`).join('')}
     <rect x="34" y="104" width="50" height="10" rx="5" fill="#26272b" stroke="#fff" stroke-opacity=".12" stroke-width=".6"/>
     <text x="59" y="111" text-anchor="middle" class="gear-font" font-weight="600" font-size="5.4" fill="#fff">${esc(label)}</text>
-    ${jacks(62, 118)}
     ${on ? '' : '<rect x="3" y="3" width="112" height="117" rx="11" fill="#0007"/>'}
   </svg>`;
 }

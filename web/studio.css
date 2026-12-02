@@ -722,3 +722,25 @@
   [data-skin="studio"] #view-presets .libdname { font-size: 28px; }
   [data-skin="studio"] #view-presets .libhead h1 { font-size: 34px; }
 }
+
+/* ---- Board, 2026-12-01: no patch cables; the model selector UNDER each block, the switch row under the selector ---- */
+.rig .signal > svg.cables { display: none; }
+#view-live .rig { --mh: 30px; }
+#view-live .rig .block-model, [data-skin="studio"] #view-live .rig .block-model { bottom: auto; top: calc(100% + 10px); height: var(--mh); }
+#view-live .rig .block-foot, [data-skin="studio"] #view-live .rig .block-foot { top: calc(100% + 10px + var(--mh) + 8px); }
+.rig .signal { padding: 18px 16px 96px; }
+@media (max-height: 820px) {
+  #view-live .rig { --mh: 26px; }
+  .rig .signal { padding: 16px 12px 86px; }
+}
+@media (max-height: 740px) {
+  #view-live .rig { --mh: 24px; }
+  #view-live .rig .block-model, [data-skin="studio"] #view-live .rig .block-model { top: calc(100% + 8px); }
+  #view-live .rig .block-foot, [data-skin="studio"] #view-live .rig .block-foot { top: calc(100% + 8px + var(--mh) + 6px); }
+  .rig .signal { padding: 14px 10px 78px; }
+}
+/* blocks stand on one line, so the model selectors under them line up */
+.rig .chainstrip { align-items: flex-end; }
+/* title bar: only the GP-5 Frost logo (transparent PNG), no "Frost Studio" text */
+[data-skin="studio"] .studiobrand img { height: 40px; width: auto; }
+[data-skin="studio"] .studiobrand b { display: none; }

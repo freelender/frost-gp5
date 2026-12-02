@@ -157,7 +157,7 @@ export class LiveView extends EventTarget {
     this.fxPage = 0; this.renderLibrary(); this.fxSearch.focus();
   }
   closeLibrary() { if (this.fxDialog?.open) this.fxDialog.close(); }
-  /** The rig board: INPUT, the six blocks in signal order and OUTPUT in one row, with a cable between each. */
+  /** The rig board: INPUT, the blocks in signal order and OUTPUT in one row. */
   buildStage() {
     const strip = this.strip, signal = strip.parentElement;
     if (!signal?.classList) return;
@@ -166,49 +166,26 @@ export class LiveView extends EventTarget {
     const bar = document.querySelector('#view-live .editor-heading .headingbuttons');
     for (const id of ['edit-tools', 'savebox']) { const t = document.getElementById(id); if (bar && t && t.parentElement !== bar) bar.append(t); }
   }
-  /** Blocks in the board, sized from the room in it: a pedal is a tall 100 x 175 box, the amp head wide and short, the
-   *  cabinet squarer. Under the minimum the row scrolls sideways inside the board instead of squeezing the pedals. */
+  /** Blocks in the board, sized from the room in it: a pedal is a tall 100 x 175 box, the amp head (as tall as a pedal in
+   *  the Studio skin) and the cabinet squarer. Under the minimum the row scrolls sideways inside the board instead of squeezing the pedals. */
   layoutChain() {
     const strip = this.strip, row = strip.parentElement, blocks = [...strip.children];
     if (!row || !blocks.length || !row.getBoundingClientRect) return;
     const st = typeof getComputedStyle === 'function' ? getComputedStyle(row) : null;
     const padX = st ? (parseFloat(st.paddingLeft) || 0) + (parseFloat(st.paddingRight) || 0) : 32;
     const padT = st ? parseFloat(st.paddingTop) || 0 : 46, padB = st ? parseFloat(st.paddingBottom) || 0 : 58;
-    const ends = [...row.children].filter(e => e !== strip && !e.classList.contains('cables')).reduce((t, e) => t + (e.offsetWidth || 0), 0);
+    const ends = [...row.children].filter(e => e !== strip).reduce((t, e) => t + (e.offsetWidth || 0), 0);
     const shape = b => gearShape(b.dataset.kind), n = blocks.length;
     const sum = blocks.reduce((t, b) => t + shape(b)[0] * shape(b)[1], 0), tallest = Math.max(...blocks.map(b => shape(b)[1]));
     const W = row.clientWidth - padX - ends - 6, H = row.clientHeight - padT - padB, minU = 196;
     let U = minU, gapPx = 18;
-    for (let i = 0; i < 3; i++) {   // the cable length follows the pedal size, and the size follows the room left after the cables
-      gapPx = Math.max(16, Math.min(34, Math.round(0.085 * U)));
+    for (let i = 0; i < 3; i++) {   // the gap follows the pedal size, and the size follows the room left after the gaps
+      gapPx = Math.max(14, Math.min(26, Math.round(0.07 * U)));
       U = Math.max(minU, Math.min(H / tallest, (W - gapPx * (n + 1)) / sum, 380));
     }
     row.style.setProperty('--gap', `${gapPx}px`); strip.style.setProperty('--gap', `${gapPx}px`);
     for (const b of blocks) { const [a, h] = shape(b); const w = Math.floor(a * h * U); b.style.width = `${w}px`; b.style.height = `${Math.round(h * U)}px`; b.style.setProperty('--bw', `${w}px`); }
-    this.drawCables(row, strip, blocks);
-  }
-  /** Patch cables: one SVG overlay in the row, a hanging loop from each jack to the next (INPUT, the blocks, OUTPUT), redrawn from the rects. */
-  drawCables(row, strip, blocks) {
-    if (typeof document === 'undefined' || !row.getBoundingClientRect) return;
-    let svg = row.querySelector(':scope > svg.cables');
-    if (!svg) {
-      svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('class', 'cables'); svg.setAttribute('aria-hidden', 'true');
-      row.append(svg);
-    }
-    const kids = [...row.children].filter(e => e !== svg), at = kids.indexOf(strip);
-    const chain = [...kids.slice(Math.max(0, at - 1), at), ...blocks, ...kids.slice(at + 1, at + 2)];
-    const r0 = row.getBoundingClientRect(), W = Math.max(row.scrollWidth, row.clientWidth), H = Math.max(row.scrollHeight, row.clientHeight);
-    svg.setAttribute('width', W); svg.setAttribute('height', H); svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-    const pal = ['#6ccf6a', '#5b7cfa', '#2fc2b5', '#f0b23a', '#e56aa6', '#9a6cf0'], rects = chain.map(e => e.getBoundingClientRect());
-    const x = v => v - r0.left + row.scrollLeft, y = v => v - r0.top + row.scrollTop;
-    let out = '';
-    for (let i = 0; i + 1 < chain.length; i++) {
-      const a = rects[i], b = rects[i + 1], x1 = x(a.right) - 1, x2 = x(b.left) + 1, yy = y(b.top + b.height / 2) + 0, run = Math.max(8, x2 - x1);
-      const d = `M${x1.toFixed(1)} ${yy.toFixed(1)} C${(x1 + 2).toFixed(1)} ${(yy + 14 + run).toFixed(1)} ${(x2 - 2).toFixed(1)} ${(yy + 14 + run).toFixed(1)} ${x2.toFixed(1)} ${yy.toFixed(1)}`;
-      const plug = px => `<rect x="${(px - 5).toFixed(1)}" y="${(yy - 5).toFixed(1)}" width="10" height="10" rx="2.5" fill="#b8bec6" stroke="#4b525a" stroke-width="1"/><rect x="${(px - 2).toFixed(1)}" y="${(yy - 2.5).toFixed(1)}" width="4" height="5" rx="1" fill="#e7ebef"/>`;
-      out += `<g class="cable"><path d="${d}" fill="none" stroke="#0a0b0d" stroke-opacity=".75" stroke-width="7" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${pal[i % pal.length]}" stroke-width="4" stroke-linecap="round"/>${plug(x1)}${plug(x2)}</g>`;
-    }
-    svg.innerHTML = out;
+    row.querySelector?.(':scope > svg.cables')?.remove();   // no patch cables between the blocks
   }
   get attached() { return !!this.live; }
   async attach(ask) {
@@ -357,12 +334,12 @@ export class LiveView extends EventTarget {
       b.append(el('span', 'gear-halo'), art);
       if (empty) b.append(el('span', 'gear-chip', `${pos + 1}`), el('span', 'gear-name', 'Empty slot'));
       else {
-        // Above the pedal: its model, a button that opens the picker.
+        // Under the pedal: its model, a button that opens the picker.
         const model = el('button', 'block-model'); model.type = 'button'; model.disabled = !c.editable;
         model.title = `${niceName(eff.name)} - change the effect model (M)`; model.setAttribute('aria-label', `${eff.name}: choose another effect`);
         model.append(el('span', 'block-dot'), el('span', 'block-model-name', niceName(eff.name)), el('span', 'block-caret', '▾'));
         model.onclick = async e => { e.stopPropagation(); await this.select(s); this.openLibrary(); };
-        // Below it: the switch and its state, and the button for the controls that did not fit on the pedal.
+        // Under the model: the switch and its state, and the button for the controls that did not fit on the pedal.
         const foot = el('div', 'block-foot'), row = el('div', 'block-state');
         const sw = el('button', 'block-sw'); sw.type = 'button'; sw.setAttribute('role', 'switch'); sw.setAttribute('aria-checked', on);
         sw.setAttribute('aria-label', `${eff.name} on`); sw.title = 'Switch this block on or off (Space)'; sw.disabled = !c.editable;
