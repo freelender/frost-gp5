@@ -4,6 +4,7 @@
 // piping, the control strip and the nameplate. The skin's CSS variables (rig.css, [data-skin]) only restyle
 // what carries no category (tolex, grille, knobs, cables). Pure functions: they return SVG text.
 
+import { knobImages } from './knobs.js?v=1.13.0';
 const CAB = 3, NAM = 33, AMP_CATEGORY = 7;
 /** What a block looks like: 'pedal', 'amp', 'capture', 'cab' or 'empty'. */
 export const gearKind = (type, eff) => !eff ? 'empty' : type === CAB ? 'cab' : type === NAM ? 'capture' : eff.category === AMP_CATEGORY ? 'amp' : 'pedal';
@@ -284,7 +285,7 @@ function studioPedal(eff, color, on, bare) {
     <image href="${gearAsset('pedal_fixed.png')}" x="0" y="0" width="${S.w}" height="${S.h.toFixed(2)}" preserveAspectRatio="none"/>
     <circle cx="${led.x}" cy="${led.y}" r="2.2" fill="${on ? '#ff3b30' : '#4a1512'}" stroke="#000" stroke-width=".5"${on ? ' style="filter:drop-shadow(0 0 2.5px #ff3b30)"' : ''}/>
     ${lay.sliders.length ? eqArt(eff, lay.sliders, bare, '#fff') : ''}
-    ${bare ? '' : face.knobs.map((c, j) => { const p = eff.params[lay.knobs[j]], cy = c.y + c.k / 2; return `<text x="${c.x}" y="${c.y - 1.5}" text-anchor="middle" class="gear-font" font-size="4.2" font-weight="700" fill="#fff" fill-opacity=".92">${esc(p.name.slice(0, 7))}</text><image href="${gearAsset('knob.png')}" x="${c.x - c.k / 2}" y="${c.y}" width="${c.k}" height="${c.k}" transform="rotate(${angle(p).toFixed(1)} ${c.x} ${cy})"/>`; }).join('')}
+    ${bare ? '' : face.knobs.map((c, j) => { const p = eff.params[lay.knobs[j]]; return `<text x="${c.x}" y="${c.y - 1.5}" text-anchor="middle" class="gear-font" font-size="4.2" font-weight="700" fill="#fff" fill-opacity=".92">${esc(p.name.slice(0, 7))}</text>` + knobImages(eff.short, gearAsset('knob.png'), c.x - c.k / 2, c.y, c.k, angle(p)); }).join('')}
     ${lines.map((l, i) => `<text x="${N.x}" y="${(top + size * 0.86 + i * size * 1.05).toFixed(1)}" text-anchor="end" class="gear-font" font-weight="800" font-size="${size.toFixed(1)}" letter-spacing="-.15" fill="${ink}" fill-opacity=".92">${esc(l)}</text>`).join('')}
     ${code ? `<text x="${N.x}" y="${(top + lines.length * size * 1.05 + 5.8).toFixed(1)}" text-anchor="end" class="gear-font" font-weight="700" font-size="5.6" letter-spacing=".4" fill="${ink}" fill-opacity=".82">${esc(code)}</text>` : ''}
   </svg>`;

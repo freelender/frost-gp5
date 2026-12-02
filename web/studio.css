@@ -836,6 +836,9 @@
 /* ---- Studio image pedals: the knob is knob.png, turned with the value (--pct, set by live.js on .knob) ---- */
 [data-skin="studio"] #view-live .rig .pedalkit .knob .knob-sprite { display: block; width: 100%; height: 100%; pointer-events: none; -webkit-user-drag: none;
   transform: rotate(calc(-135deg + 270deg * var(--pct, .5))); filter: drop-shadow(.4cqw .8cqw .6cqw #000a); }
+[data-skin="studio"] #view-live .rig .pedalkit .knob:has(> .knob-sprite) { position: relative; }
+[data-skin="studio"] #view-live .rig .pedalkit .knob > .knob-base { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; -webkit-user-drag: none; filter: drop-shadow(.4cqw .8cqw .6cqw #000a); }
+[data-skin="studio"] #view-live .rig .pedalkit .knob > .knob-base + .knob-sprite { position: relative; filter: none; }
 [data-skin="studio"] #view-live .rig .pedalkit:not(.cabkit) .knobfield { height: calc(var(--knob) + 2cqw); }
 [data-skin="studio"] #view-live .rig .pedalkit .knoblabel, [data-skin="studio"] #view-live .rig .pedalkit .knobvalue { top: -5.4cqw; font-size: 4.8cqw; }
 [data-skin="studio"] #view-live .rig .pedalkit .knobdial:focus-within .knob { outline: none; }
