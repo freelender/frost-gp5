@@ -47,6 +47,10 @@ class WebModuleTests(unittest.TestCase):
         subprocess.run(['node',str(ROOT/'tests/js/live_order_save.mjs')],cwd=ROOT,check=True,capture_output=True,text=True)
 
     @unittest.skipUnless(shutil.which('node'),'Node.js needed')
+    def test_stored_to_human_knob_units(self):
+        subprocess.run(['node',str(ROOT/'tests/js/stored_units.mjs')],cwd=ROOT,check=True,capture_output=True,text=True)
+
+    @unittest.skipUnless(shutil.which('node'),'Node.js needed')
     def test_demo_store_and_simulated_presets(self):
         subprocess.run(['node',str(ROOT/'tests/js/demo_store.mjs')],cwd=ROOT,check=True,capture_output=True,text=True)
 

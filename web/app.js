@@ -9,6 +9,7 @@ import { initFirmware, isBusy } from './firmware.js?v=1.13.0';
 import { SetlistView } from './setlist_view.js?v=1.13.0';
 import { simulatedPedal } from './sim.js?v=1.13.0';
 import { DemoStore, readPresetRecord } from './demo_store.js?v=1.13.0';
+import { storedValuesToHuman } from './stored_units.js?v=1.13.0';
 import { libraryRoute, fileKind, matchingSlots, useLibraryFile } from './model_library.js?v=1.13.0';
 import { startI18n, keepName } from './i18n.js?v=1.13.0';
 import { startSkins } from './skin.js?v=1.13.0';
@@ -755,11 +756,13 @@ function libChain(i) {
   if (!ampName && nam) { const n = Math.round(nam.v || 0), m = n >= 1 ? state.models[n] : null; ampName = m?.label || 'NAM capture'; }
   return { blocks, amp: ampName };
 }
+/** A pedal record keeps DSP-unit floats (cabinet VOL 100 is 2.0): show the knob values the pedal screen shows. The demo's are human already. */
+function libHuman(d, stored) { if (stored) d.values = d.values.map((v, k) => d.types[k] === 255 ? v : storedValuesToHuman(d.types[k], v)); return d; }
 /** Read preset i's record (cached). The demo is in memory; on a pedal only the selected row is read, one presetGet. */
 async function libRead(i) {
   if (lib.recs.has(i) || !state.store || !state.presets[i]) return;
   if (state.mode !== 'demo' && state.op) return;
-  const read = async () => { try { lib.recs.set(i, readPresetRecord(await state.store.presetGet(i))); } catch { lib.recs.set(i, null); } };
+  const read = async () => { try { lib.recs.set(i, libHuman(readPresetRecord(await state.store.presetGet(i), { floats: state.mode !== 'demo' }), state.mode !== 'demo')); } catch { lib.recs.set(i, null); } };
   if (state.mode === 'demo') await read(); else await exclusive('Reading a preset', read, async () => {});
 }
 function libSeen() { if (lib.seen !== state.presets) { lib.seen = state.presets; lib.recs.clear(); } }

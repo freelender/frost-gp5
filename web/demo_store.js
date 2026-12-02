@@ -32,8 +32,9 @@ export function buildPresetRecord(name, chain) {
   dv.setUint32(size - 4, crc32(r.subarray(0, size - 4)), true);
   return r;
 }
-/** The chain a record holds (the inverse of buildPresetRecord): arrays of recordSlots(rec) blocks. */
-export function readPresetRecord(rec) {
+/** The chain a record holds (the inverse of buildPresetRecord): arrays of recordSlots(rec) blocks. Values are rounded
+ * to integers (the demo writes human values); { floats: true } keeps the stored float32 (a pedal's DSP units). */
+export function readPresetRecord(rec, { floats = false } = {}) {
   checkPreset(rec);
   const n = recordSlots(rec), refs = n > 6 ? 32 + 36 * n : 248, irSlots = n > 6 ? 42 : 63;
   const dv = new DataView(rec.buffer, rec.byteOffset, rec.length), out = { name: presetName(rec), types: [], enabled: [], values: [], order: [], cabs: [] };
@@ -42,7 +43,7 @@ export function readPresetRecord(rec) {
   for (let i = 0; i < n; i++) {
     const o = 32 + 36 * i, c = Math.min(8, rec[o + 3]);
     out.types.push(rec[o]); out.enabled.push(rec[o + 1] ? 1 : 0);
-    out.values.push(Array.from({ length: c }, (_, k) => Math.round(dv.getFloat32(o + 4 + 4 * k, true))));
+    out.values.push(Array.from({ length: c }, (_, k) => floats ? dv.getFloat32(o + 4 + 4 * k, true) : Math.round(dv.getFloat32(o + 4 + 4 * k, true))));
     let cab = 0;
     if (rec[o] === IR && ir < 2) { const ref = dv.getUint16(refs + 2 * ir++, true); cab = ref < irSlots ? ref + 1 : 0; }
     out.cabs.push(cab);
