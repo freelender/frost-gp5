@@ -45,14 +45,20 @@ export const PEDAL_W = 100, PEDAL_H = 175;
 export const PANEL = { x: 8, y: 11, w: 84, h: 71 }, SWITCH_Y = 87;
 const MAX_KNOBS = 6, MAX_SWITCHES = 2;
 /** Which parameters sit on the pedal: range knobs (up to 6), two-way switches (up to 2); the rest are "more controls". */
+/** A graphic EQ (bands named by frequency, like the 7-BAND GRAPHIC EQ): drawn with vertical sliders, not knobs. */
+export const isGraphicEq = eff => !!eff && /GRAPHIC EQ/i.test(eff.name || '') && (eff.params || []).length <= 8 && (eff.params || []).every(p => !p.labels);
+/** Where `n` EQ sliders go on the panel (centres, pedal units); the track runs from SLIDER.top for SLIDER.h. */
+export const SLIDER = { top: PANEL.y + 6, h: 50 };
+export const sliderCells = n => Array.from({ length: n }, (_, j) => PANEL.x + PANEL.w * (j + 0.5) / n);
 export function pedalLayout(eff) {
+  if (isGraphicEq(eff)) return { knobs: [], toggles: [], rest: [], sliders: eff.params.map((p, i) => i) };
   const knobs = [], toggles = [], rest = [];
   (eff?.params || []).forEach((p, i) => {
     if (!p.labels) (knobs.length < MAX_KNOBS ? knobs : rest).push(i);
     else if (p.labels.length === 2) (toggles.length < MAX_SWITCHES ? toggles : rest).push(i);
     else rest.push(i);
   });
-  return { knobs, toggles, rest };
+  return { knobs, toggles, rest, sliders: [] };
 }
 /** Where `n` knobs go on the panel: [{x: centre, y: top of the knob box, k: box size}] in pedal units. One row up to
  *  three, two rows of two for four, two rows of three for five and six. */
@@ -68,6 +74,21 @@ export function knobCells(n) {
 /** Where `n` small switches go under the panel (centres, pedal units). */
 export const switchCells = n => (n === 1 ? [50] : [31, 69]).slice(0, n);
 const screw = (x, y) => `<circle cx="${x}" cy="${y}" r="2.3" fill="#8b929a" stroke="#0007" stroke-width=".5"/><path d="M${x - 1.5} ${y + 0.6}L${x + 1.5} ${y - 0.6}" stroke="#2a2e33" stroke-width=".6"/>`;
+/** The graphic EQ's panel: a 0 dB line and the +/- marks; on library cards (not bare) also the slider tracks and caps. */
+function eqArt(eff, idx, bare, ink) {
+  const xs = sliderCells(idx.length), t = SLIDER.top, h = SLIDER.h, mid = t + h / 2, x0 = PANEL.x + 2, x1 = PANEL.x + PANEL.w - 2;
+  let out = `<path d="M${x0} ${mid}H${x1}" stroke="${ink}" stroke-opacity=".35" stroke-width=".5" stroke-dasharray="1.2 1.2"/>` +
+    [t, t + h].map(y => `<path d="M${x0} ${y}H${x1}" stroke="${ink}" stroke-opacity=".16" stroke-width=".4"/>`).join('');
+  if (!bare) out += idx.map((pi, j) => {
+    const p = eff.params[pi], v = p.initial ?? 0, y = t + h * (1 - (v - p.min) / ((p.max - p.min) || 1)), x = xs[j];
+    return `<rect x="${x - 0.8}" y="${t}" width="1.6" height="${h}" rx=".8" fill="#000" fill-opacity=".55"/>` +
+      `<rect x="${x - 3.4}" y="${y - 1.8}" width="6.8" height="3.6" rx=".8" fill="#e9ecef" stroke="#000" stroke-opacity=".45" stroke-width=".4"/>` +
+      `<text x="${x}" y="${t + h + 7}" text-anchor="middle" class="gear-font" font-size="3.6" font-weight="700" fill="${ink}" fill-opacity=".85">${esc(eqLabel(p.name))}</text>`;
+  }).join('');
+  return out;
+}
+/** Short label under an EQ slider: the band ("1.6K") or LVL for the level. */
+export const eqLabel = name => /^LEVEL$/i.test(name) ? 'LVL' : name;
 /** A stompbox in its category colour. `bare` (the board): no knobs or switches are drawn, the editor puts the working
  *  ones on the panel; otherwise little knobs are drawn on it (library cards). */
 export function pedalSvg(eff, color, on, { bare = false } = {}) {
@@ -93,6 +114,7 @@ export function pedalSvg(eff, color, on, { bare = false } = {}) {
     ${[[7, 7], [93, 7], [7, 168], [93, 168]].map(([x, y]) => screw(x, y)).join('')}
     <rect x="${PANEL.x}" y="${PANEL.y}" width="${PANEL.w}" height="${PANEL.h}" rx="4" fill="url(#pn${id})" stroke="#fff" stroke-opacity=".22" stroke-width=".7"/>
     <rect x="${PANEL.x}" y="${PANEL.y}" width="${PANEL.w}" height="${PANEL.h}" rx="4" fill="none" stroke="#000" stroke-opacity=".3" stroke-width=".8"/>
+    ${lay.sliders.length ? eqArt(eff, lay.sliders, bare, ink) : ''}
     ${bare ? '' : lay.knobs.map((pi, j) => { const c = cells[j], p = eff.params[pi]; return miniKnob(c.x, c.y + c.k / 2, c.k * 0.27, angle(p), id) + `<text x="${c.x}" y="${c.y + c.k * 0.86 + 5}" text-anchor="middle" class="gear-font" font-size="5.2" font-weight="600" fill="${ink}" fill-opacity=".8">${esc(p.name.slice(0, 7))}</text>`; }).join('')}
     <circle cx="50" cy="106" r="2.7" fill="${on ? '#ff3b30' : '#4a1512'}" stroke="#0006" stroke-width=".5"${on ? ' style="filter:drop-shadow(0 0 3px #ff3b30)"' : ''}/>
     <rect x="10" y="${py}" width="80" height="${ph}" rx="2.2" fill="#0d0e10" stroke="#fff" stroke-opacity=".14" stroke-width=".6"/>

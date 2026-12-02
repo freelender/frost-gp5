@@ -1152,8 +1152,19 @@ function placePresetNav() {
   if (isStudioSkin()) { if (nav.parentElement !== slot) slot.append(nav); }
   else if (nav.parentElement !== home) home.prepend(nav);
 }
-new MutationObserver(placePresetNav).observe(document.documentElement, { attributes: true, attributeFilter: ['data-skin'] });
-placePresetNav(); studioTitle(); studioDevice();
+/** Studio title bar: the preset name takes the room left between the switcher's start and the right-hand buttons
+ *  (a 24px gap kept), so the name is cut only when the window really is too narrow. */
+function fitPresetNav() {
+  const nav = $('preset-nav'), right = document.querySelector('.topright');
+  if (!isStudioSkin() || !right || nav.hidden) { nav.style.removeProperty('--namew'); return; }
+  const name = $('preset-nav-open'), rest = nav.getBoundingClientRect().width - name.getBoundingClientRect().width;
+  const room = right.getBoundingClientRect().left - 24 - nav.getBoundingClientRect().left - rest;
+  nav.style.setProperty('--namew', `${Math.max(96, Math.min(300, Math.floor(room)))}px`);
+}
+new MutationObserver(() => { placePresetNav(); fitPresetNav(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-skin'] });
+addEventListener('resize', fitPresetNav);
+if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(fitPresetNav); const tr = document.querySelector('.topright'); if (tr) ro.observe(tr); }
+placePresetNav(); studioTitle(); studioDevice(); fitPresetNav();
 $('studio-search').onclick = () => {
   const nav = $('preset-nav');
   if (nav.hidden) return toast('Connect a pedal or open the demo to search presets.');

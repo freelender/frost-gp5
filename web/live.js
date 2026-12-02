@@ -2,7 +2,7 @@
 // 7E 20 save in slot_editor.h): the pedal's
 // editor does the work, so the pedal screen, SAVE and the DSP stay in sync.
 // effects.json is generated from the firmware catalog (tools/export_effects.py).
-import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, SWITCH_Y } from './gear.js?v=1.12.0';
+import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, SWITCH_Y, sliderCells, SLIDER, eqLabel } from './gear.js?v=1.12.0';
 import { keepName } from './i18n.js?v=1.12.0';
 /** "SQUASH on" (Studio: "Squash on"; short codes such as NR or DST stay as they are). */
 const stateText = (eff, on) => `${eff.short.length > 3 ? niceName(eff.short) : eff.short} ${on ? 'on' : 'off'}`;
@@ -269,6 +269,8 @@ export class LiveView extends EventTarget {
       if (lab) lab.textContent = p.name.replace(/\s+/g, '').slice(0, cols > 2 ? 6 : 8);
       place(f, cells[j].x, cells[j].y, cells[j].k);
     });
+    const xs = sliderCells(lay.sliders.length);
+    lay.sliders.forEach((pi, j) => { const p = eff.params[pi]; place(this.sliderField(s, pi, p, values[pi] ?? p.initial), xs[j], SLIDER.top); });
     const sc = switchCells(lay.toggles.length);
     lay.toggles.forEach((pi, j) => { const p = eff.params[pi]; place(this.field(s, pi, p, values[pi] ?? p.initial, true), sc[j], SWITCH_Y); });
     return kit;
@@ -714,6 +716,44 @@ export class LiveView extends EventTarget {
    * value, the keyboard control and what refresh()/'sync' update. Drag up/down or
    * use the wheel to turn it (Shift: fine), double-click: back to the default.
    */
+  /** A vertical EQ slider on a graphic-EQ pedal. The hidden range input keeps the value, the keyboard control and
+   *  what refresh()/'sync' update; drag the track or the cap, scroll (one step), double-click for 0 dB. */
+  sliderField(s, i, p, v) {
+    const id = `m-${s}-${i}`, row = el('div', 'field sliderfield'), inp = el('input', 'knobinput'), out = el('output', 'eqvalue');
+    const track = el('div', 'eqtrack'), cap = el('div', 'eqcap'), label = el('label', 'eqlabel', eqLabel(p.name));
+    inp.type = 'range'; inp.min = p.min; inp.max = p.max; inp.step = p.step; inp.id = id; inp.value = v; inp.dataset.p = i;
+    label.htmlFor = id; out.htmlFor = id; label.title = p.name; track.title = `${p.name}: drag up or down, or scroll. Double-click: 0 dB.`;
+    const span = p.max - p.min || 1;
+    const show = () => {
+      const x = Number(inp.value), t = formatValue(p, x);
+      track.style.setProperty('--pos', (1 - (x - p.min) / span).toFixed(4));
+      out.textContent = compactValue(p, x); inp.setAttribute('aria-valuetext', `${p.name} ${t}`); out.title = `${p.name}: ${t}`;
+    };
+    const set = x => {
+      const st = Number(p.step) || 1, before = inp.value;
+      inp.value = Math.min(p.max, Math.max(p.min, Math.round(x / st) * st));
+      if (inp.value !== before) { show(); this.queue(s, i, Number(inp.value)); }
+    };
+    const at = e => { const r = track.getBoundingClientRect(); return p.max - Math.min(1, Math.max(0, (e.clientY - r.top) / (r.height || 1))) * span; };
+    show(); inp.addEventListener('sync', show);
+    inp.addEventListener('input', () => { show(); this.queue(s, i, Number(inp.value)); });
+    let drag = false;
+    track.addEventListener('pointerdown', e => {
+      if (inp.matches(':disabled') || e.button) return;
+      e.preventDefault(); e.stopPropagation(); inp.focus({ preventScroll: true });
+      track.setPointerCapture(e.pointerId); drag = true; row.classList.add('sliding'); set(at(e));
+    });
+    track.addEventListener('pointermove', e => { if (drag) set(at(e)); });
+    const end = () => { drag = false; row.classList.remove('sliding'); };
+    track.addEventListener('pointerup', end); track.addEventListener('pointercancel', end);
+    track.addEventListener('wheel', e => {
+      if (inp.matches(':disabled')) return;
+      e.preventDefault(); const st = Number(p.step) || 1; set(Number(inp.value) + (e.deltaY < 0 ? st : -st));
+    }, { passive: false });
+    track.addEventListener('dblclick', () => { if (!inp.matches(':disabled')) set(p.min <= 0 && p.max >= 0 ? 0 : p.initial); });
+    track.append(cap);
+    row.append(track, inp, out, label); return row;
+  }
   field(s, i, p, v, mini = false) {
     const id = `${mini ? 'm' : 'p'}-${s}-${i}`, label = el('label', 'knoblabel', mini ? p.name.replace(/\s+/g, '').slice(0, 6) : p.name);
     label.htmlFor = id;
