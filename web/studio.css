@@ -807,3 +807,28 @@
 [data-skin="studio"] #view-live .rig .pedalkit .knoblabel, [data-skin="studio"] #view-live .rig .pedalkit .knobvalue { top: -5.6cqw; }
 [data-skin="studio"] #view-live .rig .pedalkit .knoblabel { color: #fff; font-size: 4.6cqw; opacity: .92; }
 [data-skin="studio"] #view-live .rig .pedalkit .sliderfield .eqlabel { color: #fff; }
+
+/* ---- amp strip: more room, a darker (gunmetal) faceplate, the "Change amp" button clear of it ---- */
+.rig { grid-template-rows: minmax(0, 1fr) 192px; }
+@media (max-height: 820px) { .rig { grid-template-rows: minmax(0, 1fr) 176px; } }
+@media (max-height: 740px) { .rig { grid-template-rows: minmax(0, 1fr) 160px; } }
+[data-skin="studio"] .rig .inspectorhead { min-height: 40px; padding: 6px 12px 8px; align-items: center; }
+[data-skin="studio"] .rig .inspectorhead .btn { height: 30px; margin: 0; }
+[data-skin="studio"] .rig .inspector fieldset.pedalface {
+  --face-ink: #eef0f3; --muted: #b9bdc4;
+  --knob-cap1: #ffffff; --knob-cap2: #e3e5ea; --knob-cap3: #9a9ea6; --knob-skirt: #1a1c20; --knob-pointer: #16171a; --knob-tick: #ffffff70;
+  padding-top: 12px; padding-bottom: 8px; color: #eef0f3;
+  background:
+    repeating-linear-gradient(180deg, #ffffff0d 0 1px, transparent 1px 2px, #00000014 2px 3px),
+    linear-gradient(180deg, #3b3e44 0%, #2b2d32 45%, #1f2125 100%);
+  box-shadow: inset 0 0 0 2px #0c0d0f, inset 0 2px 0 3px #ffffff1c, inset 0 -3px 6px #0000004d, 0 10px 26px #0009;
+}
+[data-skin="studio"] .rig .inspector .knoblabel { color: #d9dce1; }
+[data-skin="studio"] .rig .inspector .knobvalue { color: #fff; background: #0d0e10; border-color: #ffffff2e; }
+[data-skin="studio"] .rig .stripright { border-left-color: #ffffff1f; }
+[data-skin="studio"] .rig .stripright .bandtitle h2 { color: #fff; text-shadow: 0 2px 0 #0008; }
+[data-skin="studio"] .rig .stripright .bandtitle .eyebrow { color: #ff6a5f; }
+[data-skin="studio"] .rig .stripinput .inputlabel, [data-skin="studio"] .rig .stripsw, [data-skin="studio"] .rig .stripleft .inputlabel { color: #c9cdd3; }
+[data-skin="studio"] .rig .stripinput svg { filter: none; color: #eef0f3; }
+[data-skin="studio"] .rig .stripleft select { background-color: #0d0e10; color: #eef0f3; border-color: #ffffff2e; }
+[data-skin="studio"] .rig .inspector .knobhint { color: #b9bdc4; }
