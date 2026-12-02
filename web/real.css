@@ -1,0 +1,57 @@
+/* Frost web: "Skin · Realistic" - the Studio skin (studio.css) with realistic pedals (real.js) on a wooden floor.
+   Everything here is under [data-gear="real"]. Inside a pedal 1 mm = var(--mm). */
+.hand-font { font-family: "Covered By Your Grace", "Segoe Print", "Bradley Hand", cursive; letter-spacing: .02em; }
+[data-gear="real"] .rig .block .realkit > * { --mm: calc(100cqw / var(--w)); }
+
+/* ---- the floor: planks of dark stained wood, lit from the top ---- */
+[data-gear="real"] .rig .signal, [data-gear="real"] .rig .signal.board {
+  border: 0;
+  background:
+    radial-gradient(ellipse 75% 90% at 50% 32%, #ffe1b81f, transparent 60%),
+    radial-gradient(ellipse 100% 130% at 50% 45%, transparent 45%, #000000a6 100%),
+    url("gear/real/wood.webp?v=1.13.0") center / cover,
+    #4a2a1b;
+  box-shadow: inset 0 0 60px #000a;
+}
+[data-gear="real"] .rig .signal::before, [data-gear="real"] .rig .signal::after { display: none; }
+/* a long shadow on the wood */
+[data-gear="real"] #view-live .rig .block .gear-art svg.realpedal { filter: drop-shadow(0 2px 2px #000c) drop-shadow(5px 14px 14px #000b); }
+[data-gear="real"] #view-live .rig .block:hover .gear-art svg.realpedal { filter: brightness(1.06) drop-shadow(0 2px 2px #000c) drop-shadow(5px 14px 14px #000b); }
+/* switched off: the LED goes out and the pedal only dims a little */
+[data-gear="real"] #view-live .rig .block.off .gear-art svg.realpedal { filter: brightness(.8) drop-shadow(0 2px 2px #000c) drop-shadow(5px 14px 14px #000b); }
+[data-gear="real"] .rig .block.off .pedalkit { opacity: 1; filter: brightness(.8); }
+[data-gear="real"] #view-live .rig .block.empty .gear-art svg { filter: none; }
+
+/* ---- knobs: three layers, only the middle one turns ---- */
+[data-gear="real"] #view-live .rig .realkit .knobfield { height: calc(var(--knob) + 6 * var(--mm)); }
+[data-gear="real"] #view-live .rig .realkit .knob { position: relative; }
+[data-gear="real"] #view-live .rig .realkit .knob > img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; pointer-events: none; -webkit-user-drag: none; filter: none; }
+[data-gear="real"] #view-live .rig .realkit .knoblabel, [data-gear="real"] #view-live .rig .realkit .knobvalue { top: calc(var(--knob) * .93 + .4 * var(--mm)); }
+[data-gear="real"] #view-live .rig .realkit .knoblabel { font: 400 calc(6.8 * var(--mm))/1 "Covered By Your Grace", "Segoe Print", cursive; letter-spacing: .02em; color: #f2f0e9; opacity: .95; max-width: none; text-shadow: 0 0 1px #0008; }
+[data-gear="real"] #view-live .rig .realkit .knobvalue { font-size: calc(4.4 * var(--mm)); padding: calc(.7 * var(--mm)) calc(1.4 * var(--mm)); border-radius: calc(1 * var(--mm)); }
+[data-gear="real"] #view-live .rig .realkit .knobfield:is(:hover, :focus-within, :has(.knob.turning)) .knoblabel { opacity: 0; }
+
+/* ---- toggle switches ---- */
+[data-gear="real"] #view-live .rig .realkit .pedalswitch { display: block; width: calc(14 * var(--mm)); height: calc(14 * var(--mm)); }
+[data-gear="real"] .rig .realkit .pswitch { display: block; width: 100%; height: 100%; background: none; box-shadow: none; border-radius: 50%; }
+[data-gear="real"] .rig .realkit .pswitch::after { inset: 0; }
+[data-gear="real"] .rig .realkit .pswitch img { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; -webkit-user-drag: none; }
+[data-gear="real"] .rig .realkit .pswitch .bat { object-fit: contain; filter: drop-shadow(0 calc(.8 * var(--mm)) calc(1 * var(--mm)) #000a); }
+[data-gear="real"] .rig .realkit .pswitch:not([aria-checked="true"]) .bat { transform: scaleY(-1); }
+[data-gear="real"] #view-live .rig .realkit .pedalswitch .knoblabel, [data-gear="real"] .rig .realkit .swdown { position: absolute; left: 50%; transform: translateX(-50%); width: max-content; font: 400 calc(var(--swt, 5.8) * var(--mm))/1 "Covered By Your Grace", "Segoe Print", cursive; color: #f2f0e9; text-transform: uppercase; pointer-events: none; }
+[data-gear="real"] #view-live .rig .realkit .pedalswitch .knoblabel { top: calc(-5.4 * var(--mm)); opacity: .95; }
+[data-gear="real"] .rig .realkit .swdown { top: calc(13.6 * var(--mm)); opacity: .95; }
+
+/* ---- the cabinet: its IR selector is the display ---- */
+[data-gear="real"] #view-live .rig .pedalkit.cabkit.realkit > .cabpick { width: 80cqw; height: 13cqw; }
+[data-gear="real"] #view-live .rig .cabpick select, [data-gear="real"] #view-live .rig .cabpick select:not([multiple]):not([size]) { font-size: 4.6cqw; color: #eaf6ff; }
+
+/* ---- the display and the EQ sliders ---- */
+[data-gear="real"] .rig .realkit .realdisplay { position: absolute; pointer-events: none; font-size: 0; }
+[data-gear="real"] .rig .realkit .realdisplay svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 0 2px #bfe3ff40); }
+[data-gear="real"] #view-live .rig .realkit .sliderfield .eqlabel { font: 400 calc(5.4 * var(--mm))/1 "Covered By Your Grace", "Segoe Print", cursive; color: #f2f0e9; }
+[data-gear="real"] #view-live .rig .realkit .sliderfield .eqcap { background: linear-gradient(180deg, color-mix(in srgb, var(--effect-color) 70%, #fff), var(--effect-color) 46%, color-mix(in srgb, var(--effect-color) 70%, #000) 54%, color-mix(in srgb, var(--effect-color) 88%, #000)); }
+
+/* ---- under the pedals: quieter selectors, so the pedals are what you see ---- */
+[data-gear="real"] .rig .block .block-model { background: #0b0806b8; box-shadow: 0 0 0 1px #ffffff1a; }
+[data-gear="real"] .rig .gear-chip, [data-gear="real"] .rig .block .gear-name { color: #ffffffd9; }

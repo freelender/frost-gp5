@@ -5,6 +5,7 @@
 // what carries no category (tolex, grille, knobs, cables). Pure functions: they return SVG text.
 
 import { knobImages } from './knobs.js?v=1.13.0';
+import { isReal, realLayout, realPedal, realEmpty, realShape } from './real.js?v=1.13.0';
 const CAB = 3, NAM = 33, AMP_CATEGORY = 7;
 /** What a block looks like: 'pedal', 'amp', 'capture', 'cab' or 'empty'. */
 export const gearKind = (type, eff) => !eff ? 'empty' : type === CAB ? 'cab' : type === NAM ? 'capture' : eff.category === AMP_CATEGORY ? 'amp' : 'pedal';
@@ -55,6 +56,7 @@ export const sliderGeom = () => (isStudio() ? { top: 19, h: 43 } : SLIDER);
 export const switchY = () => (isStudio() ? 96 : SWITCH_Y);
 export const sliderCells = n => Array.from({ length: n }, (_, j) => PANEL.x + PANEL.w * (j + 0.5) / n);
 export function pedalLayout(eff) {
+  if (isReal()) return realLayout(eff, isGraphicEq(eff));
   if (isGraphicEq(eff)) return { knobs: [], toggles: [], rest: [], sliders: eff.params.map((p, i) => i) };
   if (isStudio()) {   // the image pedal: up to 8 knobs (two rows of four); switches only beside four knobs or fewer
     const knobs = [], toggles = [], rest = [];
@@ -103,6 +105,7 @@ export const eqLabel = name => /^LEVEL$/i.test(name) ? 'LVL' : name;
 /** A stompbox in its category colour. `bare` (the board): no knobs or switches are drawn, the editor puts the working
  *  ones on the panel; otherwise little knobs are drawn on it (library cards). */
 export function pedalSvg(eff, color, on, { bare = false } = {}) {
+  if (isReal()) return realPedal(eff, color, on, bare, pedalLayout(eff));
   if (isStudio()) return studioPedal(eff, color, on, bare);
   const id = ++uid, ink = inkOn(color), dark = ink === '#fff', name = String(eff.name || '').toUpperCase();
   const lay = pedalLayout(eff), cells = knobCells(lay.knobs.length);
@@ -183,7 +186,7 @@ export function cabSvg(on, label = '4X12', color = '#C5D0DE') {
   </svg>`;
 }
 
-const emptySvg = () => `<svg viewBox="0 0 100 175" aria-hidden="true" focusable="false"><rect x="5" y="3" width="90" height="169" rx="8" fill="#ffffff05" style="stroke:var(--gear-empty)" stroke-width="1.6" stroke-dasharray="6 5"/><text x="50" y="98" text-anchor="middle" class="gear-font" font-size="30" style="fill:var(--gear-empty)">+</text></svg>`;
+const emptySvg = () => isReal() ? realEmpty() : `<svg viewBox="0 0 100 175" aria-hidden="true" focusable="false"><rect x="5" y="3" width="90" height="169" rx="8" fill="#ffffff05" style="stroke:var(--gear-empty)" stroke-width="1.6" stroke-dasharray="6 5"/><text x="50" y="98" text-anchor="middle" class="gear-font" font-size="30" style="fill:var(--gear-empty)">+</text></svg>`;
 
 // ---- Studio skin: flat, rounded gear (the skin is read at call time, so a switch shows on the next redraw) ----
 const isStudio = () => typeof document !== 'undefined' && document.documentElement?.dataset?.skin === 'studio';
@@ -202,7 +205,7 @@ export function niceName(name) {
 }
 // Studio skin: the amp head is as tall as a pedal (a 140 x 175 box) and the cabinet is a pedal-size box.
 const STUDIO_HEAD = [140 / 175, 1], STUDIO_CAB = [140 / 175, 1], STUDIO_STOMP = [412 / 816, 1];
-export const gearShape = kind => (isStudio() && (kind === 'amp' || kind === 'capture') ? STUDIO_HEAD : isStudio() && kind === 'cab' ? STUDIO_CAB : isStudio() && (kind === 'pedal' || kind === 'empty') ? STUDIO_STOMP : GEAR_SHAPE[kind] || GEAR_SHAPE.pedal);
+export const gearShape = (kind, size) => (isReal() ? realShape(kind === 'empty' ? 'XS' : size) : isStudio() && (kind === 'amp' || kind === 'capture') ? STUDIO_HEAD : isStudio() && kind === 'cab' ? STUDIO_CAB : isStudio() && (kind === 'pedal' || kind === 'empty') ? STUDIO_STOMP : GEAR_SHAPE[kind] || GEAR_SHAPE.pedal);
 /** Studio cabinet face (pedal units, 100 x 175): three knobs across the top panel, the IR selector under it. */
 export const CAB_KNOBS = [{ x: 25, y: 13.6, k: 19 }, { x: 50, y: 13.6, k: 19 }, { x: 75, y: 13.6, k: 19 }], CAB_PICK = { x: 50, y: 40 };
 export { isStudio };
@@ -294,6 +297,7 @@ function studioPedal(eff, color, on, bare) {
 /** The drawing of one block. */
 export function gearSvg(type, eff, color, on, opts) {
   const kind = gearKind(type, eff);
+  if (isReal() && eff) return realPedal(eff, color, on, !!opts?.bare, pedalLayout(eff));   // amp and cabinet are pedals on this board too
   return kind === 'empty' ? emptySvg() : kind === 'cab' ? cabSvg(on, undefined, color || undefined) : kind === 'pedal' ? pedalSvg(eff, color, on, opts) : headSvg(eff, on, kind === 'capture', color || undefined);
 }
 

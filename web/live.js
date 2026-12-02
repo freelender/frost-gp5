@@ -4,6 +4,7 @@
 // effects.json is generated from the firmware catalog (tools/export_effects.py).
 import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, switchY, sliderCells, sliderGeom, eqLabel, CAB_KNOBS, CAB_PICK, isStudio, studioFace, gearAsset } from './gear.js?v=1.13.0';
 import { knobHtml } from './knobs.js?v=1.13.0';
+import { isReal, realFace, realKnobHtml, realToggleHtml, realDisplaySvg, sliderXs, switchText, REAL_CAB, REAL_PICK, SIZES } from './real.js?v=1.13.0';
 import { keepName } from './i18n.js?v=1.13.0';
 /** "SQUASH on" (Studio: "Squash on"; short codes such as NR or DST stay as they are). */
 const stateText = (eff, on) => `${eff.short.length > 3 ? niceName(eff.short) : eff.short} ${on ? 'on' : 'off'}`;
@@ -176,12 +177,12 @@ export class LiveView extends EventTarget {
     const padX = st ? (parseFloat(st.paddingLeft) || 0) + (parseFloat(st.paddingRight) || 0) : 32;
     const padT = st ? parseFloat(st.paddingTop) || 0 : 46, padB = st ? parseFloat(st.paddingBottom) || 0 : 58;
     const ends = [...row.children].filter(e => e !== strip).reduce((t, e) => t + (e.offsetWidth || 0), 0);
-    const shape = b => gearShape(b.dataset.kind), n = blocks.length;
+    const shape = b => gearShape(b.dataset.kind, b.dataset.size), n = blocks.length;
     const sum = blocks.reduce((t, b) => t + shape(b)[0] * shape(b)[1], 0), tallest = Math.max(...blocks.map(b => shape(b)[1]));
     const W = row.clientWidth - padX - ends - 6, H = row.clientHeight - padT - padB, minU = 196;
     let U = minU, gapPx = 18;
     for (let i = 0; i < 3; i++) {   // the gap follows the pedal size, and the size follows the room left after the gaps
-      gapPx = Math.max(14, Math.min(26, Math.round(0.07 * U)));
+      gapPx = Math.max(14, Math.min(26, Math.round(0.07 * U))) + (isReal() ? Math.round(0.035 * U) : 0);   // room for the jacks on the sides
       U = Math.max(minU, Math.min(H / tallest, (W - gapPx * (n + 1)) / sum, 380));
     }
     row.style.setProperty('--gap', `${gapPx}px`); strip.style.setProperty('--gap', `${gapPx}px`);
@@ -263,6 +264,7 @@ export class LiveView extends EventTarget {
   /** The controls laid over a pedal's art: knobs on the recessed panel (labels under them), two-way switches under it.
    *  Positions are in pedal units; css (rig.css) turns a unit into 1cqw of the block. */
   pedalKit(s, eff, values, editable) {
+    if (isReal()) return this.realKit(s, eff, values, editable);
     const lay = pedalLayout(eff), kit = el('div', 'pedalkit'), cells = knobCells(lay.knobs.length), cols = lay.knobs.length <= 3 ? lay.knobs.length : lay.knobs.length === 4 ? 2 : 3;
     const place = (f, x, y, k) => { f.style.setProperty('--x', x); f.style.setProperty('--y', y); if (k) f.style.setProperty('--k', k); const inp = f.querySelector?.('input,select'); if (inp) inp.disabled = !editable; kit.append(f); };
     const face = isStudio() ? studioFace(eff) : null, kc = face ? face.knobs : cells;
@@ -278,17 +280,45 @@ export class LiveView extends EventTarget {
     lay.toggles.forEach((pi, j) => { const p = eff.params[pi]; place(this.field(s, pi, p, values[pi] ?? p.initial, true), face ? face.switches[j].x : sc[j], face ? face.switches[j].y : switchY()); });
     return kit;
   }
+  /** The realistic pedal's working controls (real.js realFace: millimetres; here 1 mm = 100 / W cqw). */
+  realKit(s, eff, values, editable) {
+    const lay = pedalLayout(eff), F = realFace(lay), u = 100 / F.W, kit = el('div', 'pedalkit realkit');
+    kit.style.setProperty('--w', F.W); kit.style.setProperty('--swt', F.swText);
+    const place = (f, x, y, k) => { f.style.setProperty('--x', (x * u).toFixed(3)); f.style.setProperty('--y', (y * u).toFixed(3)); if (k) f.style.setProperty('--k', (k * u).toFixed(3)); const inp = f.querySelector?.('input,select'); if (inp) inp.disabled = !editable; kit.append(f); };
+    lay.knobs.forEach((pi, j) => {
+      const p = eff.params[pi], c = F.knobs[j], f = this.field(s, pi, p, values[pi] ?? p.initial, true), lab = f.querySelector?.('.knoblabel'), kn = f.querySelector?.('.knob');
+      if (lab) lab.textContent = p.name.slice(0, 8);
+      if (kn) kn.innerHTML = realKnobHtml(eff);
+      place(f, c.x, c.y - c.k / 2, c.k);
+      if (pi === lay.display && F.display) {   // the delay time on the pedal's display follows the knob's own read-out
+        const box = el('div', 'realdisplay'), inp = f.querySelector?.('input'), out = f.querySelector?.('output'), show = () => { box.innerHTML = realDisplaySvg(inp?.value ?? p.initial); };
+        show();
+        if (out && typeof MutationObserver === 'function') new MutationObserver(show).observe(out, { childList: true, characterData: true, subtree: true });
+        const D = F.display; box.style.left = `${D.x * u}cqw`; box.style.top = `${D.y * u}cqw`; box.style.width = `${D.w * u}cqw`; box.style.height = `${D.h * u}cqw`; kit.append(box);
+      }
+    });
+    const xs = sliderXs(lay.sliders.length, F.W);
+    lay.sliders.forEach((pi, j) => { const p = eff.params[pi], f = this.sliderField(s, pi, p, values[pi] ?? p.initial); f.style.setProperty('--sh', (F.slider.h * u).toFixed(3)); place(f, xs[j], F.slider.top); });
+    lay.toggles.forEach((pi, j) => {
+      const p = eff.params[pi], c = F.switches[j], f = this.field(s, pi, p, values[pi] ?? p.initial, true), sw = f.querySelector?.('.pswitch'), lab = f.querySelector?.('.knoblabel'), [up, down] = switchText(p);
+      if (sw) sw.innerHTML = realToggleHtml();
+      if (lab) lab.textContent = up;
+      f.append(el('span', 'swdown', down)); place(f, c.x, c.y - 7);
+    });
+    return kit;
+  }
   /** Studio cabinet face: VOL, LOW CUT and HIGH CUT knobs on the top panel and the IR (CAB) selector under them. */
   cabKit(s, eff, values, editable) {
-    const kit = el('div', 'pedalkit cabkit'), short = ['VOL', 'LOW', 'HIGH'];
+    const real = isReal(), kit = el('div', 'pedalkit cabkit' + (real ? ' realkit' : '')), CK = real ? REAL_CAB : CAB_KNOBS, CP = real ? REAL_PICK : CAB_PICK, short = ['VOL', 'LOW', 'HIGH'];
     const place = (f, x, y, k) => { f.style.setProperty('--x', x); f.style.setProperty('--y', y); if (k) f.style.setProperty('--k', k); kit.append(f); };
     eff.params.slice(0, 3).forEach((p, i) => {
       const f = this.field(s, i, p, values[i] ?? p.initial, true), inp = f.querySelector?.('input'), lab = f.querySelector?.('.knoblabel');
       if (inp) inp.disabled = !editable; if (lab) lab.textContent = short[i];
-      place(f, CAB_KNOBS[i].x, CAB_KNOBS[i].y, CAB_KNOBS[i].k);
+      if (real) { kit.style.setProperty('--w', SIZES.M); const kn = f.querySelector?.('.knob'); if (kn) kn.innerHTML = realKnobHtml(eff); }
+      place(f, CK[i].x, CK[i].y, CK[i].k);
     });
     const pick = el('div', 'field cabpick'), sel = el('select'); sel.disabled = true; sel.setAttribute('aria-label', 'Cabinet IR (CAB)');
-    sel.add(new Option('CAB …', '')); pick.append(sel); place(pick, CAB_PICK.x, CAB_PICK.y);
+    sel.add(new Option('CAB …', '')); pick.append(sel); place(pick, CP.x, CP.y);
     this.cabFace ??= {};
     this.live?.cab(s).then(cab => {
       if (!cab) { sel.options[0].text = 'CAB: needs IR firmware'; return; }
@@ -362,6 +392,7 @@ export class LiveView extends EventTarget {
       // A group, not a button: it holds the switch, the model name and the knobs, which are buttons and inputs themselves.
       const b = el('div', 'block' + (empty ? ' empty' : on ? '' : ' off') + (s === this.selected ? ' active' : ''));
       b.setAttribute('role', 'group'); b.tabIndex = 0; b.dataset.slot = s; b.dataset.kind = kind;
+      if (!empty && isReal()) b.dataset.size = pedalLayout(eff).size;
       if (s === this.selected) b.setAttribute('aria-current', 'true');
       if (!empty) { b.style.setProperty('--effect-color', catalog.colors[eff.category]); b.style.setProperty('--ink', inkOn(catalog.colors[eff.category])); }
       b.setAttribute('aria-label', `Block ${pos + 1}: ${empty ? 'empty' : `${eff.name}, ${on ? 'on' : 'off'}`}`);
@@ -386,7 +417,7 @@ export class LiveView extends EventTarget {
         foot.append(row);
         b.append(model, foot);
         // The working knobs and switches sit ON the pedal's panel (same controls as the amp strip's).
-        if (kind === 'pedal') b.append(this.pedalKit(s, eff, this.vals?.[s]?.values || [], c.editable));
+        if (kind === 'pedal' || (isReal() && kind !== 'cab')) b.append(this.pedalKit(s, eff, this.vals?.[s]?.values || [], c.editable));
         else if (kind === 'cab' && isStudio()) b.append(this.cabKit(s, eff, this.vals?.[s]?.values || [], c.editable));
         // A press on a control must not start dragging the pedal (and so must not reorder the chain).
         b.addEventListener('pointerdown', e => {
