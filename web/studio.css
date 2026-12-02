@@ -747,3 +747,5 @@
 /* the logo sits centred at the top of the side rail (the rail: left 10px, 92px wide; its first item starts 64px down) */
 [data-skin="studio"] .studiobrand { left: 10px; top: 19px; width: 92px; height: 44px; justify-content: center; gap: 0; }
 [data-skin="studio"] .studiobrand img { height: 44px; width: auto; max-width: 80px; }
+/* no INPUT / OUTPUT icons at the ends of the board */
+#view-live .rig .signal > .chainend { display: none; }
