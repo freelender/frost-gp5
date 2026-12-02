@@ -686,11 +686,8 @@ button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
 .rig .signal .chainend svg { width: 34px; height: 34px; }
 .rig .chainstrip { position: relative; z-index: 3; flex: none; display: flex; align-items: center; gap: var(--gap, 18px); padding: 0; margin: 0; background: none; border: 0; overflow: visible; }
 /* the cables: from each block's output jack to the next block's input jack (the first block's reaches back to INPUT, the last one's on to OUTPUT) */
-.rig .chainstrip .block::before, .rig .chainstrip .block::after { content: ""; display: block; position: absolute; top: 50%; width: var(--gap, 18px); height: 6px; margin-top: -3px; border-radius: 3px; pointer-events: none;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--cable-outer) 55%, #fff), var(--cable-outer) 38%, var(--cable-inner)); box-shadow: 0 2px 3px #0009; }
-.rig .chainstrip .block::before { right: 100%; display: none; }
-.rig .chainstrip .block:first-child::before { display: block; }
-.rig .chainstrip .block::after { left: 100%; }
+.rig .signal > svg.cables { position: absolute; left: 0; top: 0; z-index: 4; pointer-events: none; overflow: visible; filter: drop-shadow(0 3px 3px #0008); }
+.rig .signal > svg.cables * { pointer-events: none; }
 #view-live .rig .block:not(.empty) .gear-chip, #view-live .rig .block:not(.empty) .gear-name { display: none; }
 #view-live .rig .block .gear-art svg { filter: drop-shadow(0 12px 14px #000b); }
 #view-live .rig .block.off .gear-art svg { filter: saturate(.15) brightness(.55) drop-shadow(0 12px 14px #000b); }

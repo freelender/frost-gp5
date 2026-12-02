@@ -644,3 +644,32 @@
 [data-skin="studio"] .rig .morepop { background: var(--st-glass-strong), #131316; -webkit-backdrop-filter: blur(26px); backdrop-filter: blur(26px); border: 0; box-shadow: var(--st-shine), 0 0 0 1px var(--st-edge), 0 22px 50px #000c; }
 [data-skin="studio"] .rig .moreknobs .knoblabel { color: #ffffffa6; }
 @container (max-width: 125px) { [data-skin="studio"] .rig .block:not(.empty) .block-state-text { display: none; } }
+
+/* ---- the amp strip as a brushed silver faceplate with white knobs; visible pedalboard rails ---- */
+[data-skin="studio"] .rig .inspector { background: transparent; box-shadow: none; }
+[data-skin="studio"] .rig .inspector fieldset.pedalface {
+  --face-ink: #16171a; --muted: #4a4d54; --effect-color: #c0392b;
+  --knob-cap1: #ffffff; --knob-cap2: #e6e8ec; --knob-cap3: #9da1a9; --knob-skirt: #c6c9cf; --knob-pointer: #16171a; --knob-tick: #5f636b;
+  margin: 0 6px 6px; border-radius: 14px; color: #16171a;
+  background:
+    repeating-linear-gradient(180deg, #ffffff38 0 1px, transparent 1px 2px, #0000000d 2px 3px),
+    linear-gradient(180deg, #f1f2f4 0%, #d9dce0 45%, #c4c8ce 100%);
+  box-shadow: inset 0 0 0 2px #8e939b, inset 0 2px 0 4px #ffffffb0, inset 0 -3px 6px #0000002e, 0 10px 26px #0009;
+}
+[data-skin="studio"] .rig .inspector fieldset.pedalface::before { display: block; background: repeating-linear-gradient(90deg, #ffffff12 0 1px, transparent 1px 4px); }
+[data-skin="studio"] .rig .inspector .knoblabel { color: #2a2c31; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+[data-skin="studio"] .rig .inspector .knobvalue { color: #16171a; background: transparent; font-weight: 700; font-size: 16px; }
+[data-skin="studio"] .rig .stripright { border-left-color: #00000026; }
+[data-skin="studio"] .rig .stripright .bandtitle h2 { color: #141518; text-shadow: 0 1px 0 #ffffff80; }
+[data-skin="studio"] .rig .stripright .bandtitle .eyebrow { color: #3c3f45; }
+[data-skin="studio"] .rig .stripinput .inputlabel, [data-skin="studio"] .rig .stripsw, [data-skin="studio"] .rig .stripleft .inputlabel { color: #2a2c31; }
+[data-skin="studio"] .rig .stripinput svg { filter: drop-shadow(0 1px 0 #ffffff90); color: #16171a; }
+[data-skin="studio"] .rig .stripleft select { background-color: #ffffffb0; color: #16171a; border-color: #8e939b; }
+[data-skin="studio"] .rig .inspector .knobhint { color: #4a4d54; }
+/* pedalboard rails behind the row of blocks */
+[data-skin="studio"] .rig .signal {
+  background:
+    radial-gradient(circle at 14px 50%, #9aa0a8 0 2.5px, transparent 3px) 0 0 / 100% 72px repeat-y,
+    radial-gradient(circle at calc(100% - 14px) 50%, #9aa0a8 0 2.5px, transparent 3px) 0 0 / 100% 72px repeat-y,
+    repeating-linear-gradient(180deg, #2a2c31 0 2px, #1c1d21 2px 62px, #0b0b0d 62px 70px, #3a3d43 70px 72px);
+}

@@ -171,7 +171,7 @@ export class LiveView extends EventTarget {
     const st = typeof getComputedStyle === 'function' ? getComputedStyle(row) : null;
     const padX = st ? (parseFloat(st.paddingLeft) || 0) + (parseFloat(st.paddingRight) || 0) : 32;
     const padT = st ? parseFloat(st.paddingTop) || 0 : 46, padB = st ? parseFloat(st.paddingBottom) || 0 : 58;
-    const ends = [...row.children].filter(e => e !== strip).reduce((t, e) => t + (e.offsetWidth || 0), 0);
+    const ends = [...row.children].filter(e => e !== strip && !e.classList.contains('cables')).reduce((t, e) => t + (e.offsetWidth || 0), 0);
     const shape = b => gearShape(b.dataset.kind), n = blocks.length;
     const sum = blocks.reduce((t, b) => t + shape(b)[0] * shape(b)[1], 0), tallest = Math.max(...blocks.map(b => shape(b)[1]));
     const W = row.clientWidth - padX - ends - 6, H = row.clientHeight - padT - padB, minU = 196;
@@ -182,6 +182,30 @@ export class LiveView extends EventTarget {
     }
     row.style.setProperty('--gap', `${gapPx}px`); strip.style.setProperty('--gap', `${gapPx}px`);
     for (const b of blocks) { const [a, h] = shape(b); const w = Math.floor(a * h * U); b.style.width = `${w}px`; b.style.height = `${Math.round(h * U)}px`; b.style.setProperty('--bw', `${w}px`); }
+    this.drawCables(row, strip, blocks);
+  }
+  /** Patch cables: one SVG overlay in the row, a hanging loop from each jack to the next (INPUT, the blocks, OUTPUT), redrawn from the rects. */
+  drawCables(row, strip, blocks) {
+    if (typeof document === 'undefined' || !row.getBoundingClientRect) return;
+    let svg = row.querySelector(':scope > svg.cables');
+    if (!svg) {
+      svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('class', 'cables'); svg.setAttribute('aria-hidden', 'true');
+      row.append(svg);
+    }
+    const kids = [...row.children].filter(e => e !== svg), at = kids.indexOf(strip);
+    const chain = [...kids.slice(Math.max(0, at - 1), at), ...blocks, ...kids.slice(at + 1, at + 2)];
+    const r0 = row.getBoundingClientRect(), W = Math.max(row.scrollWidth, row.clientWidth), H = Math.max(row.scrollHeight, row.clientHeight);
+    svg.setAttribute('width', W); svg.setAttribute('height', H); svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    const pal = ['#6ccf6a', '#5b7cfa', '#2fc2b5', '#f0b23a', '#e56aa6', '#9a6cf0'], rects = chain.map(e => e.getBoundingClientRect());
+    const x = v => v - r0.left + row.scrollLeft, y = v => v - r0.top + row.scrollTop;
+    let out = '';
+    for (let i = 0; i + 1 < chain.length; i++) {
+      const a = rects[i], b = rects[i + 1], x1 = x(a.right) - 1, x2 = x(b.left) + 1, yy = y(b.top + b.height / 2) + 0, run = Math.max(8, x2 - x1);
+      const d = `M${x1.toFixed(1)} ${yy.toFixed(1)} C${(x1 + 2).toFixed(1)} ${(yy + 14 + run).toFixed(1)} ${(x2 - 2).toFixed(1)} ${(yy + 14 + run).toFixed(1)} ${x2.toFixed(1)} ${yy.toFixed(1)}`;
+      const plug = px => `<rect x="${(px - 5).toFixed(1)}" y="${(yy - 5).toFixed(1)}" width="10" height="10" rx="2.5" fill="#b8bec6" stroke="#4b525a" stroke-width="1"/><rect x="${(px - 2).toFixed(1)}" y="${(yy - 2.5).toFixed(1)}" width="4" height="5" rx="1" fill="#e7ebef"/>`;
+      out += `<g class="cable"><path d="${d}" fill="none" stroke="#0a0b0d" stroke-opacity=".75" stroke-width="7" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${pal[i % pal.length]}" stroke-width="4" stroke-linecap="round"/>${plug(x1)}${plug(x2)}</g>`;
+    }
+    svg.innerHTML = out;
   }
   get attached() { return !!this.live; }
   async attach(ask) {
