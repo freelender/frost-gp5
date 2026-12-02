@@ -2,8 +2,8 @@
 // 7E 20 save in slot_editor.h): the pedal's
 // editor does the work, so the pedal screen, SAVE and the DSP stay in sync.
 // effects.json is generated from the firmware catalog (tools/export_effects.py).
-import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, switchY, sliderCells, sliderGeom, eqLabel, CAB_KNOBS, CAB_PICK, isStudio, studioFace, gearAsset } from './gear.js?v=1.12.0';
-import { keepName } from './i18n.js?v=1.12.0';
+import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, switchY, sliderCells, sliderGeom, eqLabel, CAB_KNOBS, CAB_PICK, isStudio, studioFace, gearAsset } from './gear.js?v=1.13.0';
+import { keepName } from './i18n.js?v=1.13.0';
 /** "SQUASH on" (Studio: "Squash on"; short codes such as NR or DST stay as they are). */
 const stateText = (eff, on) => `${eff.short.length > 3 ? niceName(eff.short) : eff.short} ${on ? 'on' : 'off'}`;
 const EMPTY = 255;

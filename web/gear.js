@@ -250,7 +250,7 @@ function studioCab(on, label) {
  *  panel, pad, top jack and thumbscrew), 412 x 816 px = 100 x 198 pedal units (1 unit = 1cqw on the board). The board
  *  puts the working knobs (knob.png, rotated), switches and sliders on the black panel; the name goes on the body. */
 export const STUDIO_PEDAL = { w: 100, h: 816 / 4.12, panel: { x: 6.6, y: 15, w: 86.8, h: 56 }, led: { x: 50, y: 23.3 }, knob: 19.4, name: { y: 80, h: 51, x: 90 } };
-const GEAR_V = '1.12.0';
+const GEAR_V = '1.13.0';
 export const gearAsset = f => `gear/${f}?v=${GEAR_V}`;
 /** Where the Studio pedal's controls go: knob boxes {x centre, y top, k}, switch {x, y}, the EQ slider band, the LED. */
 export function studioFace(eff) {
