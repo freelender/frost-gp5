@@ -744,3 +744,6 @@
 /* title bar: only the GP-5 Frost logo (transparent PNG), no "Frost Studio" text */
 [data-skin="studio"] .studiobrand img { height: 40px; width: auto; }
 [data-skin="studio"] .studiobrand b { display: none; }
+/* the logo sits centred at the top of the side rail (the rail: left 10px, 92px wide; its first item starts 64px down) */
+[data-skin="studio"] .studiobrand { left: 10px; top: 19px; width: 92px; height: 44px; justify-content: center; gap: 0; }
+[data-skin="studio"] .studiobrand img { height: 44px; width: auto; max-width: 80px; }
