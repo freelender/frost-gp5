@@ -67,7 +67,7 @@ class LibraryTests(unittest.TestCase):
         return self.run_(x)[warm:]
     # ---------------- registry/controls ----------------
     def test_registry_appends_ids_and_keeps_original_nine(self):
-        c=self.c;self.assertEqual(c.lib_effect_count(),67)
+        c=self.c;self.assertEqual(c.lib_effect_count(),68)
         self.assertEqual([c.lib_parameter_count(t) for t in range(9)],[1,1,3,3,3,3,3,3,3])
         counts={TS:4,BD2:3,KLON:3,BB:3,OCD:4,DS1:3,RAT:3,DISTPLUS:2,DD3:6,DM2:4,RV6:5,SPRING:4,   # beta.10: +TAIL on delays/reverbs
                 PH90:2,CE2:2,
@@ -80,7 +80,7 @@ class LibraryTests(unittest.TestCase):
                 lo,hi,init,flags=(c.lib_bound(t,p,i) for i in range(4))
                 self.assertTrue(lo<=init<=hi,(t,p))
                 if flags:self.assertEqual(init,int(init))
-        self.assertEqual(c.lib_parameter_count(67),0)
+        self.assertEqual(c.lib_parameter_count(68),0)
     def test_workspace_classes_and_categories(self):
         c=self.c
         self.assertEqual({t for t in range(52) if c.lib_workspace(t)==2},{5,DD3,DM2,42})
@@ -264,6 +264,13 @@ class LibraryTests(unittest.TestCase):
         self.c.lib_block_matches.restype=ct.c_int
         for t,total in ((9,60000),(17,140000),(6,60000)):
             for seed in (1,7,2501):self.assertEqual(self.c.lib_block_matches(t,total,seed),-1,(t,seed))
+    def test_overlay_block_entries_equal_the_sample_entries_bitwise(self):
+        """9-slot round 2: TS, DIGI, EQ-7, OBSESS, MEGA, SAW, BLAST, TAPE and BBD block
+        entries against per-sample calls (random chunks and knobs; delays over 4 s)."""
+        self.c.lib_block_entry_matches.restype=ct.c_int
+        for t in (9,17,31,13,63,64,65,42,18):
+            total=180000 if t in (17,42,18) else 50000
+            for seed in (3,11,4093):self.assertEqual(self.c.lib_block_entry_matches(t,total,seed),-1,(t,seed))
     def test_rv6_modes_decay_tails_and_stability(self):
         impulse=[0.]*1000+[1.]+[0.]*(44100*2)
         tails={}

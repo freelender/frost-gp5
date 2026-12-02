@@ -63,8 +63,10 @@ FROST_HOT static float reverb_sample(FrostEffectState *s,float x,const float *p)
 /* 32l: in LARGE on the pedal (VARS is full); the overlay pool gave up 256 bytes for it. */
 #if defined(GP5_LARGE) && defined(__arm__) && defined(GP5_FIRMWARE)
 FrostOvlKernel frost_ovl_kernel[FROST_EFFECTS] GP5_LARGE;
+FrostBlockFn frost_ovl_block[FROST_EFFECTS] GP5_LARGE;
 #else
 FrostOvlKernel frost_ovl_kernel[FROST_EFFECTS];
+FrostBlockFn frost_ovl_block[FROST_EFFECTS];
 #endif
 #define FROST_WRAP_OVL(name,member,kernel,resetfn,type) static void name##_reset(FrostEffectState *s){resetfn(&s->member);} FROST_HOT FROST_LARGE_ONLY static float name##_sample(FrostEffectState *s,float x,const float *p){return frost_ovl_call(&s->member,x,p,type);}
 #else
@@ -277,6 +279,15 @@ FROST_XCODE float frost_x_bass_sample(FrostEffectState *s,float x,const float *p
 #else
 FROST_XCODE float frost_x_bass_sample(FrostEffectState *s,float x,const float *p){return frost_bass_sample(&s->bass,x,p);}
 #endif
+/* effects/wah: its own overlay module, the same wrapper pattern. */
+FROST_XCODE void frost_x_wah_reset(FrostEffectState *s);
+FROST_XCODE void frost_x_wah_reset(FrostEffectState *s){frost_wah_reset(&s->wah);}
+FROST_XCODE float frost_x_wah_sample(FrostEffectState *s,float x,const float *p);
+#ifdef FROST_OVERLAYS
+FROST_XCODE float frost_x_wah_sample(FrostEffectState *s,float x,const float *p){return frost_ovl_call(&s->wah,x,p,FROST_WAH);}
+#else
+FROST_XCODE float frost_x_wah_sample(FrostEffectState *s,float x,const float *p){return frost_wah_sample(&s->wah,x,p);}
+#endif
 /* beta.14: PING ping-pong delay (stereo), same wrapper pattern as the extras. */
 FROST_XCODE void frost_x_pingpong_reset(FrostEffectState *s);
 FROST_XCODE void frost_x_pingpong_reset(FrostEffectState *s){frost_pingpong_reset(&s->pingpong);}
@@ -457,7 +468,8 @@ const FrostEffect frost_effects[FROST_EFFECTS] = {
     FROST_LIB_ENTRY(FROST_MT2,"MEGA",0,FROST_LIB_MT2,0,frost_x_mt2,sizeof(FrostDrive2),0),
     FROST_LIB_ENTRY(FROST_HM2,"SAW",0,FROST_LIB_HM2,0,frost_x_hm2,sizeof(FrostDrive2),0),
     FROST_LIB_ENTRY(FROST_FZ2,"BLAST",0,FROST_LIB_FZ2,0,frost_x_fz2,sizeof(FrostDrive2),0),
-    FROST_LIB_ENTRY(FROST_BASS,"BASS",0,FROST_LIB_BASS,0,frost_x_bass,sizeof(FrostBass),0)
+    FROST_LIB_ENTRY(FROST_BASS,"BASS",0,FROST_LIB_BASS,0,frost_x_bass,sizeof(FrostBass),0),
+    FROST_LIB_ENTRY(FROST_WAH,"WAH",0,FROST_LIB_WAH,0,frost_x_wah,sizeof(FrostWah),0)
 };
 FROST_CTL_RAM const FrostEffect *frost_effect_find(unsigned type)
 { return type<FROST_EFFECTS?&frost_effects[type]:0; }
@@ -961,7 +973,15 @@ FROST_AUDIO_RAM unsigned frost_tail_process(FrostInstance *s,float *x,unsigned c
 FROST_HOT FROST_CORE FROST_AUDIO_RAM unsigned frost_instance_process(FrostInstance *s,float *x,unsigned count)
 {
     unsigned n;const FrostEffect *d=frost_effect_find(s->type);
-    if(!d || (frost_ir_bypass && s->type==FROST_IR))return count;
+    if(!d || (frost_ir_bypass && s->type==FROST_IR)){
+#if defined(__arm__) && defined(GP5_FIRMWARE)
+        /* Keeps this function at its 1248 bytes: 4 bytes less moved every later LARGE
+         * function (chain loop, fw_process) and the whole pedal ran ~7k cycles slower
+         * per block, even with an empty chain (2026-12-02). Never runs in a normal chain. */
+        __asm__ volatile("nop.w\n\tnop.w");
+#endif
+        return count;
+    }
 #ifndef FROST_NO_TAILS   /* only host tests that compare block kernels with the per-sample reference */
     if(s->wet_target!=1.0f || s->wet!=1.0f){n=frost_tail_process(s,x,count);if(n!=FROST_TAIL_PASS)return n;}   /* beta.10 tails */
 #endif
@@ -1017,12 +1037,12 @@ FROST_HOT FROST_CORE FROST_AUDIO_RAM unsigned frost_instance_process(FrostInstan
         case FROST_DELUXE:case FROST_TWIN:case FROST_AC30:case FROST_JC120:case FROST_JCM800:case FROST_RECTIFIER:case FROST_5150:
             if(frost_amphead_block_kernel)return fcm_settled(s,x,count,wet,frost_amphead_block_kernel);break;
         case FROST_SL100:if(frost_sl100_block_kernel)return fcm_settled(s,x,count,wet,frost_sl100_block_kernel);break;   /* beta.14 */
-        /* 9-slot work: TS, DIGI and CHORUS settle through block entries (bit-identical). */
-        case FROST_TS:if(frost_ts_block_kernel)return fcm_settled(s,x,count,wet,frost_ts_block_kernel);break;
-        case FROST_DD3:if(frost_dd3_block_kernel)return fcm_settled(s,x,count,wet,frost_dd3_block_kernel);break;
+        /* 9-slot work: CHORUS settles through its block entry (bit-identical); overlay
+         * types with a block entry (TS, DIGI, GE-7, drives) through frost_ovl_block. */
         case FROST_CHORUS:return fcm_settled(s,x,count,wet,frost_chorus_block);
         default:
 #ifdef FROST_OVERLAYS
+            if(s->type<FROST_EFFECTS && frost_ovl_block[s->type])return fcm_settled(s,x,count,wet,frost_ovl_block[s->type]);
             if(s->type<FROST_EFFECTS && frost_ovl_kernel[s->type])return ovl_settled(s,x,count,wet,frost_ovl_kernel[s->type]);
 #endif
             break;

@@ -42,6 +42,7 @@ int frost_ovl_fits(const unsigned *types);
 #include "firmware/protocol/flash_hash_wire.h"
 #include "firmware/protocol/fcm_wire.h"
 #include "firmware/protocol/global_wire.h"
+#include "firmware/protocol/expression_wire.h"
 #include "firmware/protocol/tuner_wire.h"
 #include "effects/common/frost_dsp.h"
 #include "global_eq.h"
@@ -203,7 +204,7 @@ static uint32_t frost_ovl_pool[FROST_OVL_POOL/4u] GP5_LARGE;
     M(swell,FROST_SWELL,frost_swell_sample) \
     M(cali_eq,FROST_CALI_EQ,frost_cali_eq_sample) \
     M(pingpong,FROST_PINGPONG,frost_pingpong_sample) \
-    M(sl100,FROST_SL100,frost_sl100_sample)     M(sd1,FROST_SD1,frost_sd1_sample)     M(mt2,FROST_MT2,frost_mt2_sample)     M(hm2,FROST_HM2,frost_hm2_sample)     M(fz2,FROST_FZ2,frost_fz2_sample)     M(bass,FROST_BASS,frost_bass_sample)
+    M(sl100,FROST_SL100,frost_sl100_sample)     M(sd1,FROST_SD1,frost_sd1_sample)     M(mt2,FROST_MT2,frost_mt2_sample)     M(hm2,FROST_HM2,frost_hm2_sample)     M(fz2,FROST_FZ2,frost_fz2_sample)     M(bass,FROST_BASS,frost_bass_sample)     M(wah,FROST_WAH,frost_wah_sample)
 typedef char frost_side_block_matches[(GP5_BLOCK==FROST_SIDE_BLOCK)?1:-1];
 #define FROST_OVL_EXTERN(id,type,fn) extern char __ovl_##id##_start[],__ovl_##id##_end[];
 FROST_OVL_MODULES(FROST_OVL_EXTERN)
@@ -231,6 +232,24 @@ FROST_COLD int frost_ovl_fits(const unsigned *types)
         }
     return need<=FROST_OVL_POOL;
 }
+/* 9-slot work: block entries of overlay types. A block entry lives in the same module as
+ * the type's sample entry, so its loaded copy is at the loaded sample entry plus the
+ * same distance. Dsp-data flash (runs once per route change; DSP code flash is full). */
+#define FROST_OVL_BLOCKS(B) B(FROST_TS,frost_ts_sample,frost_ts_block) B(FROST_DD3,frost_dd3_sample,frost_dd3_block) B(FROST_GE7,frost_ge7_sample,frost_ge7_block) B(FROST_OCD,frost_ocd_sample,frost_ocd_block) B(FROST_MT2,frost_mt2_sample,frost_mt2_block) B(FROST_HM2,frost_hm2_sample,frost_hm2_block) B(FROST_FZ2,frost_fz2_sample,frost_fz2_block) B(FROST_TAPE,frost_tape_sample,frost_tape_block) B(FROST_DM2,frost_dm2_sample,frost_dm2_block) B(FROST_WAH,frost_wah_sample,frost_wah_block)
+typedef struct {unsigned type;const void *sample,*block;} FrostOvlBlockRow;
+#define FROST_OVL_BLOCK_ROW(type,sample,block) {type,(const void *)sample,(const void *)block},
+static const FrostOvlBlockRow frost_ovl_block_rows[] FROST_XDATA={FROST_OVL_BLOCKS(FROST_OVL_BLOCK_ROW)};
+void frost_ovl_map_blocks(void);
+FROST_XCODE void frost_ovl_map_blocks(void)
+{
+    unsigned i;
+    for(i=0;i<FROST_EFFECTS;++i)frost_ovl_block[i]=0;
+    for(i=0;i<sizeof frost_ovl_block_rows/sizeof frost_ovl_block_rows[0];++i){
+        const FrostOvlBlockRow *r=&frost_ovl_block_rows[i];FrostOvlKernel k=frost_ovl_kernel[r->type];
+        if(k)frost_ovl_block[r->type]=(FrostBlockFn)((uintptr_t)k+((uintptr_t)r->block-(uintptr_t)r->sample));
+    }
+    frost_ts_block_kernel=frost_ovl_block[FROST_TS];frost_dd3_block_kernel=frost_ovl_block[FROST_DD3];   /* keeps the VARS placeholders */
+}
 FROST_COLD void frost_ovl_load(const void *chain)
 {
     const FrostChain *c=(const FrostChain *)chain;uint8_t *pos=(uint8_t *)frost_ovl_pool,*end=pos+FROST_OVL_POOL;unsigned i,m;uint64_t want=0;
@@ -243,7 +262,7 @@ FROST_COLD void frost_ovl_load(const void *chain)
     if(~frost_ovl_loaded_inv==want)return;
     frost_ovl_loaded_inv=~want;
     for(i=0;i<FROST_EFFECTS;++i)frost_ovl_kernel[i]=0;
-    frost_fcm_block_kernel=0;frost_amphead_block_kernel=0;frost_sl100_block_kernel=0;frost_ts_block_kernel=0;frost_dd3_block_kernel=0;
+    frost_fcm_block_kernel=0;frost_amphead_block_kernel=0;frost_sl100_block_kernel=0;
     for(m=0;m<sizeof frost_ovl_modules/sizeof frost_ovl_modules[0];++m){
         const FrostOvlModule *o=&frost_ovl_modules[m];unsigned used=0,n=(unsigned)(o->end-o->start);
         for(i=0;i<FROST_SLOTS;++i)if(frost_ovl_type(c->slots[i].type)==o->type)used=1;
@@ -255,11 +274,16 @@ FROST_COLD void frost_ovl_load(const void *chain)
         if(o->type==FROST_DELUXE)frost_amphead_block_kernel=(FrostBlockFn)(uintptr_t)(pos+((uintptr_t)frost_amphead_block-(uintptr_t)o->start));
         if(o->type==FROST_FCM)frost_fcm_block_kernel=(FrostFcmBlockFn)(uintptr_t)(pos+((uintptr_t)frost_fcm_block-(uintptr_t)o->start));
         if(o->type==FROST_SL100)frost_sl100_block_kernel=(FrostBlockFn)(uintptr_t)(pos+((uintptr_t)frost_sl100_block-(uintptr_t)o->start));
-        if(o->type==FROST_TS)frost_ts_block_kernel=(FrostBlockFn)(uintptr_t)(pos+((uintptr_t)frost_ts_block-(uintptr_t)o->start));
-        if(o->type==FROST_DD3)frost_dd3_block_kernel=(FrostBlockFn)(uintptr_t)(pos+((uintptr_t)frost_dd3_block-(uintptr_t)o->start));
         pos+=(n+7u)&~7u;
     }
     frost_ovl_loaded_bytes=(uint32_t)(pos-(uint8_t *)frost_ovl_pool);
+    frost_ovl_map_blocks();
+#if defined(__arm__) && defined(GP5_FIRMWARE)
+    /* Keeps this function at its old 0x1c8 bytes: 56 bytes less moved every later DSP-flash
+     * function (SPACE, fades, init) and the whole chain measured ~19k cycles slower on the
+     * pedal (2026-12-02 sweep). Runs once per route change. */
+    __asm__ volatile(".rept 28\n\tnop\n\t.endr");
+#endif
     __asm__ volatile("dsb\nisb" ::: "memory");
 }
 #endif
@@ -488,6 +512,15 @@ FROST_CTL_RAM static void frost_slot_command_ram(const uint8_t *p,uint32_t n)
 static int fw_command(uint32_t cmd,const uint8_t *p,uint32_t n)
 {
     unsigned i,b;
+    if(cmd==FROST_EXPRESSION_COMMAND){   /* expression pedal for WAH: store only (expression_wire.h) */
+        uint8_t reply[FROST_EXPRESSION_REPLY_BYTES]={0x52,0x7f,FROST_EXPRESSION_REPLY_BYTES,0};uint32_t status=FROST_SLOT_BAD_FRAME;
+        if(p && n==FROST_EXPRESSION_REQUEST_BYTES && p[0]==0x52 && p[1]==0x7f && p[2]==FROST_EXPRESSION_REQUEST_BYTES && !p[3] && gp5_get32(p+4)==1u){
+            uint32_t v=gp5_get32(p+8);
+            if(v<=127u){frost_expression_q=v+1u;status=FROST_SLOT_APPLIED;}else status=FROST_SLOT_BAD_VALUE;
+        }
+        for(b=0;b<4;++b)reply[4+b]=(uint8_t)(status>>(8*b));
+        gp5_reply(reply,sizeof reply);return 1;
+    }
     if(cmd==FROST_LINE_COMMAND){
         uint8_t reply[48];uint32_t v[11]={1,0,FROST_SLOT_BAD_FRAME};
         if(p && n>=12)v[1]=frost_wire_get32(p+8);

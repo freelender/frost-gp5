@@ -26,7 +26,7 @@ function logReply(log, first, which, copiedAt) {
 }
 const pedalOf = () => ({ asked: [], async ask(q) {
   this.asked.push(Array.from(q));
-  if (q[1] === 0x1e) return new Uint8Array([0x7e, 0x1e, 1, ...new TextEncoder().encode('FROST_FW:0.1.2'), 0]);
+  if (q[1] === 0x1e) return new Uint8Array([0x7e, 0x1e, 1, ...new TextEncoder().encode('FROST_FW:0.2.0'), 0]);
   if (q[1] === 0x1c) return new Uint8Array([0x7e, 0x1c, 1, 0, 255, 0, 0, 0, 100, 1]);
   if (q[1] === 0x18) throw new Error('timeout');
   if (q[1] === 0x22) return q[3] === 1 ? logReply(before, q[2], 1, 900) : logReply(live, q[2], 0, 900);
@@ -37,7 +37,7 @@ const pedalOf = () => ({ asked: [], async ask(q) {
 const pedal = pedalOf();
 const rep = await collect({ pedal: () => pedal, mode: () => 'frost', controller: () => ({ found: true }), looper: () => ({ mode: 'effects' }) }, 'every press goes back to preset 01');
 assert.equal(rep.format, 'frost-diagnostic'); assert.equal(rep.note, 'every press goes back to preset 01');
-assert.equal(rep.pedal.firmware, 'FROST_FW:0.1.2'); assert.deepEqual(rep.pedal.status, { preset: 1, pending: null, busy: false, error: 0, bypass: false, volume: 100, ready: true });
+assert.equal(rep.pedal.firmware, 'FROST_FW:0.2.0'); assert.deepEqual(rep.pedal.status, { preset: 1, pending: null, busy: false, error: 0, bypass: false, volume: 100, ready: true });
 assert.deepEqual(rep.pedal.chain, { error: 'timeout' }, 'a part that fails is noted');
 assert.equal(rep.pedal.midi.entries.length, 20); assert.equal(rep.pedal.midi.sysex, 4321); assert.equal(rep.pedal.midi.copiedAt, 900);
 const b = rep.pedal.midiBeforeSite;

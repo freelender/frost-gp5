@@ -260,8 +260,8 @@ stereo effect plays.
   and modulation may follow it and keep the stereo spread. If an amp, drive,
   cab, pitch or dynamics block comes after PING, it plays mono (the stereo
   echoes would skip that block otherwise); move PING after it to get stereo.
-- PING's TIME is the time between echoes, up to 375 ms: each side repeats at
-  twice that. (DIGI and TAPE go up to 750 ms; they share the same delay memory.)
+- PING's TIME is the time between echoes, up to 400 ms: each side repeats at
+  twice that. (DIGI and TAPE go up to 800 ms; they share the same delay memory.)
 
 ### Read the DSP meter
 
@@ -356,6 +356,16 @@ of gain can sound slightly harsher in LITE; most playing sounds the same.
 Switching QUALITY makes a short click, so set it before the gig rather than
 while playing. Switching back to 2X on a full chain is refused with DSP LIMIT.
 A NAM block added to a chain with no room for 2X starts in LITE.
+
+### Wah with an expression pedal
+
+**WAH** (MODULATION) is a foot-controlled wah in the style of the classic
+inductor wah pedals. **PEDAL** sets its position from heel (0, about 350 Hz)
+to toe (100, about 2.2 kHz), **Q** its resonance (50 is the classic setting),
+**LEVEL** the output (50 = unity). With **EXP ON** an expression pedal on MIDI
+CC 11 moves it, for example one plugged into an M-VAVE Chocolate Plus; see
+[MIDI commands](Midi%20Command.md#expression-pedal-and-wah). With EXP OFF,
+or before the pedal has moved, PEDAL holds it in place.
 
 ### Add a capture model
 
@@ -457,8 +467,7 @@ the first preset loads. **Back up everything first** (section 9).
   7–9 start empty.
 - Cabinet slots shrink from 63 to 42 to make room. **CAB 43–63 are erased**;
   a preset that used one plays the built-in cabinet (CAB 00) instead.
-- The longest delay is now 750 ms for DIGI and TAPE and 375 ms for PING. A
-  preset with a longer time plays at that limit.
+- Delay times are unchanged: DIGI and TAPE up to 800 ms, PING up to 400 ms.
 - Going back to a six-slot version finds no presets: restore your backup.
   Presets that use blocks 7–9 cannot move back to six slots.
 
