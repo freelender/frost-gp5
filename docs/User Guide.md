@@ -293,6 +293,9 @@ amp styles (trademarks of their owners; see the notice in the [Effects list](Eff
 - BROWN: EVH 5150
 - SL-100: Soldano SLO-100
 
+CHIME's **CUT** progressively reduces treble over its full range. Higher CUT
+means a darker sound; the midpoint retains the default voicing.
+
 ### SL-100 channels
 
 SL-100 has three channels on its **MODE** control:

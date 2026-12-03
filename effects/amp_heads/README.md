@@ -13,3 +13,8 @@ matches, circuit solvers, manufacturer implementations or endorsements.
 Controls: GAIN, BASS, MID, TREBLE, BRIGHT/CUT/PRESENCE, MASTER, LEVEL.
 Each instance uses 120 bytes, the whole unchanged 120-byte state union.
 All seven types share one relocatable module and need no external workspace.
+
+CHIME CUT uses a bounded high-band blend: CUT 0 leaves the presence path
+unchanged, CUT 100 selects its low-pass output. The midpoint retains the
+previous default blend. Host transfer sweeps check that further CUT does not
+bring treble back through an inverted high-band contribution.

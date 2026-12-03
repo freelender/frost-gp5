@@ -157,5 +157,15 @@ class AmpHeadTests(unittest.TestCase):
             high=self.h.gain(t,10000,{0:0,3:100,4:0})
             self.assertGreater(high,low*.2)
 
+    def test_chime_cut_keeps_darkening_through_the_full_range(self):
+        # The former -1.5*CUT high-band mix crossed zero near 70%, then
+        # brought inverted treble back. Check the measured transfer, including
+        # frequencies below the cut corner, rather than only two end points.
+        for f in (500,1000,2000,4000,8000,12000):
+            levels=[self.h.gain(47,f,{0:0,4:cut}) for cut in range(0,101,10)]
+            for before,after in zip(levels,levels[1:]):
+                self.assertLessEqual(after,before*1.00001,(f,levels))
+            if f>=8000:self.assertLess(levels[-1],levels[0]*.4,(f,levels))
+
 
 if __name__=='__main__':unittest.main()
