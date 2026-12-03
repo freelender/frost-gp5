@@ -41,3 +41,11 @@
 [data-gear="color"] #view-live .rig .cabpick select, [data-gear="color"] #view-live .rig .cabpick select:not([multiple]):not([size]) { color: #fff; font: 700 5.4cqw/1 ui-monospace, Consolas, monospace; letter-spacing: .02em; }
 [data-gear="color"] #view-live .rig .cabpick select::picker-icon { color: #ffffffb3; }
 [data-gear="color"] #view-live .rig .block[data-kind="cab"] .block-empty-hint { display: none; }
+
+/* the IR selector: bigger capitals on the screen; its list is dark like the screen (its options inherit the white) */
+[data-gear="color"] #view-live .rig .cabpick select, [data-gear="color"] #view-live .rig .cabpick select:not([multiple]):not([size]) { font-size: 6.2cqw; text-transform: uppercase; letter-spacing: .03em; }
+[data-gear="color"] #view-live .rig .cabpick select::picker(select) { background: #111315; color: #fff; border: 1px solid #3E4452; border-radius: 10px; padding: 4px; box-shadow: 0 12px 30px #0008; }
+[data-gear="color"] #view-live .rig .cabpick select option { color: #fff; background: transparent; font: 700 12.5px/1.3 ui-monospace, Consolas, monospace; text-transform: uppercase; letter-spacing: .03em; padding: 7px 10px; border-radius: 6px; }
+[data-gear="color"] #view-live .rig .cabpick select option:is(:hover, :focus-visible) { background: #2A2F35; }
+[data-gear="color"] #view-live .rig .cabpick select option:checked { background: #3B6998; }
+[data-gear="color"] #view-live .rig .cabpick select option::checkmark { color: #fff; }
