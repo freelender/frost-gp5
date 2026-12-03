@@ -409,6 +409,10 @@ Presets saved before these controls existed load with both cuts off and sound
 unchanged. LOW CUT and HIGH CUT act on the cabinet sound before VOL and the
 bypass fade.
 
+Cutoff changes glide to their new settings. Returning HIGH CUT to **20000 HZ**
+turns that filter off when the glide settles; the lowest active LOW CUT and
+HIGH CUT settings remain reachable after editing from an off setting.
+
 ### Add and select a cabinet
 
 1. Open **NAMs & IRs → Cabinet IRs → Add cabinet** and choose a cabinet
