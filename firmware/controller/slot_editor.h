@@ -42,8 +42,8 @@ static FrostLineControl line_control;
 #define MUTED COLOR(178,194,214)
 /* The blocks' colours on the screen: the website's "Color Dark" hues per category (web/color.js PAINT_DARK: amber, burnt
  * orange, seafoam, violet, orchid, cobalt, slate, oxblood, olive), pushed brighter and more saturated so they read on the
- * small panel and keep the dark block text legible. (frost_category_rgb stays the catalog's: the LED and the website's
- * other skins use it.) */
+ * small panel and keep the dark block text legible. The footswitch LED (LED ON: EFFECT) uses them too, so the light
+ * matches the selected block. (frost_category_rgb stays the catalog's: the website's other skins use it.) */
 static const unsigned long frost_screen_rgb[FROST_CATEGORIES]={
     0xFFAE1F,   /* OVERDRIVE  amber */
     0xFF6A2B,   /* DISTORTION burnt orange */
@@ -143,10 +143,11 @@ static uint32_t last_para,foot_edge_ms,foot_raw_ms;
 static unsigned foot_raw,foot_state;   /* footswitch debounce (foot_debounce) */
 static uint16_t framebuffer[160*80];
 #include "draw.h"
+static unsigned title_wide;   /* the home title bar shows a message too long to share it with the DSP meter */
 #ifdef FROST_DSP_USAGE
 void frost_render_dsp_usage(void)
 {
-    char value[12];frost_dsp_usage_text(&dsp_usage,value);
+    char value[12];if(view==CHAIN && title_wide)return;frost_dsp_usage_text(&dsp_usage,value);
     /* inside the title bar's outline, on its fill when PARA has selected it */
     rect(108,1,47,11,view==CHAIN && chain_head?SELECTION:BG);text(154-(int)(length(value)*6u-1u),3,value,INK);
 }
@@ -363,6 +364,44 @@ static unsigned settings_count(unsigned menu)
 static unsigned settings_entry(void){return settings_menus[settings_menu][settings_pos];}
 static void settings_select(unsigned menu,unsigned pos)
 {settings_menu=menu;settings_pos=pos;settings_row=settings_entry()<SET_ROWS?settings_entry():SET_BACK;}
+/* Lists (presets, effect picker): no hint line at the bottom; the title row, and an error message in its place. */
+#define LIST_ALERT COLOR(240,212,82)
+static void list_title(const char *title,const char *message)
+{
+    const char *t=message?message:title;uint16_t c=message?LIST_ALERT:INK;
+    if((int)length(t)*7<=150)text_bold(5,3,t,c);else text(5,3,t,c);
+    line(4,12,155,12,WIRE);
+}
+/* `s` cut to the letters of the big font (11 px each) that fit in `room` px; trailing spaces dropped. */
+static const char *fit_tag(const char *s,int room,char out[24])
+{int k;for(k=0;k<23 && s[k] && (k+1)*11-1<=room;++k)out[k]=s[k];while(k && out[k-1]==' ')--k;out[k]=0;return out;}
+/* Row `n` (0..2) of a list: three rows 21 px apart, always in the big font (14 px letters): names are written short
+ * for it (screen_name) and anything still too long is cut; `mark` puts a star on the right (the playing preset, the
+ * loaded model). */
+static void list_row(unsigned n,const char *s,uint16_t color,unsigned selected_row,unsigned mark)
+{
+    int y=18+(int)n*21;char cut[24];
+    if(selected_row){rect(3,y-3,154,20,SELECTION);text_tag(4,y,">",FOCUS);}
+    text_tag(16,y,fit_tag(s,(mark?142:155)-16,cut),color);
+    if(mark)text_tag(145,y,"*",FOCUS);
+}
+/* Settings rows: the label and its value side by side in the big font, so both are written short for the screen
+ * (the setting itself is unchanged); `arrow` marks a submenu. */
+static unsigned same(const char *a,const char *b){while(*a && *a==*b){++a;++b;}return *a==*b;}
+static const char *short_value(const char *v)
+{
+    static const char *const from[]={"SELECTED","GLOBAL","DOTTED 1/8","PREV PART","DIM RED","DIM BLUE","DIM WHITE","DIM EFFECT"};
+    static const char *const to[]={"BLOCK","ALL","1/8 DOT","PREV","RED","BLUE","WHITE","EFFECT"};
+    unsigned i;for(i=0;i<sizeof from/sizeof from[0];++i)if(same(v,from[i]))return to[i];return v;
+}
+static void setting_line(unsigned n,const char *label,const char *value,unsigned selected_row,unsigned focus,unsigned arrow)
+{
+    int y=18+(int)n*21,lw;char a[24],b[24];
+    if(selected_row){rect(3,y-3,154,20,SELECTION);text_tag(4,y,">",FOCUS);}
+    fit_tag(label,arrow?126:139,a);text_tag(16,y,a,INK);lw=(int)length(a)*11-1;
+    if(arrow)text_tag(145,y,">",INK);
+    else if(value && value[0]){fit_tag(short_value(value),155-(16+lw+8),b);text_tag(155-((int)length(b)*11-1),y,b,focus?FOCUS:INK);}
+}
 static void render_stage2b(const char *message)
 {
     static const char *const labels[SET_ROWS]={"INPUT GAIN","OUTPUT LEVEL","OUTPUT MODE","CAB OVERRIDE","BRIGHTNESS","HOME SCREEN","SETLIST HOLD","VERSION","RESET SETTINGS","FACTORY RESET","GLOBAL BASS","GLOBAL MIDDLE","GLOBAL TREBLE","TAP NOTE","TEMPO LIGHT","TAP TEMPO","TAP TARGET","BACK","FOOTSWITCH","FIRMWARE","DIRECT MONITORING","BLUETOOTH","LED ON","LED OFF","SIGNAL CHAIN"};
@@ -370,26 +409,25 @@ static void render_stage2b(const char *message)
     static const char *const titles[SM_MENUS]={"GLOBAL SETTINGS","AUDIO","DISPLAY","SYSTEM","AUDIO / GLOBAL EQ","TAP TEMPO"};
     unsigned i;char value[24];
     if(view==SETTINGS || view==SETTINGS_VALUE){
-        unsigned count=settings_count(settings_menu),first=settings_pos>=4?settings_pos-3:0,entry=settings_entry();
-        text(5,3,titles[settings_menu],INK);text(125,3,view==SETTINGS_VALUE?"VALUE":"",INK);line(4,12,155,12,WIRE);
-        for(i=first;i<count && i<first+4;++i){
-            unsigned e=settings_menus[settings_menu][i];int y=18+(int)(i-first)*12;
-            if(i==settings_pos){rect(3,y-2,154,11,SELECTION);text(5,y,">",FOCUS);}
-            if(e>=SE_AUDIO){text(15,y,menus[e-SE_AUDIO],INK);text(147,y,">",INK);continue;}
-            text(15,y,labels[e],INK);settings_value(e,value);
-            text(153-(int)length(value)*6,y,value,i==settings_pos && view==SETTINGS_VALUE?FOCUS:INK);
+        /* three big rows, no hint line; the labels short for the screen (the settings are unchanged) */
+        static const char *const shorts[SET_ROWS]={"INPUT","OUTPUT","MODE","CAB OVR","BRIGHT","HOME","HOLD","VER","RESET","FACTORY",
+            "BASS","MIDDLE","TREBLE","NOTE","TEMPO LED","TAP TEMPO","TARGET","BACK","FOOTSW","FW","MONITOR","BLUETOOTH","LED ON","LED OFF","CHAIN"};
+        unsigned count=settings_count(settings_menu),first=settings_pos>=3?settings_pos-2:0;
+        (void)labels;
+        list_title(titles[settings_menu],message);
+        for(i=first;i<count && i<first+3;++i){
+            unsigned e=settings_menus[settings_menu][i];
+            if(e>=SE_AUDIO){setting_line(i-first,menus[e-SE_AUDIO],0,i==settings_pos,0,1);continue;}
+            settings_value(e,value);
+            setting_line(i-first,shorts[e],value,i==settings_pos,i==settings_pos && view==SETTINGS_VALUE,0);
         }
-        text(5,72,message?message:entry>=SE_AUDIO?"PRESS TO OPEN":entry==SET_SETLIST_HOLD?"SETLIST VIEW ONLY":
-             entry==SET_TAP_TARGET?(tap_target_now()?"TAP SETS EVERY TEMPO FX":"TAP SETS SELECTED FX"):
-             entry==SET_BACK?(settings_menu==SM_TOP?"PRESS TO SAVE AND EXIT":"PRESS TO GO BACK"):"",INK);
     }else if(view==SETTINGS_CONFIRM){
+        /* the question in the title (yellow), the answers as big rows */
         unsigned factory=settings_row==SET_FACTORY;
-        text(5,3,factory?"FACTORY RESET":"RESET SETTINGS",INK);line(4,12,155,12,WIRE);
-        text(5,18,factory?(factory_stage?"REALLY ERASE PRESETS":"ERASE EVERYTHING"):"SETTINGS TO DEFAULTS",INK);
-        if(factory && factory_stage)text(5,28,"AMP MODELS AND IRS",INK);
-        rect(3,38+(int)settings_confirm*11,154,10,SELECTION);text(5,40+(int)settings_confirm*11,">",FOCUS);
-        text(15,40,"CANCEL",INK);text(15,51,factory?(factory_stage?"YES: ERASE ALL":"YES"):"YES: RESET",INK);
-        text(5,72,message?message:factory?"CANNOT BE UNDONE":"PRESETS ARE KEPT",INK);
+        {const char *q=message?message:factory?(factory_stage?"ERASE AMPS AND IRS TOO?":"ERASE EVERYTHING?"):"SETTINGS TO DEFAULTS?";
+         if((int)length(q)*7<=150)text_bold(5,3,q,LIST_ALERT);else text(5,3,q,LIST_ALERT);line(4,12,155,12,WIRE);}
+        list_row(0,"CANCEL",INK,!settings_confirm,0);
+        list_row(1,factory?(factory_stage?"ERASE ALL":"YES"):"RESET",INK,settings_confirm,0);
     }else if(view==PRESET_HOME){
         char num[8]="PRESET ";char name[17];unsigned n;
         if(current_preset<FROST_PRESETS && store_preset(current_preset)){
@@ -513,61 +551,59 @@ static void render(void)
         char count[8]="0/0";count[2]=(char)('0'+FROST_SLOT_COUNT);unsigned on=0;
         for(i=0;i<FROST_SLOT_COUNT;++i)on+=editor.desired_enabled[i];count[0]=(char)('0'+on);
 #endif
+        const unsigned medium=globals.chain_size==FROST_CHAIN_MEDIUM;   /* MEDIUM: no footer, a message shows in the title bar */
+        FrostChainShow v;v.types=editor.types;v.enabled=editor.desired_enabled;v.order=editor.order;v.count=FROST_SLOT_COUNT;
+        v.selected=chain_head && globals.chain_size!=FROST_CHAIN_LARGE?FROST_CHAIN_VIEW_MAX:selected;   /* no block ringed (LARGE keeps its centre block) */
         if(chain_head)round_box(1,0,158,13,3,SELECTION,FOCUS);   /* the title bar selected: PARA press opens PRESETS */
-        {char name[17];unsigned n;
+        {char name[17];unsigned n;const char *t=name;int end;
             if(current_preset<FROST_PRESETS && store_preset(current_preset))store_preset_name(current_preset,name);
-            else {const char *t="UNSAVED";for(n=0;t[n];++n)name[n]=t[n];name[n]=0;}
+            else {const char *u="UNSAVED";for(n=0;u[n];++n)name[n]=u[n];name[n]=0;}
             for(n=0;name[n];++n){unsigned c=(unsigned char)name[n];if(c>='a' && c<='z')c-=32;name[n]=(char)(c>=32 && c<=90?c:'*');}
-            {uint16_t c=globals.chain_size==FROST_CHAIN_LARGE?COLOR(120,190,255):INK;   /* bold up to 14 letters (x 102), clear of "DSP 100%" at x 108 */
-             if(length(name)<=14u)text_bold(5,3,name,c);else text(5,3,name,c);}
+            if(medium && message)t=message;   /* errors stay visible: in place of the name (yellow), the DSP meter hidden when too long */
+            title_wide=t==message && length(t)>16u;
+            {uint16_t c=t==message?COLOR(240,212,82):globals.chain_size==FROST_CHAIN_LARGE?COLOR(120,190,255):INK;   /* bold up to 14 letters (x 102), clear of "DSP 100%" at x 108 */
+             if(length(t)<=14u){text_bold(5,3,t,c);end=5+(int)length(t)*7-2;}else {text(5,3,t,c);end=5+(int)length(t)*6-1;}}
+            if(medium && t!=message)chain_page_dots(&v,end);   /* MEDIUM's page, when there is room */
         }
 #ifdef FROST_DSP_USAGE
         frost_render_dsp_usage();
 #else
-        text(119,3,count,INK);
+        if(!title_wide)text(119,3,count,INK);
 #endif
-        {FrostChainShow v;v.types=editor.types;v.enabled=editor.desired_enabled;v.order=editor.order;v.count=FROST_SLOT_COUNT;
-         v.selected=chain_head && globals.chain_size!=FROST_CHAIN_LARGE?FROST_CHAIN_VIEW_MAX:selected;   /* no block ringed (LARGE keeps its centre block) */
-         chain_view_draw(&v,globals.chain_size);}
-        if(message || chain_head || globals.chain_size!=FROST_CHAIN_LARGE){const char *t=message?message:chain_head?"PRESS: PRESETS":e->name;   /* bold when it fits */
+        chain_view_draw(&v,globals.chain_size);
+        if(!medium && (message || chain_head || globals.chain_size!=FROST_CHAIN_LARGE)){const char *t=message?message:chain_head?"PRESS: PRESETS":e->name;   /* bold when it fits */
             if((int)length(t)*7<=150)text_bold(5,72,t,INK);else text(5,72,t,INK);}
     }else if(view==TYPE_CATEGORY || view==TYPE_MODEL){
         unsigned count=view==TYPE_CATEGORY?FROST_CATEGORIES:picker_count(pick_category);
-        unsigned cursor=view==TYPE_CATEGORY?pick_category:pick_model,first=cursor>=4?cursor-3:0;
-        text(5,3,view==TYPE_CATEGORY?"TYPE: CATEGORY":frost_category_names[pick_category],INK);line(4,12,155,12,WIRE);
-        for(i=first;i<count+1 && i<first+4;++i){
-            int y=18+(int)(i-first)*12;const char *label;char row[24];unsigned k=0;
-            if(i==cursor){rect(3,y-2,154,11,SELECTION);text(5,y,">",FOCUS);}
+        unsigned cursor=view==TYPE_CATEGORY?pick_category:pick_model,first=cursor>=3?cursor-2:0;
+        list_title(view==TYPE_CATEGORY?"TYPE: CATEGORY":frost_category_names[pick_category],message);
+        for(i=first;i<count+1 && i<first+3;++i){
+            const char *label;
             if(i==count)label="BACK";
             else if(view==TYPE_CATEGORY)label=frost_category_names[i];
-            else label=frost_control_find(picker_type(pick_category,i))->name;
-            while(label[k] && k<21){row[k]=label[k];++k;}row[k]=0;
-            text(15,y,row,INK);
-            if(view==TYPE_MODEL && i<count && picker_type(pick_category,i)==editor.types[selected])text(147,y,"*",FOCUS);
+            else label=screen_name(picker_type(pick_category,i));
+            list_row(i-first,label,INK,i==cursor,view==TYPE_MODEL && i<count && picker_type(pick_category,i)==editor.types[selected]);
         }
-        text(5,72,message?message:view==TYPE_CATEGORY?"PARA: CATEGORY / OPEN":"PARA: SELECT MODEL",INK);
     }else if(view==PRESETS || view==PRESET_CONFIRM){
         char label[24];
-        text(5,3,"PRESETS",INK);line(4,12,155,12,WIRE);
         if(view==PRESETS){
-            unsigned at=preset_row_pos(preset_choice),first=at>=4?at-3:0;
-            for(i=first;i<PRESET_ROWS && i<first+4;++i){
-                unsigned c=preset_row_at(i);int y=18+(int)(i-first)*12;
-                if(c==preset_choice){rect(3,y-2,154,11,SELECTION);text(5,y,">",FOCUS);}
+            unsigned at=preset_row_pos(preset_choice),first=at>=3?at-2:0;
+            list_title("PRESETS",message);
+            for(i=first;i<PRESET_ROWS && i<first+3;++i){
+                unsigned c=preset_row_at(i);
                 if(c<FROST_PRESETS)preset_label(c,label);
-                if(c==PRESET_ROW_SAVE)text(15,y,"SAVE CURRENT PRESET",current_preset<FROST_PRESETS?INK:WIRE);
-                else text(15,y,c==FROST_PRESETS?"BACK":label,c<FROST_PRESETS && !store_preset(c)?WIRE:INK);
-                if(c<FROST_PRESETS && c==current_preset)text(147,y,"*",FOCUS);
+                if(c==PRESET_ROW_SAVE)list_row(i-first,"SAVE PRESET",current_preset<FROST_PRESETS?INK:WIRE,c==preset_choice,0);
+                else list_row(i-first,c==FROST_PRESETS?"BACK":label,c<FROST_PRESETS && !store_preset(c)?WIRE:INK,c==preset_choice,c<FROST_PRESETS && c==current_preset);
             }
-            text(5,72,message?message:"PARA: SELECT / OPEN",INK);
         }else{
-            unsigned stored=store_preset(preset_choice)!=0;
-            preset_label(preset_choice,label);text(5,18,label,INK);
-            text(5,28,preset_action==2?(stored?"OVERWRITE THIS PRESET?":"SAVE CURRENT SOUND?"):stored?"REPLACE ALL EDITS?":"EMPTY PRESET",INK);
-            rect(3,38+(int)preset_action*11,154,10,SELECTION);
-            text(5,40+(int)preset_action*11,">",FOCUS);
-            text(15,40,"CANCEL",INK);text(15,51,"LOAD",stored?INK:WIRE);text(15,62,"SAVE",INK);
-            text(5,72,message?message:"SAVED IN THE PEDAL",INK);
+            /* the preset's name in the title, or (yellow) what the chosen answer does; the answers as big rows */
+            unsigned stored=store_preset(preset_choice)!=0;const char *q;
+            preset_label(preset_choice,label);
+            q=message?message:preset_action==2?(stored?"OVERWRITE THIS PRESET?":"SAVE THE SOUND HERE?"):preset_action==1?(stored?"REPLACE ALL EDITS?":"EMPTY PRESET"):label;
+            {uint16_t c=message || preset_action?LIST_ALERT:INK;if((int)length(q)*7<=150)text_bold(5,3,q,c);else text(5,3,q,c);line(4,12,155,12,WIRE);}
+            list_row(0,"CANCEL",INK,preset_action==0,0);
+            list_row(1,"LOAD",stored?INK:WIRE,preset_action==1,0);
+            list_row(2,"SAVE",INK,preset_action==2,0);
         }
     }else{
         unsigned first=parameter>=3?parameter-2:0,total=row_total(e),pk=0,kind=row_kind(e,parameter,&pk);
@@ -576,7 +612,8 @@ static void render(void)
         unsigned params=editor.types[selected]==FROST_EMPTY?0u:e->count,pages=(params+2u)/3u,cab=row_has_cab();
         unsigned knobs=params && (kind==ROW_PARAM || (param_head && view==PARAMETERS)),page=kind==ROW_PARAM?pk/3u:0u;
         {   /* the title bar: the effect's full name; selectable (PARA before the first row) to change the effect */
-            char right[8];unsigned n=0;const char *name=editor.types[selected]==FROST_EMPTY?"EMPTY BLOCK":e->name;
+            char right[8],nm[28];unsigned n=0;const char *name=editor.types[selected]==FROST_EMPTY?"EMPTY BLOCK":e->name;
+            {unsigned k=0;while(name[k] && k<27){nm[k]=name[k];++k;}nm[k]=0;if(k>3 && nm[k-3]==' ' && nm[k-2]=='O' && nm[k-1]=='D')nm[k-3]=0;name=nm;}   /* overdrives without their "OD" */
             if(knobs && pages>1u){right[n++]=(char)('1'+page);right[n++]='/';right[n++]=(char)('0'+pages);}
             else {const char *t=editor.desired_enabled[selected]?"ON":"OFF";while(*t)right[n++]=*t++;}
             right[n]=0;
@@ -590,29 +627,30 @@ static void render(void)
             for(j=0;j<count;++j){
                 const Parameter *p=&e->p[first_p+j];int cx=at[count-1u][j],v=editor_integer(&editor,selected,first_p+j);
                 unsigned row=cab+first_p+j,sel=!param_head && row==parameter,n=length(p->name);char shown[24];
-                if(sel){round_fill(cx-25,14,50,55,5,color);round_fill(cx-24+(view==VALUE),15+(view==VALUE),48-2*(view==VALUE),53-2*(view==VALUE),4,BG);}
-                if(n*7u<=46u)text_bold(cx-(int)(n*7u-1u)/2,17,p->name,sel?color:INK);else text(cx-(int)(n*6u-1u)/2,17,p->name,sel?color:INK);
+                if(sel){round_fill(cx-25,14,50,65,5,color);round_fill(cx-24+(view==VALUE),15+(view==VALUE),48-2*(view==VALUE),63-2*(view==VALUE),4,BG);}
+                {   /* the knob's name over it; while it is being turned, its exact value instead, in blue */
+                    const char *top=p->name;uint16_t tc=sel?color:INK;
+                    if(sel && view==VALUE){formatted(shown,p,v);top=shown;tc=FOCUS;}
+                    n=length(top);
+                    if(n*7u<=46u)text_bold(cx-(int)(n*7u-1u)/2,17,top,tc);else text(cx-(int)(n*6u-1u)/2,17,top,tc);
+                }
                 if(p->labels || (editor.types[selected]==FROST_FCM && first_p+j==0u)){   /* a choice: its word, not a knob */
                     if(p->labels)formatted(shown,p,v);else fcm_model_label(shown,v);
                     n=length(shown);if(n>6u){shown[6]=0;n=6;}
-                    round_box(cx-22,36,44,20,4,BG,chain_dim(color));text_bold(cx-(int)(n*7u-1u)/2,43,shown,color);
-                }else knob_draw(cx,46,(unsigned)((long)(v-p->minimum)*1000L/(long)(p->maximum>p->minimum?p->maximum-p->minimum:1)),color,BG);
+                    round_box(cx-22,40,44,20,4,BG,chain_dim(color));text_bold(cx-(int)(n*7u-1u)/2,47,shown,color);
+                }else knob_draw(cx,50,(unsigned)((long)(v-p->minimum)*1000L/(long)(p->maximum>p->minimum?p->maximum-p->minimum:1)),color,BG,22);
             }
-            if(message)text(5,72,message,INK);
-            else if(param_head)text_bold(5,72,"PRESS: CHANGE EFFECT",INK);
-            else {   /* the selected knob's value; while turning it, in the focus colour with the hint */
-                char shown[24];formatted(shown,&e->p[pk],editor_integer(&editor,selected,pk));
-                if(view==VALUE){text_bold(5,72,shown,FOCUS);{const char *h=frost_control_hint(editor.types[selected],pk);
-                    if(h && 5+(int)length(shown)*7+6+(int)length(h)*6<=138)text(5+(int)length(shown)*7+6,72,h,INK);}}
-                else {text_bold(5,72,e->p[pk].name,INK);text_bold(5+(int)length(e->p[pk].name)*7+7,72,shown,INK);}
-            }
-            for(j=0;pages>1u && j<pages;++j)chain_dot(151-(int)(pages-1u-j)*7,73,j==page?INK:CHAIN_DOT);   /* page dots */
+            if(message){rect(2,1,156,11,BG);text(5,3,message,LIST_ALERT);}   /* no bottom line: an error takes the title's place */
             return;
         }
         line(4,13,155,13,WIRE);
-        for(i=first;i<total && i<first+3;++i){   /* three big rows: 14 px letters, 18 px apart */
-            int y=16+(int)(i-first)*18;char value[24];const char *label,*shown=value;unsigned ip=0,k=row_kind(e,i,&ip);
-            if(i==parameter){rect(3,y-2,154,18,SELECTION);text_tag(4,y,">",FOCUS);}
+        {   /* the rows that are not knobs (cabinet, type, position, remove...), three big rows; the knobs have their pages */
+            unsigned rows[FROST_PARAMETERS+12],nr=0,at=0,j;
+            for(i=0;i<total && nr<sizeof rows/sizeof rows[0];++i)if(row_kind(e,i,0)!=ROW_PARAM || !params){if(i==parameter)at=nr;rows[nr++]=i;}
+            first=at>=3?at-2:0;
+            for(j=first;j<nr && j<first+3;++j){
+            int y=18+(int)(j-first)*21;char value[24],cut[24];const char *label,*shown=value;unsigned ip=0,k;i=rows[j];k=row_kind(e,i,&ip);
+            if(i==parameter){rect(3,y-3,154,20,SELECTION);text_tag(4,y,">",FOCUS);}
             if(k==ROW_PARAM){label=e->p[ip].name;formatted(value,&e->p[ip],editor_integer(&editor,selected,ip));
                 if(editor.types[selected]==FROST_FCM && !ip)fcm_model_label(value,editor_integer(&editor,selected,0));}
             else if(k==ROW_TYPE){
@@ -626,7 +664,7 @@ static void render(void)
             }else if(k==ROW_CTL){
                 label="CTL";shown=(view==VALUE && i==parameter?choice:(ctl_mask>>selected)&1u)?"ENABLE":"DISABLE";
             }else if(k==ROW_REMOVE){
-                label="REMOVE EFFECT";shown=view==VALUE && parameter==i?"CONFIRM?":"";
+                label="REMOVE";shown=view==VALUE && parameter==i?"SURE?":"";
             }else if(k==ROW_CAB){
                 unsigned cab=view==VALUE && parameter==i?choice:ir_cabs[selected];uint32_t crc=0,rec=cab?store_ir_record(cab-1,&crc):0;
                 label="CAB";
@@ -636,25 +674,14 @@ static void render(void)
                     else if(rec)for(k=0;k<15 && FROST_FILE_AT(rec)[k];++k)*q++=(char)FROST_FILE_AT(rec)[k];
                     else {const char *t="EMPTY";while(*t)*q++=*t++;}*q=0;}
             }else {label=k==ROW_BACK?"BACK":"PRESETS";shown="";}
-            if(!shown[0]){
-                int n=(int)length(label);
-                if(16+n*11-1<=155)text_tag(16,y,label,INK);else text_bold(16,y+4,label,INK);
-            }else{
-                int n=(int)length(label),m=(int)length(shown),lw=n*11-1,bigv=m*11-1;
-                if(16+lw+6+bigv<=155){text_tag(16,y,label,INK);text_tag(155-bigv,y,shown,i==parameter && view==VALUE?FOCUS:INK);}
-                else if(16+lw+6+(m*7-1)<=155){text_tag(16,y,label,INK);text_bold(155-(m*7-1),y+4,shown,i==parameter && view==VALUE?FOCUS:INK);}
-                else if(16+(n*7-1)+6+(m*7-1)<=155){text_bold(16,y+4,label,INK);text_bold(155-(m*7-1),y+4,shown,i==parameter && view==VALUE?FOCUS:INK);}
-                else{   /* 1x, cut the value so it ends before x=155 with a 6 px gap */
-                    int cw=n*6-1,room=133-cw,fit=m,j;char cut[24];
-                    if(fit*6-1>room)fit=(room+1)/6;if(fit<0)fit=0;
-                    for(j=0;j<fit && shown[j] && j<23;++j)cut[j]=shown[j];cut[j]=0;
-                    text(16,y+4,label,INK);text(155-(j?j*6-1:0),y+4,cut,i==parameter && view==VALUE?FOCUS:INK);
-                }
+            {   /* one size always: the name, then the value on the right, cut to the room left */
+                int lw=(int)length(label)*11-1;
+                text_tag(16,y,label,INK);
+                if(shown[0]){fit_tag(shown,155-(16+lw+8),cut);text_tag(155-((int)length(cut)*11-1),y,cut,i==parameter && view==VALUE?FOCUS:INK);}
+            }
             }
         }
-        text(5,72,message?message:
-            view==VALUE?(kind==ROW_PARAM?frost_control_hint(editor.types[selected],pk):kind==ROW_ACTIVE?"PARA: ON/OFF / PRESS: BACK":kind==ROW_REMOVE?"PRESS: REMOVE / TURN: NO":"PRESS TO CONFIRM"):
-            kind==ROW_TYPE?frost_category_names[frost_type_category(editor.types[selected])]:"PARA: SELECT / EDIT",INK);
+        if(message)text(5,72,message,LIST_ALERT);   /* no hint line: only an error shows here */
     }
 }
 void fw_init(void)
@@ -721,7 +748,7 @@ static unsigned led_colour(unsigned on)
     else if(view==SETTINGS_VALUE && settings_row==SET_LED_OFF)on=0;
     if(on && globals.led_on!=FROST_LED_ON_EFFECT)return (unsigned)led_on_rgb[globals.led_on];
     if(!on && globals.led_off!=FROST_LED_OFF_DIM_EFFECT)return (unsigned)led_off_rgb[globals.led_off];
-    rgb=frost_category_rgb[frost_type_category(editor.types[selected])];k=on?32u:4u;
+    rgb=frost_screen_rgb[frost_type_category(editor.types[selected])];k=on?32u:4u;   /* the colour of the selected block on the screen */
     return (unsigned)GP5_LED(((rgb>>16)&255u)*k/255u,((rgb>>8)&255u)*k/255u,(rgb&255u)*k/255u);
 }
 static unsigned loop_light(uint32_t now)
