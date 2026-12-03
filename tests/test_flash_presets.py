@@ -34,7 +34,7 @@ class FlashPresetTests(unittest.TestCase):
     def record(self,i):
         b=(ct.c_uint8*400)();n=self.lib.ge_preset_record(i,b);return bytes(b) if n else None
     def open_presets(self):
-        c=self.lib;c.ge_press();c.ge_turn(-1);c.ge_press();self.assertEqual(c.ge_view(),PRESETS)
+        c=self.lib;c.ge_press();c.ge_turn(-2);c.ge_press();self.assertEqual(c.ge_view(),PRESETS)   # back past the title bar to the last row
     def chain(self):
         c=self.lib;return ([c.ge_actual_type(i) for i in range(L.N)],[c.ge_order(i) for i in range(L.N)],[c.ge_actual_enabled(i) for i in range(L.N)],
                            [round(c.ge_actual_value(i,p),6) for i in range(L.N) for p in range(3)])
