@@ -1,10 +1,23 @@
 #include "drives.h"
+#include <stddef.h>
 #include "../common/frost_dsp.h"
 #include "../../engine/hot_code.h"
 #include "../../engine/overlay_far_on.h"
 /* Component values quoted in comments follow public circuit analyses listed
  * in README.md. Values are normalized: 1.0 ~ a hot pickup peak. */
-void frost_drive_reset(FrostDrive *s){unsigned i;for(i=0;i<FROST_DRIVE_STATE;++i)s->z[i]=0.0f;s->kc.tag=0;}
+/* Clear history and the cache tag together; leave keys/coefficients lazy.
+ * Separate stores enlarged eight reset wrappers and shifted later DSP-flash
+ * code during an IR/reverb timing regression. The pinned ARM compiler emits
+ * an 8-byte zero-fill wrapper; 8 bytes of padding retain the previous total
+ * reset-code size and following hot-code addresses. Reset is outside steady
+ * processing. Audit the linked boot prefix and IR/reverb addresses on changes. */
+void frost_drive_reset(FrostDrive *s)
+{
+#if defined(__arm__) && defined(GP5_FIRMWARE)
+    __asm__ volatile("nop\n\tnop\n\tnop\n\tnop");
+#endif
+    __builtin_memset(s,0,offsetof(FrostDrive,kc)+offsetof(FrostKnobCache,tag)+sizeof s->kc.tag);
+}
 static float drive_out(float y){return frost_rail(y,8.0f);}
 
 /* TS808/TS9: non-inverting clipping amp. Only content above the 720 Hz
