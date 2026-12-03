@@ -31,7 +31,8 @@ export function colorLayout(eff, graphicEq) {
 /** Knob boxes are 1.044 times the skirt (the picture's margin). `up`: the label above the knob, else below it. */
 const KB = 1.044;
 export function colorFace(lay) {
-  const W = CSIZES[lay.size], n = lay.knobs.length, d = lay.display >= 0, T = CTOP, at = (x, y, k, up) => ({ x, y: T + y, k: k * KB, up });
+  // the controls start 4 mm lower than the edge allows, so the names above the top knobs keep a margin
+  const W = CSIZES[lay.size], n = lay.knobs.length, d = lay.display >= 0, T = CTOP + 4, at = (x, y, k, up) => ({ x, y: T + y, k: k * KB, up });
   let knobs;
   const xs = m => (m === 1 ? [.5] : m === 2 ? [.3, .7] : m === 3 ? [.2, .5, .8] : [.14, .38, .62, .86]).map(f => f * W);
   const low = d && n > 3;   // a display and two rows of knobs: the LED and the switches go lower
@@ -45,13 +46,13 @@ export function colorFace(lay) {
   // switches: between the lower knobs (three knobs, one switch), else beside the LED or under it, clear of the knob names
   const t = lay.toggles.length, row = (xs, y) => xs.slice(0, t).map(x => ({ x, y: T + y }));
   const sw = d ? row([W * .2, W * .8], low ? 67 : 51.5) : n === 3 && t === 1 ? row([W / 2], 36) : n >= 3 ? row(t === 1 ? [W * .8] : [W * .2, W * .8], 62) : row(t === 1 ? [W * .8] : [W * .2, W * .8], 51.5);
-  // a knob in the middle of the lower row takes the LED's place: the LED goes lower; every pictogram sits on one line (70 mm), over the footswitch
+  // a knob in the middle of the lower row takes the LED's place: the LED goes lower; every pictogram sits on one line (71 mm), over the footswitch
   const mid = !low && knobs.some(k => Math.abs(k.x - W / 2) < 8 && !k.up);
   return { W, swH: 10, knobs, switches: sw, slider: lay.sliders.length ? { top: T + 9, h: 34 } : null, display: d ? { x: W / 2 - 13, y: T + (low ? 3.4 : 5), w: 26, h: 9.4 } : null,
-    led: { x: W / 2 + 0.2, y: T + (low ? 59 : mid ? 58.5 : 51.5) }, icon: { x: W / 2, y: T + 70, k: low || mid ? 13 : 15 }, feet: [{ x: W / 2 + 0.2, y: T + 90.6, k: 17 }], title: { x: 4.6, y: T + 109.2, w: W / 2 - 13 } };
+    led: { x: W / 2 + 0.2, y: T + (low ? 59 : mid ? 58.5 : 51.5) }, icon: { x: W / 2, y: CTOP + 71, k: low || mid ? 13 : 15 }, feet: [{ x: W / 2 + 0.2, y: CTOP + 90.6, k: 17 }], title: { x: 4.6, y: CTOP + 109.2, w: W / 2 - 13 } };
 }
 /** The cabinet's controls (live.js cabKit), in 1/100 of its width: three knobs and the IR selector. */
-export const COLOR_CAB = [{ x: 20, y: 18, k: 14 * KB / 66 * 100 }, { x: 50, y: 18, k: 14 * KB / 66 * 100 }, { x: 80, y: 18, k: 14 * KB / 66 * 100 }], COLOR_PICK = { x: 50, y: 52 };
+export const COLOR_CAB = [{ x: 20, y: 24, k: 14 * KB / 66 * 100 }, { x: 50, y: 24, k: 14 * KB / 66 * 100 }, { x: 80, y: 24, k: 14 * KB / 66 * 100 }], COLOR_PICK = { x: 50, y: 58 };
 // The light of the cap: it turns about the middle of its round part, which sits above the knob's centre (the picture's
 // perspective): in the knob box at (48.65 %, 33.65 %), and its picture is a knob box centred there.
 const CAP = { x: .4865, y: .3365 };
