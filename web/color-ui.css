@@ -330,18 +330,20 @@
 [data-gear="color"] .container { padding-bottom: 28px; }
 
 /* status text and keyboard hints: at the right end of the bar when there is room, hidden when there is not */
-[data-gear="color"] .footer { left: auto; right: 14px; bottom: 0; height: var(--tabbar); width: max-content; max-width: 34vw; z-index: 26; pointer-events: none; display: none; }
+/* The status line gets a fixed box at the right end of the bar and the bar keeps exactly that room free, so nothing
+   overlaps: the text is cut with an ellipsis when it is longer. The keyboard hints are not shown on this look. */
+[data-gear="color"] { --statusw: 360px; }
+[data-gear="color"] .footer { left: auto; right: 14px; bottom: 0; height: var(--tabbar); width: var(--statusw); max-width: none; z-index: 26; pointer-events: none; display: none; overflow: hidden; }
 [data-gear="color"] .footer > * { pointer-events: auto; }
 [data-gear="color"] .footer .stkeys { display: none; }
+[data-gear="color"] .footer .stline { flex: 1 1 0; min-width: 0; max-width: none; overflow: hidden; }
+[data-gear="color"] .footer .stline > * { flex: none; white-space: nowrap; }
+[data-gear="color"] .footer #studio-live-text { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 @media (min-width: 1480px) {
   [data-gear="color"] .footer { display: flex; }
-  [data-gear="color"] .footer .stline { max-width: 26vw; }
-  [data-gear="color"] .sidebarfoot { margin-right: calc(min(34vw, 460px) + 12px); }
+  [data-gear="color"] .sidebarfoot { margin-right: calc(var(--statusw) + 16px); }
 }
-@media (min-width: 1760px) {
-  [data-gear="color"] .footer { max-width: 40vw; }
-  [data-gear="color"] .footer .stkeys { display: flex; }
-}
+@media (min-width: 1760px) { [data-gear="color"] { --statusw: 500px; } }
 @media (max-width: 1100px) {
   [data-gear="color"] .nav a, [data-gear="color"] #nav a { padding: 0 8px; font-size: 11px; }
   [data-gear="color"] .sidebar { padding: 0 8px; gap: 2px; }
