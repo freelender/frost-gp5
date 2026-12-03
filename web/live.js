@@ -6,6 +6,7 @@ import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, peda
 import { knobHtml } from './knobs.js?v=1.13.0';
 import { isReal, realFace, realKnobHtml, realToggleHtml, realDisplaySvg, sliderXs, switchText, cabSpots, knobLabel } from './real.js?v=1.13.0';
 import { keepName } from './i18n.js?v=1.13.0';
+import { loadFavorites, saveFavorites, toggleFavorite, sortFavoritesFirst } from './favorites.js?v=1.13.0';
 /** "SQUASH on" (Studio: "Squash on"; short codes such as NR or DST stay as they are). */
 const stateText = (eff, on) => `${eff.short.length > 3 ? niceName(eff.short) : eff.short} ${on ? 'on' : 'off'}`;
 const EMPTY = 255;
@@ -140,7 +141,7 @@ export class LiveView extends EventTarget {
     // A skin change redraws the board (the Studio skin has its own gear art and Title Case names).
     if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('skinchange', () => { if (this.live && this.chainState) this.render(this.chainState); });
     if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('pointerdown', e => { if (this.moreSlot != null && !e.target?.closest?.('.morepop, .block-more')) this.closeMore(); }, true);
-    this.fxCategory = -1; this.fxPage = 0;
+    this.fxCategory = -1; this.fxPage = 0; this.favorites = null;   // fxCategory -2 = the ★ Favorites chip
     this.fxSearch = document.getElementById('fx-search');
     this.fxResults = document.getElementById('fx-results');
     this.fxSearch.addEventListener('input', () => { this.fxPage = 0; this.renderLibrary(); });
@@ -642,31 +643,49 @@ export class LiveView extends EventTarget {
     const c=this.chainState,s=this.selected,pos=c.order.indexOf(s),current=c.types[s];
     document.getElementById('fx-target').textContent=`Slot ${pos+1} · ${niceName(catalog.effects[current]?.name) || 'Empty'}${c.editable?'':' · Pedal busy'}`;
     const filters=document.getElementById('fx-filters');
-    if (!filters.children.length) ['All',...catalog.categories].forEach((name,i)=>{
-      const b=el('button','fx-filter',name);b.type='button';b.dataset.category=i-1;
-      b.onclick=()=>{this.fxCategory=i-1;this.fxPage=0;this.renderLibrary();};filters.append(b);
+    if (!filters.children.length) ['★ Favorites','All',...catalog.categories].forEach((name,i)=>{
+      const b=el('button','fx-filter',name);b.type='button';b.dataset.category=i-2;if(i===0)b.classList.add('fx-filter-fav');
+      b.onclick=()=>{this.fxCategory=i-2;this.fxPage=0;this.renderLibrary();};filters.append(b);
     });
+    const known=t=>!!catalog.effects[t]&&t!==EMPTY;
+    if(!this.favorites){let st=null;try{st=globalThis.localStorage;}catch{}this.favorites=loadFavorites(st,known);}
     for(const b of filters.children)b.setAttribute('aria-pressed',Number(b.dataset.category)===this.fxCategory);
     const q=this.fxSearch.value.trim().toLowerCase();
-    const ids=[...new Set(catalog.picker.flat())].filter(t=>{const e=catalog.effects[t];return e&&t!==EMPTY&&(this.fxCategory===-1||e.category===this.fxCategory)&&`${e.name} ${e.short} ${catalog.categories[e.category]}`.toLowerCase().includes(q);});
+    const favs=this.favorites,favOnly=this.fxCategory===-2;
+    const ids=sortFavoritesFirst([...new Set(catalog.picker.flat())].filter(t=>{const e=catalog.effects[t];return e&&t!==EMPTY&&(favOnly?favs.includes(t):(this.fxCategory===-1||e.category===this.fxCategory))&&`${e.name} ${e.short} ${catalog.categories[e.category]}`.toLowerCase().includes(q);}),favs);
     document.getElementById('fx-count').textContent=`${ids.length} effects`;
     this.fxResults.replaceChildren();
     for(const t of ids){
-      const e=catalog.effects[t],b=el('button','fx-card');b.type='button';b.dataset.effect=t;b.style.setProperty('--effect-color',catalog.colors[e.category]);b.disabled=!c.editable;if(t===current){b.classList.add('current');b.setAttribute('aria-current','true');}
+      const e=catalog.effects[t],b=el('button','fx-card'),isFav=favs.includes(t);b.type='button';b.dataset.effect=t;b.style.setProperty('--effect-color',catalog.colors[e.category]);b.disabled=!c.editable;if(t===current){b.classList.add('current');b.setAttribute('aria-current','true');}
       // Drag the card onto any block in the chain to load it there.
       b.draggable=c.editable;
       b.ondragstart=ev=>{this.dragEffect=t;this.dragging=null;b.classList.add('dragging');ev.dataTransfer.effectAllowed='copy';ev.dataTransfer.setData('text/plain',e.name);};
       b.ondragend=()=>this.clearDrag();
       const art=el('span','fx-mini');art.setAttribute('aria-hidden','true');art.innerHTML=gearSvg(t,e,catalog.colors[e.category],true);
       const info=el('span','fx-info');info.append(el('strong','',niceName(e.name)),el('small','',catalog.categories[e.category]));
-      b.append(art,info,el('span','fx-add',t===current?'✓':'+'));
+      const star=el('button','fx-star',isFav?'★':'☆');star.type='button';star.setAttribute('aria-pressed',isFav);
+      star.setAttribute('aria-label',`${isFav?'Remove':'Add'} ${niceName(e.name)} ${isFav?'from':'to'} favorites`);
+      if(isFav)star.classList.add('on');
+      // A press on the star must not start dragging the card: switch dragging off until the button is released.
+      const dragOn=b.draggable;star.onpointerdown=()=>{b.draggable=false;addEventListener('pointerup',()=>{b.draggable=dragOn;},{once:true});};
+      star.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' ')ev.stopPropagation();};
+      star.onclick=ev=>{ev.stopPropagation();ev.preventDefault();this.toggleFavoriteEffect(t,star);};
+      b.append(art,info,star,el('span','fx-add',t===current?'✓':'+'));
       b.setAttribute('aria-label',`${e.name}, ${t===current?'currently loaded':'load into slot '+(pos+1)}`);
       b.title=t===current?'Loaded in the selected block':'Click to load into the selected block, or drag onto any block';
       b.onclick=()=>{if(t!==current&&this.selected===s){this.closeLibrary();this.loadInto(s,t);}};
       this.fxResults.append(b);
     }
-    if(!ids.length)this.fxResults.append(el('p','fx-no-results','No matching effects. Try another search or category.'));
+    if(!ids.length)this.fxResults.append(el('p','fx-no-results',favOnly&&!favs.length&&!q?'No favorites yet. Click the ☆ on an effect to keep it here.':'No matching effects. Try another search or category.'));
     this.paginate();
+  }
+  /** Star or unstar an effect, remember it in this browser, and keep focus on its star. */
+  toggleFavoriteEffect(t,star) {
+    this.favorites=toggleFavorite(this.favorites,t);
+    let st=null;try{st=globalThis.localStorage;}catch{}saveFavorites(st,this.favorites);
+    this.renderLibrary();
+    const again=this.fxResults.querySelector?.(`.fx-card[data-effect="${t}"] .fx-star`);if(again)again.focus();
+    else if(star?.isConnected===false)this.fxSearch.focus();
   }
   /** Show the cards a page at a time: as many as fit in the dialog, with ◀ ▶ instead of a scrolling list. */
   paginate() {

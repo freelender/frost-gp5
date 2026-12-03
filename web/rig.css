@@ -961,3 +961,13 @@ button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
   #view-presets .libdetail { min-height: 360px; }
   #view-presets .libtable .c-amp { display: none; }
 }
+
+/* Favorite effects: a star at the card's top-left, mirroring the "+" badge */
+.fx-dialog .fx-filter.fx-filter-fav { color: #ffd166; }
+.fx-dialog .fx-star { all: unset; box-sizing: border-box; position: absolute; top: 5px; left: 6px; z-index: 1; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; background: #000a; color: #fff; font-size: 14px; line-height: 1; cursor: pointer; opacity: 0; transition: opacity .12s ease, color .12s ease; }
+.fx-dialog .fx-card:hover .fx-star, .fx-dialog .fx-card:focus-within .fx-star, .fx-dialog .fx-star:focus-visible, .fx-dialog .fx-star.on { opacity: 1; }
+.fx-dialog .fx-star.on { color: #ffc531; }
+.fx-dialog .fx-star:hover { background: #000d; }
+.fx-dialog .fx-star:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+@media (hover: none) { .fx-dialog .fx-star { opacity: .85; } }
+@media (prefers-reduced-motion: reduce) { .fx-dialog .fx-star { transition: none; } }

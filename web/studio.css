@@ -843,3 +843,8 @@
 [data-skin="studio"] #view-live .rig .pedalkit .knoblabel, [data-skin="studio"] #view-live .rig .pedalkit .knobvalue { top: -5.4cqw; font-size: 4.8cqw; }
 [data-skin="studio"] #view-live .rig .pedalkit .knobdial:focus-within .knob { outline: none; }
 [data-skin="studio"] #view-live .rig .pedalkit .knobdial:has(.knobinput:focus-visible) .knob { outline: 2px solid var(--focus, #8acdf0); outline-offset: 1px; border-radius: 50%; }
+
+/* Favorite effects star: white on a dark translucent badge like the "+", warm yellow when set */
+[data-skin="studio"] .fx-dialog .fx-star { top: 6px; left: 6px; background: #000000a6; color: #fff; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); box-shadow: inset 0 0 0 1px #ffffff29; }
+[data-skin="studio"] .fx-dialog .fx-star.on { color: #ffc531; }
+[data-skin="studio"] .fx-dialog .fx-filter.fx-filter-fav { color: #ffc531; }
