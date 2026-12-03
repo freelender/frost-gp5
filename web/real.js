@@ -63,7 +63,7 @@ export function realFace(lay) {
     if (n > per && !(n === 4 && t)) { const a = Math.ceil(n / 2), k = d ? 22 : 26; knobs = [...row(a, y0 + (d ? 15 : 19), k, 3), ...row(n - a, TOP + (d ? 56 : 52), k, 3)]; }
     else { knobs = row(n, y0 + (d ? 16 : 20), d || n > 3 ? 22 : 26, n > 3 ? 1 : 3); sw = row(t, TOP + (d ? 59.5 : 56), 0, t > 2 ? 4 : 14); }
   }
-  return { W, knobs, switches: sw, swText: lay.size === 'S' && n === 3 ? 4.4 : 5.8, slider: lay.sliders.length ? { top: TOP + 9, h: 46 } : null, display: d ? { x: mid - 17, y: TOP + 4.5, w: 34, h: 12.2 } : null, ...FIX[lay.size] };
+  return { W, knobs, switches: sw, swText: lay.size === 'S' && n === 3 ? 3.9 : 4.9, slider: lay.sliders.length ? { top: TOP + 9, h: 46 } : null, display: d ? { x: mid - 17, y: TOP + 4.5, w: 34, h: 12.2 } : null, ...FIX[lay.size] };
 }
 export const sliderXs = (n, W) => Array.from({ length: n }, (_, j) => 6 + (W - 12) * (j + 0.5) / n);
 
@@ -126,7 +126,7 @@ export function realPedal(eff, color, on, bare, lay) {
     const K = eff.short === 'IR' ? REAL_CAB.map(c => ({ x: c.x * W / 100, y: (c.y + c.k / 2) * W / 100, k: c.k * W / 100 })) : F.knobs;
     art += K.map((c, j) => {
       const p = eff.params[lay.knobs[j]], a = -135 + 270 * ((p.initial - p.min) / ((p.max - p.min) || 1)), x = c.x - c.k / 2, y = c.y - c.k / 2, [sh, body, turn] = layers(eff);
-      return img(sh, c.x - c.k * 0.75, c.y - c.k * 0.75, c.k * 1.5, c.k * 1.5) + (body ? img(body, x, y, c.k, c.k) : '') + img(turn, x, y, c.k, c.k, ` transform="rotate(${a.toFixed(1)} ${c.x} ${c.y})"`) + hand(c.x, c.y + c.k * 0.42 + 6.4, 6.8, p.name.slice(0, 8));
+      return img(sh, c.x - c.k * 0.75, c.y - c.k * 0.75, c.k * 1.5, c.k * 1.5) + (body ? img(body, x, y, c.k, c.k) : '') + img(turn, x, y, c.k, c.k, ` transform="rotate(${a.toFixed(1)} ${c.x} ${c.y})"`) + hand(c.x, c.y + c.k * 0.42 + 8.6, 5.6, p.name.slice(0, 8));
     }).join('');
     art += F.switches.map((c, j) => { const [a, b] = switchText(eff.params[lay.toggles[j]]); return img(pic('toggle'), c.x - 6.5, c.y - 7.2, 13, 14.4) + hand(c.x, c.y - 8.4, F.swText, a) + hand(c.x, c.y + 8.2 + F.swText * 0.76, F.swText, b); }).join('');
     if (F.slider) art += sliderXs(lay.sliders.length, W).map((x, j) => {

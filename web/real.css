@@ -29,8 +29,8 @@
 :is([data-gear="real"], [data-gear="color"]) #view-live .rig .realkit .knobfield { height: calc(var(--knob) + 6 * var(--mm)); }
 :is([data-gear="real"], [data-gear="color"]) #view-live .rig .realkit .knob { position: relative; }
 :is([data-gear="real"], [data-gear="color"]) #view-live .rig .realkit .knob > img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; pointer-events: none; -webkit-user-drag: none; filter: none; }
-:is([data-gear="real"], [data-gear="color"]) #view-live .rig .realkit .knoblabel, :is([data-gear="real"], [data-gear="color"]) #view-live .rig .realkit .knobvalue { top: calc(var(--knob) * .93 + .4 * var(--mm)); }
-:is([data-gear="real"], [data-gear="color"]) #view-live .rig .realkit .knoblabel { font: 400 calc(6.8 * var(--mm))/1 "Covered By Your Grace", "Segoe Print", cursive; letter-spacing: .02em; color: #f2f0e9; opacity: .95; max-width: none; text-shadow: 0 0 1px #0008; }
+:is([data-gear="real"], [data-gear="color"]) #view-live .rig .realkit .knoblabel, :is([data-gear="real"], [data-gear="color"]) #view-live .rig .realkit .knobvalue { top: calc(var(--knob) * .93 + 3 * var(--mm)); }   /* a margin under the knob */
+:is([data-gear="real"], [data-gear="color"]) #view-live .rig .realkit .knoblabel { font: 400 calc(5.6 * var(--mm))/1 "Covered By Your Grace", "Segoe Print", cursive; letter-spacing: .02em; color: #f2f0e9; opacity: .95; max-width: none; text-shadow: 0 0 1px #0008; }
 :is([data-gear="real"], [data-gear="color"]) #view-live .rig .realkit .knobvalue { font-size: calc(4.4 * var(--mm)); padding: calc(.7 * var(--mm)) calc(1.4 * var(--mm)); border-radius: calc(1 * var(--mm)); }
 :is([data-gear="real"], [data-gear="color"]) #view-live .rig .realkit .knobfield:is(:hover, :focus-within, :has(.knob.turning)) .knoblabel { opacity: 0; }
 
@@ -78,3 +78,7 @@
 
 /* the drawings inside a pedal (pictogram, display) keep their light when the pedal is off: only the LED goes out */
 :is([data-gear="real"], [data-gear="color"]) #view-live .rig .block .gear-art svg svg { filter: none; }
+
+/* Realistic: no value read-outs on the pedals (the knob shows it); the name stays while turning */
+[data-gear="real"] #view-live .rig .realkit .knobvalue { display: none; }
+[data-gear="real"] #view-live .rig .realkit .knobfield:is(:hover, :focus-within, :has(.knob.turning)) .knoblabel { opacity: .95; }
