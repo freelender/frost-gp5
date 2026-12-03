@@ -97,7 +97,7 @@ class GlobalSettingsTests(unittest.TestCase):
         self.assertEqual(c.ge_chain_size(),1)
     def test_long_press_opens_settings_short_press_still_edits(self):
         c=self.lib;c.ge_press();self.assertEqual(c.ge_view(),PARAMS)
-        c.ge_turn(c.ge_row_total()-2);c.ge_press();self.assertEqual(c.ge_view(),CHAIN)    # BACK row returns home
+        c.ge_turn(c.ge_row_total()-1);c.ge_press();self.assertEqual(c.ge_view(),CHAIN)    # BACK row (the last) returns home
         self.open_settings();self.leave();self.assertEqual(c.ge_view(),CHAIN)
     def test_settings_edit_clamp_persist_and_reach_the_dsp(self):
         c=self.lib;self.open_settings()

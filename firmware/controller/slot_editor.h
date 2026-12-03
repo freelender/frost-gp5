@@ -188,17 +188,17 @@ static unsigned preset_row_pos(unsigned c){return c==PRESET_ROW_SAVE?0u:c>=FROST
 static unsigned preset_row_at(unsigned pos){return pos==0u?PRESET_ROW_SAVE:pos>FROST_PRESETS?FROST_PRESETS:pos-1u;}
 static unsigned row_has_cab(void){return editor.types[selected]==FROST_IR;}
 static unsigned row_has_remove(void){return editor.types[selected]!=FROST_EMPTY;}
-static unsigned row_total(const FrostControlEffect *e){return e->count+4u+row_has_cab()+3u*row_has_remove();}
+static unsigned row_total(const FrostControlEffect *e){return e->count+3u+row_has_cab()+3u*row_has_remove();}   /* no PRESETS row: the home title bar opens them */
 static unsigned row_kind(const FrostControlEffect *e,unsigned row,unsigned *p)
 {
-    if(row_has_cab()){if(!row)return ROW_CAB;--row;}
-    if(row<e->count){if(p)*p=row;return ROW_PARAM;}
+    if(row<e->count){if(p)*p=row;return ROW_PARAM;}   /* the knobs first (the cabinet too), then the list: CAB, TYPE... */
     row-=e->count;
+    if(row_has_cab()){if(!row)return ROW_CAB;--row;}
     if(row==0)return ROW_TYPE;
     if(row==1)return ROW_POSITION;
     row-=2;
     if(row_has_remove()){if(!row)return ROW_REMOVE;--row;if(!row)return ROW_CTL;--row;if(!row)return ROW_ACTIVE;--row;}
-    return row?ROW_PRESETS:ROW_BACK;
+    (void)row;return ROW_BACK;
 }
 static const char *editor_message(void)
 {
@@ -609,7 +609,7 @@ static void render(void)
         unsigned first=parameter>=3?parameter-2:0,total=row_total(e),pk=0,kind=row_kind(e,parameter,&pk);
         /* Knob pages: the effect's parameters three at a time, shown while PARA is on one of them (or on the title bar).
          * The other rows (cabinet, type, position, remove, back...) stay a list. */
-        unsigned params=editor.types[selected]==FROST_EMPTY?0u:e->count,pages=(params+2u)/3u,cab=row_has_cab();
+        unsigned params=editor.types[selected]==FROST_EMPTY?0u:e->count,pages=(params+2u)/3u;
         unsigned knobs=params && (kind==ROW_PARAM || (param_head && view==PARAMETERS)),page=kind==ROW_PARAM?pk/3u:0u;
         {   /* the title bar: the effect's full name; selectable (PARA before the first row) to change the effect */
             char right[8],nm[28];unsigned n=0;const char *name=editor.types[selected]==FROST_EMPTY?"EMPTY BLOCK":e->name;
@@ -626,7 +626,7 @@ static void render(void)
             unsigned first_p=page*3u,count=params-first_p>3u?3u:params-first_p,j;uint16_t color=effect_color(editor.types[selected]);
             for(j=0;j<count;++j){
                 const Parameter *p=&e->p[first_p+j];int cx=at[count-1u][j],v=editor_integer(&editor,selected,first_p+j);
-                unsigned row=cab+first_p+j,sel=!param_head && row==parameter,n=length(p->name);char shown[24];
+                unsigned row=first_p+j,sel=!param_head && row==parameter,n=length(p->name);char shown[24];
                 if(sel){round_fill(cx-25,14,50,65,5,color);round_fill(cx-24+(view==VALUE),15+(view==VALUE),48-2*(view==VALUE),63-2*(view==VALUE),4,BG);}
                 {   /* the knob's name over it; while it is being turned, its exact value instead, in blue */
                     const char *top=p->name;uint16_t tc=sel?color:INK;

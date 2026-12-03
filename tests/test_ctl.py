@@ -30,7 +30,7 @@ class CtlTests(unittest.TestCase):
         self.fail('slot not found')
     def assign(self,slot,on=1):
         c=self.lib;self.select(slot);c.ge_press()
-        c.ge_turn(c.ge_row_total()-4);self.assertEqual(c.ge_row_kind(c.ge_parameter()),7)
+        c.ge_turn(c.ge_row_total()-3);self.assertEqual(c.ge_row_kind(c.ge_parameter()),7)
         c.ge_press();c.ge_turn(on-((c.ge_ctl_mask()>>slot)&1));self.assertEqual(c.ge_paint(),0)
         c.ge_press();c.ge_foot();self.settle()
     def mode(self,on=1,tap=False,home=None):
@@ -82,7 +82,7 @@ class CtlTests(unittest.TestCase):
         self.mode();before=self.states();c.ge_drop(1,1);c.ge_foot();self.settle()
         self.assertEqual(self.states(),[v^(i==0) for i,v in enumerate(before)])
     def test_edit_cancel_preserves_assignment_and_menu_foot_is_back(self):
-        c=self.lib;self.assign(0);before=self.states();self.select(0);c.ge_press();c.ge_turn(c.ge_row_total()-4)
+        c=self.lib;self.assign(0);before=self.states();self.select(0);c.ge_press();c.ge_turn(c.ge_row_total()-3)
         c.ge_press();c.ge_turn(1);c.ge_foot();self.assertEqual(c.ge_view(),1)
         self.assertEqual(c.ge_ctl_mask(),1);c.ge_foot();self.settle();self.assertEqual(self.states(),before)
 
