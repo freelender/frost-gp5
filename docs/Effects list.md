@@ -165,6 +165,11 @@ approximations, and high-gain aliasing is reduced rather than eliminated.
 
 ## Common controls
 
+BLUESY, HORSE, BREAK, MOUSE and PLUS use block processing to reduce repeated
+control calculations while retaining their filters and antialiased clipping.
+Their controls and preset format are unchanged. Drive model changes clear
+cached coefficients before processing the new model.
+
 | Control | How to use it |
 |---|---|
 | GAIN / DRIVE | Increase input drive/distortion; recheck output loudness afterwards |
