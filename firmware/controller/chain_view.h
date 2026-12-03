@@ -95,12 +95,6 @@ static void text_tag(int x,int y,const char *str,uint16_t color)
     for(;*str;++str,x+=11){unsigned c=(unsigned char)*str,col,row;if(c>='a' && c<='z')c-=32;if(c<32 || c>90)continue;
         for(col=0;col<5;++col)for(row=0;row<7;++row)if(frost_font[c-32][col]&(1u<<row))rect(x+(int)col*2,y+(int)row*2,2,2,color);}
 }
-/* Tall tag letters: the font twice as wide and three times as tall (10 x 21), `step` px a letter. */
-static void text_tall(int x,int y,const char *str,uint16_t color,int step)
-{
-    for(;*str;++str,x+=step){unsigned c=(unsigned char)*str,col,row;if(c>='a' && c<='z')c-=32;if(c<32 || c>90)continue;
-        for(col=0;col<5;++col)for(row=0;row<7;++row)if(frost_font[c-32][col]&(1u<<row))rect(x+(int)col*2,y+(int)row*3,2,3,color);}
-}
 /* One block in a grid: rounded box, focus ring when selected, its 4-letter tag (tall, big or bold by block height). */
 static void chain_grid_block(const FrostChainShow *v,unsigned slot,int x,int y,int w,int h)
 {
@@ -109,8 +103,8 @@ static void chain_grid_block(const FrostChainShow *v,unsigned slot,int x,int y,i
     int n=(int)length(name);
     if(slot==v->selected){round_fill(x-3,y-3,w+6,h+6,5,FOCUS);round_fill(x-1,y-1,w+2,h+2,4,BG);}
     round_box(x,y,w,h,3,on?color:BG,color);
-    if(h>=26){int step=n>3?11:12;text_tall(x+(w-(n*step-(step-10))+1)/2,y+(h-21)/2,name,ink,step);}   /* 2 px apart, 1 px for 4 letters */
-    else if(h>=20)text_tag(x+(w-(n*11-1)+1)/2,y+(h-14)/2,name,ink);
+    if(h>=20)   /* the double-size font, as wide as it is tall (the lists use it too), centred in the block */
+        text_tag(x+(w-(n*11-1)+1)/2,y+(h-14)/2,name,ink);
     else text_bold(x+(w-n*7+1)/2,y+(h-7)/2,name,ink);
 }
 static void chain_small(const FrostChainShow *v)
