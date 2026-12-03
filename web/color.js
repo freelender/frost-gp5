@@ -1,13 +1,14 @@
-// "Skin · Color": the Studio skin with data-gear="color". Painted pedals made from the user's renders (web/gear/color,
-// made by the kit's tools/make_color_pedals.py): the enclosure in the category's colour, always the same knob, white
-// labels, a small LED, a white pictogram in the middle (color_icons.js) and the name at the bottom left. real.js asks
-// this module for everything when the gear is "color"; the board code (live.js) is the same as for the realistic pedals.
-// Units are millimetres: an enclosure is 66 mm wide (99 mm for many controls) and 117.5 mm tall.
-import { ICONS } from './color_icons.js?v=1.13.0';
-import { realDisplaySvg, switchText } from './real.js?v=1.13.0';
+// "Skin · Color" and "Skin · Color Dark" (<html data-skin="color" data-gear="color">, data-palette="dark" for the dark
+// one): painted pedals made from the user's renders (web/gear/color, made by the kit's tools/make_color_pedals.py): the
+// enclosure in the category's colour, always the same knob, white labels, a small LED, a pictogram in the middle
+// (color_icons.js) and the name at the bottom left. live.js lays the working controls over them (colorKit, cabKit).
+// Units are millimetres: an enclosure is 48, 66 or 99 mm wide and 117.5 mm tall.
+import { ICONS } from './color_icons.js?v=1.14.0';
 
-const V = '1.13.0', dark = () => typeof document !== 'undefined' && document.documentElement?.dataset?.palette === 'dark';   // Skin · Color Dark
-const pic = n => `gear/color/${n}.webp?v=${V}`, boxPic = n => `gear/color/${dark() ? 'dark/' : ''}${n}.webp?v=${V}`, realPic = n => `gear/real/${n}.webp?v=${V}`;
+const V = '1.14.0', dark = () => typeof document !== 'undefined' && document.documentElement?.dataset?.palette === 'dark';   // Skin · Color Dark
+const pic = n => `gear/color/${n}.webp?v=${V}`, boxPic = n => `gear/color/${dark() ? 'dark/' : ''}${n}.webp?v=${V}`;
+/** The pedals of the Color skins (data-gear="color"). */
+export const isColor = () => typeof document !== 'undefined' && document.documentElement?.dataset?.gear === 'color';
 // widths: S one knob, N most effects, W many controls, XS a free place
 export const CSIZES = { S: 48, N: 66, W: 99, XS: 34 }, CTOP = 0.6, CBODY = 117.5, CTALL = CTOP + CBODY + 1.2;
 export const colorShape = size => [(CSIZES[size] || CSIZES.N) / CTALL, 1];
@@ -131,24 +132,46 @@ export function colorPedal(eff, color, on, bare, lay) {
   art += K.map(c => dots(c)).join('');
   // the cabinet: its IR selector (live.js cabKit, COLOR_PICK: the top at 52 % of the width, 13 % tall) sits on the black screen
   if (eff.short === 'IR') art += lcd(W, COLOR_PICK.y * W / 100 + 0.065 * W);
-  if (F.display) art += img(realPic('display'), F.display.x, F.display.y, F.display.w, F.display.h);
+  if (F.display) art += img(pic('display'), F.display.x, F.display.y, F.display.w, F.display.h);
   if (!bare) {
     art += K.map((c, j) => {
       const p = eff.params[lay.knobs[j]], a = -135 + 270 * ((p.initial - p.min) / ((p.max - p.min) || 1)), x = c.x - c.k / 2, y = c.y - c.k / 2, px = x + CAP.x * c.k, py = y + CAP.y * c.k;
       return img(pic('knob-shadow'), c.x - c.k, c.y - c.k, 2 * c.k, 2 * c.k) + img(pic('knob-base'), x, y, c.k, c.k) + img(pic('knob-turn'), px - c.k / 2, py - c.k / 2, c.k, c.k, ` transform="rotate(${a.toFixed(1)} ${px.toFixed(2)} ${py.toFixed(2)})"`) +
         text(c.x, c.up ? c.y - c.k / KB * RING - 1.5 : c.y + c.k / KB * RING + 3.9, 3.3, knobLabel(p));
     }).join('');
-    art += F.switches.map((c, j) => { const [a, b] = switchText(eff.params[lay.toggles[j]]); return img(realPic('toggle'), c.x - 4.5, c.y - 5, 9, 10) + text(c.x, c.y - 6.2, 2.9, a) + text(c.x, c.y + 8.8, 2.9, b); }).join('');
+    art += F.switches.map((c, j) => { const [a, b] = switchText(eff.params[lay.toggles[j]]); return img(pic('toggle'), c.x - 4.5, c.y - 5, 9, 10) + text(c.x, c.y - 6.2, 2.9, a) + text(c.x, c.y + 8.8, 2.9, b); }).join('');
     if (F.slider) art += lay.sliders.map((pi, j) => {
       const p = eff.params[pi], x = 6 + (W - 12) * (j + .5) / lay.sliders.length, y = F.slider.top + F.slider.h * (1 - (p.initial - p.min) / ((p.max - p.min) || 1));
       return `<rect x="${x - .8}" y="${F.slider.top}" width="1.6" height="${F.slider.h}" rx=".8" fill="#0007"/><rect x="${x - F.slider.w / 2}" y="${y - 2.2}" width="${F.slider.w}" height="4.4" rx=".8" fill="#e9eaec"/>` + text(x, F.slider.top + F.slider.h + 5, 2.9, knobLabel(p));
     }).join('');
-    if (F.display) art += `<svg x="${F.display.x}" y="${F.display.y}" width="${F.display.w}" height="${F.display.h}" viewBox="0 0 44 15.8">${realDisplaySvg(eff.params[lay.display].initial)}</svg>`;
+    if (F.display) art += `<svg x="${F.display.x}" y="${F.display.y}" width="${F.display.w}" height="${F.display.h}" viewBox="0 0 44 15.8">${displaySvg(eff.params[lay.display].initial)}</svg>`;
   }
   const ic = ICONS[eff.short], I = F.icon;
   if (ic) art += `<svg x="${(I.x - I.k / 2).toFixed(2)}" y="${(I.y - I.k / 2).toFixed(2)}" width="${I.k}" height="${I.k}" viewBox="0 0 48 48" fill="none" stroke="${INK}" color="${INK}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${ic}</svg>`;
   const L = F.led, led = lit => `<g class="led-${lit ? 'lit' : 'dark'}">${lit ? `<circle cx="${L.x}" cy="${L.y}" r="3.4" fill="#fff" opacity=".18"/><circle cx="${L.x}" cy="${L.y}" r="1.9" fill="#fff" opacity=".45"/><circle cx="${L.x}" cy="${L.y}" r="1.05" fill="#fff"/>` : `<circle cx="${L.x}" cy="${L.y}" r="1.1" fill="#0b0b0d"/><circle cx="${L.x}" cy="${L.y + .25}" r="1.1" fill="none" stroke="#fff" stroke-opacity=".18" stroke-width=".25"/>`}</g>`;
   art += bare ? led(true) + led(false) : led(on);
-  return `<svg viewBox="0 0 ${W} ${CTALL.toFixed(2)}" class="realpedal colorpedal" aria-hidden="true" focusable="false">${art}${title(eff.name, F.title)}</svg>`;
+  return `<svg viewBox="0 0 ${W} ${CTALL.toFixed(2)}" class="colorpedal" aria-hidden="true" focusable="false">${art}${title(eff.name, F.title)}</svg>`;
 }
 export const colorEmpty = () => `<svg viewBox="0 0 ${CSIZES.XS} ${CTALL}" aria-hidden="true" focusable="false"><rect x="1.5" y="${CTOP + 1}" width="${CSIZES.XS - 3}" height="${CBODY - 2}" rx="5" fill="${dark() ? '#22252C' : '#DCE0DE'}" stroke="${dark() ? '#3E4452' : '#9EA6A2'}" stroke-width=".7" stroke-dasharray="3 2.4"/><text x="${CSIZES.XS / 2}" y="${CTOP + 64}" text-anchor="middle" class="gear-font" font-size="15" fill="${dark() ? '#3E4452' : '#9EA6A2'}">+</text></svg>`;
+
+// ---- what the board (live.js) uses besides the drawings ---------------------------------------------------------------
+/** The working toggle switch (css turns it over for "down"). */
+export const toggleHtml = () => `<img class="bat" src="${pic('toggle')}" alt="" draggable="false">`;
+/** What is written beside a switch: its two positions, or only its name for OFF / ON. */
+export const switchText = p => (/^off$/i.test(p.labels[0]) && /^on$/i.test(p.labels[1]) ? [p.name.slice(0, 8), ''] : [p.labels[1].slice(0, 8), p.labels[0].slice(0, 8)]);
+/** The EQ sliders' centres (mm) across a pedal W mm wide. */
+export const sliderXs = (n, W) => Array.from({ length: n }, (_, j) => 8 + (W - 16) * (j + 0.5) / n);
+// Seven-segment digits for the delay display (a b c d e f g), in a 6 x 10 cell.
+const SEG = { 0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgedc', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg', '-': 'g' };
+const SEGPATH = { a: 'M1 .6H5', b: 'M5.4 1V4.6', c: 'M5.4 5.4V9', d: 'M1 9.4H5', e: 'M.6 5.4V9', f: 'M.6 1V4.6', g: 'M1 5H5' };
+/** The text of the display ("650 ms"): lit segments over dim ones. */
+export function displaySvg(text) {
+  const s = String(text).replace(/[^0-9-]/g, '').slice(-4).padStart(4, ' ');
+  return '<svg viewBox="0 0 44 15.8" aria-hidden="true" focusable="false">' +
+    [...s].map((ch, i) => `<g transform="translate(${5 + i * 7.1} 3) skewX(-5)" fill="none" stroke-width="1.05" stroke-linecap="round">${Object.entries(SEGPATH).map(([k, d]) => `<path d="${d}" stroke="${(SEG[ch] || '').includes(k) ? '#eaf6ff' : '#ffffff0d'}"/>`).join('')}</g>`).join('') +
+    '<text x="33.8" y="12.6" font-size="5" font-weight="700" fill="#eaf6ff" font-family="ui-monospace,Consolas,monospace">ms</text></svg>';
+}
+/** The cabinet's controls for live.js cabKit: knob boxes and the IR selector in 1/100 of the width, and that width (mm). */
+export const cabSpots = () => ({ knobs: COLOR_CAB, pick: COLOR_PICK, w: CSIZES.N });
+/** An effect category's colour on the page (chain squares, dots, accents): the paint of the Color skins, else the catalog's. */
+export const effectColor = (catalog, cat) => (isColor() && paint()[cat] ? paint()[cat] : catalog.colors[cat]);

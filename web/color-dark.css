@@ -1,6 +1,6 @@
 /* Frost web: "Skin · Color Dark" ("Dark Mode Pedalboard"): the same layout as Skin · Color (color-ui.css: tab bar at the
  * bottom, no amp strip) in a moody, low-glare charcoal interface where the saturated pedal colours pop. Everything here sits
- * under [data-palette="dark"] (html data-skin="studio" data-gear="color" data-palette="dark") and is linked after
+ * under [data-palette="dark"] (html data-skin="color" data-gear="color" data-palette="dark") and is linked after
  * color-ui.css and color.css, overriding only their colours. Pedals: color.js (PAINT_DARK) and gear/color/dark.
  * Surfaces #181A1F / #1F2228 / #262A33, lines #2E333D / #3E4452, text #E2E6ED, secondary #9AA3B2; accents cobalt #3B6998
  * (buttons, active tab, amber #C88A2E underline), seafoam #2A7B76 (on / ok), oxblood #9E3333 (danger).
@@ -279,8 +279,8 @@
 /* ---- the board (color.css): deep matte charcoal floor, black shadows, white print on every pedal ---- */
 [data-gear="color"][data-palette="dark"] .rig .signal, [data-gear="color"][data-palette="dark"] .rig .signal.board { background: #181A1F; box-shadow: none; }
 [data-gear="color"][data-palette="dark"] .rig .block { --cast: drop-shadow(0 2px 2px #00000080) drop-shadow(0 12px 10px #00000073) drop-shadow(0 24px 22px #0000005c); }
-[data-gear="color"][data-palette="dark"] .rig .block[data-cat="0"] .realkit :is(.knoblabel, .swdown), [data-gear="color"][data-palette="dark"] .rig .block[data-cat="0"] .realkit .pedalswitch .knoblabel,
-[data-gear="color"][data-palette="dark"] .rig .block[data-cat="0"] .realkit .sliderfield .eqlabel { color: #fff; }
+[data-gear="color"][data-palette="dark"] .rig .block[data-cat="0"] .colorkit :is(.knoblabel, .swdown), [data-gear="color"][data-palette="dark"] .rig .block[data-cat="0"] .colorkit .pedalswitch .knoblabel,
+[data-gear="color"][data-palette="dark"] .rig .block[data-cat="0"] .colorkit .sliderfield .eqlabel { color: #fff; }
 [data-gear="color"][data-palette="dark"] .rig .block .block-model, [data-gear="color"][data-palette="dark"] #view-live .rig .block .block-model { background: #262A33; color: #E2E6ED; box-shadow: 0 0 0 1px #3E4452, 0 2px 6px #00000066; }
 [data-gear="color"][data-palette="dark"] .rig .block-model:hover:not(:disabled) { background: #2E333D; }
 [data-gear="color"][data-palette="dark"] .rig .block .block-model .block-caret { color: #9AA3B2; }

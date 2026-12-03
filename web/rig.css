@@ -947,8 +947,8 @@ button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
   #view-presets .libtable .c-amp { width: 99%; max-width: 0; }
   #view-presets .librow:not(:has(.libactive)) .ampname { max-width: calc(100% - 18px); }
   #view-presets .librow:has(.libactive) .ampname { max-width: calc(100% - 78px); }
-  #view-presets .libchain, [data-skin="studio"] #view-presets .libchain { gap: 2px; }
-  #view-presets .libchain .sq, [data-skin="studio"] #view-presets .libchain .sq { width: 12px; height: 12px; }
+  #view-presets .libchain, [data-skin="color"] #view-presets .libchain { gap: 2px; }
+  #view-presets .libchain .sq, [data-skin="color"] #view-presets .libchain .sq { width: 12px; height: 12px; }
   #view-presets .libacts2 { flex-wrap: nowrap; gap: 4px; }
   #view-presets .libacts2 .btn { padding: 0 6px; font-size: 12px; }
   #view-presets .libacts2 .btn.narrow { flex-basis: 30px; width: 30px; min-width: 30px; }

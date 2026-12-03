@@ -51,8 +51,8 @@ class WebModuleTests(unittest.TestCase):
         subprocess.run(['node',str(ROOT/'tests/js/live_order_save.mjs')],cwd=ROOT,check=True,capture_output=True,text=True)
 
     @unittest.skipUnless(shutil.which('node'),'Node.js needed')
-    def test_realistic_pedals(self):
-        subprocess.run(['node',str(ROOT/'tests/js/real_gear.mjs')],cwd=ROOT,check=True,capture_output=True,text=True)
+    def test_color_pedals(self):
+        subprocess.run(['node',str(ROOT/'tests/js/color_gear.mjs')],cwd=ROOT,check=True,capture_output=True,text=True)
 
     @unittest.skipUnless(shutil.which('node'),'Node.js needed')
     def test_stored_to_human_knob_units(self):

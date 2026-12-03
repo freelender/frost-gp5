@@ -1,18 +1,20 @@
-// Frost web: the skin of the drawn gear and panels (rig.css, [data-skin] on <html>). Frost is the default;
-// the choice is remembered in this browser. "real", "color" and "colordark" are the Studio skin with pedals made from pictures (data-gear: real.js, color.js, real.css, color.css).
-const SKINS = ['frost', 'vintage', 'noir', 'studio', 'real', 'color', 'colordark'];
-const apply = skin => {
-  const d = document.documentElement.dataset;
-  const gear = skin === 'colordark' ? 'color' : skin;   // "colordark" is Skin · Color with data-palette="dark" (color-dark.css, color.js PAINT_DARK)
-  if (gear === 'real' || gear === 'color') d.gear = gear; else delete d.gear;   // before data-skin: what watches the skin reads both
-  if (skin === 'colordark') d.palette = 'dark'; else delete d.palette;
-  d.skin = d.gear ? 'studio' : skin;
-};
+// Frost web: the skin of the drawn gear and panels (rig.css, [data-skin] on <html>). Frost is the default; the choice
+// is remembered in this browser. "color" and "colordark" are the painted pedals (data-skin="color" data-gear="color",
+// data-palette="dark" for the dark one: color.js, color-shell.css, color-kit.css, color.css, color-ui.css, color-dark.css).
+const SKINS = ['frost', 'vintage', 'noir', 'color', 'colordark'];
 const KEY = 'frost.skin';
+const OLD = { studio: 'color', real: 'color' };   // skins that were removed: their users get Color
+const apply = skin => {
+  const d = document.documentElement.dataset, color = skin === 'color' || skin === 'colordark';
+  if (color) d.gear = 'color'; else delete d.gear;   // before data-skin: what watches the skin reads both
+  if (skin === 'colordark') d.palette = 'dark'; else delete d.palette;
+  d.skin = color ? 'color' : skin;
+};
 
 export function startSkins() {
   let skin = 'frost';
   try { skin = localStorage.getItem(KEY) || 'frost'; } catch {}
+  skin = OLD[skin] || skin;
   if (!SKINS.includes(skin)) skin = 'frost';
   apply(skin);
   const pick = document.getElementById('skin');

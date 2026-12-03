@@ -1,26 +1,26 @@
 // Frost web: connection, navigation, live editor, AMP models, cabinets, presets, firmware.
 // Device protocols live in pedal.js / store.js / live.js / firmware.js; this file is the page glue.
-import { MidiPedal, PedalFiles, checkRecord, recordLabel } from './pedal.js?v=1.13.0';
-import { Store, PRESETS, parsePresetFile, recordCrc, assetName } from './store.js?v=1.13.0';
-import { convertIr, readWav, irWav } from './ir.js?v=1.13.0';
-import { LiveView, loadCatalog, formatValue } from './live.js?v=1.13.0';
-import { effectColor } from './real.js?v=1.13.0';
-import { niceName, gearKind } from './gear.js?v=1.13.0';
-import { initFirmware, isBusy } from './firmware.js?v=1.13.0';
-import { SetlistView } from './setlist_view.js?v=1.13.0';
-import { simulatedPedal } from './sim.js?v=1.13.0';
-import { DemoStore, readPresetRecord } from './demo_store.js?v=1.13.0';
-import { storedValuesToHuman } from './stored_units.js?v=1.13.0';
-import { libraryRoute, fileKind, matchingSlots, useLibraryFile } from './model_library.js?v=1.13.0';
-import { startI18n, keepName } from './i18n.js?v=1.13.0';
-import { startSkins } from './skin.js?v=1.13.0';
-import { StockView } from './stock_view.js?v=1.13.0';
-import { ControllerView } from './controller_view.js?v=1.13.0';
-import { LooperView } from './looper_view.js?v=1.13.0';
-import { detectFrost } from './onboarding.js?v=1.13.0';
-import { startDiagnostics, openDiagnostic } from './diagnostic.js?v=1.13.0';
+import { MidiPedal, PedalFiles, checkRecord, recordLabel } from './pedal.js?v=1.14.0';
+import { Store, PRESETS, parsePresetFile, recordCrc, assetName } from './store.js?v=1.14.0';
+import { convertIr, readWav, irWav } from './ir.js?v=1.14.0';
+import { LiveView, loadCatalog, formatValue } from './live.js?v=1.14.0';
+import { effectColor } from './color.js?v=1.14.0';
+import { niceName, gearKind } from './gear.js?v=1.14.0';
+import { initFirmware, isBusy } from './firmware.js?v=1.14.0';
+import { SetlistView } from './setlist_view.js?v=1.14.0';
+import { simulatedPedal } from './sim.js?v=1.14.0';
+import { DemoStore, readPresetRecord } from './demo_store.js?v=1.14.0';
+import { storedValuesToHuman } from './stored_units.js?v=1.14.0';
+import { libraryRoute, fileKind, matchingSlots, useLibraryFile } from './model_library.js?v=1.14.0';
+import { startI18n, keepName } from './i18n.js?v=1.14.0';
+import { startSkins } from './skin.js?v=1.14.0';
+import { StockView } from './stock_view.js?v=1.14.0';
+import { ControllerView } from './controller_view.js?v=1.14.0';
+import { LooperView } from './looper_view.js?v=1.14.0';
+import { detectFrost } from './onboarding.js?v=1.14.0';
+import { startDiagnostics, openDiagnostic } from './diagnostic.js?v=1.14.0';
 
-export const VERSION = '1.13.0';
+export const VERSION = '1.14.0';
 const $ = id => document.getElementById(id);
 const pad2 = i => String(i).padStart(2, '0');
 const state = {
@@ -474,7 +474,7 @@ $('amp-name').oninput = () => { $('amp-name').value = $('amp-name').value.replac
 $('amp-convert').onclick = () => {
   if (!state.nam || state.worker) return;
   const name = ($('amp-name').value || 'AMP').slice(0, 15), workers = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1));
-  const w = new Worker(new URL('./convert_worker.js?v=1.13.0', import.meta.url), { type: 'module' }); state.worker = w;
+  const w = new Worker(new URL('./convert_worker.js?v=1.14.0', import.meta.url), { type: 'module' }); state.worker = w;
   const t0 = performance.now(), prog = (s, v) => { $('amp-progress').hidden = false; $('amp-bar').style.width = `${Math.round(100 * v)}%`; $('amp-stage').textContent = `${s} · ${Math.round((performance.now() - t0) / 1000)} s`; };
   const stop = () => { state.worker = null; w.terminate(); updateButtons(); };
   prog('Starting', 0);
@@ -1138,29 +1138,29 @@ if (new URLSearchParams(location.search).has('demo')) demo(false);
 else detectInstalledFrost();
 addEventListener('focus', () => detectInstalledFrost());
 
-// ---------- Studio skin: title bar, heading title and status bar wiring ----------
-const isStudioSkin = () => document.documentElement.dataset.skin === 'studio';
-/** The big "NN Name" line of the editor heading (Studio), copied from the preset switcher. */
+// ---------- Color skins: title bar, heading title and status bar wiring ----------
+const isColorSkin = () => document.documentElement.dataset.skin === 'color';   // the Color skins' title bar
+/** The big "NN Name" line of the editor heading (Color skins), copied from the preset switcher. */
 function studioTitle() {
   const n = $('preset-nav-num'), m = $('preset-nav-name');
   $('studio-title-num').textContent = n.hidden ? '' : n.textContent;
   $('studio-title-name').textContent = m.textContent;
 }
-/** The device text of the status bar (Studio). */
+/** The device text of the status bar (Color skins). */
 function studioDevice() {
   $('studio-device').textContent = state.mode === 'demo' ? 'Simulated GP-5' : state.mode === 'frost' ? 'GP-5 · Frost' : 'No pedal connected';
 }
-/** In Studio the preset switcher lives in the title bar; every other skin keeps it in the editor heading. */
+/** In the Color skins the preset switcher lives in the title bar; every other skin keeps it in the editor heading. */
 function placePresetNav() {
   const nav = $('preset-nav'), slot = $('studio-preset-slot'), home = document.querySelector('#view-live .headingbuttons');
-  if (isStudioSkin()) { if (nav.parentElement !== slot) slot.append(nav); }
+  if (isColorSkin()) { if (nav.parentElement !== slot) slot.append(nav); }
   else if (nav.parentElement !== home) home.prepend(nav);
 }
-/** Studio title bar: the preset name takes the room left between the switcher's start and the right-hand buttons
+/** Color skins title bar: the preset name takes the room left between the switcher's start and the right-hand buttons
  *  (a 24px gap kept), so the name is cut only when the window really is too narrow. */
 function fitPresetNav() {
   const nav = $('preset-nav'), right = document.querySelector('.topright');
-  if (!isStudioSkin() || !right || nav.hidden) { nav.style.removeProperty('--namew'); return; }
+  if (!isColorSkin() || !right || nav.hidden) { nav.style.removeProperty('--namew'); return; }
   const name = $('preset-nav-open'), rest = nav.getBoundingClientRect().width - name.getBoundingClientRect().width;
   const room = right.getBoundingClientRect().left - 24 - nav.getBoundingClientRect().left - rest;
   nav.style.setProperty('--namew', `${Math.max(96, Math.min(300, Math.floor(room)))}px`);
@@ -1175,9 +1175,9 @@ $('studio-search').onclick = () => {
   if ($('view-live').hidden) { history.replaceState(null, '', '#live'); show('live'); }   // search lives on the Editor
   if (pick.el.hidden) $('preset-nav-open').click(); else pick.search.focus();
 };
-// Ctrl+K opens the preset list (Studio), not while typing.
+// Ctrl+K opens the preset list (Color skins), not while typing.
 document.addEventListener('keydown', e => {
-  if (!isStudioSkin() || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'k') return;
+  if (!isColorSkin() || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'k') return;
   if (e.target.closest?.('input, select, textarea, [contenteditable="true"]') || document.querySelector('dialog[open]')) return;
   e.preventDefault(); $('studio-search').click();
 });

@@ -4,8 +4,7 @@
 // piping, the control strip and the nameplate. The skin's CSS variables (rig.css, [data-skin]) only restyle
 // what carries no category (tolex, grille, knobs, cables). Pure functions: they return SVG text.
 
-import { knobImages } from './knobs.js?v=1.13.0';
-import { isReal, realLayout, realPedal, realEmpty, realShape } from './real.js?v=1.13.0';
+import { isColor, colorLayout, colorPedal, colorEmpty, colorShape } from './color.js?v=1.14.0';
 const CAB = 3, NAM = 33, AMP_CATEGORY = 7;
 /** What a block looks like: 'pedal', 'amp', 'capture', 'cab' or 'empty'. */
 export const gearKind = (type, eff) => !eff ? 'empty' : type === CAB ? 'cab' : type === NAM ? 'capture' : eff.category === AMP_CATEGORY ? 'amp' : 'pedal';
@@ -51,19 +50,12 @@ const MAX_KNOBS = 6, MAX_SWITCHES = 2;
 export const isGraphicEq = eff => !!eff && /GRAPHIC EQ/i.test(eff.name || '') && (eff.params || []).length <= 8 && (eff.params || []).every(p => !p.labels);
 /** Where `n` EQ sliders go on the panel (centres, pedal units); the track runs from SLIDER.top for SLIDER.h. */
 export const SLIDER = { top: PANEL.y + 6, h: 50 };
-/** Studio pedals have their own face (studioPedal): the controls sit lower, under the name and the LED. */
-export const sliderGeom = () => (isStudio() ? { top: 19, h: 43 } : SLIDER);
-export const switchY = () => (isStudio() ? 96 : SWITCH_Y);
+export const sliderGeom = () => SLIDER;
+export const switchY = () => SWITCH_Y;
 export const sliderCells = n => Array.from({ length: n }, (_, j) => PANEL.x + PANEL.w * (j + 0.5) / n);
 export function pedalLayout(eff) {
-  if (isReal()) return realLayout(eff, isGraphicEq(eff));
+  if (isColor()) return colorLayout(eff, isGraphicEq(eff));
   if (isGraphicEq(eff)) return { knobs: [], toggles: [], rest: [], sliders: eff.params.map((p, i) => i) };
-  if (isStudio()) {   // the image pedal: up to 8 knobs (two rows of four); switches only beside four knobs or fewer
-    const knobs = [], toggles = [], rest = [];
-    (eff?.params || []).forEach((p, i) => (!p.labels ? (knobs.length < 8 ? knobs : rest) : p.labels.length === 2 && toggles.length < 2 ? toggles : rest).push(i));
-    if (knobs.length > 4) rest.unshift(...toggles.splice(0));
-    return { knobs, toggles, rest, sliders: [] };
-  }
   const knobs = [], toggles = [], rest = [];
   (eff?.params || []).forEach((p, i) => {
     if (!p.labels) (knobs.length < MAX_KNOBS ? knobs : rest).push(i);
@@ -75,7 +67,6 @@ export function pedalLayout(eff) {
 /** Where `n` knobs go on the panel: [{x: centre, y: top of the knob box, k: box size}] in pedal units. One row up to
  *  three, two rows of two for four, two rows of three for five and six. */
 export function knobCells(n) {
-  if (isStudio()) return studioKnobCells(n);
   const cols = n <= 3 ? Math.max(1, n) : n === 4 ? 2 : 3, rows = Math.ceil(n / cols);
   const k = cols === 1 ? 42 : cols === 2 ? (rows === 1 ? 38 : 30) : 30, pitchX = cols === 1 ? 0 : cols === 2 ? 42 : 28;
   const top = rows === 1 ? PANEL.y + (PANEL.h - (k * 0.86 + 7)) / 2 : PANEL.y + 3;
@@ -105,8 +96,7 @@ export const eqLabel = name => /^LEVEL$/i.test(name) ? 'LVL' : name;
 /** A stompbox in its category colour. `bare` (the board): no knobs or switches are drawn, the editor puts the working
  *  ones on the panel; otherwise little knobs are drawn on it (library cards). */
 export function pedalSvg(eff, color, on, { bare = false } = {}) {
-  if (isReal()) return realPedal(eff, color, on, bare, pedalLayout(eff));
-  if (isStudio()) return studioPedal(eff, color, on, bare);
+  if (isColor()) return colorPedal(eff, color, on, bare, pedalLayout(eff));
   const id = ++uid, ink = inkOn(color), dark = ink === '#fff', name = String(eff.name || '').toUpperCase();
   const lay = pedalLayout(eff), cells = knobCells(lay.knobs.length);
   let lines = [name], size = fitSize(name, 72, 11.5, 0.66);
@@ -144,7 +134,6 @@ export function pedalSvg(eff, color, on, { bare = false } = {}) {
 /** An amp head (or a NAM capture head): handle, control strip, pilot light, grille and nameplate, the piping
  *  and the nameplate in the category colour. */
 export function headSvg(eff, on, capture, color = '#E8B85A') {
-  if (isStudio()) return studioHead(eff, on, capture, color);
   const id = ++uid;
   const top = capture ? 'NAM CAPTURE' : eff.short.replace('-', ' ');
   const sub = capture ? 'CAPTURE MODEL' : eff.name;
@@ -169,7 +158,6 @@ export function headSvg(eff, on, capture, color = '#E8B85A') {
 
 /** A 4x12 cabinet: the speakers show through the grille cloth; piping and label in the category colour. */
 export function cabSvg(on, label = '4X12', color = '#C5D0DE') {
-  if (isStudio()) return studioCab(on, label, color);
   const id = ++uid;
   return `<svg viewBox="0 0 118 124" aria-hidden="true" focusable="false"><defs>${tolex(id)}${grille(id, 2.4)}
     <radialGradient id="cn${id}"><stop offset="0" stop-color="#7a828c"/><stop offset=".16" stop-color="#24272b"/><stop offset=".24" stop-color="#3a3f45"/><stop offset=".8" stop-color="#16181b"/><stop offset=".93" stop-color="#5b626b"/><stop offset="1" stop-color="#2a2e33"/></radialGradient>
@@ -186,118 +174,26 @@ export function cabSvg(on, label = '4X12', color = '#C5D0DE') {
   </svg>`;
 }
 
-const emptySvg = () => isReal() ? realEmpty() : `<svg viewBox="0 0 100 175" aria-hidden="true" focusable="false"><rect x="5" y="3" width="90" height="169" rx="8" fill="#ffffff05" style="stroke:var(--gear-empty)" stroke-width="1.6" stroke-dasharray="6 5"/><text x="50" y="98" text-anchor="middle" class="gear-font" font-size="30" style="fill:var(--gear-empty)">+</text></svg>`;
+const emptySvg = () => isColor() ? colorEmpty() : `<svg viewBox="0 0 100 175" aria-hidden="true" focusable="false"><rect x="5" y="3" width="90" height="169" rx="8" fill="#ffffff05" style="stroke:var(--gear-empty)" stroke-width="1.6" stroke-dasharray="6 5"/><text x="50" y="98" text-anchor="middle" class="gear-font" font-size="30" style="fill:var(--gear-empty)">+</text></svg>`;
 
-// ---- Studio skin: flat, rounded gear (the skin is read at call time, so a switch shows on the next redraw) ----
-const isStudio = () => typeof document !== 'undefined' && document.documentElement?.dataset?.skin === 'studio';
+// ---- the skin is read at call time, so a switch shows on the next redraw ----
 if (typeof document !== 'undefined') {   // tell the editor to redraw when the skin <select> changes
   document.addEventListener('change', e => { if (e.target && e.target.id === 'skin') document.dispatchEvent(new CustomEvent('skinchange', { detail: document.documentElement.dataset.skin })); });
 }
-const studioDefs = id => `<radialGradient id="sf${id}" cx="40%" cy="32%"><stop offset="0" stop-color="#f4f5f7"/><stop offset=".55" stop-color="#a8adb4"/><stop offset="1" stop-color="#5b6068"/></radialGradient>` +
-  `<pattern id="sg${id}" width="3.2" height="3.2" patternUnits="userSpaceOnUse"><rect width="3.2" height="3.2" fill="#0b0c0d"/><circle cx="1.6" cy="1.6" r=".7" fill="#2b2d31"/></pattern>`;
 const fitSize = (text, width, max, k = 0.58) => Math.min(max, width / Math.max(1, text.length * k));
 
 const KEEP_UP = new Set(['BBD', 'NAM', 'IR', 'EQ', 'OD', 'DI', 'US', 'FCM', 'LFO', 'DS']);
-/** Studio skin: the catalog's ALL CAPS names in Title Case (short acronyms and model numbers stay as they are). */
+/** Color skins: the catalog's ALL CAPS names in Title Case (short acronyms and model numbers stay as they are). */
 export function niceName(name) {
-  if (!name || !isStudio()) return name;
+  if (!name || !isColor()) return name;
   return String(name).replace(/[A-Za-z0-9&+.']+/g, w => KEEP_UP.has(w) || /\d/.test(w) || w !== w.toUpperCase() ? w : w[0] + w.slice(1).toLowerCase());
 }
-// Studio skin: the amp head is as tall as a pedal (a 140 x 175 box) and the cabinet is a pedal-size box.
-const STUDIO_HEAD = [140 / 175, 1], STUDIO_CAB = [140 / 175, 1], STUDIO_STOMP = [412 / 816, 1];
-export const gearShape = (kind, size) => (isReal() ? realShape(kind === 'empty' ? 'XS' : size) : isStudio() && (kind === 'amp' || kind === 'capture') ? STUDIO_HEAD : isStudio() && kind === 'cab' ? STUDIO_CAB : isStudio() && (kind === 'pedal' || kind === 'empty') ? STUDIO_STOMP : GEAR_SHAPE[kind] || GEAR_SHAPE.pedal);
-/** Studio cabinet face (pedal units, 100 x 175): three knobs across the top panel, the IR selector under it. */
-export const CAB_KNOBS = [{ x: 25, y: 13.6, k: 19 }, { x: 50, y: 13.6, k: 19 }, { x: 75, y: 13.6, k: 19 }], CAB_PICK = { x: 50, y: 40 };
-export { isStudio };
-
-function studioHead(eff, on, capture, color) {
-  // As tall as a pedal (140 x 175): a control panel with the name, pilot light and knob row, then the speaker grille.
-  const id = ++uid, name = niceName(eff.name), words = name.split(' ');
-  let lines = [name], ns = fitSize(name, 112, 20, 0.6);
-  if (ns < 15 && words.length > 1) {   // a long name goes on two lines
-    const cut = Math.ceil(words.length / 2); lines = [words.slice(0, cut).join(' '), words.slice(cut).join(' ')];
-    ns = Math.min(18, ...lines.map(l => fitSize(l, 112, 18, 0.6)));
-  }
-  const ty = lines.length > 1 ? 30 : 38;
-  return `<svg viewBox="0 0 140 175" aria-hidden="true" focusable="false"><defs>${studioDefs(id)}</defs>
-    <ellipse cx="70" cy="173" rx="64" ry="2.2" fill="#000" opacity=".5"/>
-    <rect x="3" y="3" width="134" height="167" rx="11" fill="#1a1b1e" stroke="#fff" stroke-opacity=".1" stroke-width="1"/>
-    <rect x="10" y="10" width="120" height="60" rx="6" fill="#0d0e10" stroke="#fff" stroke-opacity=".08" stroke-width=".8"/>
-    ${lines.map((l, i) => `<text x="17" y="${ty + i * (ns + 1)}" class="gear-font" font-weight="700" font-size="${ns.toFixed(1)}" fill="#fff">${esc(l)}</text>`).join('')}
-    ${capture ? `<text x="17" y="58" class="gear-font" font-size="6" letter-spacing="1.2" fill="${color}">NAM CAPTURE</text>` : ''}
-    <circle cx="121" cy="20" r="3" fill="${on ? '#ff3b30' : '#4a1512'}"${on ? ' style="filter:drop-shadow(0 0 3px #ff3b30)"' : ''}/>
-    ${Array.from({ length: 6 }, (_, i) => `<circle cx="${24 + i * 18.4}" cy="${capture ? 64 : 60}" r="3.6" style="fill:url(#sf${id})" stroke="#000" stroke-opacity=".5" stroke-width=".5"/>`).join('')}
-    <rect x="10" y="76" width="120" height="87" rx="6" fill="url(#sg${id})" stroke="#000" stroke-opacity=".6"/>
-    <rect x="10" y="76" width="120" height="2" rx="1" fill="${color}" opacity=".8"/>
-    ${on ? '' : '<rect x="3" y="3" width="134" height="167" rx="11" fill="#0007"/>'}
-  </svg>`;
-}
-
-function studioCab(on, label) {
-  // As tall as a pedal and as wide as the amp (140 x 175): the knob panel, the IR selector slot (the board puts the
-  // working controls over both: live.js cabKit, CAB_KNOBS / CAB_PICK in 1/100 of this width), then the speakers.
-  const id = ++uid, sp = [[45, 100], [95, 100], [45, 143], [95, 143]];
-  return `<svg viewBox="0 0 140 175" aria-hidden="true" focusable="false"><defs>${studioDefs(id)}</defs>
-    <ellipse cx="70" cy="173" rx="64" ry="2.2" fill="#000" opacity=".5"/>
-    <rect x="2" y="2" width="136" height="170" rx="10" fill="#1a1b1e" stroke="#fff" stroke-opacity=".1" stroke-width="1"/>
-    <rect x="8" y="8" width="124" height="43" rx="5" fill="#0d0e10" stroke="#fff" stroke-opacity=".08" stroke-width=".7"/>
-    <rect x="8" y="54" width="124" height="16" rx="4" fill="#000" stroke="#fff" stroke-opacity=".12" stroke-width=".6"/>
-    <rect x="8" y="74" width="124" height="92" rx="6" fill="url(#sg${id})" stroke="#000" stroke-opacity=".6"/>
-    ${sp.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="19.5" fill="#09090a" stroke="#2c2e33" stroke-width="1.1"/><circle cx="${x}" cy="${y}" r="4.8" fill="#000" stroke="#2c2e33" stroke-width=".8"/>`).join('')}
-    <rect x="52" y="157" width="36" height="7" rx="3.5" fill="#26272b" stroke="#fff" stroke-opacity=".12" stroke-width=".5"/>
-    <text x="70" y="162.2" text-anchor="middle" class="gear-font" font-weight="600" font-size="4.4" fill="#fff">${esc(label)}</text>
-    ${on ? '' : '<rect x="2" y="2" width="136" height="170" rx="10" fill="#0007"/>'}
-  </svg>`;
-}
-
-/** Studio stompbox: a picture (web/gear: pedal_body.png, tinted to the category colour, and pedal_fixed.png with the
- *  panel, pad, top jack and thumbscrew), 412 x 816 px = 100 x 198 pedal units (1 unit = 1cqw on the board). The board
- *  puts the working knobs (knob.png, rotated), switches and sliders on the black panel; the name goes on the body. */
-export const STUDIO_PEDAL = { w: 100, h: 816 / 4.12, panel: { x: 6.6, y: 15, w: 86.8, h: 56 }, led: { x: 50, y: 23.3 }, knob: 19.4, name: { y: 80, h: 51, x: 90 } };
-const GEAR_V = '1.13.0';
-export const gearAsset = f => `gear/${f}?v=${GEAR_V}`;
-/** Where the Studio pedal's controls go: knob boxes {x centre, y top, k}, switch {x, y}, the EQ slider band, the LED. */
-export function studioFace(eff) {
-  const lay = pedalLayout(eff), P = STUDIO_PEDAL.panel, k = STUDIO_PEDAL.knob, n = lay.knobs.length;
-  const xs = m => Array.from({ length: m }, (_, c) => P.x + P.w * (c + 0.5) / m);
-  if (lay.sliders.length) return { lay, knobs: [], switches: [], slider: { top: 19, h: 43 }, led: { x: 10, y: 86 } };
-  const rows = n > 4 ? 2 : 1, centres = rows === 2 ? [31, 57] : [46], kk = rows === 2 || n === 4 ? k : n === 3 ? 23 : 27;
-  const knobs = lay.knobs.map((_, j) => {
-    const r = rows === 2 && j >= 4 ? 1 : 0, c = r ? j - 4 : j, m = rows === 2 ? (r ? n - 4 : 4) : n;
-    return { x: xs(m)[c], y: centres[r] - kk / 2, k: kk };
-  });
-  const sw = lay.toggles.length === 1 ? [50] : [31, 69];
-  return { lay, knobs, switches: lay.toggles.map((_, j) => ({ x: sw[j], y: 60 })), slider: null, led: rows === 2 ? { x: 10, y: 86 } : STUDIO_PEDAL.led };
-}
-const brighten = (hex, f) => { const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return hex || '#888'; return '#' + [0, 2, 4].map(i => Math.min(255, Math.round(parseInt(m[1].slice(i, i + 2), 16) * f)).toString(16).padStart(2, '0')).join(''); };
-function studioKnobCells(n) { return studioFace({ params: Array.from({ length: n }, () => ({ min: 0, max: 1 })) }).knobs; }
-function studioPedal(eff, color, on, bare) {
-  const id = ++uid, ink = inkOn(color), face = studioFace(eff), lay = face.lay, S = STUDIO_PEDAL, N = S.name;
-  const name = String(niceName(eff.name) || ''), code = String(eff.short || '').toUpperCase().slice(0, 8);
-  let lines = [name], size = Math.min(12.5, fitSize(name, 80, 12.5, 0.6));
-  if (size < 9.5 && name.includes(' ')) {
-    const w = name.split(' '); let cut = 1, best = 1e9;
-    for (let i = 1; i < w.length; i++) { const d = Math.abs(w.slice(0, i).join(' ').length - w.slice(i).join(' ').length); if (d < best) { best = d; cut = i; } }
-    lines = [w.slice(0, cut).join(' '), w.slice(cut).join(' ')]; size = Math.min(11, ...lines.map(l => fitSize(l, 80, 11, 0.6)));
-  }
-  const block = lines.length * size * 1.05 + (code ? 7 : 0), top = N.y + (N.h - block) / 2;
-  const led = face.led;
-  return `<svg viewBox="0 0 ${S.w} ${S.h.toFixed(2)}" aria-hidden="true" focusable="false"${on ? '' : ' style="filter:brightness(.62) saturate(.7)"'}><defs>
-    <filter id="tint${id}" color-interpolation-filters="sRGB"><feFlood flood-color="${brighten(color, 1 / 0.88)}" result="c"/><feComposite in="c" in2="SourceGraphic" operator="arithmetic" k1="1" k2="0" k3="0" k4="0"/></filter></defs>
-    <image href="${gearAsset('pedal_body.png')}" x="0" y="0" width="${S.w}" height="${S.h.toFixed(2)}" filter="url(#tint${id})" preserveAspectRatio="none"/>
-    <image href="${gearAsset('pedal_fixed.png')}" x="0" y="0" width="${S.w}" height="${S.h.toFixed(2)}" preserveAspectRatio="none"/>
-    <circle cx="${led.x}" cy="${led.y}" r="2.2" fill="${on ? '#ff3b30' : '#4a1512'}" stroke="#000" stroke-width=".5"${on ? ' style="filter:drop-shadow(0 0 2.5px #ff3b30)"' : ''}/>
-    ${lay.sliders.length ? eqArt(eff, lay.sliders, bare, '#fff') : ''}
-    ${bare ? '' : face.knobs.map((c, j) => { const p = eff.params[lay.knobs[j]]; return `<text x="${c.x}" y="${c.y - 1.5}" text-anchor="middle" class="gear-font" font-size="4.2" font-weight="700" fill="#fff" fill-opacity=".92">${esc(p.name.slice(0, 7))}</text>` + knobImages(eff.short, gearAsset('knob.png'), c.x - c.k / 2, c.y, c.k, angle(p)); }).join('')}
-    ${lines.map((l, i) => `<text x="${N.x}" y="${(top + size * 0.86 + i * size * 1.05).toFixed(1)}" text-anchor="end" class="gear-font" font-weight="800" font-size="${size.toFixed(1)}" letter-spacing="-.15" fill="${ink}" fill-opacity=".92">${esc(l)}</text>`).join('')}
-    ${code ? `<text x="${N.x}" y="${(top + lines.length * size * 1.05 + 5.8).toFixed(1)}" text-anchor="end" class="gear-font" font-weight="700" font-size="5.6" letter-spacing=".4" fill="${ink}" fill-opacity=".82">${esc(code)}</text>` : ''}
-  </svg>`;
-}
+export const gearShape = (kind, size) => (isColor() ? colorShape(kind === 'empty' ? 'XS' : size) : GEAR_SHAPE[kind] || GEAR_SHAPE.pedal);
 
 /** The drawing of one block. */
 export function gearSvg(type, eff, color, on, opts) {
   const kind = gearKind(type, eff);
-  if (isReal() && eff) return realPedal(eff, color, on, !!opts?.bare, pedalLayout(eff));   // amp and cabinet are pedals on this board too
+  if (isColor() && eff) return colorPedal(eff, color, on, !!opts?.bare, pedalLayout(eff));   // amp and cabinet are pedals on this board too
   return kind === 'empty' ? emptySvg() : kind === 'cab' ? cabSvg(on, undefined, color || undefined) : kind === 'pedal' ? pedalSvg(eff, color, on, opts) : headSvg(eff, on, kind === 'capture', color || undefined);
 }
 

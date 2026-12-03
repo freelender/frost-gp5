@@ -1,6 +1,6 @@
 /* Frost web: "Nordic Studio", the LIGHT interface of Skin · Color. Cool alabaster canvas, charcoal ink, one steel-blue
  * accent and the pedal palette (eucalyptus = on, terracotta = warning, ochre = sparingly), in the spirit of
- * Scandinavian synth hardware. Everything here sits under [data-gear="color"] (html data-skin="studio" data-gear="color");
+ * Scandinavian synth hardware. Everything here sits under [data-gear="color"] (html data-skin="color" data-gear="color");
  * the Studio skin without data-gear and the Realistic skin never see it. The pedals and their floor are color.css / color.js.
  * Contrast (WCAG AA, measured): ink #1E2224 on #EAECEB 13.6:1, secondary #5B6460 on #EAECEB 5.0:1 / on #F4F5F4 5.5:1,
  * white on steel #4A6B82 5.6:1, white on eucalyptus #3E6B62 6.0:1, white on terracotta #A8452F 5.8:1. */
