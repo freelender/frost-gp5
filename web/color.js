@@ -45,10 +45,10 @@ export function colorFace(lay) {
   // switches: between the lower knobs (three knobs, one switch), else beside the LED or under it, clear of the knob names
   const t = lay.toggles.length, row = (xs, y) => xs.slice(0, t).map(x => ({ x, y: T + y }));
   const sw = d ? row([W * .2, W * .8], low ? 67 : 51.5) : n === 3 && t === 1 ? row([W / 2], 36) : n >= 3 ? row(t === 1 ? [W * .8] : [W * .2, W * .8], 62) : row(t === 1 ? [W * .8] : [W * .2, W * .8], 51.5);
-  // a knob in the middle of the lower row takes the LED's place: the LED and the pictogram go lower
+  // a knob in the middle of the lower row takes the LED's place: the LED goes lower; every pictogram sits on one line (70 mm), over the footswitch
   const mid = !low && knobs.some(k => Math.abs(k.x - W / 2) < 8 && !k.up);
   return { W, swH: 10, knobs, switches: sw, slider: lay.sliders.length ? { top: T + 9, h: 34 } : null, display: d ? { x: W / 2 - 13, y: T + (low ? 3.4 : 5), w: 26, h: 9.4 } : null,
-    led: { x: W / 2 + 0.2, y: T + (low ? 59 : mid ? 58.5 : 51.5) }, icon: { x: W / 2, y: T + (low ? 70.5 : mid ? 70 : 66), k: low || mid ? 13 : t ? 15 : 18 }, feet: [{ x: W / 2 + 0.2, y: T + 90.6, k: 17 }], title: { x: 4.6, y: T + 109.2, w: W / 2 - 13 } };
+    led: { x: W / 2 + 0.2, y: T + (low ? 59 : mid ? 58.5 : 51.5) }, icon: { x: W / 2, y: T + 70, k: low || mid ? 13 : 15 }, feet: [{ x: W / 2 + 0.2, y: T + 90.6, k: 17 }], title: { x: 4.6, y: T + 109.2, w: W / 2 - 13 } };
 }
 /** The cabinet's controls (live.js cabKit), in 1/100 of its width: three knobs and the IR selector. */
 export const COLOR_CAB = [{ x: 20, y: 18, k: 14 * KB / 66 * 100 }, { x: 50, y: 18, k: 14 * KB / 66 * 100 }, { x: 80, y: 18, k: 14 * KB / 66 * 100 }], COLOR_PICK = { x: 50, y: 52 };
@@ -73,7 +73,8 @@ export function colorPedal(eff, color, on, bare, lay) {
   let art = img(pic(`${wide ? 'boxw' : 'box'}-${cat}`), -8.08, T - 0.94, wide ? 115.22 : 82.27, 119.2);
   const K = eff.short === 'IR' ? COLOR_CAB.map(c => ({ x: c.x * W / 100, y: c.y * W / 100 + c.k * W / 200, k: c.k * W / 100, up: true })) : F.knobs;
   art += K.map(c => dots(c, c.k)).join('');
-  if (eff.short === 'IR') art += img(realPic('display'), 6, T + 47, W - 12, 13, ' preserveAspectRatio="none"');
+  // the cabinet: its IR selector (live.js cabKit, COLOR_PICK: the top at 52 % of the width, 13 % tall) sits on the black screen
+  if (eff.short === 'IR') art += img(realPic('display'), 6, COLOR_PICK.y * W / 100 + 0.065 * W - 6.6, W - 12, 13.2, ' preserveAspectRatio="none"');
   if (F.display) art += img(realPic('display'), F.display.x, F.display.y, F.display.w, F.display.h);
   if (!bare) {
     art += K.map((c, j) => {

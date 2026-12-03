@@ -32,3 +32,7 @@
 [data-gear="color"] .rig .block .block-model .block-caret { color: #26201d99; }
 [data-gear="color"] .rig .block-state-text, [data-gear="color"] .rig .gear-chip, [data-gear="color"] .rig .block .gear-name { color: #4a3a33; }
 [data-gear="color"] .rig .block-more { color: #4a3a33; background: #ffffff8c; box-shadow: 0 0 0 1px #0000001a; }
+
+/* no value read-outs on these pedals: the knobs show the value (and the name stays) */
+[data-gear="color"] #view-live .rig .realkit .knobvalue { display: none; }
+[data-gear="color"] #view-live .rig .realkit .knobfield:is(:hover, :focus-within, :has(.knob.turning)) .knoblabel { opacity: 1; }
