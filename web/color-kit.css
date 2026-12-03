@@ -26,6 +26,10 @@
 [data-gear="color"] #view-live .rig .colorkit .knobfield:is(:hover, :focus-within, :has(.knob.turning)) .knoblabel { opacity: 0; }
 
 [data-gear="color"] #view-live .rig .colorkit .knob > img.knob-cast { inset: -25%; width: 150%; height: 150%; max-width: none; }
+/* the cap turns with the value (--pct, set by live.js on .knob); the knob shows keyboard focus as a ring */
+[data-gear="color"] #view-live .rig .colorkit .knob > img.knob-sprite { transform: rotate(calc(-135deg + 270deg * var(--pct, .5))); }
+[data-gear="color"] #view-live .rig .colorkit .knobdial:focus-within .knob { outline: none; }
+[data-gear="color"] #view-live .rig .colorkit .knobdial:has(.knobinput:focus-visible) .knob { outline: 2px solid var(--focus, #8acdf0); outline-offset: 1px; border-radius: 50%; }
 
 /* ---- the footswitch is the block's on / off switch (live.js): a clear button over its picture ---- */
 [data-gear="color"] #view-live .rig .footsw, [data-gear="color"] #view-live .rig .block-sw.footsw {
