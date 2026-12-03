@@ -759,7 +759,7 @@ button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
 
 /* the amp strip: the amp's controls (a block you pick on the board only takes the strip when the chain has no amp) */
 .rig .inspector { grid-template-rows: auto minmax(0, 1fr); }
-.rig .inspectorhead { padding: 4px 12px 0; min-height: 30px; background: none; border: 0; }
+.rig .inspectorhead { padding: 8px 8px 8px 12px; min-height: 0; background: none; border: 0; }   /* the same 8 px above, beside and under the Change amp button */
 .rig .stripcap { flex: 1; min-width: 0; font: 600 12px/1.2 var(--head); letter-spacing: .02em; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rig .headbtns .btn { height: 26px; padding: 0 10px; font-size: 12px; }
 .rig .inspector fieldset.pedalface { gap: clamp(10px, 1.6vw, 28px); padding: 0 clamp(14px, 2vw, 28px) 8px; }
@@ -981,3 +981,7 @@ button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
 #view-live .rig .block-sw.footsw:active:not(:disabled) { background: radial-gradient(circle, #00000066 0 46%, transparent 66%); }
 #view-live .rig .block-sw.footsw:disabled { cursor: default; }
 #view-live .rig .block-sw.footsw:focus-visible { outline: 2px solid var(--focus, #8acdf0); outline-offset: 1px; }
+
+/* The skin menu's button keeps one width whatever skin is chosen: room for the longest name, "Skin · Color Dark", so its
+   menu (as wide as the button in the Color skins) never cuts a name. */
+#skin { width: 172px; min-width: 172px; max-width: none; }
