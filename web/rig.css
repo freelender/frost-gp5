@@ -985,3 +985,7 @@ button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
 /* The skin menu's button keeps one width whatever skin is chosen: room for the longest name, "Skin · Color Dark", so its
    menu (as wide as the button in the Color skins) never cuts a name. */
 #skin { width: 172px; min-width: 172px; max-width: none; }
+
+/* Frost / Vintage / Noir: no "Change amp" (or Replace / Add effect) button over the amp strip; the model menu under
+   each block changes the model. */
+#view-live .rig .inspectorhead .browse-effects { display: none; }
