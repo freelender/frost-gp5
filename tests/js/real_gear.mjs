@@ -33,10 +33,29 @@ for (const [t, eff] of Object.entries(effects)) {
   const all = [...lay.knobs, ...lay.toggles, ...lay.rest, ...lay.sliders];
   assert.equal(new Set(all).size, all.length, name); assert.equal(all.length, eff.params.length - (eff.short === 'NAM' ? 1 : 0), name);
   if (eff.short !== 'IR') {
-    const c = [...F.knobs.map(k => [k.x, k.y, k.k / 1.044 * 0.75]), ...F.switches.map(s => [s.x, s.y, 4.5]), [F.icon.x, F.icon.y, F.icon.k / 2], [F.led.x, F.led.y, 1.5]];
+    const wide = lay.size === 'W';   // wide pedals: the LED sits beside the footswitch (checked below), and the knobs are checked by their rings of dots
+    const c = [...(wide ? [] : F.knobs.map(k => [k.x, k.y, k.k / 1.044 * 0.75])), ...F.switches.map(s => [s.x, s.y, 4.5]), [F.icon.x, F.icon.y, F.icon.k / 2], ...(wide ? [] : [[F.led.x, F.led.y, 1.5]])];
     c.forEach(([x, y, r], i) => {
       assert.ok(x - r >= 0 && x + r <= F.W && y - r >= 0 && y + r <= 80, `${name}: control ${i} leaves the face`);   // 80 mm: the arrows of the jacks
       c.slice(i + 1).forEach(([x2, y2, r2]) => assert.ok(Math.hypot(x - x2, y - y2) >= r + r2 - 1, `${name}: controls overlap`));
+    });
+  }
+  if (lay.size === 'W') {
+    const foot = F.feet[0], R = k => k.k / 1.044, ring = k => C.ringDots(k), dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+    assert.ok(Math.abs(foot.x - F.W / 2) < 0.3, `${name}: the footswitch is not in the middle`);
+    assert.ok(Math.abs(F.led.y - foot.y) < 0.01 && F.led.x - foot.x > 12 && F.led.x + 2 < F.W - 14, `${name}: the LED is not beside the footswitch`);   // 14 mm: the 9VDC print starts at 85.8 mm
+    F.knobs.forEach((k, i) => {
+      assert.ok(k.k / 1.044 >= 14.5, `${name}: knob too small`);
+      assert.ok(k.x - R(k) * 0.72 >= 4 && k.x + R(k) * 0.72 <= F.W - 4, `${name}: knob ${i} leaves the face (sideways)`);
+      const above = k.up ? k.y - R(k) * 0.72 - 3.9 : k.y - R(k) * 0.72, below = k.up ? k.y + R(k) * 0.72 : k.y + R(k) * 0.72 + 3.9;
+      assert.ok(above >= 5 && below <= 56 && below < F.icon.y - F.icon.k / 2 - 6, `${name}: knob ${i} leaves the face (vertically)`);
+      F.knobs.slice(i + 1).forEach(o => {
+        const pts = [...ring(k), [k.x, k.y]], qts = [...ring(o), [o.x, o.y]];
+        for (const p of ring(k)) { assert.ok(dist(p, [o.x, o.y]) >= R(o) / 2 + 1.5, `${name}: a dot touches another knob`); for (const q of ring(o)) assert.ok(dist(p, q) >= 1.4, `${name}: rings overlap`); }
+        for (const q of ring(o)) assert.ok(dist(q, [k.x, k.y]) >= R(k) / 2 + 1.5, `${name}: a dot touches another knob`);
+        assert.ok(dist([k.x, k.y], [o.x, o.y]) >= R(k) / 2 + R(o) / 2 + 2, `${name}: knobs overlap`);
+      });
+      F.switches.forEach(s => assert.ok(!(Math.abs(s.x - k.x) < R(k) * 0.72 + 4.5 && k.y + R(k) * 0.72 + 3.9 > s.y - 9), `${name}: a switch touches a knob name`));
     });
   }
   for (const m of C.colorPedal(eff, colors[eff.category], true, false, lay).matchAll(/href="([^"?]+)\?/g)) pictures.add(m[1]);

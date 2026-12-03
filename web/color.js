@@ -30,7 +30,19 @@ export function colorLayout(eff, graphicEq) {
   return { knobs, toggles, rest, sliders: [], size: display >= 0 ? 'N' : knobs.length > 4 ? 'W' : knobs.length === 1 && toggles.length <= 1 ? 'S' : 'N', display };
 }
 /** Knob boxes are 1.044 times the skirt (the picture's margin). `up`: the label above the knob, else below it. */
-const KB = 1.044;
+const KB = 1.044, RING = 0.72;
+/** The wide pedals (99 mm) have no LED between the rows: two rows of knobs over the whole upper area (names 5.5 to 55.5 mm), as big
+ * as the width of the row and the height allow (the ring of dots, radius 0.72 of the skirt, of one knob never reaches the next). */
+export function wideKnobs(n, W) {
+  const per = Math.ceil(n / 2), top = 5.5, area = 50, name = 3.9, gap = 1.8;
+  const R = Math.min((area - gap - 2 * name) / (2 + 1.707), (W - 9 - 1.8 * (per - 1)) / (1.976 * (per - 1) + 2));   // the ring's radius
+  const pr = (W - 9 - 2 * R) / (per - 1), p = Math.min(pr, 36), dy = 1.707 * R + gap;
+  const y1 = top + (area - (dy + 2 * R + 2 * name)) / 2 + name + R, d = R / RING;
+  return Array.from({ length: n }, (_, i) => {
+    const r = i < per ? 0 : 1, c = r ? i - per : i, m = r ? n - per : per;
+    return { x: W / 2 + (c - (m - 1) / 2) * p, y: y1 + r * dy, k: d * KB, up: !r };
+  });
+}
 export function colorFace(lay) {
   // the controls start 4 mm lower than the edge allows, so the names above the top knobs keep a margin
   const W = CSIZES[lay.size], n = lay.knobs.length, d = lay.display >= 0, T = CTOP + 4, at = (x, y, k, up) => ({ x, y: T + y, k: k * KB, up });
@@ -43,14 +55,15 @@ export function colorFace(lay) {
   else if (n === 2) knobs = [at(W * .28, 22, 16, true), at(W * .72, 22, 16, true)];
   else if (n === 3) knobs = [at(W * .25, 35, 15, false), at(W / 2, 16, 15, true), at(W * .75, 35, 15, false)];
   else if (n === 4) knobs = [at(W * .28, 15, 14, true), at(W * .72, 15, 14, true), at(W * .28, 37.5, 14, false), at(W * .72, 37.5, 14, false)];
+  else if (lay.size === 'W') knobs = wideKnobs(n, W);
   else { const per = Math.ceil(n / 2), k = per > 3 ? 12.5 : 14; knobs = Array.from({ length: n }, (_, i) => { const r = i < per ? 0 : 1, c = r ? i - per : i, m = r ? n - per : per; return at(W * (r ? .14 + .72 * (c + .5) / m : .14 + .72 * (c + .5) / m), r ? 37.5 : 15, k, !r); }); }
   // switches: between the lower knobs (three knobs, one switch), else beside the LED or under it, clear of the knob names
   const t = lay.toggles.length, row = (xs, y) => xs.slice(0, t).map(x => ({ x, y: T + y }));
   const sw = d ? row([W * .2, W * .8], low ? 67 : 51.5) : n === 3 && t === 1 ? row([W / 2], 36) : n >= 3 ? row(t === 1 ? [W * .8] : [W * .2, W * .8], 62) : row(t === 1 ? [lay.size === 'S' ? W * .25 : W * .8] : [W * .2, W * .8], 51.5);
   // a knob in the middle of the lower row takes the LED's place: the LED goes lower; every pictogram sits on one line (71 mm), over the footswitch
-  const mid = !low && knobs.some(k => Math.abs(k.x - W / 2) < 8 && !k.up);
-  return { W, swH: 10, knobs, switches: sw, slider: lay.sliders.length ? { top: T + 9, h: 34 } : null, display: d ? { x: W / 2 - 13, y: T + (low ? 3.4 : 5), w: 26, h: 9.4 } : null,
-    led: { x: W / 2 + 0.2, y: T + (low ? 59 : mid ? 58.5 : 51.5) }, icon: { x: W / 2, y: CTOP + 71, k: low || mid ? 13 : 15 }, feet: [{ x: W / 2 + 0.2, y: CTOP + 90.6, k: 17 }], title: { x: 4.6, y: CTOP + 109.2, w: lay.size === 'S' ? W - 12 : W / 2 - 13 } };
+  const wideOn = lay.size === 'W' && !d, mid = !wideOn && !low && knobs.some(k => Math.abs(k.x - W / 2) < 8 && !k.up);
+  return { W, swH: 10, knobs, switches: sw, slider: lay.sliders.length ? (wideOn ? { top: 9, h: 42, w: 8 } : { top: T + 9, h: 34, w: 6.4 }) : null, display: d ? { x: W / 2 - 13, y: T + (low ? 3.4 : 5), w: 26, h: 9.4 } : null,
+    led: wideOn ? { x: W / 2 + 14, y: CTOP + 90.6 } : { x: W / 2 + 0.2, y: T + (low ? 59 : mid ? 58.5 : 51.5) }, icon: { x: W / 2, y: CTOP + 71, k: low || mid ? 13 : 15 }, feet: [{ x: wideOn ? W / 2 : W / 2 + 0.2, y: CTOP + 90.6, k: 17 }], title: { x: 4.6, y: CTOP + 109.2, w: lay.size === 'S' ? W - 12 : W / 2 - 13 } };
 }
 /** The cabinet's controls (live.js cabKit), in 1/100 of its width: three knobs and the IR selector. */
 export const COLOR_CAB = [{ x: 20, y: 24, k: 14 * KB / 66 * 100 }, { x: 50, y: 24, k: 14 * KB / 66 * 100 }, { x: 80, y: 24, k: 14 * KB / 66 * 100 }], COLOR_PICK = { x: 50, y: 58 };
@@ -69,13 +82,15 @@ function title(name, T) {
   const fs = Math.min(5.2, T.w / Math.max(4, ...lines.map(l => l.length * 0.58))), lh = fs * 1.02;
   return lines.slice(-3).map((l, i, a) => text(T.x, T.y - (a.length - 1 - i) * lh, fs.toFixed(2), l, 'start', 800)).join('');
 }
-const dots = (c, k) => Array.from({ length: 11 }, (_, i) => { const a = (-135 + 27 * i) * Math.PI / 180, r = k / KB * 0.72; return `<circle cx="${(c.x + r * Math.sin(a)).toFixed(2)}" cy="${(c.y - r * Math.cos(a)).toFixed(2)}" r=".36" fill="#fff" fill-opacity=".92"/>`; }).join('');
+/** The ring of 11 dots around a knob: [x, y] points. */
+export const ringDots = c => Array.from({ length: 11 }, (_, i) => { const a = (-135 + 27 * i) * Math.PI / 180, r = c.k / KB * RING; return [c.x + r * Math.sin(a), c.y - r * Math.cos(a)]; });
+const dots = c => ringDots(c).map(([x, y]) => `<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r=".36" fill="#fff" fill-opacity=".92"/>`).join('');
 export function colorPedal(eff, color, on, bare, lay) {
   const F = colorFace(lay), W = F.W, cat = Math.max(0, Math.min(8, eff.category | 0)), wide = lay.size === 'W', T = CTOP;
   const S = lay.size === 'S', box = wide ? ['boxw', 115.22] : S ? ['boxs', 64.22] : ['box', 82.27];   // the pictures: 9.53 px per mm, the body 8.08 mm in
   let art = img(pic(`${box[0]}-${cat}`), -8.08, T - 0.94, box[1], 119.2);
   const K = eff.short === 'IR' ? COLOR_CAB.map(c => ({ x: c.x * W / 100, y: c.y * W / 100 + c.k * W / 200, k: c.k * W / 100, up: true })) : F.knobs;
-  art += K.map(c => dots(c, c.k)).join('');
+  art += K.map(c => dots(c)).join('');
   // the cabinet: its IR selector (live.js cabKit, COLOR_PICK: the top at 52 % of the width, 13 % tall) sits on the black screen
   if (eff.short === 'IR') art += img(realPic('display'), 6, COLOR_PICK.y * W / 100 + 0.065 * W - 6.6, W - 12, 13.2, ' preserveAspectRatio="none"');
   if (F.display) art += img(realPic('display'), F.display.x, F.display.y, F.display.w, F.display.h);
@@ -83,12 +98,12 @@ export function colorPedal(eff, color, on, bare, lay) {
     art += K.map((c, j) => {
       const p = eff.params[lay.knobs[j]], a = -135 + 270 * ((p.initial - p.min) / ((p.max - p.min) || 1)), x = c.x - c.k / 2, y = c.y - c.k / 2, px = x + CAP.x * c.k, py = y + CAP.y * c.k;
       return img(pic('knob-shadow'), c.x - c.k, c.y - c.k, 2 * c.k, 2 * c.k) + img(pic('knob-base'), x, y, c.k, c.k) + img(pic('knob-turn'), px - c.k / 2, py - c.k / 2, c.k, c.k, ` transform="rotate(${a.toFixed(1)} ${px.toFixed(2)} ${py.toFixed(2)})"`) +
-        text(c.x, c.up ? c.y - c.k / KB * 0.72 - 1.5 : c.y + c.k / KB * 0.72 + 3.9, 3.3, knobLabel(p));
+        text(c.x, c.up ? c.y - c.k / KB * RING - 1.5 : c.y + c.k / KB * RING + 3.9, 3.3, knobLabel(p));
     }).join('');
     art += F.switches.map((c, j) => { const [a, b] = switchText(eff.params[lay.toggles[j]]); return img(realPic('toggle'), c.x - 4.5, c.y - 5, 9, 10) + text(c.x, c.y - 6.2, 2.9, a) + text(c.x, c.y + 8.8, 2.9, b); }).join('');
     if (F.slider) art += lay.sliders.map((pi, j) => {
-      const p = eff.params[pi], x = 8 + (W - 16) * (j + .5) / lay.sliders.length, y = F.slider.top + F.slider.h * (1 - (p.initial - p.min) / ((p.max - p.min) || 1));
-      return `<rect x="${x - .8}" y="${F.slider.top}" width="1.6" height="${F.slider.h}" rx=".8" fill="#0007"/><rect x="${x - 3.2}" y="${y - 2}" width="6.4" height="4" rx=".8" fill="#e9eaec"/>` + text(x, F.slider.top + F.slider.h + 5, 2.9, knobLabel(p));
+      const p = eff.params[pi], x = 6 + (W - 12) * (j + .5) / lay.sliders.length, y = F.slider.top + F.slider.h * (1 - (p.initial - p.min) / ((p.max - p.min) || 1));
+      return `<rect x="${x - .8}" y="${F.slider.top}" width="1.6" height="${F.slider.h}" rx=".8" fill="#0007"/><rect x="${x - F.slider.w / 2}" y="${y - 2.2}" width="${F.slider.w}" height="4.4" rx=".8" fill="#e9eaec"/>` + text(x, F.slider.top + F.slider.h + 5, 2.9, knobLabel(p));
     }).join('');
     if (F.display) art += `<svg x="${F.display.x}" y="${F.display.y}" width="${F.display.w}" height="${F.display.h}" viewBox="0 0 44 15.8">${realDisplaySvg(eff.params[lay.display].initial)}</svg>`;
   }
