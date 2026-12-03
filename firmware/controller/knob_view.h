@@ -21,15 +21,16 @@ static void knob_disc(int cx,int cy,int r,uint16_t color)
 static void knob_ring(int cx,int cy,int r,uint16_t color)
 {int a;for(a=0;a<360;a+=4){int x,y;knob_point(cx,cy,a,r,&x,&y);pixel(x,y,color);}}
 #define KNOB_TRACK COLOR(52,60,72)
-/* One knob: centre (cx, cy), `permille` 0..1000 of its range. Track r 15..17, body r 11, pointer to r 10. */
-static void knob_draw(int cx,int cy,unsigned permille,uint16_t color,uint16_t ink)
+/* One knob: centre (cx, cy), `permille` 0..1000 of its range, `R` the outer radius of its track (the track is 3 px
+ * wide, R-2..R; the body is two thirds of R; the pointer reaches the body's edge). */
+static void knob_draw(int cx,int cy,unsigned permille,uint16_t color,uint16_t ink,int R)
 {
-    int a,r,x,y,at=-135+(int)(permille>1000u?1000u:permille)*270/1000;
-    for(a=-135;a<=135;a+=2)for(r=15;r<=17;++r){knob_point(cx,cy,a,r,&x,&y);pixel(x,y,KNOB_TRACK);}
-    for(r=-1;r<=1;++r){knob_point(cx,cy,-135+135*(r+1),17,&x,&y);rect(x-1,y-1,2,2,KNOB_TRACK);}   /* ends and the middle mark */
-    for(a=at-4;a<=at+4;a+=2)for(r=14;r<=18;++r){knob_point(cx,cy,a,r,&x,&y);pixel(x,y,color);}  /* the value mark on the track */
-    knob_disc(cx,cy,11,color);
-    knob_ring(cx,cy,8,chain_dim(color));
-    for(r=0;r<=10;++r){knob_point(cx,cy,at,r,&x,&y);rect(x,y,2,2,ink);}                        /* the pointer, 2 px wide */
+    int a,r,x,y,at=-135+(int)(permille>1000u?1000u:permille)*270/1000,body=R*2/3;
+    for(a=-135;a<=135;a+=2)for(r=R-2;r<=R;++r){knob_point(cx,cy,a,r,&x,&y);pixel(x,y,KNOB_TRACK);}
+    for(r=-1;r<=1;++r){knob_point(cx,cy,-135+135*(r+1),R,&x,&y);rect(x-1,y-1,2,2,KNOB_TRACK);}   /* ends and the middle mark */
+    for(a=at-4;a<=at+4;a+=2)for(r=R-3;r<=R+1;++r){knob_point(cx,cy,a,r,&x,&y);pixel(x,y,color);}  /* the value mark on the track */
+    knob_disc(cx,cy,body,color);
+    knob_ring(cx,cy,body-3,chain_dim(color));
+    for(r=0;r<=body-1;++r){knob_point(cx,cy,at,r,&x,&y);rect(x,y,2,2,ink);}                       /* the pointer, 2 px wide */
 }
 #endif

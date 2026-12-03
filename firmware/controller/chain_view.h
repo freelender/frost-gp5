@@ -72,13 +72,36 @@ static const char *chain_tag(unsigned type)
     for(i=0;i<sizeof tags/sizeof tags[0];++i)if(tags[i].type==type)return tags[i].tag;
     return type==FROST_IR?"IR":by_category[frost_type_category(type)];
 }
+/* An effect's name in the lists (effect picker), at most 11 letters so it fits one row of the big font beside the
+ * star: the catalog's names shortened by hand (overdrives lose their "OD"). The website keeps the full names. */
+static const char *screen_name(unsigned type)
+{
+    static const char *const names[]={
+        "INPUT GAIN","NOISE GATE","3-BAND EQ","CABINET IR","OVERDRIVE","MONO DELAY","MONO CHORUS","MONO FLANGE",
+        "MONO REVERB","SCREAM MID","BLUE CRUNCH","GOLD HORSE","BRIT BREAK","OBSESSIVE","ORANGE BOX","MOUSE DIST",
+        "PLUS DIST","DIGI DELAY","BBD DELAY","SPACE VERB","TUBE SPRING","SCRIPT PHSR","WARM CHORUS","ELEC LADY",
+        "JET FLANGER","PHOTO VIBE","WARBLE VIB","TREMOLO","POLY OCTAVE","SQUASH COMP","BLEND COMP","7-BAND EQ",
+        "NOISE SUPP","NAM CAPTURE","DROP TUNE","ADAPT SUPP","3-BAND COMP","HIGH PASS","LOW PASS","AUTO WAH",
+        "TREB RANGER","FOXY PHASER","TAPE ECHO","ROUND FACE","ACOUSTIC","US DELUXE","US DOUBLE","BRIT CHIME",
+        "JAZZ 120","BRIT 800","CALI HIGH","BROWN SOUND","ROTARY SPKR","RING MOD","BIT CRUSHER","HARM TREM",
+        "BIG PI FUZZ","CLEAN BOOST","VOL SWELL","CALI EQ","PING PONG","SUPER LEAD","SUPR YELLOW","MEGA METAL",
+        "SWEDISH SAW","BLAST FUZZ","BASS SIM","CLASSIC WAH"};
+    if(type==FROST_EMPTY)return "EMPTY";
+    return type<sizeof names/sizeof names[0]?names[type]:frost_control_find(type)->name;   /* a new effect: list_row cuts it */
+}
 /* Twice-size letters, 1 px apart at that size (11 px a letter): four fit a 48 px block with a margin. */
 static void text_tag(int x,int y,const char *str,uint16_t color)
 {
     for(;*str;++str,x+=11){unsigned c=(unsigned char)*str,col,row;if(c>='a' && c<='z')c-=32;if(c<32 || c>90)continue;
         for(col=0;col<5;++col)for(row=0;row<7;++row)if(frost_font[c-32][col]&(1u<<row))rect(x+(int)col*2,y+(int)row*2,2,2,color);}
 }
-/* One block in a grid: rounded box, focus ring when selected, its 4-letter tag (big when the block is tall enough). */
+/* Tall tag letters: the font twice as wide and three times as tall (10 x 21), `step` px a letter. */
+static void text_tall(int x,int y,const char *str,uint16_t color,int step)
+{
+    for(;*str;++str,x+=step){unsigned c=(unsigned char)*str,col,row;if(c>='a' && c<='z')c-=32;if(c<32 || c>90)continue;
+        for(col=0;col<5;++col)for(row=0;row<7;++row)if(frost_font[c-32][col]&(1u<<row))rect(x+(int)col*2,y+(int)row*3,2,3,color);}
+}
+/* One block in a grid: rounded box, focus ring when selected, its 4-letter tag (tall, big or bold by block height). */
 static void chain_grid_block(const FrostChainShow *v,unsigned slot,int x,int y,int w,int h)
 {
     unsigned type=v->types[slot],empty=type==FROST_EMPTY,on=!empty && v->enabled[slot];
@@ -86,7 +109,8 @@ static void chain_grid_block(const FrostChainShow *v,unsigned slot,int x,int y,i
     int n=(int)length(name);
     if(slot==v->selected){round_fill(x-3,y-3,w+6,h+6,5,FOCUS);round_fill(x-1,y-1,w+2,h+2,4,BG);}
     round_box(x,y,w,h,3,on?color:BG,color);
-    if(h>=20)text_tag(x+(w-(n*11-1)+1)/2,y+(h-14)/2,name,ink);
+    if(h>=26){int step=n>3?11:12;text_tall(x+(w-(n*step-(step-10))+1)/2,y+(h-21)/2,name,ink,step);}   /* 2 px apart, 1 px for 4 letters */
+    else if(h>=20)text_tag(x+(w-(n*11-1)+1)/2,y+(h-14)/2,name,ink);
     else text_bold(x+(w-n*7+1)/2,y+(h-7)/2,name,ink);
 }
 static void chain_small(const FrostChainShow *v)
@@ -102,19 +126,28 @@ static void chain_small(const FrostChainShow *v)
 }
 static void chain_medium(const FrostChainShow *v)
 {
-    /* 48 x 24 blocks, 5 px apart: as big as the room allows with the focus ring (3 px) clear of the screen edge,
-     * the title row (0..11) and the footer (72..79) */
-    static const int xy[6][2]={{3,15},{56,15},{109,15},{109,44},{56,44},{3,44}};
-    unsigned page=chain_position(v,v->selected)/6u,pages=(v->count+5u)/6u,first=page*6u,i;
+    /* 48 x 28 blocks, 5 px apart, no footer: as big as the room allows with the focus ring (3 px) clear of the
+     * screen edges and of the title bar (0..12). Rows 16..43 and 49..76; the page is the selected block's (the
+     * title bar shows the page dots, chain_page_dots). */
+    static const int xy[6][2]={{3,16},{56,16},{109,16},{109,49},{56,49},{3,49}};
+    unsigned first=chain_position(v,v->selected)/6u*6u,i;
     for(i=0;i<6u && first+i<v->count;++i){
         unsigned last=first+i+1u>=v->count;
         if(!last){
-            if(i==0)arrow(51,27,55,27);else if(i==1)arrow(104,27,108,27);else if(i==2)arrow(133,39,133,43);
-            else if(i==3)arrow(108,56,104,56);else if(i==4)arrow(55,56,51,56);
+            if(i==0)arrow(51,30,55,30);else if(i==1)arrow(104,30,108,30);else if(i==2)arrow(133,44,133,48);
+            else if(i==3)arrow(108,62,104,62);else if(i==4)arrow(55,62,51,62);
         }
-        chain_grid_block(v,v->order[first+i],xy[i][0],xy[i][1],48,24);
+        chain_grid_block(v,v->order[first+i],xy[i][0],xy[i][1],48,28);
     }
-    for(i=0;pages>1u && i<pages;++i)chain_dot(151-(int)(pages-1u-i)*7,73,i==page?INK:CHAIN_DOT);   /* page dots, footer right */
+}
+/* MEDIUM's page dots in the title bar, just left of the DSP meter (x 108), when the title text (ending at x `end`)
+ * leaves room for them. */
+static void chain_page_dots(const FrostChainShow *v,int end)
+{
+    unsigned page=chain_position(v,v->selected)/6u,pages=(v->count+5u)/6u,i;
+    int x0=106-(int)pages*7;
+    if(pages<2u || end+5>x0)return;
+    for(i=0;i<pages;++i)chain_dot(x0+(int)i*7,4,i==page?INK:CHAIN_DOT);
 }
 /* Short category label for the side blocks of the LARGE view. */
 static const char *chain_category_short(unsigned type)
@@ -155,7 +188,7 @@ static void chain_large(const FrostChainShow *v)
         for(i=0;i<v->count;++i)chain_dot(x0+(int)i*9,61,i==pos?INK:CHAIN_DOT);
     }
 }
-/* Draws the chain area (rows 13..69); the caller draws the title row and the footer. */
+/* Draws the chain area (rows 13..69, MEDIUM 13..79); the caller draws the title row and the footer (none for MEDIUM). */
 static void chain_view_draw(const FrostChainShow *v,unsigned size)
 {
     if(size==FROST_CHAIN_SMALL)chain_small(v);
