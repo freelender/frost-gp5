@@ -388,6 +388,10 @@ export default {
     'Import preset': 'Importar preset',
     'To save the current sound, use': 'Para salvar o som atual, use',
     'in the Live editor, or on the pedal:': 'no Editor ao vivo, ou no pedal:',
+    // Presets page side note: "... use <b>Save to slot</b> or <b>Save as…</b> in the Editor."
+    'Song parts refer to preset numbers: moving, replacing or deleting a preset changes what those parts play. To save the current sound, use': 'As partes das músicas apontam para números de preset: mover, substituir ou apagar um preset muda o que essas partes tocam. Para salvar o som atual, use',
+    'or': 'ou',
+    'in the Editor.': 'no Editor.',
     'Name (up to 16 characters)': 'Nome (até 16 caracteres)',
     'Moving a preset': 'Movendo um preset',
     'Downloading a preset': 'Baixando um preset',

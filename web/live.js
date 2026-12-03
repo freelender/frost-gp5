@@ -247,7 +247,7 @@ export class LiveView extends EventTarget {
     this.vals ??= {};
     const live = this.live, seq = this.edits || 0, seen = [];
     for (const s of c.order) {
-      if (this.live !== live || this.paused) return;      // paused or detached mid-way: stop asking the pedal
+      if (this.live !== live || (this.paused && !this.owned)) return;      // paused (not by the caller) or detached mid-way: stop asking the pedal
       if (!catalog.effects[c.types[s]]) { delete this.vals[s]; continue; }
       let d = null; try { d = await live.slot(s); } catch { d = null; }
       if (d) seen.push([s, d]);
@@ -266,7 +266,7 @@ export class LiveView extends EventTarget {
   pedalKit(s, eff, values, editable) {
     if (isColor()) return this.colorKit(s, eff, values, editable);
     const lay = pedalLayout(eff), kit = el('div', 'pedalkit'), cells = knobCells(lay.knobs.length), cols = lay.knobs.length <= 3 ? lay.knobs.length : lay.knobs.length === 4 ? 2 : 3;
-    const place = (f, x, y, k) => { f.style.setProperty('--x', x); f.style.setProperty('--y', y); if (k) f.style.setProperty('--k', k); const inp = f.querySelector?.('input,select'); if (inp) inp.disabled = !editable; kit.append(f); };
+    const place = (f, x, y, k) => { f.style.setProperty('--x', x); f.style.setProperty('--y', y); if (k) f.style.setProperty('--k', k); const inp = f.querySelector?.('input,select'), sw = f.querySelector?.('.pswitch'); if (inp) inp.disabled = !editable; if (sw) sw.disabled = !editable; kit.append(f); };
     lay.knobs.forEach((pi, j) => {
       const p = eff.params[pi], f = this.field(s, pi, p, values[pi] ?? p.initial, true), lab = f.querySelector?.('.knoblabel');
       if (lab) lab.textContent = p.name.replace(/\s+/g, '').slice(0, cols > 2 ? 6 : 8);
@@ -282,7 +282,7 @@ export class LiveView extends EventTarget {
   colorKit(s, eff, values, editable) {
     const lay = pedalLayout(eff), F = colorFace(lay), u = 100 / F.W, kit = el('div', 'pedalkit colorkit');
     kit.style.setProperty('--w', F.W); kit.style.setProperty('--swt', F.swText);
-    const place = (f, x, y, k) => { f.style.setProperty('--x', (x * u).toFixed(3)); f.style.setProperty('--y', (y * u).toFixed(3)); if (k) f.style.setProperty('--k', (k * u).toFixed(3)); const inp = f.querySelector?.('input,select'); if (inp) inp.disabled = !editable; kit.append(f); };
+    const place = (f, x, y, k) => { f.style.setProperty('--x', (x * u).toFixed(3)); f.style.setProperty('--y', (y * u).toFixed(3)); if (k) f.style.setProperty('--k', (k * u).toFixed(3)); const inp = f.querySelector?.('input,select'), sw = f.querySelector?.('.pswitch'); if (inp) inp.disabled = !editable; if (sw) sw.disabled = !editable; kit.append(f); };
     lay.knobs.forEach((pi, j) => {
       const p = eff.params[pi], c = F.knobs[j], f = this.field(s, pi, p, values[pi] ?? p.initial, true), lab = f.querySelector?.('.knoblabel'), kn = f.querySelector?.('.knob');
       if (lab) lab.textContent = knobLabel(p);
@@ -330,13 +330,20 @@ export class LiveView extends EventTarget {
         sel.value = c.number; sel.dataset.now = c.number; sel.disabled = !editable; sel.title = `CAB ${String(c.number).padStart(2, '0')}${c.exists ? ` · ${c.name}` : ''}`;
         if (keep !== '' && keep !== String(c.number)) sel.blur?.();
       };
-      fill(cab); this.cabFace[s] = fill;
+      let last = cab; const refill = c => { last = c || last; fill(last); };
+      refill(cab); this.cabFace[s] = refill;
       sel.onchange = () => {
         if (sel.value === 'add') { sel.value = sel.dataset.now; this.ui.addFile('cabs', s); return; }
         this.act(() => this.live.setCab(s, Number(sel.value)), 'cabinet', true);
       };
     }).catch(() => { sel.options[0].text = 'CAB unavailable'; });
     return kit;
+  }
+  /** The cabinet list changed (read from the pedal after the board was drawn, or a cabinet added or removed): the IR
+   *  selectors on the cabinets list them again. One being used right now is left alone. */
+  refreshCabNames() {
+    if (typeof document !== 'undefined' && document.activeElement?.closest?.('.cabpick')) return;   // its list is open: the next poll refreshes it
+    for (const fill of Object.values(this.cabFace || {})) try { fill(); } catch { /* a board drawn again since */ }
   }
   closeMore(focusBack = false) {
     const pop = this.strip?.querySelector?.('.morepop'); if (!pop) return;
@@ -378,6 +385,9 @@ export class LiveView extends EventTarget {
     if (sr) { let dx = 0; if (pr.right > sr.right - 8) dx = sr.right - 8 - pr.right; if (pr.left + dx < sr.left + 8) dx = sr.left + 8 - pr.left; if (dx) pop.style.translate = `${Math.round(dx)}px 0`; } b.querySelector('.block-more')?.setAttribute('aria-expanded', 'true'); this.moreSlot = s;
     (body.querySelector('input,select') || swap).focus?.({ preventScroll: true });
   }
+  /** render() from inside an operation that paused polling (exclusive() in app.js: a recall, Compare): that operation owns
+   *  the pedal, so the knob values are read now instead of showing the old ones until the next poll. */
+  async renderOwned(c) { this.owned = true; try { return await this.render(c); } finally { this.owned = false; } }
   async render(c, detect = false) {
     this.chainState = c;
     this.ui.state(c.editable ? 'Live: changes apply immediately.' : 'The pedal is busy (a menu or transfer). Editing resumes when it is idle.');
@@ -860,7 +870,7 @@ export class LiveView extends EventTarget {
         const up = Number(inp.value) !== p.min, t = `${p.name}: ${p.labels[Number(inp.value) - p.min]}`;
         tog.setAttribute('aria-checked', up); tog.setAttribute('aria-label', t); tog.title = t;
       };
-      tog.onclick = e => { e.stopPropagation(); inp.value = Number(inp.value) === p.min ? p.min + 1 : p.min; show(); this.queue(s, i, Number(inp.value)); };
+      tog.onclick = e => { e.stopPropagation(); if (inp.matches(':disabled')) return; inp.value = Number(inp.value) === p.min ? p.min + 1 : p.min; show(); this.queue(s, i, Number(inp.value)); };
       inp.addEventListener('change', () => { show(); this.queue(s, i, Number(inp.value)); });
       inp.addEventListener('sync', show); show();
       row.append(tog, inp, label); return row;

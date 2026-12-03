@@ -326,15 +326,22 @@
 
 /* room under the content for the bar (and the status line) */
 [data-gear="color"] .main { padding-bottom: calc(var(--tabbar) + 14px); }
-[data-gear="color"] .toasts { bottom: calc(var(--tabbar) + 16px); }
+[data-gear="color"] .toasts { bottom: calc(var(--tabbar) + 40px); }   /* clear of the legal line above the tab bar */
 [data-gear="color"] .container { padding-bottom: 28px; }
 
 /* status text and keyboard hints: at the right end of the bar when there is room, hidden when there is not */
 /* The status line gets a fixed box at the right end of the bar and the bar keeps exactly that room free, so nothing
    overlaps: the text is cut with an ellipsis when it is longer. The keyboard hints are not shown on this look. */
 [data-gear="color"] { --statusw: 360px; }
-[data-gear="color"] .footer { left: auto; right: 14px; bottom: 0; height: var(--tabbar); width: var(--statusw); max-width: none; z-index: 26; pointer-events: none; display: none; overflow: hidden; }
+[data-gear="color"] .footer { left: auto; right: 14px; bottom: 0; height: var(--tabbar); width: var(--statusw); max-width: none; z-index: 26; pointer-events: none; display: flex; overflow: hidden; }
+@media (max-width: 1479px) { [data-gear="color"] .footer > :not(.legal) { display: none; } }
 [data-gear="color"] .footer > * { pointer-events: auto; }
+/* The legal notice is always readable in full: a small, quiet strip of its own just above the tab bar, in the room the
+   content already leaves free (fixed to the window, so the status box's overflow does not cut it; it wraps when narrow;
+   the page colour behind it keeps scrolled content from showing through). */
+[data-gear="color"] .footer .legal { display: block; position: fixed; left: 0; right: 0; bottom: calc(var(--tabbar) + 1px); margin: 0; padding: 5px 16px 6px; background: var(--rig-floor); font-size: 10.5px; line-height: 1.35; text-align: center; white-space: normal; }
+@media (max-width: 1150px) { [data-gear="color"] .main { padding-bottom: calc(var(--tabbar) + 30px); } }
+@media (max-width: 760px) { [data-gear="color"] .main { padding-bottom: calc(var(--tabbar) + 46px); } }
 [data-gear="color"] .footer .stkeys { display: none; }
 [data-gear="color"] .footer .stline { flex: 1 1 0; min-width: 0; max-width: none; overflow: hidden; }
 [data-gear="color"] .footer .stline > * { flex: none; white-space: nowrap; }

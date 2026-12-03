@@ -733,6 +733,7 @@ button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
 .rig .pswitch[aria-checked="true"] { background: #101113; }
 .rig .pswitch[aria-checked="true"] .pswitch-thumb { transform: translateX(7.4cqw); background: #fff; box-shadow: 0 0 0 .7cqw var(--effect-color, #fff), 0 .3cqw .6cqw #0008; }
 .rig .pswitch:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.rig .pswitch:disabled { cursor: default; }
 #view-live .rig .pedalkit .pedalswitch .knoblabel { position: static; transform: none; font-size: 5cqw; }
 .rig .pedalkit .pedalswitch .togglevalue { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 

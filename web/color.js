@@ -113,15 +113,16 @@ export const ringDots = c => Array.from({ length: 11 }, (_, i) => { const a = (-
 const dots = c => ringDots(c).map(([x, y]) => `<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r=".36" fill="${INK}" fill-opacity=".92"/>`).join('');
 /** The cabinet's screen: black glass in a dark bezel; the IR selector of live.js cabKit (white letters) sits on its
  *  middle line, centred at `cy`. */
+let lcdId = 0;   // each screen's gradients get their own ids: two cabinets on one page must not share them
 function lcd(W, cy) {
-  const x = 6, w = W - 12, h = 13.6, y = cy - h / 2, g = 1.3;
-  return `<defs><linearGradient id="lcdb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2e31"/><stop offset="1" stop-color="#0e1011"/></linearGradient>
-      <linearGradient id="lcdg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16191b"/><stop offset="1" stop-color="#050607"/></linearGradient>
-      <linearGradient id="lcds" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".09"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+  const x = 6, w = W - 12, h = 13.6, y = cy - h / 2, g = 1.3, u = ++lcdId;
+  return `<defs><linearGradient id="lcdb${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2e31"/><stop offset="1" stop-color="#0e1011"/></linearGradient>
+      <linearGradient id="lcdg${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16191b"/><stop offset="1" stop-color="#050607"/></linearGradient>
+      <linearGradient id="lcds${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".09"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
     <rect x="${x}" y="${y + .5}" width="${w}" height="${h}" rx="2" fill="#000" opacity=".35"/>
-    <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="url(#lcdb)" stroke="#000" stroke-opacity=".6" stroke-width=".3"/>
-    <rect x="${x + g}" y="${y + g}" width="${w - 2 * g}" height="${h - 2 * g}" rx="1.1" fill="url(#lcdg)"/>
-    <rect x="${x + g}" y="${y + g}" width="${w - 2 * g}" height="${(h - 2 * g) / 2}" rx="1.1" fill="url(#lcds)"/>
+    <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="url(#lcdb${u})" stroke="#000" stroke-opacity=".6" stroke-width=".3"/>
+    <rect x="${x + g}" y="${y + g}" width="${w - 2 * g}" height="${h - 2 * g}" rx="1.1" fill="url(#lcdg${u})"/>
+    <rect x="${x + g}" y="${y + g}" width="${w - 2 * g}" height="${(h - 2 * g) / 2}" rx="1.1" fill="url(#lcds${u})"/>
     <rect x="${x + g}" y="${y + g}" width="${w - 2 * g}" height="${h - 2 * g}" rx="1.1" fill="none" stroke="#fff" stroke-opacity=".08" stroke-width=".3"/>`;
 }
 export function colorPedal(eff, color, on, bare, lay) {

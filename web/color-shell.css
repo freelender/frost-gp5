@@ -496,7 +496,7 @@
 [data-skin="color"] .footer { position: fixed; left: 112px; right: 14px; bottom: 0; z-index: 6; height: 28px; padding: 0; display: flex; align-items: center; gap: 10px; font-size: 12px; line-height: 1; color: #ffffff9e; pointer-events: none; }
 [data-skin="color"] .footer > * { pointer-events: auto; }
 [data-skin="color"] .footer::before { content: none; }
-[data-skin="color"] .footer .legal { display: none; }
+/* the legal notice stays visible: color-ui.css puts it on its own quiet line above the tab bar */
 [data-skin="color"] .footer .stled { display: block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: #55555c; cursor: help; }
 [data-skin="color"] .app:has(.status[data-kind="ok"]) .footer .stled, [data-skin="color"] .app:has(.status[data-kind="demo"]) .footer .stled { background: var(--ok); box-shadow: 0 0 6px var(--ok); }
 [data-skin="color"] .footer .stline { display: flex; align-items: center; gap: 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

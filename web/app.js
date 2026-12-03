@@ -109,9 +109,16 @@ const TITLES = { live: 'EDITOR', models: 'NAMS & IRS', presets: 'PRESETS', setli
 let libraryKind = 'amps';
 function show(view, focus = false) {
   const route = libraryRoute(view); view = route.view;
-  if (route.kind) libraryKind = route.kind;
   if (!TITLES[view]) view = 'live';
-  if (view !== 'live' && state.compare) endCompare(true);   // leaving the Editor: the page goes back to the edits
+  if (view !== 'live' && state.compare) {   // leaving the Editor: the page goes back to the edits
+    if (state.op || isBusy()) {   // endCompare can't run now: stay on the Editor rather than leave the board inert on the saved version
+      if (location.hash !== '#live') history.replaceState(null, '', '#live');
+      toast(`Wait until ${state.op ? `"${state.op}"` : 'the running operation'} finishes, then leave the Editor: your edits are still being compared.`, 'bad');
+      return;
+    }
+    endCompare(true);
+  }
+  if (route.kind) libraryKind = route.kind;
   for (const s of document.querySelectorAll('.view')) s.hidden = s.id !== 'view-' + view;
   for (const a of document.querySelectorAll('[data-view]')) { const on = a.dataset.view === view; a.classList.toggle('active', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
   for (const kind of ['amps', 'cabs']) {
@@ -312,7 +319,7 @@ async function refreshPresets() {
 async function readCurrent() { try { state.current = (await live.live?.presetStatus())?.current; } catch { state.current = null; } }
 async function refreshCurrent() {
   const was = state.current; await readCurrent();
-  if (state.compare && state.compare.index !== state.current) { dropCompare(); updateButtons(); }   // the pedal moved to another preset: the comparison is over
+  if (state.compare && state.current != null && state.compare.index !== state.current) { dropCompare(); updateButtons(); }   // the pedal moved to another preset: the comparison is over
   if (was != null && state.current != null && state.current !== was) { dropCompare(); state.dirty = false; clearPartial(); live.clearHistory?.(); renderDirty(); }   // another preset is playing: the old edits are not its edits
   if (state.current !== was) { renderPresets(); fillPresetSlots(); renderPresetNav(); }
 }
@@ -528,6 +535,7 @@ $('amp-write').onclick = async () => {
 
 // ---------- cabinets ----------
 function renderCabs() {
+  live.refreshCabNames();   // the cabinets' IR selectors on the board list the cabinets just read
   const all = Object.keys(state.cabs), idx = matchingSlots(state.cabs, $('cab-search').value, 1);
   list($('cab-list'), idx.map(i => ({ tag: pad2(i + 1), name: state.cabs[i].label, own: true, sub: `CAB ${pad2(i + 1)}`, buttons: [
     ['Rename', 'ghost', () => renameStored('ir', i), `Rename CAB ${pad2(i + 1)}`],
@@ -569,7 +577,7 @@ async function loadPreset(i, { force = false } = {}) {
     clearPartial();
     try { await live.live.loadPreset(i); } finally { await live.ackRefusals(); }   // its own error says why; no second popup
     state.dirty = false; renderDirty();
-    const c = await live.live.chain(); if (c) await live.render(c);
+    const c = await live.live.chain(); if (c) await live.renderOwned(c);
   }, refreshCurrent);
   if (ok) toast(force ? `Edits discarded. Preset ${pad2(i + 1)} reloaded.` : `Preset ${pad2(i + 1)} loaded.`, 'ok');
   return ok;
@@ -643,7 +651,7 @@ async function toggleCompare() {
   const hist = live.hist;
   let switched = false;
   if (await exclusive('Loading the saved version', async () => {
-    const now = await pedalCurrent(); if (now !== i) { switched = true; pedalSwitched(now); return; }
+    const now = await pedalCurrent(); if (now !== i) { switched = true; if (now != null) pedalSwitched(now); else toast('Could not confirm which preset the pedal is on. Nothing was changed.', 'bad'); return; }
     const snap = await readChain();
     state.compare = { index: i, snap, hist };
     try { try { await live.live.loadPreset(i); } finally { await live.ackRefusals(); } }
@@ -653,7 +661,7 @@ async function toggleCompare() {
       throw e;
     }
     live.locked = true;
-    const c = await live.live.chain(); if (c) await live.render(c);
+    const c = await live.live.chain(); if (c) await live.renderOwned(c);
   }, refreshCurrent) && !switched) toast('Playing the saved version. Press Compare to go back to your edits.', 'ok');
 }
 /** Leave the comparison: restore = true writes the edited chain back to the pedal (dirty stays true). */
@@ -663,13 +671,13 @@ async function endCompare(restore) {
   if (state.op || isBusy()) return false;
   let failed = 0, switched = false;
   const ok = await exclusive('Returning to your edits', async () => {
-    const now = await pedalCurrent(); if (now !== cmp.index) { switched = true; pedalSwitched(now); return; }
+    const now = await pedalCurrent(); if (now !== cmp.index) { switched = true; if (now != null) pedalSwitched(now); else toast('Could not confirm which preset the pedal is on. Your edits are kept: press Compare again.', 'bad'); return; }   // no answer is not a switch: keep the edits
     try { failed = await restoreChain(cmp.snap); if (failed) failed = await restoreChain(cmp.snap); }   // refused steps get a second go
     catch (e) { dropCompare(); live.hist = cmp.hist; setPartial(); throw e; }
     dropCompare();
     live.hist = cmp.hist;   // the undo history the comparison's recall cleared
     if (failed) setPartial();
-    const c = await live.live.chain(); if (c) await live.render(c);
+    const c = await live.live.chain(); if (c) await live.renderOwned(c);
     live.emitHistory();
   }, refreshCurrent);
   if (ok && !switched) toast(failed ? `Back to your edits, but the pedal refused ${failed} step${failed > 1 ? 's' : ''}.` : 'Back to your edits.', failed ? 'bad' : 'ok');
@@ -736,7 +744,7 @@ document.addEventListener('pointerdown', e => { if (!pick.el.hidden && !$('prese
 $('preset-prev').onclick = () => { const i = presetStep(-1); if (i != null) loadPreset(i); };
 $('preset-next').onclick = () => { const i = presetStep(1); if (i != null) loadPreset(i); };
 /* ---------- Presets: the Library (table of all slots, detail of the selected one) ---------- */
-const lib = { sel: null, checked: new Set(), filter: 'all', recs: new Map(), seen: null, token: 0, catalog: null };
+const lib = { sel: null, checked: new Set(), filter: 'all', recs: new Map(), seen: null, token: 0, catalog: null, reading: null };
 loadCatalog().then(c => { lib.catalog = c; renderPresets(); }).catch(() => {});
 const CAT_CODE = ['DRV', 'DST', 'DLY', 'RVB', 'MOD', 'DYN', 'UTL', 'AMP', 'PIT'];
 const SVG = {
@@ -762,10 +770,14 @@ function libHuman(d, stored) { if (stored) d.values = d.values.map((v, k) => d.t
 /** Read preset i's record (cached). The demo is in memory; on a pedal only the selected row is read, one presetGet. */
 async function libRead(i) {
   if (lib.recs.has(i) || !state.store || !state.presets[i]) return;
-  if (state.mode !== 'demo' && state.op) return;
+  if (state.mode !== 'demo' && (state.op || isBusy())) return;
   const read = async () => { try { lib.recs.set(i, libHuman(readPresetRecord(await state.store.presetGet(i), { floats: state.mode !== 'demo' }), state.mode !== 'demo')); } catch { lib.recs.set(i, null); } };
-  if (state.mode === 'demo') await read(); else await exclusive('Reading a preset', read, async () => {});
+  if (state.mode === 'demo') { await read(); return; }
+  const p = lib.reading = exclusive('Reading a preset', read, async () => {});   // a load waits for it (libLoad) instead of being refused
+  try { await p; } finally { if (lib.reading === p) lib.reading = null; }
 }
+/** Load preset i from the Library: after the selected row's read, which holds the pedal for a moment. */
+async function libLoad(i) { await lib.reading; return loadPreset(i); }
 function libSeen() { if (lib.seen !== state.presets) { lib.seen = state.presets; lib.recs.clear(); } }
 function libSwapCache(a, b) { const x = lib.recs.get(a), y = lib.recs.get(b); lib.recs.delete(a); lib.recs.delete(b); if (y) lib.recs.set(a, y); if (x) lib.recs.set(b, x); }
 const libShown = () => {
@@ -848,7 +860,7 @@ async function duplicateTo(i) {
   if (state.presets[j] && !(await ask(`Replace preset ${pad2(j + 1)}?`, `"${state.presets[j].name}" is overwritten with the copy.`, 'Replace', { danger: true }))) return;
   if (await exclusive('Duplicating a preset', async () => { const r = await state.store.presetGet(i); if (!r) throw new Error('the preset could not be read'); await state.store.presetPut(j, r); }, refreshPresets)) { lib.sel = j; renderPresets(); toast(`Copied to preset ${pad2(j + 1)}.`, 'ok'); }
 }
-async function openInEditor(i) { if (i === state.current || await loadPreset(i)) go('live'); }
+async function openInEditor(i) { if (i === state.current || await libLoad(i)) go('live'); }
 function libDetail() {
   const box = $('lib-detail'), i = lib.sel; box.textContent = '';
   const p = i != null ? state.presets[i] : null;
@@ -898,10 +910,10 @@ for (const b of document.querySelectorAll('.libseg button')) b.onclick = () => {
     if (e.target.closest('.libcheck')) toggle(i);
     libSelect(i); libPaintSel();
   };
-  tb.ondblclick = e => { const tr = e.target.closest?.('tr[data-i]'); if (!tr || e.target.closest('.libcheck')) return; const i = Number(tr.dataset.i); if (state.presets[i]) loadPreset(i); };
+  tb.ondblclick = e => { const tr = e.target.closest?.('tr[data-i]'); if (!tr || e.target.closest('.libcheck')) return; const i = Number(tr.dataset.i); if (state.presets[i]) libLoad(i); };
   tb.onkeydown = e => {
     const tr = e.target.closest?.('tr[data-i]'); if (!tr) return; const i = Number(tr.dataset.i), rows = [...tb.children], at = rows.indexOf(tr);
-    if (e.key === 'Enter') { e.preventDefault(); if (state.presets[i]) loadPreset(i); }
+    if (e.key === 'Enter') { e.preventDefault(); if (state.presets[i]) libLoad(i); }
     else if (e.key === ' ') { e.preventDefault(); toggle(i); libSelect(i); libPaintSel(); }
     else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const n = rows[at + (e.key === 'ArrowDown' ? 1 : -1)]; if (n) { n.focus(); libSelect(Number(n.dataset.i)); } }
     else if (e.key === 'F2' && state.presets[i]) { e.preventDefault(); renameAt(i); }
