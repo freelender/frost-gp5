@@ -34,7 +34,7 @@ for (const [t, eff] of Object.entries(effects)) {
   assert.equal(new Set(all).size, all.length, name); assert.equal(all.length, eff.params.length - (eff.short === 'NAM' ? 1 : 0), name);
   if (eff.short !== 'IR') {
     const wide = lay.size === 'W';   // wide pedals: the LED sits beside the footswitch (checked below), and the knobs are checked by their rings of dots
-    const c = [...(wide ? [] : F.knobs.map(k => [k.x, k.y, k.k / 1.044 * 0.75])), ...F.switches.map(s => [s.x, s.y, 4.5]), [F.icon.x, F.icon.y, F.icon.k / 2], ...(wide ? [] : [[F.led.x, F.led.y, 1.5]])];
+    const c = [...(wide ? [] : F.knobs.map(k => [k.x, k.y, k.k / 1.044 * 0.75])), ...F.switches.map(s => [s.x, s.y, 4.5]), [F.icon.x, F.icon.y, F.icon.k / 2], ...(wide || F.led.y > 80 ? [] : [[F.led.x, F.led.y, 1.5]])];
     c.forEach(([x, y, r], i) => {
       assert.ok(x - r >= 0 && x + r <= F.W && y - r >= 0 && y + r <= 80, `${name}: control ${i} leaves the face`);   // 80 mm: the arrows of the jacks
       c.slice(i + 1).forEach(([x2, y2, r2]) => assert.ok(Math.hypot(x - x2, y - y2) >= r + r2 - 1, `${name}: controls overlap`));

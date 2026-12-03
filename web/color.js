@@ -64,7 +64,8 @@ export function colorFace(lay) {
   // a knob in the middle of the lower row takes the LED's place: the LED goes lower; every pictogram sits on one line (71 mm), over the footswitch
   const wideOn = lay.size === 'W' && !d, mid = !wideOn && !low && knobs.some(k => Math.abs(k.x - W / 2) < 8 && !k.up);
   return { W, swH: 10, knobs, switches: sw, slider: lay.sliders.length ? (wideOn ? { top: 9, h: 42, w: 8 } : { top: T + 9, h: 34, w: 6.4 }) : null, display: d ? { x: W / 2 - 13, y: T + (low ? 3.4 : 5), w: 26, h: 9.4 } : null,
-    led: wideOn ? { x: W / 2 + 14, y: CTOP + 90.6 } : { x: W / 2 + 0.2, y: T + (low ? 59 : mid ? 58.5 : 51.5) }, icon: { x: W / 2, y: CTOP + 71, k: low || mid ? 13 : 15 }, feet: [{ x: wideOn ? W / 2 : W / 2 + 0.2, y: CTOP + 90.6, k: 17 }], title: { x: 4.6, y: CTOP + 109.2, w: lay.size === 'S' ? W - 12 : W / 2 - 13, full: W - 12 } };
+    // the LED: between the knobs when there is room, else beside the footswitch (wide pedals, and pedals full of knobs)
+    led: wideOn || low || mid ? { x: W / 2 + 14, y: CTOP + 90.6 } : { x: W / 2 + 0.2, y: T + 51.5 }, icon: { x: W / 2, y: CTOP + 71, k: 15 }, feet: [{ x: wideOn ? W / 2 : W / 2 + 0.2, y: CTOP + 90.6, k: 17 }], title: { x: 4.6, y: CTOP + 109.2, w: lay.size === 'S' ? W - 12 : W / 2 - 13, full: W - 12 } };
 }
 /** The cabinet's controls (live.js cabKit), in 1/100 of its width: three knobs and the IR selector. */
 export const COLOR_CAB = [{ x: 20, y: 24, k: 14 * KB / 66 * 100 }, { x: 50, y: 24, k: 14 * KB / 66 * 100 }, { x: 80, y: 24, k: 14 * KB / 66 * 100 }], COLOR_PICK = { x: 50, y: 58 };
@@ -88,8 +89,15 @@ function title(name, T) {
   if (line) lines.push(line);
   // one size for every pedal: the last two lines sit under the footswitch and may use the whole width (T.full), a line
   // above them sits beside the footswitch (T.w); the size only shrinks for a word that does not fit
-  const L = lines.slice(-3); let fs = 5.2;
-  L.forEach((l, i) => { fs = Math.min(fs, (i < L.length - 2 ? T.w : T.full) / (l.length * 0.58)); });
+  let L = lines.slice(-3);
+  const size = ls => Math.min(5.2, ...ls.map((l, i) => (i < ls.length - 2 ? T.w : T.full) / (l.length * 0.58)));
+  if (size(L) < 5.2) {   // a top line too long to sit beside the footswitch: two longer lines under it instead
+    const two = []; let cur = '';
+    for (const w of words) { if (cur && (cur + ' ' + w).length * 0.58 * 5.2 > T.full) { two.push(cur); cur = w; } else cur = cur ? cur + ' ' + w : w; }
+    if (cur) two.push(cur);
+    if (two.length <= 2 && size(two) >= size(L)) L = two;
+  }
+  const fs = size(L);
   const lh = fs * 1.02;
   return L.map((l, i, a) => text(T.x, T.y - (a.length - 1 - i) * lh, fs.toFixed(2), l, 'start', 800)).join('');
 }
