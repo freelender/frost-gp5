@@ -4,7 +4,7 @@
 // effects.json is generated from the firmware catalog (tools/export_effects.py).
 import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, switchY, sliderCells, sliderGeom, eqLabel, CAB_KNOBS, CAB_PICK, isStudio, studioFace, gearAsset } from './gear.js?v=1.13.0';
 import { knobHtml } from './knobs.js?v=1.13.0';
-import { isReal, realFace, realKnobHtml, realToggleHtml, realDisplaySvg, sliderXs, switchText, REAL_CAB, REAL_PICK, SIZES } from './real.js?v=1.13.0';
+import { isReal, realFace, realKnobHtml, realToggleHtml, realDisplaySvg, sliderXs, switchText, cabSpots, knobLabel } from './real.js?v=1.13.0';
 import { keepName } from './i18n.js?v=1.13.0';
 /** "SQUASH on" (Studio: "Squash on"; short codes such as NR or DST stay as they are). */
 const stateText = (eff, on) => `${eff.short.length > 3 ? niceName(eff.short) : eff.short} ${on ? 'on' : 'off'}`;
@@ -287,8 +287,9 @@ export class LiveView extends EventTarget {
     const place = (f, x, y, k) => { f.style.setProperty('--x', (x * u).toFixed(3)); f.style.setProperty('--y', (y * u).toFixed(3)); if (k) f.style.setProperty('--k', (k * u).toFixed(3)); const inp = f.querySelector?.('input,select'); if (inp) inp.disabled = !editable; kit.append(f); };
     lay.knobs.forEach((pi, j) => {
       const p = eff.params[pi], c = F.knobs[j], f = this.field(s, pi, p, values[pi] ?? p.initial, true), lab = f.querySelector?.('.knoblabel'), kn = f.querySelector?.('.knob');
-      if (lab) lab.textContent = p.name.slice(0, 8);
+      if (lab) lab.textContent = knobLabel(p);
       if (kn) kn.innerHTML = realKnobHtml(eff);
+      if (c.up !== undefined) f.classList.add(c.up ? 'label-up' : 'label-down');
       place(f, c.x, c.y - c.k / 2, c.k);
       if (pi === lay.display && F.display) {   // the delay time on the pedal's display follows the knob's own read-out
         const box = el('div', 'realdisplay'), inp = f.querySelector?.('input'), out = f.querySelector?.('output'), show = () => { box.innerHTML = realDisplaySvg(inp?.value ?? p.initial); };
@@ -303,18 +304,18 @@ export class LiveView extends EventTarget {
       const p = eff.params[pi], c = F.switches[j], f = this.field(s, pi, p, values[pi] ?? p.initial, true), sw = f.querySelector?.('.pswitch'), lab = f.querySelector?.('.knoblabel'), [up, down] = switchText(p);
       if (sw) sw.innerHTML = realToggleHtml();
       if (lab) lab.textContent = up;
-      f.append(el('span', 'swdown', down)); place(f, c.x, c.y - 7);
+      f.append(el('span', 'swdown', down)); place(f, c.x, c.y - (F.swH || 14) / 2);
     });
     return kit;
   }
   /** Studio cabinet face: VOL, LOW CUT and HIGH CUT knobs on the top panel and the IR (CAB) selector under them. */
   cabKit(s, eff, values, editable) {
-    const real = isReal(), kit = el('div', 'pedalkit cabkit' + (real ? ' realkit' : '')), CK = real ? REAL_CAB : CAB_KNOBS, CP = real ? REAL_PICK : CAB_PICK, short = ['VOL', 'LOW', 'HIGH'];
+    const real = isReal(), kit = el('div', 'pedalkit cabkit' + (real ? ' realkit' : '')), spots = real ? cabSpots() : null, CK = real ? spots.knobs : CAB_KNOBS, CP = real ? spots.pick : CAB_PICK, short = ['VOL', 'LOW', 'HIGH'];
     const place = (f, x, y, k) => { f.style.setProperty('--x', x); f.style.setProperty('--y', y); if (k) f.style.setProperty('--k', k); kit.append(f); };
     eff.params.slice(0, 3).forEach((p, i) => {
       const f = this.field(s, i, p, values[i] ?? p.initial, true), inp = f.querySelector?.('input'), lab = f.querySelector?.('.knoblabel');
       if (inp) inp.disabled = !editable; if (lab) lab.textContent = short[i];
-      if (real) { kit.style.setProperty('--w', SIZES.M); const kn = f.querySelector?.('.knob'); if (kn) kn.innerHTML = realKnobHtml(eff); }
+      if (real) { kit.style.setProperty('--w', spots.w); f.classList.add('label-up'); if (lab) lab.textContent = knobLabel(p); const kn = f.querySelector?.('.knob'); if (kn) kn.innerHTML = realKnobHtml(eff); }
       place(f, CK[i].x, CK[i].y, CK[i].k);
     });
     const pick = el('div', 'field cabpick'), sel = el('select'); sel.disabled = true; sel.setAttribute('aria-label', 'Cabinet IR (CAB)');

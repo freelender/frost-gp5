@@ -24,5 +24,23 @@ for (const [t, eff] of Object.entries(effects)) {
   for (const m of (R.realKnobHtml(eff) + R.realToggleHtml()).matchAll(/src="([^"?]+)\?/g)) pictures.add(m[1]);
 }
 assert.deepEqual([...sizes].sort(), ['L', 'M', 'S', 'XS']);
+
+// The painted pedals (web/color.js, Skin · Color): the same checks, every effect has its pictogram.
+const C = await import('../../web/color.js?v=1.13.0'), { ICONS } = await import('../../web/color_icons.js?v=1.13.0');
+for (const [t, eff] of Object.entries(effects)) {
+  const lay = C.colorLayout(eff, isGraphicEq(eff)), F = C.colorFace(lay), name = `color ${t} ${eff.short} (${lay.size})`;
+  assert.ok(ICONS[eff.short], `${name}: no pictogram`);
+  const all = [...lay.knobs, ...lay.toggles, ...lay.rest, ...lay.sliders];
+  assert.equal(new Set(all).size, all.length, name); assert.equal(all.length, eff.params.length - (eff.short === 'NAM' ? 1 : 0), name);
+  if (eff.short !== 'IR') {
+    const c = [...F.knobs.map(k => [k.x, k.y, k.k / 1.044 * 0.75]), ...F.switches.map(s => [s.x, s.y, 4.5]), [F.icon.x, F.icon.y, F.icon.k / 2], [F.led.x, F.led.y, 1.5]];
+    c.forEach(([x, y, r], i) => {
+      assert.ok(x - r >= 0 && x + r <= F.W && y - r >= 0 && y + r <= 80, `${name}: control ${i} leaves the face`);   // 80 mm: the arrows of the jacks
+      c.slice(i + 1).forEach(([x2, y2, r2]) => assert.ok(Math.hypot(x - x2, y - y2) >= r + r2 - 1, `${name}: controls overlap`));
+    });
+  }
+  for (const m of C.colorPedal(eff, colors[eff.category], true, false, lay).matchAll(/href="([^"?]+)\?/g)) pictures.add(m[1]);
+}
+for (const m of C.colorKnobHtml().matchAll(/src="([^"?]+)\?/g)) pictures.add(m[1]);
 for (const p of pictures) assert.ok(existsSync(new URL(p, web)), `missing picture ${p}`);
-console.log('real gear ok', pictures.size, 'pictures');
+console.log('real and color gear ok', pictures.size, 'pictures');

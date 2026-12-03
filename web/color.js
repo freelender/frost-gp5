@@ -1,0 +1,97 @@
+// "Skin · Color": the Studio skin with data-gear="color". Painted pedals made from the user's renders (web/gear/color,
+// made by the kit's tools/make_color_pedals.py): the enclosure in the category's colour, always the same knob, white
+// labels, a small LED, a white pictogram in the middle (color_icons.js) and the name at the bottom left. real.js asks
+// this module for everything when the gear is "color"; the board code (live.js) is the same as for the realistic pedals.
+// Units are millimetres: an enclosure is 66 mm wide (99 mm for many controls) and 117.5 mm tall.
+import { ICONS } from './color_icons.js?v=1.13.0';
+import { realDisplaySvg, switchText } from './real.js?v=1.13.0';
+
+const V = '1.13.0', pic = n => `gear/color/${n}.webp?v=${V}`, realPic = n => `gear/real/${n}.webp?v=${V}`;
+export const CSIZES = { N: 66, W: 99, XS: 34 }, CTOP = 0.6, CBODY = 117.5, CTALL = CTOP + CBODY + 1.2;
+export const colorShape = size => [(CSIZES[size] || CSIZES.N) / CTALL, 1];
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const img = (src, x, y, w, h, more = '') => `<image href="${src}" x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}"${more}/>`;
+const KEEP = new Set(['BBD', 'NAM', 'IR', 'EQ', 'OD', 'US', 'FCM', 'DB', 'MS', 'HZ']);
+/** A knob's name as printed: "E.Level", "Low Cut", "Treble". */
+export const knobLabel = p => String(p.name).toLowerCase().replace(/(^|[\s.-])([a-z])/g, (m, a, b) => a + b.toUpperCase()).replace(/\b(\w+)\b/g, w => (KEEP.has(w.toUpperCase()) ? w.toUpperCase() : w)).slice(0, 10);
+
+// ---- what goes where ----------------------------------------------------------------------------------------------
+const displayParam = eff => (eff?.category === 2 ? (eff.params || []).findIndex(p => p.name === 'TIME' && /MS/i.test(p.unit || '')) : -1);
+export function colorLayout(eff, graphicEq) {
+  const params = eff?.params || [];
+  if (graphicEq) return { knobs: [], toggles: [], rest: [], sliders: params.map((p, i) => i), size: 'W', display: -1 };
+  if (eff?.short === 'IR') return { knobs: [0, 1, 2], toggles: [], rest: [], sliders: [], size: 'N', display: -1 };
+  const knobs = [], toggles = [], rest = [], display = displayParam(eff);
+  params.forEach((p, i) => {
+    if (eff.short === 'NAM' && i === 0) return;
+    (!p.labels ? (knobs.length < 8 ? knobs : rest) : p.labels.length === 2 && toggles.length < 2 ? toggles : rest).push(i);
+  });
+  return { knobs, toggles, rest, sliders: [], size: knobs.length > 4 && display < 0 ? 'W' : 'N', display };
+}
+/** Knob boxes are 1.044 times the skirt (the picture's margin). `up`: the label above the knob, else below it. */
+const KB = 1.044;
+export function colorFace(lay) {
+  const W = CSIZES[lay.size], n = lay.knobs.length, d = lay.display >= 0, T = CTOP, at = (x, y, k, up) => ({ x, y: T + y, k: k * KB, up });
+  let knobs;
+  const xs = m => (m === 1 ? [.5] : m === 2 ? [.3, .7] : m === 3 ? [.2, .5, .8] : [.14, .38, .62, .86]).map(f => f * W);
+  const low = d && n > 3;   // a display and two rows of knobs: the LED and the switches go lower
+  if (d && n <= 3) knobs = xs(n).map(x => at(x, 31, 13, true));
+  else if (d) { const a = Math.ceil(n / 2); knobs = [...xs(a).map(x => at(x, 26.5, 12, true)), ...xs(n - a).map(x => at(x, 43.5, 12, false))]; }
+  else if (n === 1) knobs = [at(W / 2, 22, 18, true)];
+  else if (n === 2) knobs = [at(W * .28, 22, 16, true), at(W * .72, 22, 16, true)];
+  else if (n === 3) knobs = [at(W * .25, 35, 15, false), at(W / 2, 16, 15, true), at(W * .75, 35, 15, false)];
+  else if (n === 4) knobs = [at(W * .28, 15, 14, true), at(W * .72, 15, 14, true), at(W * .28, 37.5, 14, false), at(W * .72, 37.5, 14, false)];
+  else { const per = Math.ceil(n / 2), k = per > 3 ? 12.5 : 14; knobs = Array.from({ length: n }, (_, i) => { const r = i < per ? 0 : 1, c = r ? i - per : i, m = r ? n - per : per; return at(W * (r ? .14 + .72 * (c + .5) / m : .14 + .72 * (c + .5) / m), r ? 37.5 : 15, k, !r); }); }
+  // switches: between the lower knobs (three knobs, one switch), else beside the LED or under it, clear of the knob names
+  const t = lay.toggles.length, row = (xs, y) => xs.slice(0, t).map(x => ({ x, y: T + y }));
+  const sw = d ? row([W * .2, W * .8], low ? 67 : 51.5) : n === 3 && t === 1 ? row([W / 2], 36) : n >= 3 ? row(t === 1 ? [W * .8] : [W * .2, W * .8], 62) : row(t === 1 ? [W * .8] : [W * .2, W * .8], 51.5);
+  // a knob in the middle of the lower row takes the LED's place: the LED and the pictogram go lower
+  const mid = !low && knobs.some(k => Math.abs(k.x - W / 2) < 8 && !k.up);
+  return { W, swH: 10, knobs, switches: sw, slider: lay.sliders.length ? { top: T + 9, h: 34 } : null, display: d ? { x: W / 2 - 13, y: T + (low ? 3.4 : 5), w: 26, h: 9.4 } : null,
+    led: { x: W / 2 + 0.2, y: T + (low ? 59 : mid ? 58.5 : 51.5) }, icon: { x: W / 2, y: T + (low ? 70.5 : mid ? 70 : 66), k: low || mid ? 13 : t ? 15 : 18 }, feet: [{ x: W / 2 + 0.2, y: T + 90.6, k: 17 }], title: { x: 4.6, y: T + 109.2, w: W / 2 - 13 } };
+}
+/** The cabinet's controls (live.js cabKit), in 1/100 of its width: three knobs and the IR selector. */
+export const COLOR_CAB = [{ x: 20, y: 18, k: 14 * KB / 66 * 100 }, { x: 50, y: 18, k: 14 * KB / 66 * 100 }, { x: 80, y: 18, k: 14 * KB / 66 * 100 }], COLOR_PICK = { x: 50, y: 52 };
+// The light of the cap: it turns about the middle of its round part, which sits above the knob's centre (the picture's
+// perspective): in the knob box at (48.65 %, 33.65 %), and its picture is a knob box centred there.
+const CAP = { x: .4865, y: .3365 };
+/** The working knob: its shadow, the still skirt and the turning cap (.knob-sprite, turned by css). */
+export const colorKnobHtml = () => `<img class="knob-cast" src="${pic('knob-shadow')}" alt="" draggable="false"><img class="knob-still" src="${pic('knob-base')}" alt="" draggable="false"><img class="knob-sprite" src="${pic('knob-turn')}" alt="" draggable="false">`;
+
+// ---- the pedal ----------------------------------------------------------------------------------------------------
+const text = (x, y, size, s, anchor = 'middle', weight = 700) => `<text x="${x.toFixed(2)}" y="${y.toFixed(2)}" text-anchor="${anchor}" class="gear-font" font-size="${size}" font-weight="${weight}" fill="#fff">${esc(s)}</text>`;
+function title(name, T) {
+  const words = String(name).toLowerCase().split(/\s+/), lines = []; let line = '';
+  for (const w of words) { if (line && (line + ' ' + w).length > 10) { lines.push(line); line = w; } else line = line ? line + ' ' + w : w; }
+  if (line) lines.push(line);
+  const fs = Math.min(5.2, T.w / Math.max(4, ...lines.map(l => l.length * 0.58))), lh = fs * 1.02;
+  return lines.slice(-3).map((l, i, a) => text(T.x, T.y - (a.length - 1 - i) * lh, fs.toFixed(2), l, 'start', 800)).join('');
+}
+const dots = (c, k) => Array.from({ length: 11 }, (_, i) => { const a = (-135 + 27 * i) * Math.PI / 180, r = k / KB * 0.72; return `<circle cx="${(c.x + r * Math.sin(a)).toFixed(2)}" cy="${(c.y - r * Math.cos(a)).toFixed(2)}" r=".36" fill="#fff" fill-opacity=".92"/>`; }).join('');
+export function colorPedal(eff, color, on, bare, lay) {
+  const F = colorFace(lay), W = F.W, cat = Math.max(0, Math.min(8, eff.category | 0)), wide = lay.size === 'W', T = CTOP;
+  let art = img(pic(`${wide ? 'boxw' : 'box'}-${cat}`), -8.08, T - 0.94, wide ? 115.22 : 82.27, 119.2);
+  const K = eff.short === 'IR' ? COLOR_CAB.map(c => ({ x: c.x * W / 100, y: c.y * W / 100 + c.k * W / 200, k: c.k * W / 100, up: true })) : F.knobs;
+  art += K.map(c => dots(c, c.k)).join('');
+  if (eff.short === 'IR') art += img(realPic('display'), 6, T + 47, W - 12, 13, ' preserveAspectRatio="none"');
+  if (F.display) art += img(realPic('display'), F.display.x, F.display.y, F.display.w, F.display.h);
+  if (!bare) {
+    art += K.map((c, j) => {
+      const p = eff.params[lay.knobs[j]], a = -135 + 270 * ((p.initial - p.min) / ((p.max - p.min) || 1)), x = c.x - c.k / 2, y = c.y - c.k / 2, px = x + CAP.x * c.k, py = y + CAP.y * c.k;
+      return img(pic('knob-shadow'), c.x - c.k, c.y - c.k, 2 * c.k, 2 * c.k) + img(pic('knob-base'), x, y, c.k, c.k) + img(pic('knob-turn'), px - c.k / 2, py - c.k / 2, c.k, c.k, ` transform="rotate(${a.toFixed(1)} ${px.toFixed(2)} ${py.toFixed(2)})"`) +
+        text(c.x, c.up ? c.y - c.k / KB * 0.72 - 1.5 : c.y + c.k / KB * 0.72 + 3.9, 3.3, knobLabel(p));
+    }).join('');
+    art += F.switches.map((c, j) => { const [a, b] = switchText(eff.params[lay.toggles[j]]); return img(realPic('toggle'), c.x - 4.5, c.y - 5, 9, 10) + text(c.x, c.y - 6.2, 2.9, a) + text(c.x, c.y + 8.8, 2.9, b); }).join('');
+    if (F.slider) art += lay.sliders.map((pi, j) => {
+      const p = eff.params[pi], x = 8 + (W - 16) * (j + .5) / lay.sliders.length, y = F.slider.top + F.slider.h * (1 - (p.initial - p.min) / ((p.max - p.min) || 1));
+      return `<rect x="${x - .8}" y="${F.slider.top}" width="1.6" height="${F.slider.h}" rx=".8" fill="#0007"/><rect x="${x - 3.2}" y="${y - 2}" width="6.4" height="4" rx=".8" fill="#e9eaec"/>` + text(x, F.slider.top + F.slider.h + 5, 2.9, knobLabel(p));
+    }).join('');
+    if (F.display) art += `<svg x="${F.display.x}" y="${F.display.y}" width="${F.display.w}" height="${F.display.h}" viewBox="0 0 44 15.8">${realDisplaySvg(eff.params[lay.display].initial)}</svg>`;
+  }
+  const ic = ICONS[eff.short], I = F.icon;
+  if (ic) art += `<svg x="${(I.x - I.k / 2).toFixed(2)}" y="${(I.y - I.k / 2).toFixed(2)}" width="${I.k}" height="${I.k}" viewBox="0 0 48 48" fill="none" stroke="#fff" color="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${ic}</svg>`;
+  const L = F.led, led = lit => `<g class="led-${lit ? 'lit' : 'dark'}">${lit ? `<circle cx="${L.x}" cy="${L.y}" r="3.4" fill="#fff" opacity=".18"/><circle cx="${L.x}" cy="${L.y}" r="1.9" fill="#fff" opacity=".45"/><circle cx="${L.x}" cy="${L.y}" r="1.05" fill="#fff"/>` : `<circle cx="${L.x}" cy="${L.y}" r="1.1" fill="#0b0b0d"/><circle cx="${L.x}" cy="${L.y + .25}" r="1.1" fill="none" stroke="#fff" stroke-opacity=".18" stroke-width=".25"/>`}</g>`;
+  art += bare ? led(true) + led(false) : led(on);
+  return `<svg viewBox="0 0 ${W} ${CTALL.toFixed(2)}" class="realpedal colorpedal" aria-hidden="true" focusable="false">${art}${title(eff.name, F.title)}</svg>`;
+}
+export const colorEmpty = () => `<svg viewBox="0 0 ${CSIZES.XS} ${CTALL}" aria-hidden="true" focusable="false"><rect x="1.5" y="${CTOP + 1}" width="${CSIZES.XS - 3}" height="${CBODY - 2}" rx="5" fill="#0001" stroke="#000" stroke-opacity=".22" stroke-width=".7" stroke-dasharray="3 2.4"/><text x="${CSIZES.XS / 2}" y="${CTOP + 64}" text-anchor="middle" class="gear-font" font-size="15" fill="#000" fill-opacity=".3">+</text></svg>`;
