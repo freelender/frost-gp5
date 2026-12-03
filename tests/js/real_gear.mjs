@@ -61,5 +61,19 @@ for (const [t, eff] of Object.entries(effects)) {
   for (const m of C.colorPedal(eff, colors[eff.category], true, false, lay).matchAll(/href="([^"?]+)\?/g)) pictures.add(m[1]);
 }
 for (const m of C.colorKnobHtml().matchAll(/src="([^"?]+)\?/g)) pictures.add(m[1]);
+// Skin · Color Dark (data-palette="dark"): its own enclosure pictures (gear/color/dark), its paint, white ink on every pedal.
+globalThis.document = { documentElement: { dataset: { gear: 'color', palette: 'dark' } } };
+assert.equal(C.PAINT_DARK.length, C.PAINT_LIGHT.length, 'dark paint: one colour per category');
+assert.equal(new Set(C.PAINT_DARK).size, C.PAINT_DARK.length, 'dark paint: every category has its own colour');
+assert.deepEqual(C.paint(), C.PAINT_DARK); assert.equal(R.effectColor({ colors }, 5), '#3B6998');
+for (let cat = 0; cat < 9; cat++) assert.equal(C.inkOf(cat), '#fff', `dark ink ${cat}`);
+for (const [t, eff] of Object.entries(effects)) {
+  const lay = C.colorLayout(eff, isGraphicEq(eff)), svg = C.colorPedal(eff, colors[eff.category], true, false, lay);
+  assert.ok(/gear\/color\/dark\/box[ws]?-\d/.test(svg), `dark ${t}: the enclosure comes from gear/color/dark`);
+  for (const m of svg.matchAll(/href="([^"?]+)\?/g)) pictures.add(m[1]);
+}
+for (let cat = 0; cat < 9; cat++) for (const n of ['box', 'boxw', 'boxs']) pictures.add(`gear/color/dark/${n}-${cat}.webp`);
+assert.ok(C.colorEmpty().includes('#22252C'), 'dark empty slot');
+delete globalThis.document;
 for (const p of pictures) assert.ok(existsSync(new URL(p, web)), `missing picture ${p}`);
 console.log('real and color gear ok', pictures.size, 'pictures');

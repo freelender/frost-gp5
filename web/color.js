@@ -6,7 +6,8 @@
 import { ICONS } from './color_icons.js?v=1.13.0';
 import { realDisplaySvg, switchText } from './real.js?v=1.13.0';
 
-const V = '1.13.0', pic = n => `gear/color/${n}.webp?v=${V}`, realPic = n => `gear/real/${n}.webp?v=${V}`;
+const V = '1.13.0', dark = () => typeof document !== 'undefined' && document.documentElement?.dataset?.palette === 'dark';   // Skin · Color Dark
+const pic = n => `gear/color/${n}.webp?v=${V}`, boxPic = n => `gear/color/${dark() ? 'dark/' : ''}${n}.webp?v=${V}`, realPic = n => `gear/real/${n}.webp?v=${V}`;
 // widths: S one knob, N most effects, W many controls, XS a free place
 export const CSIZES = { S: 48, N: 66, W: 99, XS: 34 }, CTOP = 0.6, CBODY = 117.5, CTALL = CTOP + CBODY + 1.2;
 export const colorShape = size => [(CSIZES[size] || CSIZES.N) / CTALL, 1];
@@ -79,8 +80,13 @@ export const colorKnobHtml = () => `<img class="knob-cast" src="${pic('knob-shad
 // The paint of each category ("Nordic Studio": OVERDRIVE ochre, DISTORTION oxide, DELAY eucalyptus, REVERB slate violet,
 // MODULATION terracotta, DYNAMICS steel blue, UTILITY titanium, AMP obsidian, PITCH moss; tools/make_color_pedals.py PAINT)
 // and the ink printed on it: dark charcoal on the light ochre, white on the others.
-export const PAINT = ['#D9A74A', '#9C4F4A', '#4E8076', '#6B6E9C', '#D47A6A', '#4A6B82', '#8C969E', '#2C3034', '#8A9A5B'];
-export const inkOf = cat => (cat === 0 ? '#1E2224' : '#fff');
+export const PAINT_LIGHT = ['#D9A74A', '#9C4F4A', '#4E8076', '#6B6E9C', '#D47A6A', '#4A6B82', '#8C969E', '#2C3034', '#8A9A5B'];
+// "Dark Mode Pedalboard" (Skin · Color Dark, tools/make_color_pedals.py PAINT_DARK): OVERDRIVE amber gold, DISTORTION burnt orange-red,
+// DELAY deep seafoam, REVERB deep violet, MODULATION orchid, DYNAMICS cobalt, UTILITY gunmetal slate, AMP deep oxblood, PITCH olive; white ink on all.
+export const PAINT_DARK = ['#C88A2E', '#B8512A', '#2A7B76', '#5B4A9A', '#8E4472', '#3B6998', '#464C59', '#9E3333', '#7E8C2F'];
+export const paint = () => (dark() ? PAINT_DARK : PAINT_LIGHT);
+export const PAINT = PAINT_LIGHT;
+export const inkOf = cat => (cat === 0 && !dark() ? '#1E2224' : '#fff');
 let INK = '#fff';   // the ink of the pedal being drawn (colorPedal sets it)
 const text = (x, y, size, s, anchor = 'middle', weight = 700) => `<text x="${x.toFixed(2)}" y="${y.toFixed(2)}" text-anchor="${anchor}" class="gear-font" font-size="${size}" font-weight="${weight}" fill="${INK}">${esc(s)}</text>`;
 function title(name, T) {
@@ -120,7 +126,7 @@ function lcd(W, cy) {
 export function colorPedal(eff, color, on, bare, lay) {
   const F = colorFace(lay), W = F.W, cat = Math.max(0, Math.min(8, eff.category | 0)); INK = inkOf(cat); const wide = lay.size === 'W', T = CTOP;
   const S = lay.size === 'S', box = wide ? ['boxw', 115.22] : S ? ['boxs', 64.22] : ['box', 82.27];   // the pictures: 9.53 px per mm, the body 8.08 mm in
-  let art = img(pic(`${box[0]}-${cat}`), -8.08, T - 0.94, box[1], 119.2);
+  let art = img(boxPic(`${box[0]}-${cat}`), -8.08, T - 0.94, box[1], 119.2);
   const K = eff.short === 'IR' ? COLOR_CAB.map(c => ({ x: c.x * W / 100, y: c.y * W / 100 + c.k * W / 200, k: c.k * W / 100, up: true })) : F.knobs;
   art += K.map(c => dots(c)).join('');
   // the cabinet: its IR selector (live.js cabKit, COLOR_PICK: the top at 52 % of the width, 13 % tall) sits on the black screen
@@ -145,4 +151,4 @@ export function colorPedal(eff, color, on, bare, lay) {
   art += bare ? led(true) + led(false) : led(on);
   return `<svg viewBox="0 0 ${W} ${CTALL.toFixed(2)}" class="realpedal colorpedal" aria-hidden="true" focusable="false">${art}${title(eff.name, F.title)}</svg>`;
 }
-export const colorEmpty = () => `<svg viewBox="0 0 ${CSIZES.XS} ${CTALL}" aria-hidden="true" focusable="false"><rect x="1.5" y="${CTOP + 1}" width="${CSIZES.XS - 3}" height="${CBODY - 2}" rx="5" fill="#DCE0DE" stroke="#9EA6A2" stroke-width=".7" stroke-dasharray="3 2.4"/><text x="${CSIZES.XS / 2}" y="${CTOP + 64}" text-anchor="middle" class="gear-font" font-size="15" fill="#9EA6A2">+</text></svg>`;
+export const colorEmpty = () => `<svg viewBox="0 0 ${CSIZES.XS} ${CTALL}" aria-hidden="true" focusable="false"><rect x="1.5" y="${CTOP + 1}" width="${CSIZES.XS - 3}" height="${CBODY - 2}" rx="5" fill="${dark() ? '#22252C' : '#DCE0DE'}" stroke="${dark() ? '#3E4452' : '#9EA6A2'}" stroke-width=".7" stroke-dasharray="3 2.4"/><text x="${CSIZES.XS / 2}" y="${CTOP + 64}" text-anchor="middle" class="gear-font" font-size="15" fill="${dark() ? '#3E4452' : '#9EA6A2'}">+</text></svg>`;

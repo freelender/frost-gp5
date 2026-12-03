@@ -3,7 +3,7 @@
 // switch, LEDs and display. Everything is laid out in millimetres: an enclosure is 122 mm tall and comes in XS, S, M and L,
 // picked by how many controls the effect has. Knob and label colours come from the effect's category. Pure functions that
 // return SVG text.
-import { colorLayout, colorFace, colorKnobHtml, colorPedal, colorEmpty, colorShape, knobLabel as colorLabel, COLOR_CAB, COLOR_PICK, CSIZES, PAINT } from './color.js?v=1.13.0';
+import { colorLayout, colorFace, colorKnobHtml, colorPedal, colorEmpty, colorShape, knobLabel as colorLabel, COLOR_CAB, COLOR_PICK, CSIZES, paint } from './color.js?v=1.13.0';
 const V = '1.13.0', pic = n => `gear/real/${n}.webp?v=${V}`;
 const gear = () => (typeof document !== 'undefined' ? document.documentElement?.dataset?.gear : null);
 /** Pedals made from pictures: "real" (Skin · Realistic) or "color" (Skin · Color, color.js: every function below hands over to it). */
@@ -147,4 +147,4 @@ export const cabSpots = () => (isColor() ? { knobs: COLOR_CAB, pick: COLOR_PICK,
 /** A knob's name on the pedal. */
 export const knobLabel = p => (isColor() ? colorLabel(p) : p.name.slice(0, 8));
 /** An effect category's colour on the page (chain squares, dots, accents): the paint of the Color look, else the catalog's. */
-export const effectColor = (catalog, cat) => (isColor() && PAINT[cat] ? PAINT[cat] : catalog.colors[cat]);
+export const effectColor = (catalog, cat) => (isColor() && paint()[cat] ? paint()[cat] : catalog.colors[cat]);

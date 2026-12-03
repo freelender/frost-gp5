@@ -1,9 +1,11 @@
 // Frost web: the skin of the drawn gear and panels (rig.css, [data-skin] on <html>). Frost is the default;
-// the choice is remembered in this browser. "real" and "color" are the Studio skin with pedals made from pictures (data-gear: real.js, color.js, real.css, color.css).
-const SKINS = ['frost', 'vintage', 'noir', 'studio', 'real', 'color'];
+// the choice is remembered in this browser. "real", "color" and "colordark" are the Studio skin with pedals made from pictures (data-gear: real.js, color.js, real.css, color.css).
+const SKINS = ['frost', 'vintage', 'noir', 'studio', 'real', 'color', 'colordark'];
 const apply = skin => {
   const d = document.documentElement.dataset;
-  if (skin === 'real' || skin === 'color') d.gear = skin; else delete d.gear;   // before data-skin: what watches the skin reads both
+  const gear = skin === 'colordark' ? 'color' : skin;   // "colordark" is Skin · Color with data-palette="dark" (color-dark.css, color.js PAINT_DARK)
+  if (gear === 'real' || gear === 'color') d.gear = gear; else delete d.gear;   // before data-skin: what watches the skin reads both
+  if (skin === 'colordark') d.palette = 'dark'; else delete d.palette;
   d.skin = d.gear ? 'studio' : skin;
 };
 const KEY = 'frost.skin';
