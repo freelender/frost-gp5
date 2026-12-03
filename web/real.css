@@ -75,3 +75,6 @@
 :is([data-gear="real"], [data-gear="color"]) #view-live .rig .block-foot { top: calc(100% + 26px + var(--mh) + 8px); }
 :is([data-gear="real"], [data-gear="color"]) .rig .signal { padding-bottom: 112px; }
 :is([data-gear="real"], [data-gear="color"]) .rig .stripsw .switch, :is([data-gear="real"], [data-gear="color"]) .rig .stripsw .switchcap { display: none; }
+
+/* the drawings inside a pedal (pictogram, display) keep their light when the pedal is off: only the LED goes out */
+:is([data-gear="real"], [data-gear="color"]) #view-live .rig .block .gear-art svg svg { filter: none; }
