@@ -1,10 +1,8 @@
-/* Frost web: "Skin · Color" - painted pedals (color.js) on a soft peach floor. real.css carries the board's mechanics for
+/* Frost web: "Skin · Color" - painted pedals (color.js) on a cool light floor ("Nordic Studio"). real.css carries the board's mechanics for
    both picture skins; this file only changes the look. Inside a pedal 1 mm = var(--mm). */
-[data-gear="color"] .rig .signal, [data-gear="color"] .rig .signal.board {
-  background: radial-gradient(ellipse 80% 90% at 50% 35%, #fbe3d8, #f2cbbb 70%, #e8b9a6); box-shadow: inset 0 0 50px #b0705a33;
-}
+[data-gear="color"] .rig .signal, [data-gear="color"] .rig .signal.board { background: #EAECEB; box-shadow: none; }
 /* a soft shadow straight down */
-[data-gear="color"] .rig .block { --cast: drop-shadow(0 2px 2px #5a2a1a40) drop-shadow(0 12px 10px #5a2a1a38) drop-shadow(0 24px 22px #5a2a1a30); }
+[data-gear="color"] .rig .block { --cast: drop-shadow(0 2px 2px #1e222433) drop-shadow(0 12px 10px #1e22242e) drop-shadow(0 24px 22px #1e222426); }
 [data-gear="color"] #view-live .rig .block.off .gear-art svg.realpedal { filter: var(--cast); }
 [data-gear="color"] .rig .block.off .pedalkit { filter: none; }
 [data-gear="color"] #view-live .rig .block.empty .gear-art svg { filter: none; }
@@ -36,3 +34,10 @@
 /* no value read-outs on these pedals: the knobs show the value (and the name stays) */
 [data-gear="color"] #view-live .rig .realkit .knobvalue { display: none; }
 [data-gear="color"] #view-live .rig .realkit .knobfield:is(:hover, :focus-within, :has(.knob.turning)) .knoblabel { opacity: 1; }
+
+/* Nordic Studio: dark charcoal names on the light (ochre) pedals; the IR selector on the cabinet's LCD */
+[data-gear="color"] .rig .block[data-cat="0"] .realkit :is(.knoblabel, .swdown), [data-gear="color"] .rig .block[data-cat="0"] .realkit .pedalswitch .knoblabel,
+[data-gear="color"] .rig .block[data-cat="0"] .realkit .sliderfield .eqlabel { color: #1E2224; }
+[data-gear="color"] #view-live .rig .cabpick select, [data-gear="color"] #view-live .rig .cabpick select:not([multiple]):not([size]) { color: #1d2a20; font: 700 4.4cqw/1 ui-monospace, Consolas, monospace; letter-spacing: .02em; }
+[data-gear="color"] #view-live .rig .cabpick select::picker-icon { color: #1d2a20; }
+[data-gear="color"] #view-live .rig .block[data-kind="cab"] .block-empty-hint { display: none; }

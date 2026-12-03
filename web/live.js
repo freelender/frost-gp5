@@ -4,7 +4,7 @@
 // effects.json is generated from the firmware catalog (tools/export_effects.py).
 import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, switchY, sliderCells, sliderGeom, eqLabel, CAB_KNOBS, CAB_PICK, isStudio, studioFace, gearAsset } from './gear.js?v=1.13.0';
 import { knobHtml } from './knobs.js?v=1.13.0';
-import { isReal, realFace, realKnobHtml, realToggleHtml, realDisplaySvg, sliderXs, switchText, cabSpots, knobLabel } from './real.js?v=1.13.0';
+import { isReal, isColor, realFace, realKnobHtml, realToggleHtml, realDisplaySvg, sliderXs, switchText, cabSpots, knobLabel } from './real.js?v=1.13.0';
 import { keepName } from './i18n.js?v=1.13.0';
 import { loadFavorites, saveFavorites, toggleFavorite, sortFavoritesFirst } from './favorites.js?v=1.13.0';
 /** "SQUASH on" (Studio: "Squash on"; short codes such as NR or DST stay as they are). */
@@ -352,8 +352,8 @@ export class LiveView extends EventTarget {
     const same = this.moreSlot === s && b.querySelector('.morepop');
     this.closeMore(); if (same) return;
     const c = this.chainState, type = c?.types[s], eff = catalog?.effects[type]; if (!eff) return;
-    const kind = gearKind(type, eff), d = this.vals?.[s] ?? await this.live.slot(s), values = d?.values || [], inStrip = s === this.stripSlot();
-    const idx = kind === 'pedal' ? pedalLayout(eff).rest : inStrip ? [] : eff.params.map((p, i) => i).filter(i => !(type === 33 && i === 0));
+    const kind = gearKind(type, eff), d = this.vals?.[s] ?? await this.live.slot(s), values = d?.values || [], inStrip = !isColor() && s === this.stripSlot();   // the Color look has no strip
+    const idx = kind === 'pedal' || isColor() ? pedalLayout(eff).rest : inStrip ? [] : eff.params.map((p, i) => i).filter(i => !(type === 33 && i === 0));
     const pop = el('div', 'morepop'); pop.setAttribute('role', 'group'); pop.setAttribute('aria-label', `More controls: ${eff.name}`);
     const head = el('div', 'morehead'), close = el('button', 'morex', '✕'); close.type = 'button'; close.setAttribute('aria-label', 'Close'); close.onclick = e => { e.stopPropagation(); this.closeMore(true); };
     head.append(el('b', '', niceName(eff.name)), close);
@@ -393,7 +393,7 @@ export class LiveView extends EventTarget {
       const type = c.types[s], eff = catalog.effects[type], empty = !eff, on = !!c.enabled[s], kind = gearKind(type, eff);
       // A group, not a button: it holds the switch, the model name and the knobs, which are buttons and inputs themselves.
       const b = el('div', 'block' + (empty ? ' empty' : on ? '' : ' off') + (s === this.selected ? ' active' : ''));
-      b.setAttribute('role', 'group'); b.tabIndex = 0; b.dataset.slot = s; b.dataset.kind = kind;
+      b.setAttribute('role', 'group'); b.tabIndex = 0; b.dataset.slot = s; b.dataset.kind = kind; if (!empty) b.dataset.cat = eff.category;
       if (!empty && isReal()) b.dataset.size = pedalLayout(eff).size;
       if (s === this.selected) b.setAttribute('aria-current', 'true');
       if (!empty) { b.style.setProperty('--effect-color', catalog.colors[eff.category]); b.style.setProperty('--ink', inkOn(catalog.colors[eff.category])); }

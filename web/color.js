@@ -24,7 +24,7 @@ export function colorLayout(eff, graphicEq) {
   if (eff?.short === 'IR') return { knobs: [0, 1, 2], toggles: [], rest: [], sliders: [], size: 'N', display: -1 };
   const knobs = [], toggles = [], rest = [], display = displayParam(eff);
   params.forEach((p, i) => {
-    if (eff.short === 'NAM' && i === 0) return;
+    if (eff.short === 'NAM' && i === 0) return;   // the model: live.js modelField, in the "more" popover
     (!p.labels ? (knobs.length < 8 ? knobs : rest) : p.labels.length === 2 && toggles.length < 2 ? toggles : rest).push(i);
   });
   return { knobs, toggles, rest, sliders: [], size: display >= 0 ? 'N' : knobs.length > 4 ? 'W' : knobs.length === 1 && toggles.length <= 1 ? 'S' : 'N', display };
@@ -75,7 +75,13 @@ const CAP = { x: .4865, y: .3365 };
 export const colorKnobHtml = () => `<img class="knob-cast" src="${pic('knob-shadow')}" alt="" draggable="false"><img class="knob-still" src="${pic('knob-base')}" alt="" draggable="false"><img class="knob-sprite" src="${pic('knob-turn')}" alt="" draggable="false">`;
 
 // ---- the pedal ----------------------------------------------------------------------------------------------------
-const text = (x, y, size, s, anchor = 'middle', weight = 700) => `<text x="${x.toFixed(2)}" y="${y.toFixed(2)}" text-anchor="${anchor}" class="gear-font" font-size="${size}" font-weight="${weight}" fill="#fff">${esc(s)}</text>`;
+// The paint of each category ("Nordic Studio": OVERDRIVE ochre, DISTORTION oxide, DELAY eucalyptus, REVERB slate violet,
+// MODULATION terracotta, DYNAMICS steel blue, UTILITY titanium, AMP obsidian, PITCH moss; tools/make_color_pedals.py PAINT)
+// and the ink printed on it: dark charcoal on the light ochre, white on the others.
+export const PAINT = ['#D9A74A', '#9C4F4A', '#4E8076', '#6B6E9C', '#D47A6A', '#4A6B82', '#8C969E', '#2C3034', '#8A9A5B'];
+export const inkOf = cat => (cat === 0 ? '#1E2224' : '#fff');
+let INK = '#fff';   // the ink of the pedal being drawn (colorPedal sets it)
+const text = (x, y, size, s, anchor = 'middle', weight = 700) => `<text x="${x.toFixed(2)}" y="${y.toFixed(2)}" text-anchor="${anchor}" class="gear-font" font-size="${size}" font-weight="${weight}" fill="${INK}">${esc(s)}</text>`;
 function title(name, T) {
   const words = String(name).toLowerCase().split(/\s+/), lines = []; let line = '';
   for (const w of words) { if (line && (line + ' ' + w).length > 10) { lines.push(line); line = w; } else line = line ? line + ' ' + w : w; }
@@ -85,15 +91,32 @@ function title(name, T) {
 }
 /** The ring of 11 dots around a knob: [x, y] points. */
 export const ringDots = c => Array.from({ length: 11 }, (_, i) => { const a = (-135 + 27 * i) * Math.PI / 180, r = c.k / KB * RING; return [c.x + r * Math.sin(a), c.y - r * Math.cos(a)]; });
-const dots = c => ringDots(c).map(([x, y]) => `<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r=".36" fill="#fff" fill-opacity=".92"/>`).join('');
+const dots = c => ringDots(c).map(([x, y]) => `<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r=".36" fill="${INK}" fill-opacity=".92"/>`).join('');
+/** The cabinet's backlit LCD (the IR selector of live.js cabKit sits on its middle line, centred at `cy`). */
+function lcd(W, cy) {
+  const x = 5, w = W - 10, y = cy - 9.6, h = 18.4, gx = x + 1.6, gy = y + 1.6, gw = w - 3.2, gh = h - 3.2;
+  return `<defs><linearGradient id="lcdb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3f42"/><stop offset="1" stop-color="#151819"/></linearGradient>
+      <linearGradient id="lcdg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfe3cf"/><stop offset=".55" stop-color="#b7d3bb"/><stop offset="1" stop-color="#a3c4a8"/></linearGradient>
+      <radialGradient id="lcdl" cx=".5" cy=".35" r=".75"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+      <pattern id="lcdp" width=".7" height=".7" patternUnits="userSpaceOnUse"><rect width=".7" height=".7" fill="none"/><path d="M0 .69H.7M.69 0V.7" stroke="#2c3a2e" stroke-opacity=".07" stroke-width=".08"/></pattern></defs>
+    <rect x="${x}" y="${y + .5}" width="${w}" height="${h}" rx="2.2" fill="#000" opacity=".35"/>
+    <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2.2" fill="url(#lcdb)" stroke="#000" stroke-opacity=".6" stroke-width=".3"/>
+    <rect x="${gx}" y="${gy}" width="${gw}" height="${gh}" rx="1.1" fill="url(#lcdg)"/><rect x="${gx}" y="${gy}" width="${gw}" height="${gh}" rx="1.1" fill="url(#lcdp)"/>
+    <rect x="${gx}" y="${gy}" width="${gw}" height="${gh}" rx="1.1" fill="url(#lcdl)"/>
+    <rect x="${gx}" y="${gy}" width="${gw}" height="${gh}" rx="1.1" fill="none" stroke="#000" stroke-opacity=".35" stroke-width=".35"/>
+    <text x="${gx + 2}" y="${gy + 3.4}" font-size="2.3" font-weight="700" letter-spacing=".25" fill="#34463a" font-family="ui-monospace,Consolas,monospace">CABINET IR</text>
+    <text x="${gx + gw - 2}" y="${gy + 3.4}" text-anchor="end" font-size="2.3" font-weight="700" letter-spacing=".25" fill="#34463a" font-family="ui-monospace,Consolas,monospace">IMPULSE</text>
+    <path d="M${gx + 2} ${gy + gh - 2.6}H${gx + gw - 2}" stroke="#34463a" stroke-opacity=".35" stroke-width=".25" stroke-dasharray=".6 .6"/>
+    <text x="${gx + 2}" y="${gy + gh - .9}" font-size="2" font-weight="700" letter-spacing=".25" fill="#34463a" fill-opacity=".75" font-family="ui-monospace,Consolas,monospace">VOL · LOW CUT · HIGH CUT</text>`;
+}
 export function colorPedal(eff, color, on, bare, lay) {
-  const F = colorFace(lay), W = F.W, cat = Math.max(0, Math.min(8, eff.category | 0)), wide = lay.size === 'W', T = CTOP;
+  const F = colorFace(lay), W = F.W, cat = Math.max(0, Math.min(8, eff.category | 0)); INK = inkOf(cat); const wide = lay.size === 'W', T = CTOP;
   const S = lay.size === 'S', box = wide ? ['boxw', 115.22] : S ? ['boxs', 64.22] : ['box', 82.27];   // the pictures: 9.53 px per mm, the body 8.08 mm in
   let art = img(pic(`${box[0]}-${cat}`), -8.08, T - 0.94, box[1], 119.2);
   const K = eff.short === 'IR' ? COLOR_CAB.map(c => ({ x: c.x * W / 100, y: c.y * W / 100 + c.k * W / 200, k: c.k * W / 100, up: true })) : F.knobs;
   art += K.map(c => dots(c)).join('');
   // the cabinet: its IR selector (live.js cabKit, COLOR_PICK: the top at 52 % of the width, 13 % tall) sits on the black screen
-  if (eff.short === 'IR') art += img(realPic('display'), 6, COLOR_PICK.y * W / 100 + 0.065 * W - 6.6, W - 12, 13.2, ' preserveAspectRatio="none"');
+  if (eff.short === 'IR') art += lcd(W, COLOR_PICK.y * W / 100 + 0.065 * W);
   if (F.display) art += img(realPic('display'), F.display.x, F.display.y, F.display.w, F.display.h);
   if (!bare) {
     art += K.map((c, j) => {
@@ -109,9 +132,9 @@ export function colorPedal(eff, color, on, bare, lay) {
     if (F.display) art += `<svg x="${F.display.x}" y="${F.display.y}" width="${F.display.w}" height="${F.display.h}" viewBox="0 0 44 15.8">${realDisplaySvg(eff.params[lay.display].initial)}</svg>`;
   }
   const ic = ICONS[eff.short], I = F.icon;
-  if (ic) art += `<svg x="${(I.x - I.k / 2).toFixed(2)}" y="${(I.y - I.k / 2).toFixed(2)}" width="${I.k}" height="${I.k}" viewBox="0 0 48 48" fill="none" stroke="#fff" color="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${ic}</svg>`;
+  if (ic) art += `<svg x="${(I.x - I.k / 2).toFixed(2)}" y="${(I.y - I.k / 2).toFixed(2)}" width="${I.k}" height="${I.k}" viewBox="0 0 48 48" fill="none" stroke="${INK}" color="${INK}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${ic}</svg>`;
   const L = F.led, led = lit => `<g class="led-${lit ? 'lit' : 'dark'}">${lit ? `<circle cx="${L.x}" cy="${L.y}" r="3.4" fill="#fff" opacity=".18"/><circle cx="${L.x}" cy="${L.y}" r="1.9" fill="#fff" opacity=".45"/><circle cx="${L.x}" cy="${L.y}" r="1.05" fill="#fff"/>` : `<circle cx="${L.x}" cy="${L.y}" r="1.1" fill="#0b0b0d"/><circle cx="${L.x}" cy="${L.y + .25}" r="1.1" fill="none" stroke="#fff" stroke-opacity=".18" stroke-width=".25"/>`}</g>`;
   art += bare ? led(true) + led(false) : led(on);
   return `<svg viewBox="0 0 ${W} ${CTALL.toFixed(2)}" class="realpedal colorpedal" aria-hidden="true" focusable="false">${art}${title(eff.name, F.title)}</svg>`;
 }
-export const colorEmpty = () => `<svg viewBox="0 0 ${CSIZES.XS} ${CTALL}" aria-hidden="true" focusable="false"><rect x="1.5" y="${CTOP + 1}" width="${CSIZES.XS - 3}" height="${CBODY - 2}" rx="5" fill="#0001" stroke="#000" stroke-opacity=".22" stroke-width=".7" stroke-dasharray="3 2.4"/><text x="${CSIZES.XS / 2}" y="${CTOP + 64}" text-anchor="middle" class="gear-font" font-size="15" fill="#000" fill-opacity=".3">+</text></svg>`;
+export const colorEmpty = () => `<svg viewBox="0 0 ${CSIZES.XS} ${CTALL}" aria-hidden="true" focusable="false"><rect x="1.5" y="${CTOP + 1}" width="${CSIZES.XS - 3}" height="${CBODY - 2}" rx="5" fill="#DCE0DE" stroke="#9EA6A2" stroke-width=".7" stroke-dasharray="3 2.4"/><text x="${CSIZES.XS / 2}" y="${CTOP + 64}" text-anchor="middle" class="gear-font" font-size="15" fill="#9EA6A2">+</text></svg>`;
