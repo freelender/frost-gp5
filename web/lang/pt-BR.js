@@ -73,7 +73,7 @@ export default {
     "Save to the current slot (Ctrl+S)": "Salva no slot atual (Ctrl+S)",
     "Save under another slot or name": "Salva em outro slot ou com outro nome",
     "Edit tools": "Ferramentas de edição",
-    "Save as": "Salvar como",
+    "Save as": "Salvar como",
     "Skin · Color Dark": "Skin · Color Dark",
     "Nothing is sent to a pedal or stored: presets live in this page until you reload it.": "Nada é enviado a um pedal nem guardado: os presets ficam nesta página até você recarregá-la.",
     "The pedal is busy; try again in a moment.": "O pedal está ocupado; tente de novo em instantes.",
