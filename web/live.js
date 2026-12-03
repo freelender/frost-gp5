@@ -423,9 +423,16 @@ export class LiveView extends EventTarget {
         sw.onclick = e => { e.stopPropagation(); if (this.selected !== s) this.select(s); this.toggle(s, sw.getAttribute('aria-checked') !== 'true'); };
         const more = el('button', 'block-more', '⋯'); more.type = 'button'; more.title = 'More controls'; more.setAttribute('aria-label', `More controls: ${eff.name}`); more.setAttribute('aria-haspopup', 'true'); more.setAttribute('aria-expanded', 'false');
         more.onclick = e => { e.stopPropagation(); if (this.selected !== s) this.select(s); this.openMore(b, s); };
-        row.append(...(isColor() ? [] : [sw]), el('span', 'block-state-text', stateText(eff, on)), more);
+        // A pedal is switched with the footswitch drawn on it (every skin); amp heads and cabinets of the Frost / Vintage /
+        // Noir skins have none, so they keep the slide switch under the block.
+        const onArt = isColor() || kind === 'pedal';
+        row.append(...(onArt ? [] : [sw]), el('span', 'block-state-text', stateText(eff, on)), more);
         foot.append(row);
         b.append(model, foot);
+        if (!isColor() && kind === 'pedal') {   // gear.js pedalSvg: the footswitch at (50, 153) of a 100 x 175 pedal, 1 unit = 1cqw
+          sw.classList.add('footsw'); sw.style.left = '50cqw'; sw.style.top = '153cqw'; sw.style.width = sw.style.height = '24cqw';
+          b.append(sw);
+        }
         if (isColor()) {   // the footswitch on the picture is the switch (a wide pedal has two: the second one presses the first)
           const F = colorFace(pedalLayout(eff)), u = 100 / F.W;
           F.feet.forEach((f, i) => {

@@ -974,3 +974,12 @@ button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
 .fx-dialog .fx-star:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
 @media (hover: none) { .fx-dialog .fx-star { opacity: .85; } }
 @media (prefers-reduced-motion: reduce) { .fx-dialog .fx-star { transition: none; } }
+
+/* ---- Frost / Vintage / Noir pedals: the footswitch drawn on the pedal is its on / off switch (live.js); no slide switch ---- */
+#view-live .rig .block-sw.footsw {
+  all: unset; box-sizing: border-box; position: absolute; z-index: 2; transform: translate(-50%, -50%); border-radius: 50%; cursor: pointer; background: none; }
+#view-live .rig .block-sw.footsw .block-sw-thumb { display: none; }
+#view-live .rig .block-sw.footsw:hover:not(:disabled) { background: radial-gradient(circle, #ffffff33 0 45%, transparent 68%); }
+#view-live .rig .block-sw.footsw:active:not(:disabled) { background: radial-gradient(circle, #00000066 0 46%, transparent 66%); }
+#view-live .rig .block-sw.footsw:disabled { cursor: default; }
+#view-live .rig .block-sw.footsw:focus-visible { outline: 2px solid var(--focus, #8acdf0); outline-offset: 1px; }
