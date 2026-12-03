@@ -153,8 +153,8 @@ class SlotEditorTests(unittest.TestCase):
         c=self.lib;self.settle();N=L.N
         start=c.ge_selected();pos0=[c.ge_order(i) for i in range(N)].index(start)
         seen=[]
-        for _ in range(N):c.ge_turn(1);seen.append(c.ge_selected())
-        self.assertEqual(sorted(seen),list(range(N)));self.assertEqual(seen[-1],start)   # every block, then back
+        for _ in range(N+1):c.ge_turn(1);seen.append(c.ge_selected())   # N blocks and the title bar (it keeps the selection)
+        self.assertEqual(sorted(set(seen)),list(range(N)));self.assertEqual(seen[-1],start)   # every block, then back
         c.ge_press();n=c.ge_human_count(c.ge_type(start));c.ge_turn(n+1)
         self.assertEqual(c.ge_row_kind(c.ge_parameter()),self.ROW_POSITION)
         c.ge_press();self.assertEqual(c.ge_choice(),pos0)

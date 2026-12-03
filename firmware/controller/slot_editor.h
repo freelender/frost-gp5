@@ -33,16 +33,35 @@ void fw_dsp_report(const uint8_t *p,unsigned n)
 static FrostLineControl line_control;
 #endif
 #define BG COLOR(6,12,24)
-#define INK COLOR(231,241,255)
+/* Text contrast: INK is full white and MUTED / WIRE are lighter than before, so the 1-pixel font stays readable on the
+ * real panel (it shows dark colours darker than a PC screen). */
+#define INK COLOR(255,255,255)
 #define FOCUS COLOR(40,156,255)
 #define SELECTION COLOR(12,36,76)
-#define WIRE COLOR(79,113,158)
-#define MUTED COLOR(139,157,179)
+#define WIRE COLOR(98,136,186)
+#define MUTED COLOR(178,194,214)
+/* The blocks' colours on the screen: the website's "Color Dark" hues per category (web/color.js PAINT_DARK: amber, burnt
+ * orange, seafoam, violet, orchid, cobalt, slate, oxblood, olive), pushed brighter and more saturated so they read on the
+ * small panel and keep the dark block text legible. (frost_category_rgb stays the catalog's: the LED and the website's
+ * other skins use it.) */
+static const unsigned long frost_screen_rgb[FROST_CATEGORIES]={
+    0xFFAE1F,   /* OVERDRIVE  amber */
+    0xFF6A2B,   /* DISTORTION burnt orange */
+    0x1FD6C2,   /* DELAY      seafoam */
+    0x9C7BFF,   /* REVERB     violet */
+    0xF25CCB,   /* MODULATION orchid */
+    0x3D8EFF,   /* DYNAMICS   cobalt */
+    0xA9B6CC,   /* UTILITY    slate */
+    0xFF4545,   /* AMP        oxblood, lit */
+    0xB8DC2E};  /* PITCH      olive, lit */
 static uint16_t effect_color(unsigned type)
 {
-    unsigned long rgb=frost_category_rgb[frost_type_category(type)];
+    unsigned long rgb=frost_screen_rgb[frost_type_category(type)];
     return COLOR((rgb>>16)&255,(rgb>>8)&255,rgb&255);
 }
+/* The letters on a lit block: white on the deep cobalt (DYNAMICS) and red (AMP), dark on the light colours. */
+static uint16_t effect_ink(unsigned type)
+{unsigned c=frost_type_category(type);return c==5u || c==7u?INK:BG;}
 typedef FrostControlParameter Parameter;
 enum { CHAIN, PARAMETERS, VALUE, PRESETS, PRESET_CONFIRM, VIEW_RETIRED_5, VIEW_RETIRED_6 /* IR SOURCE picker, removed; numbers kept */, TYPE_CATEGORY, TYPE_MODEL,
        SETTINGS, SETTINGS_VALUE, SETTINGS_CONFIRM, PRESET_HOME, STOMP, TUNER, SETLIST_HOME };
@@ -113,6 +132,10 @@ static void midi_boot(void);
 static unsigned home_view(void){return globals.home==HOME_SETLIST?SETLIST_HOME:globals.home==HOME_PRESET?PRESET_HOME:globals.home==HOME_STOMP?STOMP:CHAIN;}
 static int is_home_view(unsigned v){return v==CHAIN || v==PRESET_HOME || v==STOMP || v==SETLIST_HOME;}
 static unsigned preset_choice,preset_action;
+/* Home chain: PARA also stops on the title bar (the preset); a press there opens PRESETS, whose BACK returns home. */
+static unsigned chain_head,presets_from_home;
+/* Block settings: PARA also stops on the title bar (the effect's name); a press there opens the effect picker. */
+static unsigned param_head;
 static void preset_label(unsigned i,char out[24]);
 static unsigned selected,view,parameter,choice,changed,generation,draw_generation,band;
 static unsigned pick_category,pick_model,foot_held;
@@ -124,7 +147,8 @@ static uint16_t framebuffer[160*80];
 void frost_render_dsp_usage(void)
 {
     char value[12];frost_dsp_usage_text(&dsp_usage,value);
-    rect(108,0,48,12,BG);text(155-(int)(length(value)*6u-1u),3,value,INK);
+    /* inside the title bar's outline, on its fill when PARA has selected it */
+    rect(108,1,47,11,view==CHAIN && chain_head?SELECTION:BG);text(154-(int)(length(value)*6u-1u),3,value,INK);
 }
 #endif
 #ifdef FROST_BOOT_SPLASH
@@ -304,6 +328,7 @@ static void fcm_model_label(char out[24],int index)
 }
 /* Font scaled by an integer factor (5x7 glyphs, 6-pixel advance). */
 #include "chain_view.h"   /* text_big, text_bold, rounded blocks, SIGNAL CHAIN views */
+#include "knob_view.h"    /* block settings as knobs */
 static void text_center(int y,const char *str,uint16_t color,int scale)
 {text_big((160-(int)length(str)*6*scale+scale)/2,y,str,color,scale);}
 static void settings_value(unsigned row,char out[24])
@@ -488,20 +513,24 @@ static void render(void)
         char count[8]="0/0";count[2]=(char)('0'+FROST_SLOT_COUNT);unsigned on=0;
         for(i=0;i<FROST_SLOT_COUNT;++i)on+=editor.desired_enabled[i];count[0]=(char)('0'+on);
 #endif
+        if(chain_head)round_box(1,0,158,13,3,SELECTION,FOCUS);   /* the title bar selected: PARA press opens PRESETS */
         {char name[17];unsigned n;
             if(current_preset<FROST_PRESETS && store_preset(current_preset))store_preset_name(current_preset,name);
             else {const char *t="UNSAVED";for(n=0;t[n];++n)name[n]=t[n];name[n]=0;}
             for(n=0;name[n];++n){unsigned c=(unsigned char)name[n];if(c>='a' && c<='z')c-=32;name[n]=(char)(c>=32 && c<=90?c:'*');}
-            text(5,3,name,globals.chain_size==FROST_CHAIN_LARGE?COLOR(120,190,255):INK);
+            {uint16_t c=globals.chain_size==FROST_CHAIN_LARGE?COLOR(120,190,255):INK;   /* bold up to 14 letters (x 102), clear of "DSP 100%" at x 108 */
+             if(length(name)<=14u)text_bold(5,3,name,c);else text(5,3,name,c);}
         }
 #ifdef FROST_DSP_USAGE
         frost_render_dsp_usage();
 #else
         text(119,3,count,INK);
 #endif
-        {FrostChainShow v;v.types=editor.types;v.enabled=editor.desired_enabled;v.order=editor.order;v.count=FROST_SLOT_COUNT;v.selected=selected;
+        {FrostChainShow v;v.types=editor.types;v.enabled=editor.desired_enabled;v.order=editor.order;v.count=FROST_SLOT_COUNT;
+         v.selected=chain_head && globals.chain_size!=FROST_CHAIN_LARGE?FROST_CHAIN_VIEW_MAX:selected;   /* no block ringed (LARGE keeps its centre block) */
          chain_view_draw(&v,globals.chain_size);}
-        if(message || globals.chain_size!=FROST_CHAIN_LARGE)text(5,72,message?message:e->name,INK);
+        if(message || chain_head || globals.chain_size!=FROST_CHAIN_LARGE){const char *t=message?message:chain_head?"PRESS: PRESETS":e->name;   /* bold when it fits */
+            if((int)length(t)*7<=150)text_bold(5,72,t,INK);else text(5,72,t,INK);}
     }else if(view==TYPE_CATEGORY || view==TYPE_MODEL){
         unsigned count=view==TYPE_CATEGORY?FROST_CATEGORIES:picker_count(pick_category);
         unsigned cursor=view==TYPE_CATEGORY?pick_category:pick_model,first=cursor>=4?cursor-3:0;
@@ -541,17 +570,49 @@ static void render(void)
             text(5,72,message?message:"SAVED IN THE PEDAL",INK);
         }
     }else{
-        unsigned first=parameter>=4?parameter-3:0,total=row_total(e),pk=0,kind=row_kind(e,parameter,&pk);
-#ifdef FROST_LINE_TEST
-        text(5,3,"FX",INK);
-#else
-        text(5,3,"MUTE",INK);
-#endif
-        text(35,3,e->short_name,INK);text(75,3,editor.desired_enabled[selected]?"ON":"OFF",INK);
-        text(125,3,view==VALUE?"VALUE":"EDIT",INK);line(4,12,155,12,WIRE);
-        for(i=first;i<total && i<first+4;++i){
-            int y=18+(int)(i-first)*12;char value[24];const char *label,*shown=value;unsigned ip=0,k=row_kind(e,i,&ip);
-            if(i==parameter){rect(3,y-2,154,11,SELECTION);text(5,y,">",FOCUS);}
+        unsigned first=parameter>=3?parameter-2:0,total=row_total(e),pk=0,kind=row_kind(e,parameter,&pk);
+        /* Knob pages: the effect's parameters three at a time, shown while PARA is on one of them (or on the title bar).
+         * The other rows (cabinet, type, position, remove, back...) stay a list. */
+        unsigned params=editor.types[selected]==FROST_EMPTY?0u:e->count,pages=(params+2u)/3u,cab=row_has_cab();
+        unsigned knobs=params && (kind==ROW_PARAM || (param_head && view==PARAMETERS)),page=kind==ROW_PARAM?pk/3u:0u;
+        {   /* the title bar: the effect's full name; selectable (PARA before the first row) to change the effect */
+            char right[8];unsigned n=0;const char *name=editor.types[selected]==FROST_EMPTY?"EMPTY BLOCK":e->name;
+            if(knobs && pages>1u){right[n++]=(char)('1'+page);right[n++]='/';right[n++]=(char)('0'+pages);}
+            else {const char *t=editor.desired_enabled[selected]?"ON":"OFF";while(*t)right[n++]=*t++;}
+            right[n]=0;
+            if(param_head && view==PARAMETERS)round_box(1,0,158,13,3,SELECTION,FOCUS);
+            if((int)length(name)*7<=154-(int)n*7-12)text_bold(5,3,name,INK);else text(5,3,name,INK);
+            text_bold(155-(int)n*7,3,right,INK);
+        }
+        if(knobs){
+            static const int at[3][3]={{80,0,0},{52,108,0},{27,80,133}};
+            unsigned first_p=page*3u,count=params-first_p>3u?3u:params-first_p,j;uint16_t color=effect_color(editor.types[selected]);
+            for(j=0;j<count;++j){
+                const Parameter *p=&e->p[first_p+j];int cx=at[count-1u][j],v=editor_integer(&editor,selected,first_p+j);
+                unsigned row=cab+first_p+j,sel=!param_head && row==parameter,n=length(p->name);char shown[24];
+                if(sel){round_fill(cx-25,14,50,55,5,color);round_fill(cx-24+(view==VALUE),15+(view==VALUE),48-2*(view==VALUE),53-2*(view==VALUE),4,BG);}
+                if(n*7u<=46u)text_bold(cx-(int)(n*7u-1u)/2,17,p->name,sel?color:INK);else text(cx-(int)(n*6u-1u)/2,17,p->name,sel?color:INK);
+                if(p->labels || (editor.types[selected]==FROST_FCM && first_p+j==0u)){   /* a choice: its word, not a knob */
+                    if(p->labels)formatted(shown,p,v);else fcm_model_label(shown,v);
+                    n=length(shown);if(n>6u){shown[6]=0;n=6;}
+                    round_box(cx-22,36,44,20,4,BG,chain_dim(color));text_bold(cx-(int)(n*7u-1u)/2,43,shown,color);
+                }else knob_draw(cx,46,(unsigned)((long)(v-p->minimum)*1000L/(long)(p->maximum>p->minimum?p->maximum-p->minimum:1)),color,BG);
+            }
+            if(message)text(5,72,message,INK);
+            else if(param_head)text_bold(5,72,"PRESS: CHANGE EFFECT",INK);
+            else {   /* the selected knob's value; while turning it, in the focus colour with the hint */
+                char shown[24];formatted(shown,&e->p[pk],editor_integer(&editor,selected,pk));
+                if(view==VALUE){text_bold(5,72,shown,FOCUS);{const char *h=frost_control_hint(editor.types[selected],pk);
+                    if(h && 5+(int)length(shown)*7+6+(int)length(h)*6<=138)text(5+(int)length(shown)*7+6,72,h,INK);}}
+                else {text_bold(5,72,e->p[pk].name,INK);text_bold(5+(int)length(e->p[pk].name)*7+7,72,shown,INK);}
+            }
+            for(j=0;pages>1u && j<pages;++j)chain_dot(151-(int)(pages-1u-j)*7,73,j==page?INK:CHAIN_DOT);   /* page dots */
+            return;
+        }
+        line(4,13,155,13,WIRE);
+        for(i=first;i<total && i<first+3;++i){   /* three big rows: 14 px letters, 18 px apart */
+            int y=16+(int)(i-first)*18;char value[24];const char *label,*shown=value;unsigned ip=0,k=row_kind(e,i,&ip);
+            if(i==parameter){rect(3,y-2,154,18,SELECTION);text_tag(4,y,">",FOCUS);}
             if(k==ROW_PARAM){label=e->p[ip].name;formatted(value,&e->p[ip],editor_integer(&editor,selected,ip));
                 if(editor.types[selected]==FROST_FCM && !ip)fcm_model_label(value,editor_integer(&editor,selected,0));}
             else if(k==ROW_TYPE){
@@ -575,7 +636,21 @@ static void render(void)
                     else if(rec)for(k=0;k<15 && FROST_FILE_AT(rec)[k];++k)*q++=(char)FROST_FILE_AT(rec)[k];
                     else {const char *t="EMPTY";while(*t)*q++=*t++;}*q=0;}
             }else {label=k==ROW_BACK?"BACK":"PRESETS";shown="";}
-            text(15,y,label,INK);text(153-(int)length(shown)*6,y,shown,i==parameter && view==VALUE?FOCUS:INK);
+            if(!shown[0]){
+                int n=(int)length(label);
+                if(16+n*11-1<=155)text_tag(16,y,label,INK);else text_bold(16,y+4,label,INK);
+            }else{
+                int n=(int)length(label),m=(int)length(shown),lw=n*11-1,bigv=m*11-1;
+                if(16+lw+6+bigv<=155){text_tag(16,y,label,INK);text_tag(155-bigv,y,shown,i==parameter && view==VALUE?FOCUS:INK);}
+                else if(16+lw+6+(m*7-1)<=155){text_tag(16,y,label,INK);text_bold(155-(m*7-1),y+4,shown,i==parameter && view==VALUE?FOCUS:INK);}
+                else if(16+(n*7-1)+6+(m*7-1)<=155){text_bold(16,y+4,label,INK);text_bold(155-(m*7-1),y+4,shown,i==parameter && view==VALUE?FOCUS:INK);}
+                else{   /* 1x, cut the value so it ends before x=155 with a 6 px gap */
+                    int cw=n*6-1,room=133-cw,fit=m,j;char cut[24];
+                    if(fit*6-1>room)fit=(room+1)/6;if(fit<0)fit=0;
+                    for(j=0;j<fit && shown[j] && j<23;++j)cut[j]=shown[j];cut[j]=0;
+                    text(16,y+4,label,INK);text(155-(j?j*6-1:0),y+4,cut,i==parameter && view==VALUE?FOCUS:INK);
+                }
+            }
         }
         text(5,72,message?message:
             view==VALUE?(kind==ROW_PARAM?frost_control_hint(editor.types[selected],pk):kind==ROW_ACTIVE?"PARA: ON/OFF / PRESS: BACK":kind==ROW_REMOVE?"PRESS: REMOVE / TURN: NO":"PRESS TO CONFIRM"):
@@ -989,7 +1064,7 @@ int fw_editor_reply(const uint8_t *p,unsigned n)
     }
     result=capture_client.state?capture_client_reply(&capture_client,&editor,p,n,gp5_ms()):preset_client_reply(&preset_client,&editor,p,n,gp5_ms());
     if(quick && !preset_client.quick){unsigned i;for(i=0;i<FROST_SLOT_COUNT;++i)ir_file_client.held_cab[i]=64;ir_file_client.next_check=0;}
-    if(had_snapshot && editor.ready && (view==PARAMETERS || view==VALUE) && old_type!=editor.types[selected]){view=PARAMETERS;parameter=0;}
+    if(had_snapshot && editor.ready && (view==PARAMETERS || view==VALUE) && old_type!=editor.types[selected]){view=PARAMETERS;parameter=0;param_head=0;}
     if(had_snapshot && editor.ready && editor.revision!=old_revision)changed=1;
     ++generation;return result;
 }
@@ -1003,7 +1078,8 @@ static void foot_back(void)
     switch(view){
     case SETTINGS:settings_up();break;
     case SETTINGS_VALUE:case SETTINGS_CONFIRM:view=SETTINGS;settings_confirm=0;factory_stage=0;break;
-    case VALUE:case TYPE_CATEGORY:case PRESETS:view=PARAMETERS;break;
+    case PRESETS:view=presets_from_home?home_view():PARAMETERS;presets_from_home=0;break;
+    case VALUE:case TYPE_CATEGORY:view=PARAMETERS;break;
     case TYPE_MODEL:view=TYPE_CATEGORY;break;
     case PRESET_CONFIRM:view=PRESETS;break;
     default:view=home_view();break;                        /* PARAMETERS */
@@ -1179,7 +1255,9 @@ void fw_para_release(void)
     para_down=0;
     if(para_long || !is_home_view(view)){para_long=0;return;}
     if(view==PRESET_HOME || view==SETLIST_HOME)view=CHAIN;                    /* edit the current sound */
-    else {view=PARAMETERS;parameter=0;}                 /* chain and stomp: the selected effect */
+    else if(view==CHAIN && chain_head){                 /* the title bar: the preset list */
+        chain_head=0;presets_from_home=1;view=PRESETS;preset_choice=current_preset<FROST_PRESETS?current_preset:0u;}
+    else {view=PARAMETERS;parameter=0;param_head=0;}    /* chain and stomp: the selected effect */
     ++generation;
 }
 void fw_para_push(void)
@@ -1193,9 +1271,9 @@ void fw_para_push(void)
     if(view==TUNER){tuner_ref_unlocked=!tuner_ref_unlocked;++generation;return;}
     if(is_home_view(view)){para_down=1;para_long=0;para_down_ms=now;return;}   /* decided on release / after the hold time */
     if(view==SETTINGS || view==SETTINGS_VALUE || view==SETTINGS_CONFIRM){settings_press();++generation;return;}
-    if(view==CHAIN){view=PARAMETERS;parameter=0;}
+    if(view==CHAIN){view=PARAMETERS;parameter=0;param_head=0;}
     else if(view==PRESETS){
-        if(preset_choice==FROST_PRESETS)view=PARAMETERS;
+        if(preset_choice==FROST_PRESETS){view=presets_from_home?home_view():PARAMETERS;presets_from_home=0;}
         else if(preset_choice==PRESET_ROW_SAVE){if(current_preset<FROST_PRESETS && fw_flash_save(current_preset))view=home_view();}
         else {view=PRESET_CONFIRM;preset_action=0;}
     }else if(view==PRESET_CONFIRM){
@@ -1219,6 +1297,9 @@ void fw_para_push(void)
             }
             view=PARAMETERS;
         }
+    }
+    else if(view==PARAMETERS && param_head){   /* the title bar: pick another effect for this block */
+        if(editor_editable(&editor)){param_head=0;view=TYPE_CATEGORY;pick_category=editor.types[selected]==FROST_EMPTY?0u:frost_type_category(editor.types[selected]);}
     }
     else if(view==PARAMETERS){
         unsigned kind=row_kind(e,parameter,0);
@@ -1271,13 +1352,18 @@ void fw_para_turn(int detents)
         }
         ++generation;return;
     }
-    if(view==CHAIN || view==STOMP){int n=(int)FROST_SLOT_COUNT,pos=(int)editor_position(selected);selected=editor.order[(pos+detents%n+n)%n];}
+    if(view==CHAIN){   /* the title bar, then the blocks in chain order, round again */
+        int n=(int)FROST_SLOT_COUNT+1,pos=chain_head?0:(int)editor_position(selected)+1;pos=(pos+detents%n+n)%n;
+        chain_head=pos==0;if(pos)selected=editor.order[pos-1];}
+    else if(view==STOMP){int n=(int)FROST_SLOT_COUNT,pos=(int)editor_position(selected);selected=editor.order[(pos+detents%n+n)%n];}
     else if(ir_file_client.state || preset_client.state || capture_client.state)return;
     else if(view==PRESETS){int count=(int)PRESET_ROWS;preset_choice=preset_row_at((unsigned)(((int)preset_row_pos(preset_choice)+detents%count+count)%count));}
     else if(view==PRESET_CONFIRM)preset_action=(unsigned)(((int)preset_action+detents%3+3)%3);
     else if(view==TYPE_CATEGORY){int count=FROST_CATEGORIES+1;pick_category=(unsigned)(((int)pick_category+detents%count+count)%count);}
     else if(view==TYPE_MODEL){int count=(int)picker_count(pick_category)+1;pick_model=(unsigned)(((int)pick_model+detents%count+count)%count);}
-    else if(view==PARAMETERS){int count=(int)row_total(e);parameter=(unsigned)(((int)parameter+detents%count+count)%count);}
+    else if(view==PARAMETERS){   /* the title bar, then the rows, round again */
+        int count=(int)row_total(e)+1,pos=param_head?0:(int)parameter+1;pos=(pos+detents%count+count)%count;
+        param_head=pos==0;if(pos)parameter=(unsigned)(pos-1);}
     else if(row_kind(e,parameter,0)==ROW_ACTIVE){
         if(editor_queue_enable(&editor,selected,editor.desired_enabled[selected]^(unsigned)(detents%2!=0)))changed=1;
     }
