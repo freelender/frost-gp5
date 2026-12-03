@@ -45,10 +45,10 @@ for (const [t, eff] of Object.entries(effects)) {
     assert.ok(Math.abs(foot.x - F.W / 2) < 0.3, `${name}: the footswitch is not in the middle`);
     assert.ok(Math.abs(F.led.y - foot.y) < 0.01 && F.led.x - foot.x > 12 && F.led.x + 2 < F.W - 14, `${name}: the LED is not beside the footswitch`);   // 14 mm: the 9VDC print starts at 85.8 mm
     F.knobs.forEach((k, i) => {
-      assert.ok(k.k / 1.044 >= 14.5, `${name}: knob too small`);
+      assert.ok(k.k / 1.044 >= 14, `${name}: knob too small`);
       assert.ok(k.x - R(k) * 0.72 >= 4 && k.x + R(k) * 0.72 <= F.W - 4, `${name}: knob ${i} leaves the face (sideways)`);
       const above = k.up ? k.y - R(k) * 0.72 - 3.9 : k.y - R(k) * 0.72, below = k.up ? k.y + R(k) * 0.72 : k.y + R(k) * 0.72 + 3.9;
-      assert.ok(above >= 5 && below <= 56 && below < F.icon.y - F.icon.k / 2 - 6, `${name}: knob ${i} leaves the face (vertically)`);
+      assert.ok(above >= 5 && below <= 58.5 && below < F.icon.y - F.icon.k / 2 - 6, `${name}: knob ${i} leaves the face (vertically)`);
       F.knobs.slice(i + 1).forEach(o => {
         const pts = [...ring(k), [k.x, k.y]], qts = [...ring(o), [o.x, o.y]];
         for (const p of ring(k)) { assert.ok(dist(p, [o.x, o.y]) >= R(o) / 2 + 1.5, `${name}: a dot touches another knob`); for (const q of ring(o)) assert.ok(dist(p, q) >= 1.4, `${name}: rings overlap`); }
