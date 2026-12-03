@@ -4,7 +4,7 @@
 // effects.json is generated from the firmware catalog (tools/export_effects.py).
 import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, switchY, sliderCells, sliderGeom, eqLabel, CAB_KNOBS, CAB_PICK, isStudio, studioFace, gearAsset } from './gear.js?v=1.13.0';
 import { knobHtml } from './knobs.js?v=1.13.0';
-import { isReal, isColor, realFace, realKnobHtml, realToggleHtml, realDisplaySvg, sliderXs, switchText, cabSpots, knobLabel } from './real.js?v=1.13.0';
+import { isReal, isColor, effectColor, realFace, realKnobHtml, realToggleHtml, realDisplaySvg, sliderXs, switchText, cabSpots, knobLabel } from './real.js?v=1.13.0';
 import { keepName } from './i18n.js?v=1.13.0';
 import { loadFavorites, saveFavorites, toggleFavorite, sortFavoritesFirst } from './favorites.js?v=1.13.0';
 /** "SQUASH on" (Studio: "Squash on"; short codes such as NR or DST stay as they are). */
@@ -396,7 +396,7 @@ export class LiveView extends EventTarget {
       b.setAttribute('role', 'group'); b.tabIndex = 0; b.dataset.slot = s; b.dataset.kind = kind; if (!empty) b.dataset.cat = eff.category;
       if (!empty && isReal()) b.dataset.size = pedalLayout(eff).size;
       if (s === this.selected) b.setAttribute('aria-current', 'true');
-      if (!empty) { b.style.setProperty('--effect-color', catalog.colors[eff.category]); b.style.setProperty('--ink', inkOn(catalog.colors[eff.category])); }
+      if (!empty) { b.style.setProperty('--effect-color', effectColor(catalog, eff.category)); b.style.setProperty('--ink', inkOn(catalog.colors[eff.category])); }
       b.setAttribute('aria-label', `Block ${pos + 1}: ${empty ? 'empty' : `${eff.name}, ${on ? 'on' : 'off'}`}`);
       const art = el('span', 'gear-art'); art.innerHTML = gearSvg(type, eff, empty ? '' : catalog.colors[eff.category], on, { bare: true });
       b.append(el('span', 'gear-halo'), art);
@@ -656,7 +656,7 @@ export class LiveView extends EventTarget {
     document.getElementById('fx-count').textContent=`${ids.length} effects`;
     this.fxResults.replaceChildren();
     for(const t of ids){
-      const e=catalog.effects[t],b=el('button','fx-card'),isFav=favs.includes(t);b.type='button';b.dataset.effect=t;b.style.setProperty('--effect-color',catalog.colors[e.category]);b.disabled=!c.editable;if(t===current){b.classList.add('current');b.setAttribute('aria-current','true');}
+      const e=catalog.effects[t],b=el('button','fx-card'),isFav=favs.includes(t);b.type='button';b.dataset.effect=t;b.style.setProperty('--effect-color',effectColor(catalog,e.category));b.disabled=!c.editable;if(t===current){b.classList.add('current');b.setAttribute('aria-current','true');}
       // Drag the card onto any block in the chain to load it there.
       b.draggable=c.editable;
       b.ondragstart=ev=>{this.dragEffect=t;this.dragging=null;b.classList.add('dragging');ev.dataTransfer.effectAllowed='copy';ev.dataTransfer.setData('text/plain',e.name);};

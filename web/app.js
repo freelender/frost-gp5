@@ -4,6 +4,7 @@ import { MidiPedal, PedalFiles, checkRecord, recordLabel } from './pedal.js?v=1.
 import { Store, PRESETS, parsePresetFile, recordCrc, assetName } from './store.js?v=1.13.0';
 import { convertIr, readWav, irWav } from './ir.js?v=1.13.0';
 import { LiveView, loadCatalog, formatValue } from './live.js?v=1.13.0';
+import { effectColor } from './real.js?v=1.13.0';
 import { niceName, gearKind } from './gear.js?v=1.13.0';
 import { initFirmware, isBusy } from './firmware.js?v=1.13.0';
 import { SetlistView } from './setlist_view.js?v=1.13.0';
@@ -749,7 +750,7 @@ function libChain(i) {
   const blocks = d.order.map(slot => {
     const type = d.types[slot], eff = type === 255 ? null : cat.effects[type] || null, on = !!d.enabled[slot];
     const p = eff?.params?.[0], v = d.values[slot]?.[0];
-    return { type, eff, on, color: eff ? cat.colors[eff.category] : null, param: p && v != null ? `${niceName(p.name)} ${formatValue(p, v)}` : '', code: !eff ? '' : type === 3 ? 'CAB' : type === 33 ? 'NAM' : CAT_CODE[eff.category] || '', v };
+    return { type, eff, on, color: eff ? effectColor(cat, eff.category) : null, param: p && v != null ? `${niceName(p.name)} ${formatValue(p, v)}` : '', code: !eff ? '' : type === 3 ? 'CAB' : type === 33 ? 'NAM' : CAT_CODE[eff.category] || '', v };
   });
   const amp = blocks.find(b => b.eff && gearKind(b.type, b.eff) === 'amp'), nam = blocks.find(b => b.type === 33);
   let ampName = amp ? niceName(amp.eff.name) : '';
