@@ -64,7 +64,7 @@ export function colorFace(lay) {
   // a knob in the middle of the lower row takes the LED's place: the LED goes lower; every pictogram sits on one line (71 mm), over the footswitch
   const wideOn = lay.size === 'W' && !d, mid = !wideOn && !low && knobs.some(k => Math.abs(k.x - W / 2) < 8 && !k.up);
   return { W, swH: 10, knobs, switches: sw, slider: lay.sliders.length ? (wideOn ? { top: 9, h: 42, w: 8 } : { top: T + 9, h: 34, w: 6.4 }) : null, display: d ? { x: W / 2 - 13, y: T + (low ? 3.4 : 5), w: 26, h: 9.4 } : null,
-    led: wideOn ? { x: W / 2 + 14, y: CTOP + 90.6 } : { x: W / 2 + 0.2, y: T + (low ? 59 : mid ? 58.5 : 51.5) }, icon: { x: W / 2, y: CTOP + 71, k: low || mid ? 13 : 15 }, feet: [{ x: wideOn ? W / 2 : W / 2 + 0.2, y: CTOP + 90.6, k: 17 }], title: { x: 4.6, y: CTOP + 109.2, w: lay.size === 'S' ? W - 12 : W / 2 - 13 } };
+    led: wideOn ? { x: W / 2 + 14, y: CTOP + 90.6 } : { x: W / 2 + 0.2, y: T + (low ? 59 : mid ? 58.5 : 51.5) }, icon: { x: W / 2, y: CTOP + 71, k: low || mid ? 13 : 15 }, feet: [{ x: wideOn ? W / 2 : W / 2 + 0.2, y: CTOP + 90.6, k: 17 }], title: { x: 4.6, y: CTOP + 109.2, w: lay.size === 'S' ? W - 12 : W / 2 - 13, full: W - 12 } };
 }
 /** The cabinet's controls (live.js cabKit), in 1/100 of its width: three knobs and the IR selector. */
 export const COLOR_CAB = [{ x: 20, y: 24, k: 14 * KB / 66 * 100 }, { x: 50, y: 24, k: 14 * KB / 66 * 100 }, { x: 80, y: 24, k: 14 * KB / 66 * 100 }], COLOR_PICK = { x: 50, y: 58 };
@@ -86,28 +86,28 @@ function title(name, T) {
   const words = String(name).toLowerCase().split(/\s+/), lines = []; let line = '';
   for (const w of words) { if (line && (line + ' ' + w).length > 10) { lines.push(line); line = w; } else line = line ? line + ' ' + w : w; }
   if (line) lines.push(line);
-  const fs = Math.min(5.2, T.w / Math.max(4, ...lines.map(l => l.length * 0.58))), lh = fs * 1.02;
-  return lines.slice(-3).map((l, i, a) => text(T.x, T.y - (a.length - 1 - i) * lh, fs.toFixed(2), l, 'start', 800)).join('');
+  // one size for every pedal: the last two lines sit under the footswitch and may use the whole width (T.full), a line
+  // above them sits beside the footswitch (T.w); the size only shrinks for a word that does not fit
+  const L = lines.slice(-3); let fs = 5.2;
+  L.forEach((l, i) => { fs = Math.min(fs, (i < L.length - 2 ? T.w : T.full) / (l.length * 0.58)); });
+  const lh = fs * 1.02;
+  return L.map((l, i, a) => text(T.x, T.y - (a.length - 1 - i) * lh, fs.toFixed(2), l, 'start', 800)).join('');
 }
 /** The ring of 11 dots around a knob: [x, y] points. */
 export const ringDots = c => Array.from({ length: 11 }, (_, i) => { const a = (-135 + 27 * i) * Math.PI / 180, r = c.k / KB * RING; return [c.x + r * Math.sin(a), c.y - r * Math.cos(a)]; });
 const dots = c => ringDots(c).map(([x, y]) => `<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r=".36" fill="${INK}" fill-opacity=".92"/>`).join('');
-/** The cabinet's backlit LCD (the IR selector of live.js cabKit sits on its middle line, centred at `cy`). */
+/** The cabinet's screen: black glass in a dark bezel; the IR selector of live.js cabKit (white letters) sits on its
+ *  middle line, centred at `cy`. */
 function lcd(W, cy) {
-  const x = 5, w = W - 10, y = cy - 9.6, h = 18.4, gx = x + 1.6, gy = y + 1.6, gw = w - 3.2, gh = h - 3.2;
-  return `<defs><linearGradient id="lcdb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3f42"/><stop offset="1" stop-color="#151819"/></linearGradient>
-      <linearGradient id="lcdg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfe3cf"/><stop offset=".55" stop-color="#b7d3bb"/><stop offset="1" stop-color="#a3c4a8"/></linearGradient>
-      <radialGradient id="lcdl" cx=".5" cy=".35" r=".75"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
-      <pattern id="lcdp" width=".7" height=".7" patternUnits="userSpaceOnUse"><rect width=".7" height=".7" fill="none"/><path d="M0 .69H.7M.69 0V.7" stroke="#2c3a2e" stroke-opacity=".07" stroke-width=".08"/></pattern></defs>
-    <rect x="${x}" y="${y + .5}" width="${w}" height="${h}" rx="2.2" fill="#000" opacity=".35"/>
-    <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2.2" fill="url(#lcdb)" stroke="#000" stroke-opacity=".6" stroke-width=".3"/>
-    <rect x="${gx}" y="${gy}" width="${gw}" height="${gh}" rx="1.1" fill="url(#lcdg)"/><rect x="${gx}" y="${gy}" width="${gw}" height="${gh}" rx="1.1" fill="url(#lcdp)"/>
-    <rect x="${gx}" y="${gy}" width="${gw}" height="${gh}" rx="1.1" fill="url(#lcdl)"/>
-    <rect x="${gx}" y="${gy}" width="${gw}" height="${gh}" rx="1.1" fill="none" stroke="#000" stroke-opacity=".35" stroke-width=".35"/>
-    <text x="${gx + 2}" y="${gy + 3.4}" font-size="2.3" font-weight="700" letter-spacing=".25" fill="#34463a" font-family="ui-monospace,Consolas,monospace">CABINET IR</text>
-    <text x="${gx + gw - 2}" y="${gy + 3.4}" text-anchor="end" font-size="2.3" font-weight="700" letter-spacing=".25" fill="#34463a" font-family="ui-monospace,Consolas,monospace">IMPULSE</text>
-    <path d="M${gx + 2} ${gy + gh - 2.6}H${gx + gw - 2}" stroke="#34463a" stroke-opacity=".35" stroke-width=".25" stroke-dasharray=".6 .6"/>
-    <text x="${gx + 2}" y="${gy + gh - .9}" font-size="2" font-weight="700" letter-spacing=".25" fill="#34463a" fill-opacity=".75" font-family="ui-monospace,Consolas,monospace">VOL · LOW CUT · HIGH CUT</text>`;
+  const x = 6, w = W - 12, h = 13.6, y = cy - h / 2, g = 1.3;
+  return `<defs><linearGradient id="lcdb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2e31"/><stop offset="1" stop-color="#0e1011"/></linearGradient>
+      <linearGradient id="lcdg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16191b"/><stop offset="1" stop-color="#050607"/></linearGradient>
+      <linearGradient id="lcds" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".09"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+    <rect x="${x}" y="${y + .5}" width="${w}" height="${h}" rx="2" fill="#000" opacity=".35"/>
+    <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="url(#lcdb)" stroke="#000" stroke-opacity=".6" stroke-width=".3"/>
+    <rect x="${x + g}" y="${y + g}" width="${w - 2 * g}" height="${h - 2 * g}" rx="1.1" fill="url(#lcdg)"/>
+    <rect x="${x + g}" y="${y + g}" width="${w - 2 * g}" height="${(h - 2 * g) / 2}" rx="1.1" fill="url(#lcds)"/>
+    <rect x="${x + g}" y="${y + g}" width="${w - 2 * g}" height="${h - 2 * g}" rx="1.1" fill="none" stroke="#fff" stroke-opacity=".08" stroke-width=".3"/>`;
 }
 export function colorPedal(eff, color, on, bare, lay) {
   const F = colorFace(lay), W = F.W, cat = Math.max(0, Math.min(8, eff.category | 0)); INK = inkOf(cat); const wide = lay.size === 'W', T = CTOP;

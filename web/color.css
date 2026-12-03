@@ -38,6 +38,6 @@
 /* Nordic Studio: dark charcoal names on the light (ochre) pedals; the IR selector on the cabinet's LCD */
 [data-gear="color"] .rig .block[data-cat="0"] .realkit :is(.knoblabel, .swdown), [data-gear="color"] .rig .block[data-cat="0"] .realkit .pedalswitch .knoblabel,
 [data-gear="color"] .rig .block[data-cat="0"] .realkit .sliderfield .eqlabel { color: #1E2224; }
-[data-gear="color"] #view-live .rig .cabpick select, [data-gear="color"] #view-live .rig .cabpick select:not([multiple]):not([size]) { color: #1d2a20; font: 700 4.4cqw/1 ui-monospace, Consolas, monospace; letter-spacing: .02em; }
-[data-gear="color"] #view-live .rig .cabpick select::picker-icon { color: #1d2a20; }
+[data-gear="color"] #view-live .rig .cabpick select, [data-gear="color"] #view-live .rig .cabpick select:not([multiple]):not([size]) { color: #fff; font: 700 5.4cqw/1 ui-monospace, Consolas, monospace; letter-spacing: .02em; }
+[data-gear="color"] #view-live .rig .cabpick select::picker-icon { color: #ffffffb3; }
 [data-gear="color"] #view-live .rig .block[data-kind="cab"] .block-empty-hint { display: none; }
