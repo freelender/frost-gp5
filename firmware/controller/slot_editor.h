@@ -54,14 +54,15 @@ static const unsigned long frost_screen_rgb[FROST_CATEGORIES]={
     0xA9B6CC,   /* UTILITY    slate */
     0xFF4545,   /* AMP        oxblood, lit */
     0xB8DC2E};  /* PITCH      olive, lit */
-static uint16_t effect_color(unsigned type)
+static uint16_t category_color(unsigned c)
 {
-    unsigned long rgb=frost_screen_rgb[frost_type_category(type)];
+    unsigned long rgb=frost_screen_rgb[c<FROST_CATEGORIES?c:0u];
     return COLOR((rgb>>16)&255,(rgb>>8)&255,rgb&255);
 }
+static uint16_t effect_color(unsigned type){return category_color(frost_type_category(type));}
 /* The letters on a lit block: white on the deep cobalt (DYNAMICS) and red (AMP), dark on the light colours. */
-static uint16_t effect_ink(unsigned type)
-{unsigned c=frost_type_category(type);return c==5u || c==7u?INK:BG;}
+static uint16_t category_ink(unsigned c){return c==5u || c==7u?INK:BG;}
+static uint16_t effect_ink(unsigned type){return category_ink(frost_type_category(type));}
 typedef FrostControlParameter Parameter;
 enum { CHAIN, PARAMETERS, VALUE, PRESETS, PRESET_CONFIRM, VIEW_RETIRED_5, VIEW_RETIRED_6 /* IR SOURCE picker, removed; numbers kept */, TYPE_CATEGORY, TYPE_MODEL,
        SETTINGS, SETTINGS_VALUE, SETTINGS_CONFIRM, PRESET_HOME, STOMP, TUNER, SETLIST_HOME };
@@ -327,11 +328,6 @@ static void fcm_model_label(char out[24],int index)
     }
     out[n]=0;
 }
-/* Font scaled by an integer factor (5x7 glyphs, 6-pixel advance). */
-#include "chain_view.h"   /* text_big, text_bold, rounded blocks, SIGNAL CHAIN views */
-#include "knob_view.h"    /* block settings as knobs */
-static void text_center(int y,const char *str,uint16_t color,int scale)
-{text_big((160-(int)length(str)*6*scale+scale)/2,y,str,color,scale);}
 /* Heavy letters for STOMP: the font at `scale` with every dot one pixel wider and taller, so the strokes are thick. */
 static void text_heavy(int x,int y,const char *str,uint16_t color,int scale)
 {
@@ -347,6 +343,11 @@ static void fx_icon(int x,int y,unsigned type,uint16_t color)
     unsigned r,c;if(type>=sizeof frost_fx_icons/sizeof frost_fx_icons[0])return;
     for(r=0;r<FROST_FX_ICON_SIZE;++r)for(c=0;c<FROST_FX_ICON_SIZE;++c)if(frost_fx_icons[type][r*6u+(c>>3)]&(0x80u>>(c&7u)))pixel(x+(int)c,y+(int)r,color);
 }
+#include "chain_view.h"   /* text_big, text_bold, rounded blocks, SIGNAL CHAIN views */
+#include "knob_view.h"    /* block settings as knobs */
+/* Font scaled by an integer factor (5x7 glyphs, 6-pixel advance). */
+static void text_center(int y,const char *str,uint16_t color,int scale)
+{text_big((160-(int)length(str)*6*scale+scale)/2,y,str,color,scale);}
 static void settings_value(unsigned row,char out[24])
 {
     char *q=out;unsigned n;
@@ -594,16 +595,30 @@ static void render(void)
         if(!title_wide)text(119,3,count,INK);
 #endif
         chain_view_draw(&v,globals.chain_size);   /* no footer in any size: errors are in the title */
-    }else if(view==TYPE_CATEGORY || view==TYPE_MODEL){
-        unsigned count=view==TYPE_CATEGORY?FROST_CATEGORIES:picker_count(pick_category);
-        unsigned cursor=view==TYPE_CATEGORY?pick_category:pick_model,first=cursor>=3?cursor-2:0;
-        list_title(view==TYPE_CATEGORY?"TYPE: CATEGORY":frost_category_names[pick_category],message);
+    }else if(view==TYPE_CATEGORY){
+        /* the categories side by side, turning sideways like the block menu: the chosen one big in the middle with
+         * its neighbours either side (the list wraps), each a block in its colour with its tag; BACK at the end. The
+         * title names the chosen one in full. */
+        unsigned n=FROST_CATEGORIES+1u,k;
+        list_title(pick_category<FROST_CATEGORIES?frost_category_names[pick_category]:"BACK",message);
+        for(k=0;k<3u;++k){
+            unsigned c=(pick_category+n+k-1u)%n,back=c==FROST_CATEGORIES,mid=k==1u;
+            int w=mid?62:40,h=mid?50:38,x=k==0u?4:k==2u?116:49,y=mid?21:27,tw;
+            uint16_t fill=back?BG:category_color(c),ink=back?INK:category_ink(c);
+            const char *t=back?"BACK":chain_category_tags[c];
+            if(mid){round_fill(x-3,y-3,w+6,h+6,6,FOCUS);round_fill(x-1,y-1,w+2,h+2,5,BG);}
+            round_box(x,y,w,h,4,fill,back?WIRE:fill);
+            if(mid){tw=(int)length(t)*13-1;text_heavy(x+(w-tw+1)/2,y+(h-15)/2,t,ink,2);}
+            else if((tw=(int)length(t)*11-1)<=w-4)text_tag(x+(w-tw+1)/2,y+(h-14)/2,t,ink);
+            else {tw=(int)length(t)*7-1;text_bold(x+(w-tw+1)/2,y+(h-7)/2,t,ink);}
+        }
+    }else if(view==TYPE_MODEL){
+        unsigned count=picker_count(pick_category);
+        unsigned cursor=pick_model,first=cursor>=3?cursor-2:0;
+        list_title(frost_category_names[pick_category],message);
         for(i=first;i<count+1 && i<first+3;++i){
-            const char *label;
-            if(i==count)label="BACK";
-            else if(view==TYPE_CATEGORY)label=frost_category_names[i];
-            else label=screen_name(picker_type(pick_category,i));
-            list_row(i-first,label,INK,i==cursor,view==TYPE_MODEL && i<count && picker_type(pick_category,i)==editor.types[selected]);
+            const char *label=i==count?"BACK":screen_name(picker_type(pick_category,i));
+            list_row(i-first,label,INK,i==cursor,i<count && picker_type(pick_category,i)==editor.types[selected]);
         }
     }else if(view==PRESETS || view==PRESET_CONFIRM){
         char label[24];
@@ -1307,6 +1322,16 @@ void fw_para_release(void)
     else {view=PARAMETERS;parameter=0;param_head=editor.types[selected]==FROST_EMPTY;}    /* chain and stomp: the selected effect (an empty one: its title bar, a press picks the effect) */
     ++generation;
 }
+/* Picking another effect for the selected block: the list of its category's effects, on the one it has (BACK there
+ * goes up to the categories); an empty block starts at the categories. */
+static void open_picker(void)
+{
+    unsigned t=editor.types[selected],i,n;
+    param_head=0;pick_category=frost_type_category(t);pick_model=0;
+    if(t==FROST_EMPTY){view=TYPE_CATEGORY;return;}
+    n=picker_count(pick_category);for(i=0;i<n;++i)if(picker_type(pick_category,i)==t)pick_model=i;
+    view=TYPE_MODEL;
+}
 void fw_para_push(void)
 {
     const FrostControlEffect *e=frost_control_find(editor.types[selected]);
@@ -1346,12 +1371,12 @@ void fw_para_push(void)
         }
     }
     else if(view==PARAMETERS && param_head){   /* the title bar: pick another effect for this block */
-        if(editor_editable(&editor)){param_head=0;view=TYPE_CATEGORY;pick_category=frost_type_category(editor.types[selected]);}   /* as the TYPE row did */
+        if(editor_editable(&editor))open_picker();   /* straight into the effects of the block's category */
     }
     else if(view==PARAMETERS){
         unsigned kind=row_kind(e,parameter,0);
         if(kind==ROW_BACK)view=home_view();
-        else if(kind==ROW_TYPE && editor_editable(&editor)){view=TYPE_CATEGORY;pick_category=frost_type_category(editor.types[selected]);}
+        else if(kind==ROW_TYPE && editor_editable(&editor))open_picker();
         else if(kind==ROW_ACTIVE){if(editor_editable(&editor))view=VALUE;}
         else if(kind==ROW_CTL){ctl_sync();choice=(ctl_mask>>selected)&1u;view=VALUE;}
         else if(kind==ROW_CAB){choice=ir_cabs[selected];view=VALUE;}

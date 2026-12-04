@@ -57,9 +57,11 @@ static unsigned chain_position(const FrostChainShow *v,unsigned slot)
  * name): OV, DST, DLY, REV, MOD, AMP, IR, EQ, CMP... at most 4 letters, drawn twice as big. By category, with the
  * effects whose job differs from their category's (a compressor in DYNAMICS, a wah in MODULATION...) named here.
  * An empty block shows "+". */
+/* A category's tag (the effect picker's blocks; an effect without a tag of its own shows its category's). */
+static const char *const chain_category_tags[FROST_CATEGORIES]={"OV","DST","DLY","REV","MOD","DYN","UTL","AMP","PIT"};
 static const char *chain_tag(unsigned type)
 {
-    static const char *const by_category[FROST_CATEGORIES]={"OV","DST","DLY","REV","MOD","DYN","UTL","AMP","PIT"};
+    const char *const *by_category=chain_category_tags;
     static const struct { uint8_t type; char tag[5]; } tags[]={
         {0,"VOL"},{1,"GATE"},{2,"EQ"},{3,"IR"},{37,"HPF"},{38,"LPF"},{44,"ACO"},            /* utility */
         {29,"CMP"},{30,"CMP"},{36,"CMP"},{31,"EQ"},{59,"EQ"},{32,"NR"},{35,"NR"},{58,"SWL"},  /* dynamics */
@@ -146,27 +148,38 @@ static void chain_page_dots(const FrostChainShow *v,int end)
 }
 static void chain_large_side(const FrostChainShow *v,unsigned slot,int x)
 {
-    /* a neighbour: 26 x 33, its tag (big when it fits), lit in its colour when on, outlined when off */
+    /* a neighbour: a 7 px tab at the screen's edge in its colour, lit when on, outlined when off */
     unsigned type=v->types[slot],empty=type==FROST_EMPTY,on=!empty && v->enabled[slot];
-    uint16_t color=empty?WIRE:effect_color(type),ink=on?effect_ink(type):empty?MUTED:INK;const char *t=chain_tag(type);int n=(int)length(t);
-    round_box(x,26,26,33,4,on?color:BG,color);
-    if(n*11-1<=22)text_tag(x+(26-(n*11-1)+1)/2,36,t,ink);
-    else if(n*7-1<=24)text_bold(x+(26-(n*7-1)+1)/2,39,t,ink);
-    else text(x+(26-(n*6-1)+1)/2,39,t,ink);
+    uint16_t color=empty?WIRE:effect_color(type);
+    round_box(x,22,7,42,2,on?color:BG,color);
 }
+/* A line of the large view's name: the double font (7 letters fit), the bold one when longer. */
+static void chain_large_line(int cx,int y,const char *s,uint16_t ink)
+{int n=(int)length(s);if(n*11-1<=78)text_tag(cx-(n*11-1)/2,y,s,ink);else text_bold(cx-(n*7-1)/2,y+4,s,ink);}
 static void chain_large(const FrostChainShow *v)
 {
-    /* the selected block big in the centre (its tag three times the font, its name under it), its neighbours either
-     * side, one dot a block at the bottom; no footer */
+    /* the selected block big across the screen: its pictogram on the left, its tag in heavy letters and its name in
+     * the double font (one or two lines) on the right; its neighbours as tabs at the edges, one dot a block at the
+     * bottom; no footer */
     unsigned pos=chain_position(v,v->selected),slot=v->selected,type=v->types[slot],empty=type==FROST_EMPTY,on=!empty && v->enabled[slot],i;
     uint16_t color=empty?WIRE:effect_color(type),ink=on?effect_ink(type):empty?MUTED:INK;
-    if(pos>0u){arrow(29,42,33,42);chain_large_side(v,v->order[pos-1u],2);}
-    if(pos+1u<v->count){arrow(127,42,131,42);chain_large_side(v,v->order[pos+1u],132);}
-    round_fill(32,13,96,60,6,FOCUS);round_fill(34,15,92,56,5,BG);   /* the selection ring */
-    round_box(35,16,90,54,5,on?color:BG,color);
-    {const char *tag=chain_tag(type),*name=empty?"EMPTY":screen_name(type);int n=(int)length(tag),m=(int)length(name),top=16+(54-(21+5+7))/2;
-        text_big(80-(n*18-3)/2,top,tag,ink,3);
-        if(!empty){if(m*7-1<=86)text_bold(80-(m*7-1)/2,top+26,name,ink);else text(80-(m*6-1)/2,top+26,name,ink);}}
+    if(pos>0u)chain_large_side(v,v->order[pos-1u],1);
+    if(pos+1u<v->count)chain_large_side(v,v->order[pos+1u],152);
+    round_fill(10,13,140,60,6,FOCUS);round_fill(12,15,136,56,5,BG);   /* the selection ring */
+    round_box(13,16,134,54,5,on?color:BG,color);
+    if(empty){text_heavy(80-(1*13-1)/2,22,"+",ink,2);text_tag(80-(5*11-1)/2,44,"EMPTY",ink);}
+    else {
+        const char *tag=chain_tag(type),*name=screen_name(type);char l1[16],l2[16];
+        int n=(int)length(tag),m=(int)length(name),k,cut=-1,best=99,h,top;
+        for(k=0;k<m;++k)if(name[k]==' '){int d=k-(m-k-1);if(d<0)d=-d;if(d<best){best=d;cut=k;}}   /* the most even split */
+        if(cut<0){for(k=0;k<15 && name[k];++k)l1[k]=name[k];l1[k]=0;l2[0]=0;}
+        else {for(k=0;k<cut && k<15;++k)l1[k]=name[k];l1[k]=0;for(k=0;k<15 && name[cut+1+k];++k)l2[k]=name[cut+1+k];l2[k]=0;}
+        fx_icon(17,19,type,ink);
+        h=15+5+14+(l2[0]?3+14:0);top=16+(54-h)/2;
+        text_heavy(106-(n*13-1)/2,top,tag,ink,2);
+        chain_large_line(106,top+20,l1,ink);
+        if(l2[0])chain_large_line(106,top+37,l2,ink);
+    }
     {   /* one dot a block, the selected one white */
         int w=(int)v->count*9-4,x0=80-w/2;
         for(i=0;i<v->count;++i)chain_dot(x0+(int)i*9,74,i==pos?INK:CHAIN_DOT);

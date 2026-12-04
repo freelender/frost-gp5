@@ -475,8 +475,8 @@ class LibraryEditorTests(unittest.TestCase):
         c.ge_turn(-5);self.assertEqual(c.ge_pick_category(),1);c.ge_press()
         self.assertEqual(c.ge_view(),8);c.ge_turn(1);c.ge_press();self.settle()
         self.assertEqual(c.ge_type(4),RAT);self.assertEqual(c.ge_enabled(4),0)
-        c.ge_turn(-1);c.ge_press();self.assertEqual((c.ge_view(),c.ge_pick_category()),(7,1)) # the title bar (no TYPE row)
-        c.ge_press();self.assertEqual(c.ge_pick_model(),1) # opens on current model
+        c.ge_turn(-1);c.ge_press() # the title bar (no TYPE row): straight into the block's category (2026-12-04)
+        self.assertEqual((c.ge_view(),c.ge_pick_category(),c.ge_pick_model()),(8,1,1)) # opens on current model
         c.ge_turn(8);self.assertEqual(c.ge_pick_model(),9) # BACK entry after CRUSH (32l: MUFF, CRUSH; drives2: MEGA, SAW, BLAST)
         c.ge_press();self.assertEqual(c.ge_view(),7);c.ge_turn(8);c.ge_press() # category BACK (after PITCH) -> PARAMETERS
         self.assertEqual(c.ge_view(),1);self.assertEqual(c.ge_type(4),RAT)
