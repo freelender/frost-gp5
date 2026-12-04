@@ -57,4 +57,44 @@ static void switch_draw(int cx,unsigned n,unsigned at,uint16_t color,uint16_t in
         for(r=0;r<=body-1;++r){knob_point(cx,cy,a,r,&x,&y);rect(x,y,2,2,ink);}                       /* the pointer */
     }
 }
+
+/* ---- the block menu's other controls, in the knobs' look (centre cx, the picture in y 26..60) ---- */
+/* POSITION: the block's place in the chain, big in the middle, and one sphere a slot around it (the chain order,
+ * input at the left end of the arc), each in its block's colour, an empty slot dark; the place shown is ringed. */
+static void pos_dial(int cx,int cy,unsigned shown,unsigned count,const uint16_t *colors,const uint8_t *lit)
+{
+    unsigned i;int x,y;char num[3]={0,0,0};
+    for(i=0;i<count;++i){
+        int a=-135+(int)(count>1u?i*270u/(count-1u):0u);knob_point(cx,cy,a,20,&x,&y);
+        if(i==shown){knob_disc(x,y,4,INK);}
+        knob_disc(x,y,i==shown?2:3,lit[i]?colors[i]:BG);
+        if(!lit[i] && i!=shown)knob_ring(x,y,3,CHAIN_DOT);
+    }
+    num[0]=(char)('1'+shown);text_big(cx-(1*18-3)/2,cy-10,num,INK,3);
+}
+/* REMOVE: a trash can; asking (`ask`) it turns red. */
+static void icon_trash(int cx,int cy,uint16_t color)
+{
+    rect(cx-9,cy-12,18,2,color);rect(cx-4,cy-15,8,2,color);rect(cx-4,cy-15,2,4,color);rect(cx+2,cy-15,2,4,color);   /* lid, handle */
+    rect(cx-8,cy-8,2,20,color);rect(cx+6,cy-8,2,20,color);rect(cx-8,cy+11,16,2,color);                       /* bin */
+    rect(cx-3,cy-5,2,13,color);rect(cx+1,cy-5,2,13,color);                                                   /* ribs */
+}
+/* CTL: the footswitch with its LED, lit in the block's colour while the block is in the CTL group. */
+static void icon_ctl(int cx,int cy,unsigned on,uint16_t color)
+{
+    knob_disc(cx,cy+4,11,KNOB_TRACK);knob_disc(cx,cy+4,8,MUTED);knob_ring(cx,cy+4,5,KNOB_TRACK);             /* the switch cap */
+    knob_disc(cx,cy-13,on?4:3,on?color:BG);knob_ring(cx,cy-13,4,on?color:CHAIN_DOT);                      /* its LED */
+}
+/* BACK: an X in a rounded square. */
+static void icon_back(int cx,int cy,uint16_t color)
+{
+    int k;round_box(cx-13,cy-13,26,26,5,BG,color);
+    for(k=-7;k<=7;++k){rect(cx+k-1,cy+k-1,3,3,color);rect(cx+k-1,cy-k-1,3,3,color);}
+}
+/* CAB: a speaker cabinet (the IR's number goes under it). */
+static void icon_cab(int cx,int cy,uint16_t color)
+{
+    round_box(cx-13,cy-14,26,28,3,BG,color);round_box(cx-12,cy-13,24,26,2,BG,color);
+    knob_ring(cx,cy+2,8,color);knob_ring(cx,cy+2,7,color);knob_disc(cx,cy+2,3,color);rect(cx-8,cy-10,16,2,color);
+}
 #endif

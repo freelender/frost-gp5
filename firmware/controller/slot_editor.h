@@ -628,14 +628,14 @@ static void render(void)
         }
     }else{
         unsigned first=parameter>=3?parameter-2:0,total=row_total(e),pk=0,kind=row_kind(e,parameter,&pk);
-        /* Knob pages: the effect's parameters three at a time, shown while PARA is on one of them (or on the title bar).
-         * The other rows (cabinet, type, position, remove, back...) stay a list. */
-        unsigned params=editor.types[selected]==FROST_EMPTY?0u:e->count,pages=(params+2u)/3u;
-        unsigned knobs=params && (kind==ROW_PARAM || (param_head && view==PARAMETERS)),page=kind==ROW_PARAM?pk/3u:0u;
+        /* The block menu: every row three at a time, moving sideways like the knobs: the parameters (knobs and switches),
+         * then CAB (a cabinet), POSITION, REMOVE, CTL and BACK, each a control in the knobs' look. */
+        unsigned pages=(total+2u)/3u,page=param_head && view==PARAMETERS?0u:parameter/3u;
+        (void)first;(void)kind;(void)pk;
         {   /* the title bar: the effect's full name; selectable (PARA before the first row) to change the effect */
             char right[8],nm[28];unsigned n=0;const char *name=editor.types[selected]==FROST_EMPTY?"EMPTY BLOCK":e->name;
             {unsigned k=0;while(name[k] && k<27){nm[k]=name[k];++k;}nm[k]=0;if(k>3 && nm[k-3]==' ' && nm[k-2]=='O' && nm[k-1]=='D')nm[k-3]=0;name=nm;}   /* overdrives without their "OD" */
-            if(knobs && pages>1u){right[n++]=(char)('1'+page);right[n++]='/';right[n++]=(char)('0'+pages);}
+            if(pages>1u){right[n++]=(char)('1'+page);right[n++]='/';right[n++]=(char)('0'+pages);}
             else {const char *t=editor.desired_enabled[selected]?"ON":"OFF";while(*t)right[n++]=*t++;}
             right[n]=0;
             /* a block that is on: the bar in its colour (its letters dark or white, as on the home screen); off: dark */
@@ -647,13 +647,35 @@ static void render(void)
             if((int)length(name)*7<=154-(int)n*7-12)text_bold(5,3,name,ink);else text(5,3,name,ink);
             text_bold(155-(int)n*7,3,right,ink);
         }
-        if(knobs){
+        {
             static const int at[3][3]={{80,0,0},{52,108,0},{27,80,133}};
-            unsigned first_p=page*3u,count=params-first_p>3u?3u:params-first_p,j;uint16_t color=effect_color(editor.types[selected]);
+            unsigned first_r=page*3u,count=total-first_r>3u?3u:total-first_r,j;
+            uint16_t color=editor.types[selected]==FROST_EMPTY?WIRE:effect_color(editor.types[selected]);
             for(j=0;j<count;++j){
-                const Parameter *p=&e->p[first_p+j];int cx=at[count-1u][j],v=editor_integer(&editor,selected,first_p+j);
-                unsigned row=first_p+j,sel=!param_head && row==parameter,n=length(p->name);char shown[24];
+                unsigned row=first_r+j,ip=0,rk=row_kind(e,row,&ip),sel=!param_head && row==parameter,turning=sel && view==VALUE,n;
+                int cx=at[count-1u][j];char shown[24];
                 if(sel){round_fill(cx-25,14,50,65,5,color);round_fill(cx-24+(view==VALUE),15+(view==VALUE),48-2*(view==VALUE),63-2*(view==VALUE),4,BG);}
+                if(rk!=ROW_PARAM){   /* the block's other controls: a picture, its name over it, its value under it */
+                    const char *top=rk==ROW_CAB?"CAB":rk==ROW_POSITION?"POS":rk==ROW_REMOVE?"REMOVE":rk==ROW_CTL?"CTL":"BACK";
+                    const char *word="";uint16_t tc=sel?color:INK,wc=turning?FOCUS:sel?color:INK;
+                    n=length(top);
+                    if(n*7u<=46u)text_bold(cx-(int)(n*7u-1u)/2,17,top,tc);else text(cx-(int)(n*6u-1u)/2,17,top,tc);
+                    if(rk==ROW_POSITION){
+                        uint16_t cols[FROST_SLOT_COUNT];uint8_t lit[FROST_SLOT_COUNT];unsigned k;
+                        for(k=0;k<FROST_SLOT_COUNT;++k){unsigned t=editor.types[editor.order[k]];lit[k]=t!=FROST_EMPTY;cols[k]=lit[k]?effect_color(t):BG;}
+                        pos_dial(cx,46,turning?choice:editor_position(selected),FROST_SLOT_COUNT,cols,lit);
+                    }else if(rk==ROW_REMOVE){icon_trash(cx,44,turning?COLOR(255,69,69):INK);word=turning?"SURE":"";}
+                    else if(rk==ROW_CTL){unsigned on=turning?choice:(ctl_mask>>selected)&1u;icon_ctl(cx,44,on,color);word=on?"ON":"OFF";}
+                    else if(rk==ROW_CAB){
+                        unsigned cab=turning?choice:ir_cabs[selected];icon_cab(cx,42,INK);
+                        shown[0]=(char)('0'+cab/10);shown[1]=(char)('0'+cab%10);shown[2]=0;word=shown;
+                    }else icon_back(cx,44,INK);
+                    if(word[0]){n=length(word);text_bold(cx-(int)(n*7u-1u)/2,63,word,wc);}
+                    continue;
+                }
+                {
+                const Parameter *p=&e->p[ip];int v=editor_integer(&editor,selected,ip);
+                n=length(p->name);
                 {   /* the knob's name over it; while it is being turned, its exact value instead, in blue
                      * (a switch keeps its name: its word is already under it, and turns blue) */
                     const char *top=p->name;uint16_t tc=sel?color:INK;
@@ -668,54 +690,15 @@ static void render(void)
                     formatted(shown,p,v);n=length(shown);
                     if(n*7u<=46u)text_bold(cx-(int)(n*7u-1u)/2,SWITCH_WORD_Y(np),shown,wc);
                     else {if(n>7u){shown[7]=0;n=7;}text(cx-(int)(n*6u-1u)/2,SWITCH_WORD_Y(np),shown,wc);}
-                }else if(editor.types[selected]==FROST_FCM && first_p+j==0u){   /* the amp model: its word, not a knob */
+                }else if(editor.types[selected]==FROST_FCM && ip==0u){   /* the amp model: its word, not a knob */
                     fcm_model_label(shown,v);
                     n=length(shown);if(n>6u){shown[6]=0;n=6;}
                     round_box(cx-22,40,44,20,4,BG,chain_dim(color));text_bold(cx-(int)(n*7u-1u)/2,47,shown,color);
                 }else knob_draw(cx,50,(unsigned)((long)(v-p->minimum)*1000L/(long)(p->maximum>p->minimum?p->maximum-p->minimum:1)),color,BG,22);
+                }
             }
             if(message){rect(2,1,156,11,BG);text(5,3,message,LIST_ALERT);}   /* no bottom line: an error takes the title's place */
-            return;
         }
-        line(4,13,155,13,WIRE);
-        {   /* the rows that are not knobs (cabinet, type, position, remove...), three big rows; the knobs have their pages */
-            unsigned rows[FROST_PARAMETERS+12],nr=0,at=0,j;
-            for(i=0;i<total && nr<sizeof rows/sizeof rows[0];++i)if(row_kind(e,i,0)!=ROW_PARAM || !params){if(i==parameter)at=nr;rows[nr++]=i;}
-            first=at>=3?at-2:0;
-            for(j=first;j<nr && j<first+3;++j){
-            int y=18+(int)(j-first)*21;char value[24],cut[24];const char *label,*shown=value;unsigned ip=0,k;i=rows[j];k=row_kind(e,i,&ip);
-            if(i==parameter){rect(3,y-3,154,20,SELECTION);text_tag(4,y,">",FOCUS);}
-            if(k==ROW_PARAM){label=e->p[ip].name;formatted(value,&e->p[ip],editor_integer(&editor,selected,ip));
-                if(editor.types[selected]==FROST_FCM && !ip)fcm_model_label(value,editor_integer(&editor,selected,0));}
-            else if(k==ROW_TYPE){
-                unsigned type=view==VALUE && parameter==i?choice:editor.types[selected];
-                label="TYPE";shown=frost_control_find(type)->short_name;
-            }else if(k==ROW_POSITION){
-                static const Parameter position={"POSITION","",1,FROST_SLOT_COUNT,1,1,1,0};
-                label="POSITION";formatted(value,&position,(int)(view==VALUE && parameter==i?choice:editor_position(selected))+1);
-            }else if(k==ROW_ACTIVE){
-                label="ACTIVE";shown=editor.desired_enabled[selected]?"ON":"OFF";
-            }else if(k==ROW_CTL){
-                label="CTL";shown=(view==VALUE && i==parameter?choice:(ctl_mask>>selected)&1u)?"ENABLE":"DISABLE";
-            }else if(k==ROW_REMOVE){
-                label="REMOVE";shown=view==VALUE && parameter==i?"SURE?":"";
-            }else if(k==ROW_CAB){
-                unsigned cab=view==VALUE && parameter==i?choice:ir_cabs[selected];uint32_t crc=0,rec=cab?store_ir_record(cab-1,&crc):0;
-                label="CAB";
-                if(!cab)shown="BUILT IN";
-                else {char *q=value;unsigned k;*q++=(char)('0'+cab/10);*q++=(char)('0'+cab%10);*q++=' ';
-                    if(ir_file_client.error[selected]){const char *t="UNAVAILABLE";while(*t)*q++=*t++;}
-                    else if(rec)for(k=0;k<15 && FROST_FILE_AT(rec)[k];++k)*q++=(char)FROST_FILE_AT(rec)[k];
-                    else {const char *t="EMPTY";while(*t)*q++=*t++;}*q=0;}
-            }else {label=k==ROW_BACK?"BACK":"PRESETS";shown="";}
-            {   /* one size always: the name, then the value on the right, cut to the room left */
-                int lw=(int)length(label)*11-1;
-                text_tag(16,y,label,INK);
-                if(shown[0]){fit_tag(shown,155-(16+lw+8),cut);text_tag(155-((int)length(cut)*11-1),y,cut,i==parameter && view==VALUE?FOCUS:INK);}
-            }
-            }
-        }
-        if(message)text(5,72,message,LIST_ALERT);   /* no hint line: only an error shows here */
     }
 }
 void fw_init(void)
