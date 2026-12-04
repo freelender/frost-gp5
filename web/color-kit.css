@@ -74,7 +74,4 @@
 /* the drawings inside a pedal (pictogram, display) keep their light when the pedal is off: only the LED goes out */
 [data-gear="color"] #view-live .rig .block .gear-art svg svg { filter: none; }
 
-/* the lit LED of a pedal that is on blinks once a second (Color and Color Dark skins), also with reduced motion
-   (asked for: style.css turns every other animation off then) */
-[data-gear="color"] .rig .block:not(.off) .led-lit { animation: color-led-blink 1s steps(1, end) infinite !important; }
-@keyframes color-led-blink { 0% { opacity: 1; } 50% { opacity: .15; } }
+/* the lit LED of a pedal that is on stays lit (red, color.js), no blinking */

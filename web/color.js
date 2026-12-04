@@ -1,6 +1,6 @@
 // "Skin · Color" and "Skin · Color Dark" (<html data-skin="color" data-gear="color">, data-palette="dark" for the dark
 // one): painted pedals made from the user's renders (web/gear/color, made by the kit's tools/make_color_pedals.py): the
-// enclosure in the category's colour, always the same knob, white labels, a small LED, a pictogram in the middle
+// enclosure in the category's colour, always the same knob, white labels, a small red LED, a pictogram in the middle
 // (color_icons.js) and the name at the bottom left. live.js lays the working controls over them (colorKit, cabKit).
 // Units are millimetres: an enclosure is 48, 66 or 99 mm wide and 117.5 mm tall.
 import { ICONS } from './color_icons.js?v=1.14.0';
@@ -150,7 +150,7 @@ export function colorPedal(eff, color, on, bare, lay) {
   }
   const ic = ICONS[eff.short], I = F.icon;
   if (ic) art += `<svg x="${(I.x - I.k / 2).toFixed(2)}" y="${(I.y - I.k / 2).toFixed(2)}" width="${I.k}" height="${I.k}" viewBox="0 0 48 48" fill="none" stroke="${INK}" color="${INK}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${ic}</svg>`;
-  const L = F.led, led = lit => `<g class="led-${lit ? 'lit' : 'dark'}">${lit ? `<circle cx="${L.x}" cy="${L.y}" r="3.4" fill="#fff" opacity=".18"/><circle cx="${L.x}" cy="${L.y}" r="1.9" fill="#fff" opacity=".45"/><circle cx="${L.x}" cy="${L.y}" r="1.05" fill="#fff"/>` : `<circle cx="${L.x}" cy="${L.y}" r="1.1" fill="#0b0b0d"/><circle cx="${L.x}" cy="${L.y + .25}" r="1.1" fill="none" stroke="#fff" stroke-opacity=".18" stroke-width=".25"/>`}</g>`;
+  const L = F.led, led = lit => `<g class="led-${lit ? 'lit' : 'dark'}">${lit ? `<circle cx="${L.x}" cy="${L.y}" r="3.4" fill="#ff2a1f" opacity=".22"/><circle cx="${L.x}" cy="${L.y}" r="1.9" fill="#ff2a1f" opacity=".6"/><circle cx="${L.x}" cy="${L.y}" r="1.05" fill="#ff5a4d"/><circle cx="${L.x - .3}" cy="${L.y - .3}" r=".35" fill="#ffd2cc"/>` : `<circle cx="${L.x}" cy="${L.y}" r="1.1" fill="#0b0b0d"/><circle cx="${L.x}" cy="${L.y + .25}" r="1.1" fill="none" stroke="#fff" stroke-opacity=".18" stroke-width=".25"/>`}</g>`;
   art += bare ? led(true) + led(false) : led(on);
   return `<svg viewBox="0 0 ${W} ${CTALL.toFixed(2)}" class="colorpedal" aria-hidden="true" focusable="false">${art}${title(eff.name, F.title)}</svg>`;
 }
