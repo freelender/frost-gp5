@@ -160,7 +160,7 @@ class MidiTests(live_tests.LiveHostTests):
         c.ge_midi(11,0xbf,40,11);c.ge_midi(11,0xbf,41,5)                              # out of range: ignored
         self.assertEqual((c.ge_led_choice(0),c.ge_led_choice(1)),(6,1))
         self.settle(50);c.ge_reboot();self.settle()                                    # 1 s later: not saved yet
-        self.assertEqual((c.ge_led_choice(0),c.ge_led_choice(1)),(0,0))
+        self.assertEqual((c.ge_led_choice(0),c.ge_led_choice(1)),(10,4))               # the defaults: EFFECT / DIM EFFECT
         c.ge_midi(11,0xbf,40,2);self.settle(40);c.ge_midi(11,0xbf,41,3);self.settle(100)   # BLUE, then DIM WHITE; 2 s later
         c.ge_reboot();self.settle()
         self.assertEqual((c.ge_led_choice(0),c.ge_led_choice(1)),(2,3))                # saved with the global settings
@@ -246,7 +246,8 @@ class MidiTests(live_tests.LiveHostTests):
         for packet in ((11,0xb1,32,127),(27,0xb0,32,127),(12,0xb0,32,127),(11,0xb0,32,255),(11,0xb0,39,127)):
             self.c.ge_midi(*packet)
         self.settle();self.assertEqual(self.slot(0),before)
-        self.assertEqual(self.host([0x7e,0x1e]),b'\x7e\x1e\x01FROST_FW:0.2.0\x00')
+        from version import build_version
+        self.assertEqual(self.host([0x7e,0x1e]),b'\x7e\x1e\x01FROST_FW:'+build_version().encode()+b'\x00')
     def test_scene_is_one_revision_and_replays_after_lost_reply(self):
         before=self.chain()[3];enabled=self.chain()[2]
         expected=[int(t!=255 and bool(21&(1<<s))) if s<6 else enabled[s] for s,t in enumerate(self.chain()[0])]   # CC 89: blocks 1..6 only
