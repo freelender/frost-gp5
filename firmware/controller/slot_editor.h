@@ -333,11 +333,19 @@ static void fcm_model_label(char out[24],int index)
 static void text_center(int y,const char *str,uint16_t color,int scale)
 {text_big((160-(int)length(str)*6*scale+scale)/2,y,str,color,scale);}
 /* Heavy letters for STOMP: the font at `scale` with every dot one pixel wider and taller, so the strokes are thick. */
-static void text_heavy_center(int y,const char *str,uint16_t color,int scale)
+static void text_heavy(int x,int y,const char *str,uint16_t color,int scale)
 {
-    int adv=6*scale+1,x=(160-((int)length(str)*adv-1))/2;
+    int adv=6*scale+1;
     for(;*str;++str,x+=adv){unsigned c=(unsigned char)*str,col,row;if(c>='a' && c<='z')c-=32;if(c<32 || c>90)continue;
         for(col=0;col<5;++col)for(row=0;row<7;++row)if(frost_font[c-32][col]&(1u<<row))rect(x+(int)col*scale,y+(int)row*scale,scale+1,scale+1,color);}
+}
+static void text_heavy_center(int y,const char *str,uint16_t color,int scale)
+{text_heavy((160-((int)length(str)*(6*scale+1)-1))/2,y,str,color,scale);}
+#include "fx_icons.h"   /* the website's pictograms, 48 x 48, one bit a pixel */
+static void fx_icon(int x,int y,unsigned type,uint16_t color)
+{
+    unsigned r,c;if(type>=sizeof frost_fx_icons/sizeof frost_fx_icons[0])return;
+    for(r=0;r<FROST_FX_ICON_SIZE;++r)for(c=0;c<FROST_FX_ICON_SIZE;++c)if(frost_fx_icons[type][r*6u+(c>>3)]&(0x80u>>(c&7u)))pixel(x+(int)c,y+(int)r,color);
 }
 static void settings_value(unsigned row,char out[24])
 {
@@ -509,9 +517,19 @@ static void render_stage2b(const char *message)
             uint16_t color=effect_color(editor.types[selected]);
             if(on)round_fill(3,15,154,63,5,color);else round_box(3,15,154,63,5,BG,color);
         }
-        top=15+(63-(7*scale+8+14))/2;
-        text_heavy_center(top,name,ink,scale);
-        if(!empty)text_heavy_center(top+7*scale+8,on?"ON":"OFF",ink,2);
+        if(empty){top=15+(63-7*scale)/2;text_heavy_center(top,name,ink,scale);}
+        else {   /* its pictogram on the left, its name on the right in one or two lines, as big as they fit */
+            char l1[16],l2[16];int k,cut=-1,best=99,w1,w2,sc,area=95,h;
+            for(k=0;name[k];++k)if(name[k]==' '){int d=k-(n-k-1);if(d<0)d=-d;if(d<best){best=d;cut=k;}}
+            if(cut<0){for(k=0;k<15 && name[k];++k)l1[k]=name[k];l1[k]=0;l2[0]=0;}
+            else {for(k=0;k<cut && k<15;++k)l1[k]=name[k];l1[k]=0;for(k=0;k<15 && name[cut+1+k];++k)l2[k]=name[cut+1+k];l2[k]=0;}
+            w1=(int)length(l1);w2=(int)length(l2);if(w2>w1)w1=w2;
+            sc=w1*19-1<=area?3:w1*13-1<=area?2:1;
+            fx_icon(8,22,editor.types[selected],ink);
+            h=l2[0]?2*7*sc+6:7*sc;top=15+(63-h)/2;
+            text_heavy(60+(area-((int)length(l1)*(6*sc+1)-1))/2,top,l1,ink,sc);
+            if(l2[0])text_heavy(60+(area-((int)length(l2)*(6*sc+1)-1))/2,top+7*sc+6,l2,ink,sc);
+        }
     }
 }
 /* The website's looper on the screen: the mode, the state in large letters, the loop's progress, track and section. */
