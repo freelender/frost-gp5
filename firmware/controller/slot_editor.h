@@ -518,13 +518,12 @@ static void render_stage2b(const char *message)
             if(on)round_fill(3,15,154,63,5,color);else round_box(3,15,154,63,5,BG,color);
         }
         if(empty){top=15+(63-7*scale)/2;text_heavy_center(top,name,ink,scale);}
-        else {   /* its pictogram on the left, its name on the right in one or two lines, as big as they fit */
-            char l1[16],l2[16];int k,cut=-1,best=99,w1,w2,sc,area=95,h;
+        else {   /* its pictogram on the left (every drawing fills the same 44 px area), its name on the right in one or two
+                  * lines, always the same heavy double font (7 letters a line: the screen names have no longer word) */
+            char l1[16],l2[16];int k,cut=-1,best=99,sc=2,area=95,h;
             for(k=0;name[k];++k)if(name[k]==' '){int d=k-(n-k-1);if(d<0)d=-d;if(d<best){best=d;cut=k;}}
             if(cut<0){for(k=0;k<15 && name[k];++k)l1[k]=name[k];l1[k]=0;l2[0]=0;}
             else {for(k=0;k<cut && k<15;++k)l1[k]=name[k];l1[k]=0;for(k=0;k<15 && name[cut+1+k];++k)l2[k]=name[cut+1+k];l2[k]=0;}
-            w1=(int)length(l1);w2=(int)length(l2);if(w2>w1)w1=w2;
-            sc=w1*19-1<=area?3:w1*13-1<=area?2:1;
             fx_icon(8,22,editor.types[selected],ink);
             h=l2[0]?2*7*sc+6:7*sc;top=15+(63-h)/2;
             text_heavy(60+(area-((int)length(l1)*(6*sc+1)-1))/2,top,l1,ink,sc);
@@ -655,14 +654,22 @@ static void render(void)
                 const Parameter *p=&e->p[first_p+j];int cx=at[count-1u][j],v=editor_integer(&editor,selected,first_p+j);
                 unsigned row=first_p+j,sel=!param_head && row==parameter,n=length(p->name);char shown[24];
                 if(sel){round_fill(cx-25,14,50,65,5,color);round_fill(cx-24+(view==VALUE),15+(view==VALUE),48-2*(view==VALUE),63-2*(view==VALUE),4,BG);}
-                {   /* the knob's name over it; while it is being turned, its exact value instead, in blue */
+                {   /* the knob's name over it; while it is being turned, its exact value instead, in blue
+                     * (a switch keeps its name: its word is already under it, and turns blue) */
                     const char *top=p->name;uint16_t tc=sel?color:INK;
-                    if(sel && view==VALUE){formatted(shown,p,v);top=shown;tc=FOCUS;}
+                    if(sel && view==VALUE && !p->labels){formatted(shown,p,v);top=shown;tc=FOCUS;}
                     n=length(top);
                     if(n*7u<=46u)text_bold(cx-(int)(n*7u-1u)/2,17,top,tc);else text(cx-(int)(n*6u-1u)/2,17,top,tc);
                 }
-                if(p->labels || (editor.types[selected]==FROST_FCM && first_p+j==0u)){   /* a choice: its word, not a knob */
-                    if(p->labels)formatted(shown,p,v);else fcm_model_label(shown,v);
+                if(p->labels){   /* a switch (two words a slide toggle, more a rotary selector), the current word under it */
+                    unsigned pos=(unsigned)(v-p->minimum),np=(unsigned)(p->maximum-p->minimum)+1u;
+                    uint16_t wc=sel && view==VALUE?FOCUS:sel?color:INK;
+                    switch_draw(cx,np,pos,color,BG);
+                    formatted(shown,p,v);n=length(shown);
+                    if(n*7u<=46u)text_bold(cx-(int)(n*7u-1u)/2,SWITCH_WORD_Y(np),shown,wc);
+                    else {if(n>7u){shown[7]=0;n=7;}text(cx-(int)(n*6u-1u)/2,SWITCH_WORD_Y(np),shown,wc);}
+                }else if(editor.types[selected]==FROST_FCM && first_p+j==0u){   /* the amp model: its word, not a knob */
+                    fcm_model_label(shown,v);
                     n=length(shown);if(n>6u){shown[6]=0;n=6;}
                     round_box(cx-22,40,44,20,4,BG,chain_dim(color));text_bold(cx-(int)(n*7u-1u)/2,47,shown,color);
                 }else knob_draw(cx,50,(unsigned)((long)(v-p->minimum)*1000L/(long)(p->maximum>p->minimum?p->maximum-p->minimum:1)),color,BG,22);

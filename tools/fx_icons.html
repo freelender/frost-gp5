@@ -1,8 +1,8 @@
 <!doctype html>
 <meta charset="utf-8">
 <title>Frost: pedal pictograms for the firmware</title>
-<!-- Regenerates firmware/controller/fx_icons.h from the website's pictograms (web/color_icons.js): each one drawn at
-     48 x 48 px with the website's stroke (2.4), pixels at least 45 % covered kept, one bit a pixel. Serve the repository
+<!-- Regenerates firmware/controller/fx_icons.h from the website's pictograms (web/color_icons.js): each one fitted
+     into the same 44 px area of a 48 x 48 picture with the same 2.2 px line, pixels at least 45 % covered kept, one bit a pixel. Serve the repository
      root (for example `python -m http.server 8000` there), open http://localhost:8000/tools/fx_icons.html and save the
      text below as firmware/controller/fx_icons.h. -->
 <style>body{font:13px system-ui;margin:16px}pre{white-space:pre-wrap;font-size:10px}</style>
@@ -16,7 +16,12 @@ for (let t = 0; t < N; t++) {
   const e = fx.effects[t], ic = e && ICONS[e.short];
   const bytes = new Uint8Array(S * S / 8);
   if (ic) {
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${S}" height="${S}" viewBox="0 0 48 48" fill="none" stroke="#000" color="#000" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${ic}</svg>`;
+    // fit the drawing's outline into the same 44 px area with the same 2.2 px line, centred
+    const ns = 'http://www.w3.org/2000/svg', host = document.createElementNS(ns, 'svg'), grp = document.createElementNS(ns, 'g');
+    host.style.cssText = 'position:absolute;left:-999px'; grp.innerHTML = ic; host.append(grp); document.body.append(host);
+    const b = grp.getBBox(); host.remove();
+    const M = Math.max(b.width, b.height, 1), k = (44 - 2.2) / M, side = S / k, cx = b.x + b.width / 2, cy = b.y + b.height / 2;
+    const svg = `<svg xmlns="${ns}" width="${S}" height="${S}" viewBox="${cx - side / 2} ${cy - side / 2} ${side} ${side}" fill="none" stroke="#000" color="#000" stroke-width="${2.2 / k}" stroke-linecap="round" stroke-linejoin="round">${ic}</svg>`;
     const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); await img.decode();
     const cv = document.createElement('canvas'); cv.width = cv.height = S;
     const g = cv.getContext('2d'); g.drawImage(img, 0, 0, S, S);
@@ -27,10 +32,11 @@ for (let t = 0; t < N; t++) {
 }
 document.getElementById('out').textContent = [
   '#ifndef FROST_FX_ICONS_H', '#define FROST_FX_ICONS_H',
-  "/* The effects' pictograms of the website (web/color_icons.js, drawn in a 48 x 48 box with a 2.4 stroke), as 48 x 48",
-  ' * one-bit pictures for the pedal screen (STOMP). Generated, do not edit by hand: tools/fx_icons.html renders',
-  ' * color_icons.js in a browser at 48 px, keeps the pixels at least 45 % covered and prints this file. One entry per',
-  ' * effect type (the ids of effects.json), 6 bytes a row, the leftmost pixel in the top bit. */',
+  "/* The effects' pictograms of the website (web/color_icons.js) as 48 x 48 one-bit pictures for the pedal screen",
+  ' * (STOMP). Each drawing is scaled to fill the same 44 px area (its outline fitted, centred) with the same line',
+  ' * (2.2 px), so every effect looks the same size. Generated, do not edit by hand: tools/fx_icons.html renders',
+  ' * color_icons.js in a browser, keeps the pixels at least 45 % covered and prints this file. One entry per effect',
+  ' * type (the ids of effects.json), 6 bytes a row, the leftmost pixel in the top bit. */',
   '#define FROST_FX_ICON_SIZE 48u',
   `static const uint8_t frost_fx_icons[${N}][${S * S / 8}]={`, ...lines, '};', '#endif', ''].join('\n');
 document.getElementById('state').textContent = `${N} pictograms. Save the text below as firmware/controller/fx_icons.h.`;
