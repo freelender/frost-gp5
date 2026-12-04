@@ -168,8 +168,8 @@ export class LiveView extends EventTarget {
     const bar = document.querySelector('#view-live .editor-heading .headingbuttons');
     for (const id of ['edit-tools', 'savebox']) { const t = document.getElementById(id); if (bar && t && t.parentElement !== bar) bar.append(t); }
   }
-  /** Blocks in the board, sized from the room in it: a pedal is a tall 100 x 175 box, the amp head (as tall as a pedal in
-   *  the Color skins) and the cabinet squarer. Under the minimum the row scrolls sideways inside the board instead of squeezing the pedals. */
+  /** Blocks in the board, sized from the room in it: every block, the amp and the cabinet included, is a pedal (a tall 100 x 175
+   *  box; the Color skins have three widths). Under the minimum the row scrolls sideways inside the board instead of squeezing the pedals. */
   layoutChain() {
     const strip = this.strip, row = strip.parentElement, blocks = [...strip.children];
     if (!row || !blocks.length || !row.getBoundingClientRect) return;
@@ -365,8 +365,8 @@ export class LiveView extends EventTarget {
     const same = this.moreSlot === s && b.querySelector('.morepop');
     this.closeMore(); if (same) return;
     const c = this.chainState, type = c?.types[s], eff = catalog?.effects[type]; if (!eff) return;
-    const kind = gearKind(type, eff), d = this.vals?.[s] ?? await this.live.slot(s), values = d?.values || [], inStrip = !isColor() && s === this.stripSlot();   // the Color look has no strip
-    const idx = kind === 'pedal' || isColor() ? pedalLayout(eff).rest : inStrip ? [] : eff.params.map((p, i) => i).filter(i => !(type === 33 && i === 0));
+    const d = this.vals?.[s] ?? await this.live.slot(s), values = d?.values || [], inStrip = !isColor() && s === this.stripSlot();   // the Color look has no strip
+    const rest = pedalLayout(eff).rest, idx = inStrip ? [] : rest;   // the strip already has every control of its block
     const pop = el('div', 'morepop'); pop.setAttribute('role', 'group'); pop.setAttribute('aria-label', `More controls: ${eff.name}`);
     const head = el('div', 'morehead'), close = el('button', 'morex', '✕'); close.type = 'button'; close.setAttribute('aria-label', 'Close'); close.onclick = e => { e.stopPropagation(); this.closeMore(true); };
     head.append(el('b', '', niceName(eff.name)), close);
@@ -376,7 +376,7 @@ export class LiveView extends EventTarget {
     const knobs = el('div', 'moreknobs');
     for (const i of idx) knobs.append(this.field(s, i, eff.params[i], values[i] ?? eff.params[i].initial));
     if (knobs.children.length) body.append(knobs);
-    if (!body.children.length) body.append(el('p', 'noparams', inStrip ? 'This block\u2019s controls are in the strip below.' : 'Everything is on the pedal.'));
+    if (!body.children.length) body.append(el('p', 'noparams', inStrip && (rest.length || type === 33 || type === 3) ? 'Its other controls are in the strip below.' : 'Everything is on the pedal.'));
     const acts = el('div', 'moreacts'), swap = el('button', 'btn small ghost', 'Replace effect'), rm = el('button', 'btn small danger', 'Remove');
     swap.type = rm.type = 'button'; swap.disabled = rm.disabled = !c.editable;
     swap.onclick = async e => { e.stopPropagation(); this.closeMore(); await this.select(s); this.openLibrary(); };
@@ -440,13 +440,11 @@ export class LiveView extends EventTarget {
         sw.onclick = e => { e.stopPropagation(); if (this.selected !== s) this.select(s); this.toggle(s, sw.getAttribute('aria-checked') !== 'true'); };
         const more = el('button', 'block-more', '⋯'); more.type = 'button'; more.title = 'More controls'; more.setAttribute('aria-label', `More controls: ${eff.name}`); more.setAttribute('aria-haspopup', 'true'); more.setAttribute('aria-expanded', 'false');
         more.onclick = e => { e.stopPropagation(); if (this.selected !== s) this.select(s); this.openMore(b, s); };
-        // A pedal is switched with the footswitch drawn on it (every skin); amp heads and cabinets of the Frost / Vintage /
-        // Noir skins have none, so they keep the slide switch under the block.
-        const onArt = isColor() || kind === 'pedal';
-        row.append(...(onArt ? [] : [sw]), el('span', 'block-state-text', stateText(eff, on)), more);
+        // Every block (the amp and the cabinet too) is a pedal, switched with the footswitch drawn on it: no slide switch under it.
+        row.append(el('span', 'block-state-text', stateText(eff, on)), more);
         foot.append(row);
         b.append(model, foot);
-        if (!isColor() && kind === 'pedal') {   // gear.js pedalSvg: the footswitch at (50, 153) of a 100 x 175 pedal, 1 unit = 1cqw
+        if (!isColor()) {   // gear.js pedalSvg: the footswitch at (50, 153) of a 100 x 175 pedal, 1 unit = 1cqw
           sw.classList.add('footsw'); sw.style.left = '50cqw'; sw.style.top = '153cqw'; sw.style.width = sw.style.height = '24cqw';
           b.append(sw);
         }
@@ -459,9 +457,9 @@ export class LiveView extends EventTarget {
             b.append(p);
           });
         }
-        // The working knobs and switches sit ON the pedal's panel (same controls as the amp strip's).
-        if (kind === 'pedal' || (isColor() && kind !== 'cab')) b.append(this.pedalKit(s, eff, this.vals?.[s]?.values || [], c.editable));
-        else if (kind === 'cab' && isColor()) b.append(this.cabKit(s, eff, this.vals?.[s]?.values || [], c.editable));
+        // The working knobs and switches sit ON the pedal's panel (same controls as the amp strip's); the Color cabinet has its own.
+        if (kind === 'cab' && isColor()) b.append(this.cabKit(s, eff, this.vals?.[s]?.values || [], c.editable));
+        else b.append(this.pedalKit(s, eff, this.vals?.[s]?.values || [], c.editable));
         // A press on a control must not start dragging the pedal (and so must not reorder the chain).
         b.addEventListener('pointerdown', e => {
           if (!e.target.closest?.('.block-foot, .block-model, .pedalkit, .morepop, .footsw')) return;
@@ -733,7 +731,7 @@ export class LiveView extends EventTarget {
     page.textContent=`${this.fxPage+1} / ${pages}`;prev.disabled=this.fxPage===0;next.disabled=this.fxPage>=pages-1;
   }
 
-  /** The block the bottom strip shows: the selected cabinet (Frost / Vintage / Noir: its drawing has no controls), else the amp
+  /** The block the bottom strip shows: the selected cabinet (Frost / Vintage / Noir: with its CAB selector), else the amp
    *  (or NAM capture head) when the chain has one, otherwise the selected block. */
   stripSlot() {
     const c = this.chainState;
