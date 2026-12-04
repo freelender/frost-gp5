@@ -656,20 +656,21 @@ static void render(void)
                 int cx=at[count-1u][j];char shown[24];
                 if(sel){round_fill(cx-25,14,50,65,5,color);round_fill(cx-24+(view==VALUE),15+(view==VALUE),48-2*(view==VALUE),63-2*(view==VALUE),4,BG);}
                 if(rk!=ROW_PARAM){   /* the block's other controls: a picture, its name over it, its value under it */
-                    const char *top=rk==ROW_CAB?"CAB":rk==ROW_POSITION?"POS":rk==ROW_REMOVE?"REMOVE":rk==ROW_CTL?"CTL":"BACK";
+                    const char *top=rk==ROW_CAB?"CAB":rk==ROW_POSITION?"POSITION":rk==ROW_REMOVE?(turning?"SURE":"REMOVE"):rk==ROW_CTL?"CTL":"BACK";
                     const char *word="";uint16_t tc=sel?color:INK,wc=turning?FOCUS:sel?color:INK;
                     n=length(top);
+                    if(rk==ROW_REMOVE && turning)tc=COLOR(255,69,69);
                     if(n*7u<=46u)text_bold(cx-(int)(n*7u-1u)/2,17,top,tc);else text(cx-(int)(n*6u-1u)/2,17,top,tc);
                     if(rk==ROW_POSITION){
                         uint16_t cols[FROST_SLOT_COUNT];uint8_t lit[FROST_SLOT_COUNT];unsigned k;
                         for(k=0;k<FROST_SLOT_COUNT;++k){unsigned t=editor.types[editor.order[k]];lit[k]=t!=FROST_EMPTY;cols[k]=lit[k]?effect_color(t):BG;}
-                        pos_dial(cx,46,turning?choice:editor_position(selected),FROST_SLOT_COUNT,cols,lit);
-                    }else if(rk==ROW_REMOVE){icon_trash(cx,44,turning?COLOR(255,69,69):INK);word=turning?"SURE":"";}
-                    else if(rk==ROW_CTL){unsigned on=turning?choice:(ctl_mask>>selected)&1u;icon_ctl(cx,44,on,color);word=on?"ON":"OFF";}
+                        pos_dial(cx,48,turning?choice:editor_position(selected),FROST_SLOT_COUNT,cols,lit);
+                    }else if(rk==ROW_REMOVE){icon_trash(cx,48,turning?COLOR(255,69,69):color);}   /* asking: red, SURE over it */
+                    else if(rk==ROW_CTL){unsigned on=turning?choice:(ctl_mask>>selected)&1u;switch_draw(cx,2u,on,color,BG);word=on?"ON":"OFF";}   /* the slide toggle of the switches */
                     else if(rk==ROW_CAB){
                         unsigned cab=turning?choice:ir_cabs[selected];icon_cab(cx,42,INK);
                         shown[0]=(char)('0'+cab/10);shown[1]=(char)('0'+cab%10);shown[2]=0;word=shown;
-                    }else icon_back(cx,44,INK);
+                    }else icon_back(cx,50,22,INK);   /* a circle as big as the knobs, where they are */
                     if(word[0]){n=length(word);text_bold(cx-(int)(n*7u-1u)/2,63,word,wc);}
                     continue;
                 }
@@ -778,6 +779,8 @@ unsigned fw_active(void)
 {
     unsigned on=editor.desired_enabled[selected],slot=tap_mode?tap_slot:selected,beat;uint32_t now;
     if(loop_state){now=gp5_ms();if((uint32_t)(now-loop_state_ms)<FROST_LOOP_KEEP_MS)return loop_light(now);loop_state=0;}
+    if(editor.types[selected]==FROST_EMPTY && !tap_mode && view!=SETTINGS_VALUE && !(globals.footswitch_ctl && (view==CHAIN || view==STOMP)))
+        return GP5_LED(0,0,0);                                          /* an empty block: no light */
     if(globals.footswitch_ctl && (view==CHAIN || view==STOMP)){unsigned i;on=0;
         for(i=0;i<FROST_SLOT_COUNT;++i)if((ctl_mask&(1u<<i)) && editor.types[i]!=FROST_EMPTY && editor.desired_enabled[i])on=1;return led_colour(on);}
     if(!tap_tempo_on())return led_colour(on);                          /* 32u: TAP TEMPO OFF = the usual light */

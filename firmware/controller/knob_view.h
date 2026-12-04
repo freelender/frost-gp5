@@ -72,24 +72,20 @@ static void pos_dial(int cx,int cy,unsigned shown,unsigned count,const uint16_t 
     }
     num[0]=(char)('1'+shown);text_big(cx-(1*18-3)/2,cy-10,num,INK,3);
 }
-/* REMOVE: a trash can; asking (`ask`) it turns red. */
+/* REMOVE: a trash can as tall as a knob, lines 3 px wide like the knobs' track (y cy-22..cy+18). */
 static void icon_trash(int cx,int cy,uint16_t color)
 {
-    rect(cx-9,cy-12,18,2,color);rect(cx-4,cy-15,8,2,color);rect(cx-4,cy-15,2,4,color);rect(cx+2,cy-15,2,4,color);   /* lid, handle */
-    rect(cx-8,cy-8,2,20,color);rect(cx+6,cy-8,2,20,color);rect(cx-8,cy+11,16,2,color);                       /* bin */
-    rect(cx-3,cy-5,2,13,color);rect(cx+1,cy-5,2,13,color);                                                   /* ribs */
+    rect(cx-5,cy-22,10,3,color);rect(cx-5,cy-22,3,6,color);rect(cx+2,cy-22,3,6,color);                     /* handle */
+    rect(cx-14,cy-17,28,3,color);                                                                           /* lid */
+    rect(cx-11,cy-12,3,30,color);rect(cx+8,cy-12,3,30,color);rect(cx-11,cy+16,22,3,color);                 /* bin */
+    rect(cx-5,cy-8,3,21,color);rect(cx+2,cy-8,3,21,color);                                                  /* ribs */
 }
-/* CTL: the footswitch with its LED, lit in the block's colour while the block is in the CTL group. */
-static void icon_ctl(int cx,int cy,unsigned on,uint16_t color)
+/* BACK: an X in a circle as big as a knob (its track's radius `R`, 3 px wide like the track). */
+static void icon_back(int cx,int cy,int R,uint16_t color)
 {
-    knob_disc(cx,cy+4,11,KNOB_TRACK);knob_disc(cx,cy+4,8,MUTED);knob_ring(cx,cy+4,5,KNOB_TRACK);             /* the switch cap */
-    knob_disc(cx,cy-13,on?4:3,on?color:BG);knob_ring(cx,cy-13,4,on?color:CHAIN_DOT);                      /* its LED */
-}
-/* BACK: an X in a rounded square. */
-static void icon_back(int cx,int cy,uint16_t color)
-{
-    int k;round_box(cx-13,cy-13,26,26,5,BG,color);
-    for(k=-7;k<=7;++k){rect(cx+k-1,cy+k-1,3,3,color);rect(cx+k-1,cy-k-1,3,3,color);}
+    int a,r,x,y,k;
+    for(a=0;a<360;a+=2)for(r=R-2;r<=R;++r){knob_point(cx,cy,a,r,&x,&y);pixel(x,y,color);}
+    for(k=-8;k<=8;++k){rect(cx+k-1,cy+k-1,3,3,color);rect(cx+k-1,cy-k-1,3,3,color);}
 }
 /* CAB: a speaker cabinet (the IR's number goes under it). */
 static void icon_cab(int cx,int cy,uint16_t color)

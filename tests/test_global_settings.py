@@ -59,16 +59,16 @@ class GlobalSettingsTests(unittest.TestCase):
         c.ge_foot();self.settle();self.assertEqual(c.ge_view(),CHAIN)
         self.open_settings();self.assertEqual((c.ge_settings_menu(),c.ge_settings_pos()),(0,0))   # reopens at the top
     def test_footswitch_led_colours(self):
-        """DISPLAY -> LED ON / LED OFF: EFFECT and DIM EFFECT by default (2026-12-03: the light takes the selected
+        """DISPLAY -> LED ON / LED OFF: EFFECT and DARK by default (2026-12-03: the light takes the selected
         block's colour, as on the screen), a chosen colour
         otherwise; the value being edited shows on the footswitch; the choice survives a restart; RESET SETTINGS
         brings back the defaults; EFFECT follows the selected effect's colour."""
         c=self.lib;N=settings_nav;LED=lambda r,g,b:0x01000000|r|(g<<8)|(b<<16)
-        self.assertEqual((c.ge_led_choice(0),c.ge_led_choice(1)),(10,4))   # default: EFFECT / DIM EFFECT
+        self.assertEqual((c.ge_led_choice(0),c.ge_led_choice(1)),(10,1))   # default: EFFECT / DARK (2026-12-04: an effect that is off is not lit)
         on=c.ge_enabled(c.ge_selected())
         self.open_settings();self.go_row(N.LED_ON);c.ge_press();c.ge_turn(3)    # EFFECT -> MINT -> GREEN -> BLUE
         self.assertEqual(c.ge_led(),LED(0,6,32))                   # shown on the footswitch while choosing
-        c.ge_press();self.go_row(N.LED_OFF);c.ge_press();c.ge_turn(2)           # DIM EFFECT -> DIM RED -> DARK
+        c.ge_press();self.go_row(N.LED_OFF);c.ge_press();c.ge_turn(1);c.ge_turn(-1)  # DARK -> DIM BLUE -> DARK
         self.assertEqual(c.ge_led(),LED(0,0,0))
         c.ge_press();self.leave()
         self.assertEqual(c.ge_led(),LED(0,6,32) if on else LED(0,0,0))
@@ -81,7 +81,16 @@ class GlobalSettingsTests(unittest.TestCase):
         self.assertTrue(effect&0x01000000 and effect not in (LED(0,6,32),1))
         c.ge_press();self.leave()
         self.open_settings();self.go_row(RESET);c.ge_press();c.ge_turn(1);c.ge_press();self.settle()
-        self.assertEqual((c.ge_led_choice(0),c.ge_led_choice(1)),(10,4))   # back to EFFECT / DIM EFFECT
+        self.assertEqual((c.ge_led_choice(0),c.ge_led_choice(1)),(10,1))   # back to EFFECT / DARK
+    def test_empty_block_has_no_light(self):
+        """2026-12-04: the footswitch is dark while an empty block is selected, whatever LED ON / LED OFF say."""
+        c=self.lib;LED=lambda r,g,b:0x01000000|r|(g<<8)|(b<<16)
+        empty=[s for s in range(9) if c.ge_type(s)==255]
+        full=[s for s in range(9) if c.ge_type(s)!=255]
+        if not empty:c.ge_type_change(8,255);empty=[8];full=[s for s in full if s!=8]
+        c.ge_select(empty[0]);self.assertEqual(c.ge_led(),LED(0,0,0))
+        c.ge_select(full[0])
+        if c.ge_enabled(full[0]):self.assertNotEqual(c.ge_led(),LED(0,0,0))
     def test_signal_chain_size(self):
         """DISPLAY -> SIGNAL CHAIN: MEDIUM (the 2x3 grid) by default; SMALL / MEDIUM / LARGE wrap; the choice
         survives a restart; RESET SETTINGS brings back MEDIUM; every size paints the home screen."""
