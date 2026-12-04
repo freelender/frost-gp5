@@ -188,17 +188,17 @@ static unsigned preset_row_pos(unsigned c){return c==PRESET_ROW_SAVE?0u:c>=FROST
 static unsigned preset_row_at(unsigned pos){return pos==0u?PRESET_ROW_SAVE:pos>FROST_PRESETS?FROST_PRESETS:pos-1u;}
 static unsigned row_has_cab(void){return editor.types[selected]==FROST_IR;}
 static unsigned row_has_remove(void){return editor.types[selected]!=FROST_EMPTY;}
-static unsigned row_total(const FrostControlEffect *e){return e->count+3u+row_has_cab()+3u*row_has_remove();}   /* no PRESETS row: the home title bar opens them */
+static unsigned row_total(const FrostControlEffect *e){return e->count+2u+row_has_cab()+2u*row_has_remove();}   /* POSITION, BACK (+ CAB, + REMOVE and CTL) */
 static unsigned row_kind(const FrostControlEffect *e,unsigned row,unsigned *p)
 {
     if(row<e->count){if(p)*p=row;return ROW_PARAM;}   /* the knobs first (the cabinet too), then the list: CAB, TYPE... */
     row-=e->count;
     if(row_has_cab()){if(!row)return ROW_CAB;--row;}
-    if(row==0)return ROW_TYPE;
-    if(row==1)return ROW_POSITION;
-    row-=2;
-    if(row_has_remove()){if(!row)return ROW_REMOVE;--row;if(!row)return ROW_CTL;--row;if(!row)return ROW_ACTIVE;--row;}
-    (void)row;return ROW_BACK;
+    /* no TYPE row (the title bar picks the effect), no ACTIVE row (the footswitch switches the block), no PRESETS row */
+    if(row==0)return ROW_POSITION;
+    --row;
+    if(row_has_remove()){if(!row)return ROW_REMOVE;--row;if(!row)return ROW_CTL;}
+    return ROW_BACK;
 }
 static const char *editor_message(void)
 {
@@ -623,9 +623,14 @@ static void render(void)
             if(knobs && pages>1u){right[n++]=(char)('1'+page);right[n++]='/';right[n++]=(char)('0'+pages);}
             else {const char *t=editor.desired_enabled[selected]?"ON":"OFF";while(*t)right[n++]=*t++;}
             right[n]=0;
-            if(param_head && view==PARAMETERS)round_box(1,0,158,13,3,SELECTION,FOCUS);
-            if((int)length(name)*7<=154-(int)n*7-12)text_bold(5,3,name,INK);else text(5,3,name,INK);
-            text_bold(155-(int)n*7,3,right,INK);
+            /* a block that is on: the bar in its colour (its letters dark or white, as on the home screen); off: dark */
+            unsigned lit=editor.types[selected]!=FROST_EMPTY && editor.desired_enabled[selected];
+            uint16_t ink=lit?effect_ink(editor.types[selected]):INK;
+            if(lit){if(param_head && view==PARAMETERS){round_fill(0,0,160,13,3,FOCUS);round_fill(2,2,156,9,2,effect_color(editor.types[selected]));}
+                    else round_fill(0,0,160,13,3,effect_color(editor.types[selected]));}
+            else if(param_head && view==PARAMETERS)round_box(1,0,158,13,3,SELECTION,FOCUS);
+            if((int)length(name)*7<=154-(int)n*7-12)text_bold(5,3,name,ink);else text(5,3,name,ink);
+            text_bold(155-(int)n*7,3,right,ink);
         }
         if(knobs){
             static const int at[3][3]={{80,0,0},{52,108,0},{27,80,133}};
@@ -1290,7 +1295,7 @@ void fw_para_release(void)
     if(view==PRESET_HOME || view==SETLIST_HOME)view=CHAIN;                    /* edit the current sound */
     else if(view==CHAIN && chain_head){                 /* the title bar: the preset list */
         chain_head=0;presets_from_home=1;view=PRESETS;preset_choice=current_preset<FROST_PRESETS?current_preset:0u;}
-    else {view=PARAMETERS;parameter=0;param_head=0;}    /* chain and stomp: the selected effect */
+    else {view=PARAMETERS;parameter=0;param_head=editor.types[selected]==FROST_EMPTY;}    /* chain and stomp: the selected effect (an empty one: its title bar, a press picks the effect) */
     ++generation;
 }
 void fw_para_push(void)
@@ -1304,7 +1309,7 @@ void fw_para_push(void)
     if(view==TUNER){tuner_ref_unlocked=!tuner_ref_unlocked;++generation;return;}
     if(is_home_view(view)){para_down=1;para_long=0;para_down_ms=now;return;}   /* decided on release / after the hold time */
     if(view==SETTINGS || view==SETTINGS_VALUE || view==SETTINGS_CONFIRM){settings_press();++generation;return;}
-    if(view==CHAIN){view=PARAMETERS;parameter=0;param_head=0;}
+    if(view==CHAIN){view=PARAMETERS;parameter=0;param_head=editor.types[selected]==FROST_EMPTY;}
     else if(view==PRESETS){
         if(preset_choice==FROST_PRESETS){view=presets_from_home?home_view():PARAMETERS;presets_from_home=0;}
         else if(preset_choice==PRESET_ROW_SAVE){if(current_preset<FROST_PRESETS && fw_flash_save(current_preset))view=home_view();}
@@ -1332,7 +1337,7 @@ void fw_para_push(void)
         }
     }
     else if(view==PARAMETERS && param_head){   /* the title bar: pick another effect for this block */
-        if(editor_editable(&editor)){param_head=0;view=TYPE_CATEGORY;pick_category=editor.types[selected]==FROST_EMPTY?0u:frost_type_category(editor.types[selected]);}
+        if(editor_editable(&editor)){param_head=0;view=TYPE_CATEGORY;pick_category=frost_type_category(editor.types[selected]);}   /* as the TYPE row did */
     }
     else if(view==PARAMETERS){
         unsigned kind=row_kind(e,parameter,0);
