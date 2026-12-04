@@ -583,9 +583,9 @@ static void render(void)
             if(current_preset<FROST_PRESETS && store_preset(current_preset))store_preset_name(current_preset,name);
             else {const char *u="UNSAVED";for(n=0;u[n];++n)name[n]=u[n];name[n]=0;}
             for(n=0;name[n];++n){unsigned c=(unsigned char)name[n];if(c>='a' && c<='z')c-=32;name[n]=(char)(c>=32 && c<=90?c:'*');}
-            if(medium && message)t=message;   /* errors stay visible: in place of the name (yellow), the DSP meter hidden when too long */
+            if(message)t=message;   /* errors stay visible: in place of the name (yellow), the DSP meter hidden when too long */
             title_wide=t==message && length(t)>16u;
-            {uint16_t c=t==message?COLOR(240,212,82):globals.chain_size==FROST_CHAIN_LARGE?COLOR(120,190,255):INK;   /* bold up to 14 letters (x 102), clear of "DSP 100%" at x 108 */
+            {uint16_t c=t==message?COLOR(240,212,82):INK;   /* bold up to 14 letters (x 102), clear of "DSP 100%" at x 108 */
              if(length(t)<=14u){text_bold(5,3,t,c);end=5+(int)length(t)*7-2;}else {text(5,3,t,c);end=5+(int)length(t)*6-1;}}
             if(medium && t!=message)chain_page_dots(&v,end);   /* MEDIUM's page, when there is room */
         }
@@ -594,9 +594,7 @@ static void render(void)
 #else
         if(!title_wide)text(119,3,count,INK);
 #endif
-        chain_view_draw(&v,globals.chain_size);
-        if(!medium && (message || chain_head || globals.chain_size!=FROST_CHAIN_LARGE)){const char *t=message?message:chain_head?"PRESS: PRESETS":e->name;   /* bold when it fits */
-            if((int)length(t)*7<=150)text_bold(5,72,t,INK);else text(5,72,t,INK);}
+        chain_view_draw(&v,globals.chain_size);   /* no footer in any size: errors are in the title */
     }else if(view==TYPE_CATEGORY || view==TYPE_MODEL){
         unsigned count=view==TYPE_CATEGORY?FROST_CATEGORIES:picker_count(pick_category);
         unsigned cursor=view==TYPE_CATEGORY?pick_category:pick_model,first=cursor>=3?cursor-2:0;

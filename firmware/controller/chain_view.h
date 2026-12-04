@@ -103,19 +103,20 @@ static void chain_grid_block(const FrostChainShow *v,unsigned slot,int x,int y,i
     int n=(int)length(name);
     if(slot==v->selected){round_fill(x-3,y-3,w+6,h+6,5,FOCUS);round_fill(x-1,y-1,w+2,h+2,4,BG);}
     round_box(x,y,w,h,3,on?color:BG,color);
-    if(h>=20)   /* the double-size font, as wide as it is tall (the lists use it too), centred in the block */
+    if(h>=18)   /* the double-size font, as wide as it is tall (the lists use it too), centred in the block */
         text_tag(x+(w-(n*11-1)+1)/2,y+(h-14)/2,name,ink);
     else text_bold(x+(w-n*7+1)/2,y+(h-7)/2,name,ink);
 }
 static void chain_small(const FrostChainShow *v)
 {
-    /* Snake order: row 0 left to right, row 1 right to left, row 2 left to right. */
-    static const int xs[3]={3,57,111},ys[3]={15,34,53};unsigned i;
+    /* All nine blocks: 48 x 18, 3 px apart, rows 15..32, 36..53, 57..74, no footer. Snake order: row 0 left to right,
+     * row 1 right to left, row 2 left to right. */
+    static const int xs[3]={3,56,109},ys[3]={15,36,57};unsigned i;
     for(i=0;i<v->count && i<9u;++i){
         unsigned row=i/3u,col=row&1u?2u-i%3u:i%3u;int x=xs[col],y=ys[row];
-        if(i+1u<v->count && i%3u!=2u){int a=row&1u?x-8:x+46,b=row&1u?x-1:x+53;arrow(row&1u?b:a,y+7,row&1u?a:b,y+7);}
-        if(i+1u<v->count && i%3u==2u)line(x+22,y+16,x+22,y+18,WIRE);
-        chain_grid_block(v,v->order[i],x,y,46,15);
+        if(i+1u<v->count && i%3u!=2u){if(row&1u)arrow(x-1,y+9,x-5,y+9);else arrow(x+48,y+9,x+52,y+9);}
+        if(i+1u<v->count && i%3u==2u)line(x+24,y+18,x+24,y+20,WIRE);
+        chain_grid_block(v,v->order[i],x,y,48,18);
     }
 }
 static void chain_medium(const FrostChainShow *v)
@@ -143,46 +144,35 @@ static void chain_page_dots(const FrostChainShow *v,int end)
     if(pages<2u || end+5>x0)return;
     for(i=0;i<pages;++i)chain_dot(x0+(int)i*7,4,i==page?INK:CHAIN_DOT);
 }
-/* Short category label for the side blocks of the LARGE view. */
-static const char *chain_category_short(unsigned type)
-{
-    static const char *const s[FROST_CATEGORIES]={"OD","DIST","DLY","REV","MOD","DYN","UTIL","AMP","PITCH"};
-    return type==FROST_IR?"IR":s[frost_type_category(type)];
-}
-static const char *chain_category_long(unsigned type)
-{
-    static const char *const s[FROST_CATEGORIES]={"OVERDRIVE","DISTORTION","DELAY","REVERB","MODULATION","DYNAMICS","UTILITY","AMP","PITCH"};
-    return type==FROST_IR?"CAB IR":s[frost_type_category(type)];
-}
 static void chain_large_side(const FrostChainShow *v,unsigned slot,int x)
 {
+    /* a neighbour: 26 x 33, its tag (big when it fits), lit in its colour when on, outlined when off */
     unsigned type=v->types[slot],empty=type==FROST_EMPTY,on=!empty && v->enabled[slot];
-    uint16_t color=empty?WIRE:effect_color(type);
-    if(empty){round_box(x,23,30,24,4,BG,SELECTION);return;}
-    round_box(x,23,30,24,4,on?chain_dim(color):BG,on?chain_dim(color):color);
-    {const char *t=chain_category_short(type);text(x+(30-(int)length(t)*6+1)/2,32,t,on?INK:MUTED);}
+    uint16_t color=empty?WIRE:effect_color(type),ink=on?effect_ink(type):empty?MUTED:INK;const char *t=chain_tag(type);int n=(int)length(t);
+    round_box(x,26,26,33,4,on?color:BG,color);
+    if(n*11-1<=22)text_tag(x+(26-(n*11-1)+1)/2,36,t,ink);
+    else if(n*7-1<=24)text_bold(x+(26-(n*7-1)+1)/2,39,t,ink);
+    else text(x+(26-(n*6-1)+1)/2,39,t,ink);
 }
 static void chain_large(const FrostChainShow *v)
 {
+    /* the selected block big in the centre (its tag three times the font, its name under it), its neighbours either
+     * side, one dot a block at the bottom; no footer */
     unsigned pos=chain_position(v,v->selected),slot=v->selected,type=v->types[slot],empty=type==FROST_EMPTY,on=!empty && v->enabled[slot],i;
-    uint16_t color=empty?WIRE:effect_color(type);
-    if(pos>0u){line(34,35,39,35,MUTED);chain_large_side(v,v->order[pos-1u],3);}
-    if(pos+1u<v->count){line(120,35,125,35,MUTED);chain_large_side(v,v->order[pos+1u],127);}
-    round_fill(39,14,82,42,6,INK);                       /* white frame */
-    round_box(41,16,78,38,5,empty?BG:on?color:BG,empty?WIRE:on?color:color);
-    if(empty)text(80-(5*6-1)/2,31,"EMPTY",MUTED);
-    else {
-        const char *cat=chain_category_long(type),*name=frost_control_find(type)->short_name;uint16_t ink=on?BG:MUTED;
-        int n=(int)length(name);
-        text(80-((int)length(cat)*6-1)/2,21,cat,ink);
-        if(n*12-2<=74)text_big(80-(n*12-2)/2,33,name,ink,2);else text_bold(80-(n*7-1)/2,36,name,ink);
-    }
-    {   /* page dots: one per block, the selected one white */
+    uint16_t color=empty?WIRE:effect_color(type),ink=on?effect_ink(type):empty?MUTED:INK;
+    if(pos>0u){arrow(29,42,33,42);chain_large_side(v,v->order[pos-1u],2);}
+    if(pos+1u<v->count){arrow(127,42,131,42);chain_large_side(v,v->order[pos+1u],132);}
+    round_fill(32,13,96,60,6,FOCUS);round_fill(34,15,92,56,5,BG);   /* the selection ring */
+    round_box(35,16,90,54,5,on?color:BG,color);
+    {const char *tag=chain_tag(type),*name=empty?"EMPTY":screen_name(type);int n=(int)length(tag),m=(int)length(name),top=16+(54-(21+5+7))/2;
+        text_big(80-(n*18-3)/2,top,tag,ink,3);
+        if(!empty){if(m*7-1<=86)text_bold(80-(m*7-1)/2,top+26,name,ink);else text(80-(m*6-1)/2,top+26,name,ink);}}
+    {   /* one dot a block, the selected one white */
         int w=(int)v->count*9-4,x0=80-w/2;
-        for(i=0;i<v->count;++i)chain_dot(x0+(int)i*9,61,i==pos?INK:CHAIN_DOT);
+        for(i=0;i<v->count;++i)chain_dot(x0+(int)i*9,74,i==pos?INK:CHAIN_DOT);
     }
 }
-/* Draws the chain area (rows 13..69, MEDIUM 13..79); the caller draws the title row and the footer (none for MEDIUM). */
+/* Draws the chain area (rows 13..79); the caller draws the title row. No size has a footer any more. */
 static void chain_view_draw(const FrostChainShow *v,unsigned size)
 {
     if(size==FROST_CHAIN_SMALL)chain_small(v);
