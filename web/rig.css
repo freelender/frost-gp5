@@ -994,3 +994,31 @@ button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
 /* Frost / Vintage / Noir: no "Change amp" (or Replace / Add effect) button over the amp strip; the model menu under
    each block changes the model. */
 #view-live .rig .inspectorhead .browse-effects { display: none; }
+
+/* Frost / Vintage / Noir: no amp strip under the board either (as in the Color skins, color-ui.css). The amp, the NAM
+   capture and the cabinet are pedals with their knobs on them; what does not fit (an amp's 7th knob, the capture's MODEL)
+   is in the pedal's "⋯" popover and the cabinet's CAB is on its panel. The board takes the freed height (live.js
+   layoutChain sizes the pedals from it). #view-live: above color-shell.css's ".rig { … 192px }" rows. */
+:root:not([data-gear="color"]) #view-live .rig { grid-template-rows: minmax(0, 1fr); }
+:root:not([data-gear="color"]) #view-live .rig > .inspector { display: none; }
+:root:not([data-gear="color"]) #view-live .rig.stock-on { grid-template-rows: minmax(0, 1fr) auto; }
+
+/* The cabinet pedal's IR (CAB) selector, on its knob panel under VOL / LOW CUT / HIGH CUT (live.js pedalKit, cabPick):
+   a small dark screen like the pedal's name plate, light text. Its place and size are pedal units (1 unit = 1cqw). */
+:root:not([data-gear="color"]) #view-live .rig .pedalkit > .field.cabpick { width: calc(var(--pw, 76) * 1cqw); height: calc(var(--ph, 12) * 1cqw); transform: translateX(-50%); }
+:root:not([data-gear="color"]) #view-live .rig .cabpick select, :root:not([data-gear="color"]) #view-live .rig .cabpick select:not([multiple]):not([size]) {
+  display: flex; align-items: center; justify-content: space-between; gap: 1.5cqw;
+  box-sizing: border-box; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 0 2.6cqw 0 3cqw;
+  border: .6cqw solid #ffffff24; border-radius: 2.2cqw; background: linear-gradient(180deg, #08090b, #121418); background-image: linear-gradient(180deg, #08090b, #121418);
+  box-shadow: inset 0 .6cqw 1.4cqw #000c, 0 .4cqw 0 #ffffff1f; color: #eef3f7; text-shadow: 0 0 1.6cqw #ffffff2e;
+  font: 700 4.6cqw/1 var(--head); letter-spacing: .02em; text-transform: uppercase; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
+}
+:root:not([data-gear="color"]) #view-live .rig .cabpick select:hover:not(:disabled) { border-color: #ffffff4d; }
+:root:not([data-gear="color"]) #view-live .rig .cabpick select:disabled { cursor: default; opacity: .75; }
+:root:not([data-gear="color"]) #view-live .rig .cabpick select:focus-visible { outline: 2px solid var(--focus, #8acdf0); outline-offset: 1px; }
+:root:not([data-gear="color"]) #view-live .rig .cabpick select::picker-icon { width: 2.8cqw; height: 1.9cqw; }
+:root:not([data-gear="color"]) #view-live .rig .cabpick select option { text-transform: none; }
+@supports not (appearance: base-select) {   /* the browser's own select: the caret is a background */
+  :root:not([data-gear="color"]) #view-live .rig .cabpick select:not([multiple]):not([size]) { padding-right: 7cqw; background-repeat: no-repeat; background-position: right 2.6cqw center, 0 0; background-size: 2.8cqw 1.9cqw, 100% 100%;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23dfe6ec' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"), linear-gradient(180deg, #08090b, #121418); }
+}
