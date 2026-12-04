@@ -739,8 +739,8 @@ button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
 
 /* "More controls": what did not fit on the pedal, in a small popover over the block */
 .rig .morepop { position: absolute; z-index: 30; left: 50%; top: 10%; transform: translateX(-50%); width: max(100%, 244px); max-height: 80%; overflow: auto; display: grid; gap: 8px; padding: 10px 12px 12px; border-radius: 12px; background: #15171cf2; border: 1px solid var(--chip-line); color: var(--txt); box-shadow: 0 18px 40px #000c; cursor: default; font-size: 12px; text-align: left; }
-/* Frost / Vintage / Noir: a cabinet or amp block is short, so 80% of it is a tiny scrolling box; the popover grows to its
-   content instead (openMore() lifts it, or caps it with a scroll, when it would pass the bottom of the board). */
+/* Frost / Vintage / Noir: the popover grows to its content (a NAM model or CAB pick plus extra knobs) instead of scrolling
+   inside 80% of the pedal; openMore() lifts it, or caps it with a scroll, when it would pass the bottom of the board. */
 :root:not([data-gear="color"]) .rig .morepop { max-height: none; }
 .rig .morehead { display: flex; align-items: center; gap: 8px; }
 .rig .morehead b { flex: 1; min-width: 0; font: 700 13px/1.2 var(--head); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
