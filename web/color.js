@@ -82,12 +82,13 @@ export const colorKnobHtml = () => `<img class="knob-cast" src="${pic('knob-shad
 // MODULATION terracotta, DYNAMICS steel blue, UTILITY titanium, AMP obsidian, PITCH moss; tools/make_color_pedals.py PAINT)
 // and the ink printed on it: dark charcoal on the light ochre, white on the others.
 export const PAINT_LIGHT = ['#D9A74A', '#9C4F4A', '#4E8076', '#6B6E9C', '#D47A6A', '#4A6B82', '#8C969E', '#2C3034', '#8A9A5B'];
-// "Dark Mode Pedalboard" (Skin · Color Dark, tools/make_color_pedals.py PAINT_DARK): OVERDRIVE amber gold, DISTORTION burnt orange-red,
-// DELAY deep seafoam, REVERB deep violet, MODULATION orchid, DYNAMICS cobalt, UTILITY gunmetal slate, AMP deep oxblood, PITCH olive; white ink on all.
-export const PAINT_DARK = ['#C88A2E', '#B8512A', '#2A7B76', '#5B4A9A', '#8E4472', '#3B6998', '#464C59', '#9E3333', '#7E8C2F'];
+// "Dark Mode Pedalboard" (Skin · Color Dark, tools/make_color_pedals.py PAINT_DARK): the same hue as PAINT_LIGHT for every
+// category, a pedal keeps its identity between the skins, only value and saturation change (the amp stays obsidian, a shade
+// deeper; the utility titanium stays light enough to stand off the floor). Ink as in the light skin.
+export const PAINT_DARK = ['#D29A35', '#A8463D', '#2F8778', '#6063AA', '#C9644F', '#3F6F96', '#7C8893', '#1B1D21', '#86983A'];
 export const paint = () => (dark() ? PAINT_DARK : PAINT_LIGHT);
 export const PAINT = PAINT_LIGHT;
-export const inkOf = cat => (cat === 0 && !dark() ? '#1E2224' : '#fff');
+export const inkOf = cat => (cat === 0 ? (dark() ? '#181A1F' : '#1E2224') : '#fff');
 let INK = '#fff';   // the ink of the pedal being drawn (colorPedal sets it)
 const text = (x, y, size, s, anchor = 'middle', weight = 700) => `<text x="${x.toFixed(2)}" y="${y.toFixed(2)}" text-anchor="${anchor}" class="gear-font" font-size="${size}" font-weight="${weight}" fill="${INK}">${esc(s)}</text>`;
 function title(name, T) {
@@ -153,7 +154,7 @@ export function colorPedal(eff, color, on, bare, lay) {
   art += bare ? led(true) + led(false) : led(on);
   return `<svg viewBox="0 0 ${W} ${CTALL.toFixed(2)}" class="colorpedal" aria-hidden="true" focusable="false">${art}${title(eff.name, F.title)}</svg>`;
 }
-export const colorEmpty = () => `<svg viewBox="0 0 ${CSIZES.XS} ${CTALL}" aria-hidden="true" focusable="false"><rect x="1.5" y="${CTOP + 1}" width="${CSIZES.XS - 3}" height="${CBODY - 2}" rx="5" fill="${dark() ? '#22252C' : '#DCE0DE'}" stroke="${dark() ? '#3E4452' : '#9EA6A2'}" stroke-width=".7" stroke-dasharray="3 2.4"/><text x="${CSIZES.XS / 2}" y="${CTOP + 64}" text-anchor="middle" class="gear-font" font-size="15" fill="${dark() ? '#3E4452' : '#9EA6A2'}">+</text></svg>`;
+export const colorEmpty = () => `<svg viewBox="0 0 ${CSIZES.XS} ${CTALL}" aria-hidden="true" focusable="false"><rect x="1.5" y="${CTOP + 1}" width="${CSIZES.XS - 3}" height="${CBODY - 2}" rx="5" fill="${dark() ? '#262A33' : '#DCE0DE'}" stroke="${dark() ? '#3E4452' : '#9EA6A2'}" stroke-width=".7" stroke-dasharray="3 2.4"/><text x="${CSIZES.XS / 2}" y="${CTOP + 64}" text-anchor="middle" class="gear-font" font-size="15" fill="${dark() ? '#3E4452' : '#9EA6A2'}">+</text></svg>`;
 
 // ---- what the board (live.js) uses besides the drawings ---------------------------------------------------------------
 /** The working toggle switch (css turns it over for "down"). */
