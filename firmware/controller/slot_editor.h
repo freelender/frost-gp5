@@ -332,6 +332,13 @@ static void fcm_model_label(char out[24],int index)
 #include "knob_view.h"    /* block settings as knobs */
 static void text_center(int y,const char *str,uint16_t color,int scale)
 {text_big((160-(int)length(str)*6*scale+scale)/2,y,str,color,scale);}
+/* Heavy letters for STOMP: the font at `scale` with every dot one pixel wider and taller, so the strokes are thick. */
+static void text_heavy_center(int y,const char *str,uint16_t color,int scale)
+{
+    int adv=6*scale+1,x=(160-((int)length(str)*adv-1))/2;
+    for(;*str;++str,x+=adv){unsigned c=(unsigned char)*str,col,row;if(c>='a' && c<='z')c-=32;if(c<32 || c>90)continue;
+        for(col=0;col<5;++col)for(row=0;row<7;++row)if(frost_font[c-32][col]&(1u<<row))rect(x+(int)col*scale,y+(int)row*scale,scale+1,scale+1,color);}
+}
 static void settings_value(unsigned row,char out[24])
 {
     char *q=out;unsigned n;
@@ -492,20 +499,19 @@ static void render_stage2b(const char *message)
             rect(x,y,6,k==0?17:14,lit?(distance<=1?good:distance<=5?near:COLOR(240,120,48)):SELECTION);
         }
         for(k=0;k<4;++k)line(79-k,73+k,79+k,73+k,have?INK:WIRE);
-    }else{                                      /* STOMP */
-        const FrostControlEffect *d=frost_control_find(editor.types[selected]);char pos[8]="0/0";pos[2]=(char)('0'+FROST_SLOT_COUNT);unsigned on=editor.desired_enabled[selected];
-        pos[0]=(char)('1'+editor_position(selected));text(5,3,pos,INK);text(125,3,"STOMP",INK);
-        if(editor.types[selected]!=FROST_EMPTY){
+    }else{                                      /* STOMP: read from a distance, so thick, big letters and no hint line */
+        char pos[8]="0/0";unsigned on=editor.desired_enabled[selected],empty=editor.types[selected]==FROST_EMPTY;
+        const char *name=screen_name(editor.types[selected]);int n=(int)length(name),scale=n*(6*3+1)-1<=150?3:2,top;
+        uint16_t ink=empty?WIRE:on?effect_ink(editor.types[selected]):INK;
+        pos[2]=(char)('0'+FROST_SLOT_COUNT);pos[0]=(char)('1'+editor_position(selected));
+        if(message)text_bold(5,3,message,LIST_ALERT);else {text_bold(5,3,pos,INK);text_bold(155-5*7+1,3,"STOMP",INK);}
+        if(!empty){
             uint16_t color=effect_color(editor.types[selected]);
-            if(on)rect(4,15,152,54,color);
-            else {line(4,15,155,15,color);line(4,68,155,68,color);line(4,15,4,68,color);line(155,15,155,68,color);}
+            if(on)round_fill(3,15,154,63,5,color);else round_box(3,15,154,63,5,BG,color);
         }
-        {int scale=length(d->short_name)<=8?3:2;
-            int top=15+(54-(7*scale+6+7))/2;
-            text_center(top,d->short_name,editor.types[selected]==FROST_EMPTY?WIRE:on?BG:MUTED,scale);
-            {char nm[27];unsigned k;for(k=0;d->name[k] && k<26;++k)nm[k]=d->name[k];nm[k]=0;text_center(top+7*scale+6,nm,on && editor.types[selected]!=FROST_EMPTY?BG:MUTED,1);}
-        }
-        text(5,72,message?message:(globals.footswitch_ctl?"PARA: FX  FOOT: CTL":"PARA: FX  FOOT: BYPASS"),INK);
+        top=15+(63-(7*scale+8+14))/2;
+        text_heavy_center(top,name,ink,scale);
+        if(!empty)text_heavy_center(top+7*scale+8,on?"ON":"OFF",ink,2);
     }
 }
 /* The website's looper on the screen: the mode, the state in large letters, the loop's progress, track and section. */
