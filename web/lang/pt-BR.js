@@ -259,6 +259,7 @@ export default {
     'No favorites yet. Click the ☆ on an effect to keep it here.': 'Ainda não há favoritos. Clique no ☆ de um efeito para guardá-lo aqui.',
     'Type': 'Tipo',
     'Click an effect to load it into the selected block': 'Clique num efeito para carregar no bloco selecionado',
+    'Pick a category to see its effects': 'Escolha uma categoria para ver os efeitos dela',
     'Previous page': 'Página anterior',
     'Next page': 'Próxima página',
     'Could not read this block from the pedal.': 'Não foi possível ler este bloco do pedal.',

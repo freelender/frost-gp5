@@ -140,7 +140,7 @@ export class LiveView extends EventTarget {
     // A skin change redraws the board (the Color skins have their own gear art and Title Case names).
     if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('skinchange', () => { if (this.live && this.chainState) this.render(this.chainState); });
     if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('pointerdown', e => { if (this.moreSlot != null && !e.target?.closest?.('.morepop, .block-more')) this.closeMore(); }, true);
-    this.fxCategory = -1; this.fxPage = 0; this.favorites = null;   // fxCategory -2 = the ★ Favorites chip
+    this.fxCategory = -1; this.fxPage = 0; this.favorites = null;   // fxCategory -2 = the ★ Favorites chip, -3 = the categories (an empty block's first step)
     this.fxSearch = document.getElementById('fx-search');
     this.fxResults = document.getElementById('fx-results');
     this.fxSearch.addEventListener('input', () => { this.fxPage = 0; this.renderLibrary(); });
@@ -153,8 +153,11 @@ export class LiveView extends EventTarget {
     // The chain is sized to the space it has: every block fits, whatever the window.
     if (typeof ResizeObserver === 'function' && strip.parentElement) new ResizeObserver(() => { this.layoutChain(); if (this.fxDialog?.open) this.renderLibrary(); }).observe(strip.parentElement);
   }
-  openLibrary() {
+  /** `chooseCategory`: start on the categories (an empty block); else keep the last filter. */
+  openLibrary(chooseCategory = false) {
     if (!this.fxDialog) { this.fxSearch.focus(); return; }
+    this.fxCategory = chooseCategory ? -3 : this.fxCategory === -3 ? -1 : this.fxCategory;
+    if (chooseCategory) this.fxSearch.value = '';
     if (!this.fxDialog.open) this.fxDialog.showModal();
     this.fxPage = 0; this.renderLibrary(); this.fxSearch.focus();
   }
@@ -487,7 +490,7 @@ export class LiveView extends EventTarget {
       }
       b.onclick = async () => {
         await this.select(s);
-        if (empty && c.editable) this.openLibrary();
+        if (empty && c.editable) this.openLibrary(true);
       };
       // Drag a block onto another position to reorder the chain (7E 1F).
       b.draggable = c.editable;
@@ -664,7 +667,7 @@ export class LiveView extends EventTarget {
     }
     if (e.key === 'Enter' && t === blk) { e.preventDefault(); blk.click(); return; }
     if ((e.key === 'm' || e.key === 'M') && !e.altKey && this.chainState && slot != null && !t.closest?.('dialog')) {   // M: the model picker
-      e.preventDefault(); this.select(slot).then(() => this.openLibrary()); return;
+      e.preventDefault(); this.select(slot).then(() => this.openLibrary(!catalog.effects[this.chainState.types[slot]])); return;
     }
     if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && this.chainState?.editable) {   // Alt+arrow moves the block
       e.preventDefault(); const pos = this.chainState.order.indexOf(this.selected);
@@ -699,7 +702,10 @@ export class LiveView extends EventTarget {
     for(const b of filters.children)b.setAttribute('aria-pressed',Number(b.dataset.category)===this.fxCategory);
     const q=this.fxSearch.value.trim().toLowerCase();
     const favs=this.favorites,favOnly=this.fxCategory===-2;
-    const ids=sortFavoritesFirst([...new Set(catalog.picker.flat())].filter(t=>{const e=catalog.effects[t];return e&&t!==EMPTY&&(favOnly?favs.includes(t):(this.fxCategory===-1||e.category===this.fxCategory))&&`${e.name} ${e.short} ${catalog.categories[e.category]}`.toLowerCase().includes(q);}),favs);
+    const hint=document.querySelector('#fx-dialog .fx-results-head > span:last-child'),choosing=this.fxCategory===-3&&!q;
+    if(hint)hint.textContent=choosing?'Pick a category to see its effects':'Click an effect to load it into the selected block';
+    if(choosing){this.renderCategories(pos);return;}
+    const ids=sortFavoritesFirst([...new Set(catalog.picker.flat())].filter(t=>{const e=catalog.effects[t];return e&&t!==EMPTY&&(favOnly?favs.includes(t):(this.fxCategory<0||e.category===this.fxCategory))&&`${e.name} ${e.short} ${catalog.categories[e.category]}`.toLowerCase().includes(q);}),favs);
     document.getElementById('fx-count').textContent=`${ids.length} effects`;
     this.fxResults.replaceChildren();
     for(const t of ids){
@@ -724,6 +730,24 @@ export class LiveView extends EventTarget {
       this.fxResults.append(b);
     }
     if(!ids.length)this.fxResults.append(el('p','fx-no-results',favOnly&&!favs.length&&!q?'No favorites yet. Click the ☆ on an effect to keep it here.':'No matching effects. Try another search or category.'));
+    this.paginate();
+  }
+  /** The categories as cards (an empty block's first step): each shows its first effect and how many it has; a click shows them. */
+  renderCategories(pos) {
+    const all=[...new Set(catalog.picker.flat())].filter(t=>catalog.effects[t]&&t!==EMPTY);
+    document.getElementById('fx-count').textContent=`${catalog.categories.length} categories`;
+    this.fxResults.replaceChildren();
+    catalog.categories.forEach((name,i)=>{
+      const mine=all.filter(t=>catalog.effects[t].category===i);
+      if(!mine.length)return;
+      const e=catalog.effects[mine[0]],b=el('button','fx-card fx-catcard');b.type='button';b.dataset.category=i;b.style.setProperty('--effect-color',effectColor(catalog,i));
+      const art=el('span','fx-mini');art.setAttribute('aria-hidden','true');art.innerHTML=gearSvg(mine[0],e,catalog.colors[i],true);
+      const info=el('span','fx-info');info.append(el('strong','',name),el('small','',`${mine.length} effect${mine.length===1?'':'s'}`));
+      b.append(art,info,el('span','fx-add','›'));
+      b.setAttribute('aria-label',`${name}: ${mine.length} effects for slot ${pos+1}`);
+      b.onclick=()=>{this.fxCategory=i;this.fxPage=0;this.renderLibrary();this.fxResults.querySelector?.('.fx-card')?.focus();};
+      this.fxResults.append(b);
+    });
     this.paginate();
   }
   /** Star or unstar an effect, remember it in this browser, and keep focus on its star. */
@@ -792,7 +816,7 @@ export class LiveView extends EventTarget {
     this.switchEl = null; this.switchText = null;
     const noun = amp ? 'amp' : kind === 'cab' ? 'cabinet' : 'effect';
     const browse = el('button', 'btn primary small browse-effects', eff ? (amp ? 'Change amp' : 'Replace effect') : 'Add Effect');
-    browse.type = 'button'; browse.disabled = !c.editable; browse.onclick = async () => { if (this.selected !== s) await this.select(s); this.openLibrary(); };
+    browse.type = 'button'; browse.disabled = !c.editable; browse.onclick = async () => { if (this.selected !== s) await this.select(s); this.openLibrary(!eff); };
     if (eff) browse.title = `Pick another ${noun} model (opens the library for this block)`;
     const caption = el('span', 'stripcap', eff ? `${amp ? 'Amp' : kind === 'cab' ? 'Cabinet' : 'Effect'}, ${niceName(eff.name)}` : `Block ${pos + 1}`);
     let sw = null;
