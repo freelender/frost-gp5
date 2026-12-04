@@ -2,7 +2,7 @@
 // 7E 20 save in slot_editor.h): the pedal's
 // editor does the work, so the pedal screen, SAVE and the DSP stay in sync.
 // effects.json is generated from the firmware catalog (tools/export_effects.py).
-import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, switchY, sliderCells, sliderGeom, eqLabel } from './gear.js?v=1.14.0';
+import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, switchY, sliderCells, sliderGeom, eqLabel, PANEL } from './gear.js?v=1.14.0';
 import { isColor, effectColor, colorFace, colorKnobHtml, toggleHtml, displaySvg, sliderXs, switchText, cabSpots, knobLabel } from './color.js?v=1.14.0';
 import { keepName } from './i18n.js?v=1.14.0';
 import { loadFavorites, saveFavorites, toggleFavorite, sortFavoritesFirst } from './favorites.js?v=1.14.0';
@@ -275,11 +275,20 @@ export class LiveView extends EventTarget {
     if (isColor()) return this.colorKit(s, eff, values, editable);
     const lay = pedalLayout(eff), kit = el('div', 'pedalkit'), cells = knobCells(lay.knobs.length), cols = lay.knobs.length <= 3 ? lay.knobs.length : lay.knobs.length === 4 ? 2 : 3;
     const place = (f, x, y, k) => { f.style.setProperty('--x', x); f.style.setProperty('--y', y); if (k) f.style.setProperty('--k', k); const inp = f.querySelector?.('input,select'), sw = f.querySelector?.('.pswitch'); if (inp) inp.disabled = !editable; if (sw) sw.disabled = !editable; kit.append(f); };
+    // The cabinet: its knobs and, under them on the same panel, the IR (CAB) selector, the two centred together in the panel.
+    const cab = this.chainState?.types?.[s] === 3 && cells.length, PICK = { h: 12, gap: 5, margin: 4 };
+    if (cab) { const k = cells[0].k, top = PANEL.y + (PANEL.h - (k * 0.86 + 7 + PICK.gap + PICK.h)) / 2; for (const c of cells) c.y = top; PICK.y = top + k * 0.86 + 7 + PICK.gap; }
     lay.knobs.forEach((pi, j) => {
       const p = eff.params[pi], f = this.field(s, pi, p, values[pi] ?? p.initial, true), lab = f.querySelector?.('.knoblabel');
       if (lab) lab.textContent = p.name.replace(/\s+/g, '').slice(0, cols > 2 ? 6 : 8);
       place(f, cells[j].x, cells[j].y, cells[j].k);
     });
+    if (cab) {   // placed by hand: place() would enable the select before the pedal has said which CAB is loaded
+      const pick = this.cabPick(s, editable);
+      pick.style.setProperty('--x', PANEL.x + PANEL.w / 2); pick.style.setProperty('--y', PICK.y.toFixed(2));
+      pick.style.setProperty('--pw', PANEL.w - 2 * PICK.margin); pick.style.setProperty('--ph', PICK.h);
+      kit.append(pick);
+    }
     const xs = sliderCells(lay.sliders.length);
     lay.sliders.forEach((pi, j) => { const p = eff.params[pi]; const g = sliderGeom(), f = this.sliderField(s, pi, p, values[pi] ?? p.initial); f.style.setProperty('--sh', g.h); place(f, xs[j], g.top); });
     const sc = switchCells(lay.toggles.length);
@@ -325,10 +334,17 @@ export class LiveView extends EventTarget {
       const kn = f.querySelector?.('.knob'); if (kn) kn.innerHTML = colorKnobHtml();
       place(f, CK[i].x, CK[i].y, CK[i].k);
     });
+    place(this.cabPick(s, editable), CP.x, CP.y);
+    return kit;
+  }
+  /** The IR (CAB) selector on a cabinet pedal (every skin): "00 · Built in", the stored cabinets and "Add a cabinet…". It
+   *  registers its refill in this.cabFace, so the poll (syncCabs) and refreshCabNames keep it up to date. */
+  cabPick(s, editable) {
     const pick = el('div', 'field cabpick'), sel = el('select'); sel.disabled = true; sel.setAttribute('aria-label', 'Cabinet IR (CAB)');
-    sel.add(new Option('CAB …', '')); pick.append(sel); place(pick, CP.x, CP.y);
+    sel.add(new Option('CAB …', '')); pick.append(sel);
     this.cabFace ??= {};
     this.live?.cab(s).then(cab => {
+      if (sel.isConnected === false) return;   // the board was drawn again meanwhile
       if (!cab) { sel.options[0].text = 'CAB: needs IR firmware'; return; }
       const fill = c => {
         const names = this.ui.cabs?.() || {}, irSlots = this.irSlots || this.live?.irSlots || 63, keep = sel.value;
@@ -345,7 +361,16 @@ export class LiveView extends EventTarget {
         this.act(() => this.live.setCab(s, Number(sel.value)), 'cabinet', true);
       };
     }).catch(() => { sel.options[0].text = 'CAB unavailable'; });
-    return kit;
+    return pick;
+  }
+  /** Poll: the IR selectors on the cabinet pedals follow the pedal (a CAB picked there, a cabinet loading). One being used is left alone. */
+  async syncCabs(c) {
+    for (const [k, fill] of Object.entries(this.cabFace || {})) {
+      const s = Number(k);
+      if (c.types?.[s] !== 3 || this.busy || this.paused || this.pending.size) continue;
+      let cab = null; try { cab = await this.live?.cab(s); } catch { cab = null; }
+      if (cab && !this.busy && !this.paused && !document.activeElement?.closest?.('.cabpick')) try { fill(cab); } catch { /* a board drawn again since */ }
+    }
   }
   /** The cabinet list changed (read from the pedal after the board was drawn, or a cabinet added or removed): the IR
    *  selectors on the cabinets list them again. One being used right now is left alone. */
@@ -365,14 +390,15 @@ export class LiveView extends EventTarget {
     const same = this.moreSlot === s && b.querySelector('.morepop');
     this.closeMore(); if (same) return;
     const c = this.chainState, type = c?.types[s], eff = catalog?.effects[type]; if (!eff) return;
-    const d = this.vals?.[s] ?? await this.live.slot(s), values = d?.values || [], inStrip = !isColor() && s === this.stripSlot();   // the Color look has no strip
+    const d = this.vals?.[s] ?? await this.live.slot(s), values = d?.values || [], inStrip = s === this.stripSlot();   // no skin shows the strip now (stripOn)
     const rest = pedalLayout(eff).rest, idx = inStrip ? [] : rest;   // the strip already has every control of its block
     const pop = el('div', 'morepop'); pop.setAttribute('role', 'group'); pop.setAttribute('aria-label', `More controls: ${eff.name}`);
     const head = el('div', 'morehead'), close = el('button', 'morex', '✕'); close.type = 'button'; close.setAttribute('aria-label', 'Close'); close.onclick = e => { e.stopPropagation(); this.closeMore(true); };
     head.append(el('b', '', niceName(eff.name)), close);
     const body = el('fieldset', 'morebody'); body.disabled = !c.editable;
     if (type === 33 && !inStrip) body.append(this.modelField(s, values[0] ?? eff.params[0].initial));
-    if (type === 3 && !inStrip) { const cab = await this.live.cab(s); body.append(cab ? this.cabField(s, cab) : el('p', 'noparams', 'Cabinet selection requires the IR-control firmware update.')); }
+    // Frost / Vintage / Noir: the CAB selector is on the cabinet pedal itself (pedalKit), so it is not repeated here.
+    if (type === 3 && !inStrip && isColor()) { const cab = await this.live.cab(s); body.append(cab ? this.cabField(s, cab) : el('p', 'noparams', 'Cabinet selection requires the IR-control firmware update.')); }
     const knobs = el('div', 'moreknobs');
     for (const i of idx) knobs.append(this.field(s, i, eff.params[i], values[i] ?? eff.params[i].initial));
     if (knobs.children.length) body.append(knobs);
@@ -413,7 +439,7 @@ export class LiveView extends EventTarget {
     this.ui.state(c.editable ? 'Live: changes apply immediately.' : 'The pedal is busy (a menu or transfer). Editing resumes when it is idle.');
     if (!c.order.includes(this.selected)) this.selected = c.order[0];
     const was = document.activeElement, back = was && this.strip.contains?.(was) ? { slot: was.closest?.('.block')?.dataset.slot, sw: was.classList?.contains('block-sw') } : null;
-    this.strip.textContent = '';
+    this.strip.textContent = ''; this.cabFace = {};   // the IR selectors of the board drawn now register again
     c.order.forEach((s, pos) => {
       const type = c.types[s], eff = catalog.effects[type], empty = !eff, on = !!c.enabled[s], kind = gearKind(type, eff);
       // A group, not a button: it holds the switch, the model name and the knobs, which are buttons and inputs themselves.
@@ -734,16 +760,29 @@ export class LiveView extends EventTarget {
   /** The block the bottom strip shows: the selected cabinet (Frost / Vintage / Noir: with its CAB selector), else the amp
    *  (or NAM capture head) when the chain has one, otherwise the selected block. */
   stripSlot() {
+    if (!this.stripOn()) return null;
     const c = this.chainState;
-    if (!isColor() && c?.types?.[this.selected] === 3) return this.selected;
+    if (c?.types?.[this.selected] === 3) return this.selected;
     if (c?.order && catalog) {
       const a = c.order.find(s => { const k = gearKind(c.types[s], catalog.effects[c.types[s]]); return k === 'amp' || k === 'capture'; });
       if (a != null) return a;
     }
     return this.selected;
   }
+  /** Whether the amp strip under the board is shown. No skin shows it any more: the Color skins hide it (color-ui.css) and
+   *  Frost / Vintage / Noir too (rig.css); every control is on the pedals or in their "⋯" popover. So it is only drawn
+   *  where it is laid out (a page that shows it again, the tests' bare element), and nothing polls or paints it otherwise. */
+  stripOn() {
+    if (isColor()) return false;
+    const i = this.inspector;
+    return !!i && (typeof i.getClientRects !== 'function' || i.getClientRects().length > 0);
+  }
   /** The amp strip: the amp's controls in a row of large knobs (value above, name below), its name very large on the right, its switch at the far right. */
   async renderInspector() {
+    if (this.stripSlot() == null) {   // no strip: leave it empty
+      if (this.stripShown !== null || this.inspector?.children?.length) { this.inspector.textContent = ''; this.stripShown = null; }
+      this.inspType = null; this.switchEl = null; this.switchText = null; this.cabSync = null; return;
+    }
     const s = this.stripSlot(), d = await this.live?.slot(s);
     if (s !== this.stripSlot()) return;
     this.stripShown = s;
@@ -968,11 +1007,13 @@ export class LiveView extends EventTarget {
     this.chainState = c;
     if (this.strip?.querySelector) await this.syncStrip(c);
     if (this.paused || this.controlDrag || this.pending.size) return;
-    const s = this.stripSlot(), d = await this.live?.slot(s);
+    await this.syncCabs(c);
+    const s = this.stripSlot(); if (s == null) return;   // no strip shown: nothing more to read
+    const d = await this.live?.slot(s);
     if (!d || s !== this.stripSlot() || this.busy || this.pending.size || this.paused || this.controlDrag) return;
     if (d.type !== this.inspType) { await this.renderInspector(); return; }
     this.paintStrip(d.enabled);
-    if(d.type===3){const cab=await this.live.cab(s);if(cab && s===this.stripSlot() && !this.busy && document.activeElement!==this.inspector.querySelector('[data-cab]'))this.cabSync?.(cab);if(cab && !this.busy && !document.activeElement?.closest?.('.cabpick'))this.cabFace?.[s]?.(cab);}
+    if(d.type===3){const cab=await this.live.cab(s);if(cab && s===this.stripSlot() && !this.busy && document.activeElement!==this.inspector.querySelector('[data-cab]'))this.cabSync?.(cab);}
     d.values.forEach((v, p) => {
       const inp = this.inspector.querySelector(`[data-p="${p}"]`);
       if (inp && document.activeElement !== inp) {
