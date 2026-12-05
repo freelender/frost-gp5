@@ -76,9 +76,11 @@ class SetlistTests(unittest.TestCase):
         self.assertEqual(self.js(['setGet'])[0],updated)
         self.assertEqual(c.ge_paint(),0)
     def test_para_song_selection_and_edit_return(self):
-        c=self.lib;self.install();c.ge_turn(1);self.settle();self.assertEqual(c.ge_set_order(),1);self.assertEqual(c.ge_current_preset(),2)
-        c.ge_turn(-1);self.settle();self.assertEqual(c.ge_set_order(),0)
-        c.ge_press();self.assertEqual(c.ge_view(),0);c.ge_advance(16000);c.ge_tick_draw();self.assertEqual(c.ge_view(),15)
+        # 2026-12-05: PARA press = next song; PARA turn leaves the song screen for the chain's blocks and back
+        c=self.lib;self.install();c.ge_press();self.settle();self.assertEqual(c.ge_set_order(),1);self.assertEqual(c.ge_current_preset(),2)
+        order=[c.ge_order(i) for i in range(9)]
+        c.ge_turn(1);self.assertEqual((c.ge_view(),c.ge_selected()),(0,order[0]))
+        c.ge_turn(-1);self.assertEqual(c.ge_view(),15);self.assertEqual(c.ge_set_order(),1);self.assertEqual(c.ge_paint(),0)
     def test_hold_can_open_tuner_without_advancing_part(self):
         c=self.lib;self.install();c.ge_set_global(1,0);c.ge_foot_hold();self.settle()
         self.assertEqual(c.ge_view(),14);self.assertEqual((c.ge_set_order(),c.ge_set_part()),(0,0))
