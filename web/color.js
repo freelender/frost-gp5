@@ -181,14 +181,26 @@ export function displaySvg(text) {
     [...s].map((ch, i) => `<g transform="translate(${5 + i * 7.1} 3) skewX(-5)" fill="none" stroke-width="1.05" stroke-linecap="round">${Object.entries(SEGPATH).map(([k, d]) => `<path d="${d}" stroke="${(SEG[ch] || '').includes(k) ? '#eaf6ff' : '#ffffff0d'}"/>`).join('')}</g>`).join('') +
     '<text x="33.8" y="12.6" font-size="5" font-weight="700" fill="#eaf6ff" font-family="ui-monospace,Consolas,monospace">ms</text></svg>';
 }
-// Fourteen-segment letters for the NAM screen, in the delay digits' 6 x 10 cell and stroke.
-const SEG14PATH = { ...SEGPATH, g: 'M1 5H2.7', G: 'M3.3 5H5', h: 'M1.1 1.1L2.7 4.5', i: 'M3 1V4.6', j: 'M4.9 1.1L3.3 4.5', k: 'M2.7 5.5L1.1 8.9', l: 'M3 5.4V9', m: 'M3.3 5.5L4.9 8.9' };
-const SEG14 = { A: 'abcefgG', B: 'abcdGil', C: 'adef', D: 'abcdil', E: 'adefg', F: 'aefg', G: 'acdefG', H: 'bcefgG', I: 'adil', J: 'bcde', K: 'efgjm', L: 'def',
-  M: 'bcefhj', N: 'bcefhm', O: 'abcdef', P: 'abefgG', Q: 'abcdefm', R: 'abefgGm', S: 'acdfgG', T: 'ail', U: 'bcdef', V: 'efjk', W: 'bcefkm', X: 'hjkm', Y: 'hjl', Z: 'adjk',
-  0: 'abcdefjk', 1: 'bc', 2: 'abdegG', 3: 'abcdG', 4: 'bcfgG', 5: 'acdfgG', 6: 'acdefgG', 7: 'abc', 8: 'abcdefgG', 9: 'abcdfgG', '-': 'gG', '+': 'gGil', '/': 'jk', "'": 'i' };
+// Dot-matrix letters (5 x 7) for the NAM and cabinet screens: each row's five dots as bits, the left one the highest.
+const DOTS = { A: [14, 17, 17, 31, 17, 17, 17], B: [30, 17, 17, 30, 17, 17, 30], C: [14, 17, 16, 16, 16, 17, 14], D: [30, 17, 17, 17, 17, 17, 30],
+  E: [31, 16, 16, 30, 16, 16, 31], F: [31, 16, 16, 30, 16, 16, 16], G: [14, 17, 16, 23, 17, 17, 15], H: [17, 17, 17, 31, 17, 17, 17],
+  I: [14, 4, 4, 4, 4, 4, 14], J: [7, 2, 2, 2, 2, 18, 12], K: [17, 18, 20, 24, 20, 18, 17], L: [16, 16, 16, 16, 16, 16, 31],
+  M: [17, 27, 21, 21, 17, 17, 17], N: [17, 25, 21, 19, 17, 17, 17], O: [14, 17, 17, 17, 17, 17, 14], P: [30, 17, 17, 30, 16, 16, 16],
+  Q: [14, 17, 17, 17, 21, 18, 13], R: [30, 17, 17, 30, 20, 18, 17], S: [15, 16, 16, 14, 1, 1, 30], T: [31, 4, 4, 4, 4, 4, 4],
+  U: [17, 17, 17, 17, 17, 17, 14], V: [17, 17, 17, 17, 17, 10, 4], W: [17, 17, 17, 21, 21, 21, 10], X: [17, 17, 10, 4, 10, 17, 17],
+  Y: [17, 17, 10, 4, 4, 4, 4], Z: [31, 1, 2, 4, 8, 16, 31],
+  0: [14, 17, 19, 21, 25, 17, 14], 1: [4, 12, 4, 4, 4, 4, 14], 2: [14, 17, 1, 2, 4, 8, 31], 3: [31, 2, 4, 2, 1, 17, 14], 4: [2, 6, 10, 18, 31, 2, 2],
+  5: [31, 16, 30, 1, 1, 17, 14], 6: [6, 8, 16, 30, 17, 17, 14], 7: [31, 1, 2, 4, 8, 8, 8], 8: [14, 17, 17, 14, 17, 17, 14], 9: [14, 17, 17, 15, 1, 2, 12],
+  '-': [0, 0, 0, 31, 0, 0, 0], '+': [0, 4, 4, 31, 4, 4, 0], '/': [0, 1, 2, 4, 8, 16, 0], "'": [4, 4, 8, 0, 0, 0, 0], '.': [0, 0, 0, 0, 0, 12, 12],
+  ',': [0, 0, 0, 0, 12, 4, 8], '(': [2, 4, 8, 8, 8, 4, 2], ')': [8, 4, 2, 2, 2, 4, 8], '_': [0, 0, 0, 0, 0, 0, 31], '&': [12, 18, 20, 8, 21, 18, 13],
+  '#': [10, 10, 31, 10, 31, 10, 10], ':': [0, 12, 12, 0, 12, 12, 0], '!': [4, 4, 4, 4, 4, 0, 4], '?': [14, 17, 1, 2, 4, 0, 4] };
+/** One dot-matrix letter at (x, y), `p` mm between dots, `sx` its horizontal squeeze: the lit dots bright, the others faint. */
+const dotCell = (ch, x, y, p, sx) => { const rows = DOTS[ch] || [], r = p * .46; let o = '';
+  for (let j = 0; j < 7; j++) for (let i = 0; i < 5; i++) o += `<ellipse cx="${(x + (i + .5) * p * sx).toFixed(2)}" cy="${(y + (j + .5) * p).toFixed(2)}" rx="${(r * sx).toFixed(2)}" ry="${r.toFixed(2)}" fill="${(rows[j] >> (4 - i)) & 1 ? '#eaf6ff' : '#ffffff0d'}"/>`;
+  return o; };
 /** One cell of segments at (x, y), `u` mm a unit: the lit ones bright, the others faint (the delay display's look). */
 const cell = (on, paths, x, y, u) => `<g transform="translate(${x.toFixed(2)} ${y.toFixed(2)}) scale(${u.toFixed(4)}) skewX(-5)" fill="none" stroke-width="1.05" stroke-linecap="round">${Object.entries(paths).map(([k, d]) => `<path d="${d}" stroke="${on.includes(k) ? '#eaf6ff' : '#ffffff0d'}"/>`).join('')}</g>`;
-/** The NAM capture's screen (w x h mm): the model number small in seven segments, its name in fourteen-segment letters as
+/** The NAM capture's screen (w x h mm): the model number small in seven segments, its name in dot-matrix letters about as
  *  tall as the delay's digits (narrower letters for a long name, cut when even those do not fit). */
 export function modelSvg(num, name, w, h) {
   const U = h / 15.8, n = String(Math.max(0, num | 0)).padStart(2, '0').slice(-2), nu = U * .62;   // the delay's unit; the number at 62 %
@@ -202,7 +214,7 @@ export function modelSvg(num, name, w, h) {
   [...shown].forEach((ch, i) => {
     const cx = x + i * step;
     if (ch === '…') out += `<circle cx="${(cx + U).toFixed(2)}" cy="${(h / 2 + 4.6 * U).toFixed(2)}" r="${(.5 * U).toFixed(2)}" fill="#eaf6ff"/>`;
-    else if (ch !== ' ') out += `<g transform="translate(${cx.toFixed(2)} 0) scale(${sx.toFixed(3)} 1) translate(${(-cx).toFixed(2)} 0)">${cell(SEG14[ch] || '', SEG14PATH, cx, 3 * U, U)}</g>`;
+    else if (ch !== ' ') out += dotCell(ch, cx, (h - 7 * 1.3 * U) / 2, 1.3 * U, sx);
   });
   return `<svg viewBox="0 0 ${w} ${h}" aria-hidden="true" focusable="false">${out}</svg>`;
 }
