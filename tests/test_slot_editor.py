@@ -162,8 +162,8 @@ class SlotEditorTests(unittest.TestCase):
         self.assertEqual(c.ge_order(N-1),start)
     def test_remove_effect_row_asks_then_empties_only_the_selected_slot(self):
         c=self.lib;self.settle();c.ge_press()                 # PARA menu of slot 1
-        n=c.ge_human_count(c.ge_type(1));self.assertEqual(c.ge_row_total(),n+4)   # no TYPE (title bar), ACTIVE (footswitch) or PRESETS (home title bar) rows
-        self.assertEqual([c.ge_row_kind(n+k) for k in range(4)],[self.ROW_POSITION,self.ROW_REMOVE,7,self.ROW_BACK])
+        n=c.ge_human_count(c.ge_type(1));self.assertEqual(c.ge_row_total(),n+5)   # no TYPE (the effect's block) or PRESETS (home title bar) rows
+        self.assertEqual([c.ge_row_kind(n+k) for k in range(5)],[self.ROW_POSITION,self.ROW_REMOVE,7,8,self.ROW_BACK])   # ... CTL, ON/OFF, BACK
         c.ge_turn(n+1);c.ge_press();self.assertEqual(c.ge_view(),2);self.assertEqual(c.ge_paint(),0)   # CONFIRM?
         c.ge_turn(1);self.assertEqual(c.ge_view(),1);c.ge_pump(10);self.assertEqual(c.ge_type(1),1)        # turning cancels
         before=[c.ge_type(i) for i in range(6)]
@@ -174,7 +174,7 @@ class SlotEditorTests(unittest.TestCase):
     def test_ir_cab_is_the_first_row(self):
         """2026-12-05: the cabinet opens on its IR selector (CAB), then its knobs (VOL, LOW CUT, HIGH CUT)."""
         c=self.lib;self.settle();self.select(3);c.ge_press()
-        n=c.ge_human_count(c.ge_type(3));self.assertEqual(c.ge_row_total(),n+5)
+        n=c.ge_human_count(c.ge_type(3));self.assertEqual(c.ge_row_total(),n+6)
         self.assertEqual(c.ge_row_kind(0),self.ROW_CAB);self.assertEqual(c.ge_row_kind(1),self.ROW_PARAM);self.assertEqual(c.ge_row_kind(n),self.ROW_PARAM)
         self.assertEqual(c.ge_row_kind(c.ge_row_total()-1),self.ROW_BACK);self.assertEqual(c.ge_paint(),0)
         c.ge_press();self.assertEqual(c.ge_view(),self.IR_LIST);c.ge_turn(1);self.assertEqual(c.ge_paint(),0)
@@ -365,12 +365,16 @@ class SlotEditorTests(unittest.TestCase):
         for _ in range(12):c.ge_turn(1);self.assertEqual(c.ge_paint(),0)
         self.assertTrue(c.ge_muted())
 
-    def test_no_type_or_active_rows(self):
-        """2026-12-03: the effect is picked from the title bar and the block is switched with the footswitch, so the
-        list has neither a TYPE nor an ACTIVE row."""
+    def test_no_type_row_and_an_on_off_switch_before_back(self):
+        """2026-12-05: the effect is picked from its block before the rows (no TYPE row); an ON/OFF switch comes
+        just before BACK and a press switches the block; an empty block has none."""
         c=self.lib;self.settle();c.ge_press()
         self.assertNotIn(self.ROW_TYPE,[c.ge_row_kind(i) for i in range(c.ge_row_total())])
-        self.assertNotIn(8,[c.ge_row_kind(i) for i in range(c.ge_row_total())])
+        self.assertEqual(c.ge_row_kind(c.ge_row_total()-2),8)
+        slot=c.ge_selected();on=c.ge_enabled(slot)
+        c.ge_turn(c.ge_row_total()-2);c.ge_press();self.settle()
+        self.assertEqual((c.ge_view(),c.ge_enabled(slot)),(1,on^1));self.assertEqual(c.ge_paint(),0)
+        c.ge_press();self.settle();self.assertEqual(c.ge_enabled(slot),on)
     def test_active_state_survives_preset_save_and_recall(self):
         c=self.lib;self.settle();c.ge_paint();self.settle();on=c.ge_actual_enabled(1)
         c.ge_foot();self.settle();self.assertEqual(c.ge_actual_enabled(1),1-on)         # the footswitch switches the selected block

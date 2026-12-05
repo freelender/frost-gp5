@@ -1,7 +1,8 @@
 /* Shared bounded RGB565 drawing and value formatting for both editor profiles. */
 static unsigned length(const char *s){unsigned n=0;while(s[n])++n;return n;}
+static int draw_dy;   /* moves what is drawn up or down (the block menu places its pictures with it); 0 otherwise */
 static void pixel(int x,int y,uint16_t color)
-{ if(x>=0 && x<160 && y>=0 && y<80)framebuffer[y*160+x]=color; }
+{ y+=draw_dy; if(x>=0 && x<160 && y>=0 && y<80)framebuffer[y*160+x]=color; }
 static void rect(int x,int y,int width,int height,uint16_t color)
 { int i,j;for(j=0;j<height;++j)for(i=0;i<width;++i)pixel(x+i,y+j,color); }
 static void line(int x,int y,int end_x,int end_y,uint16_t color)
