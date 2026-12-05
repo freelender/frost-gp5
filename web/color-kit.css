@@ -52,7 +52,7 @@
 [data-gear="color"] .rig .colorkit .swdown { top: calc(13.6 * var(--mm)); opacity: .95; }
 
 /* ---- the cabinet: its IR selector is the display ---- */
-[data-gear="color"] #view-live .rig .pedalkit.cabkit.colorkit > .cabpick { width: calc(5400cqw / 66); height: calc(940cqw / 66); }   /* the screen: 54 x 9.4 of 66 mm */
+[data-gear="color"] #view-live .rig .pedalkit.cabkit.colorkit > .cabpick { width: calc(4800cqw / 66); height: calc(940cqw / 66); }   /* the screen: 48 x 9.4 of 66 mm (color.js SCREEN) */
 [data-gear="color"] #view-live .rig .cabpick select, [data-gear="color"] #view-live .rig .cabpick select:not([multiple]):not([size]) { font-size: 4.6cqw; color: #eaf6ff; }
 
 /* ---- the display and the EQ sliders ---- */

@@ -51,8 +51,9 @@ export function wideKnobs(n, W) {
 // switch's name (5.4 mm over a 10 mm switch) is on the line of the knob names (0.69 of a 13.6 mm knob plus 4.7 mm over its centre).
 // Every pedal with a screen (delays, the NAM capture, the cabinet) shares one face: the screen 3.4 mm under the controls'
 // top and 9.4 mm tall, then 13 mm knobs in rows whose names (all above the knobs) sit on one line 2.5 mm under the screen.
-export const SCREEN = { y: 3.4, h: 9.4 };
-const NAM_ROW = [29.5, 55], NAM_SW = 13 * KB * .69 + 4.7 - 10.4;
+// The wide screens keep mm clear of each side: x on the NAM capture (99 mm), cab on the cabinet (66 mm). The second knob row has its names under the knobs.
+export const SCREEN = { x: 14, cab: 9, y: 3.4, h: 9.4 };
+const NAM_ROW = [29.5, 48], NAM_SW = 13 * KB * .69 + 4.7 - 10.4;
 export function colorFace(lay) {
   // the controls start 4 mm lower than the edge allows, so the names above the top knobs keep a margin
   const W = CSIZES[lay.size], n = lay.knobs.length, d = lay.display >= 0 || !!lay.model, T = CTOP + 4, at = (x, y, k, up) => ({ x, y: T + y, k: k * KB, up });
@@ -61,10 +62,10 @@ export function colorFace(lay) {
   const low = d && n > 3;   // a display and two rows of knobs: the LED and the switches go lower
   if (lay.model) {   // under the screen, three columns: the top row ends with the switch(es), every name above its knob
     const top = Math.max(0, 3 - lay.toggles.length), c3 = xs(3);
-    knobs = lay.knobs.map((_, i) => (i < top ? at(c3[i], NAM_ROW[0], 13, true) : at(c3[(i - top) % 3], NAM_ROW[1], 13, true)));
+    knobs = lay.knobs.map((_, i) => (i < top ? at(c3[i], NAM_ROW[0], 13, true) : at(c3[(i - top) % 3], NAM_ROW[1], 13, false)));
   }
   else if (d && n <= 3) knobs = xs(n).map(x => at(x, NAM_ROW[0], 13, true));
-  else if (d) { const a = Math.ceil(n / 2); knobs = [...xs(a).map(x => at(x, NAM_ROW[0], 13, true)), ...xs(n - a).map(x => at(x, NAM_ROW[1], 13, true))]; }
+  else if (d) { const a = Math.ceil(n / 2); knobs = [...xs(a).map(x => at(x, NAM_ROW[0], 13, true)), ...xs(n - a).map(x => at(x, NAM_ROW[1], 13, false))]; }
   else if (n === 1) knobs = [at(W / 2, 22, 18, true)];
   else if (n === 2) knobs = [at(W * .28, 22, 16, true), at(W * .72, 22, 16, true)];
   else if (n === 3) knobs = [at(W * .25, 35, 15, false), at(W / 2, 16, 15, true), at(W * .75, 35, 15, false)];
@@ -76,7 +77,7 @@ export function colorFace(lay) {
   const sw = lay.model ? xs(3).slice(3 - t).map(x => ({ x, y: T + NAM_ROW[0] - NAM_SW })) : d ? row([W * .2, W * .8], low ? 73 : 51.5) : n === 3 && t === 1 ? row([W / 2], 36) : n >= 3 ? row(t === 1 ? [W * .8] : [W * .2, W * .8], lay.size === 'W' ? 64 : 62) : row(t === 1 ? [lay.size === 'S' ? W * .25 : W * .8] : [W * .2, W * .8], 51.5);
   // a knob in the middle of the lower row takes the LED's place: the LED goes lower; every pictogram sits on one line (71 mm), over the footswitch
   const wideOn = lay.size === 'W' && !d, mid = !wideOn && !low && knobs.some(k => Math.abs(k.x - W / 2) < 8 && !k.up);
-  return { W, swH: 10, knobs, switches: sw, slider: lay.sliders.length ? (wideOn ? { top: 9, h: 42, w: 8 } : { top: T + 9, h: 34, w: 6.4 }) : null, display: d ? (lay.model ? { x: 11, y: T + SCREEN.y, w: W - 22, h: SCREEN.h } : { x: W / 2 - 13, y: T + SCREEN.y, w: 26, h: SCREEN.h }) : null,
+  return { W, swH: 10, knobs, switches: sw, slider: lay.sliders.length ? (wideOn ? { top: 9, h: 42, w: 8 } : { top: T + 9, h: 34, w: 6.4 }) : null, display: d ? (lay.model ? { x: SCREEN.x, y: T + SCREEN.y, w: W - 2 * SCREEN.x, h: SCREEN.h } : { x: W / 2 - 13, y: T + SCREEN.y, w: 26, h: SCREEN.h }) : null,
     // the LED: between the knobs when there is room, else beside the footswitch (wide pedals, and pedals full of knobs);
     // under a screen with two rows of knobs the pictogram sits a little lower
     led: wideOn || low || mid ? { x: W / 2 + 14, y: CTOP + 90.6 } : { x: W / 2 + 0.2, y: T + 51.5 }, icon: { x: W / 2, y: CTOP + (low ? 74 : 71), k: 15 }, feet: [{ x: wideOn ? W / 2 : W / 2 + 0.2, y: CTOP + 90.6, k: 17 }], title: { x: 4.6, y: CTOP + 109.2, w: lay.size === 'S' ? W - 12 : W / 2 - 13, full: W - 12 } };
@@ -138,7 +139,7 @@ export function colorPedal(eff, color, on, bare, lay) {
   const K = eff.short === 'IR' ? COLOR_CAB.map(c => ({ x: c.x * W / 100, y: c.y * W / 100 + c.k * W / 200, k: c.k * W / 100, up: true })) : F.knobs;
   art += K.map(c => dots(c)).join('');
   // the cabinet: its IR selector (live.js cabKit, COLOR_PICK: the top at 52 % of the width, 13 % tall) sits on the black screen
-  const cabScreen = { x: 6, y: CTOP + 4 + SCREEN.y, w: W - 12, h: SCREEN.h };   // the cabinet's IR screen (live.js cabKit lays the list over it)
+  const cabScreen = { x: SCREEN.cab, y: CTOP + 4 + SCREEN.y, w: W - 2 * SCREEN.cab, h: SCREEN.h };   // the cabinet's IR screen (live.js cabKit lays the list over it)
   if (eff.short === 'IR') art += wideDisplay(cabScreen) + (bare ? '' : `<svg x="${cabScreen.x}" y="${cabScreen.y}" width="${cabScreen.w}" height="${cabScreen.h}">${modelSvg(0, 'Built in', cabScreen.w, cabScreen.h)}</svg>`);
   if (F.display) art += lay.model ? wideDisplay(F.display) : img(pic('display'), F.display.x, F.display.y, F.display.w, F.display.h);
   if (!bare) {

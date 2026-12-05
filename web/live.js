@@ -3,7 +3,7 @@
 // editor does the work, so the pedal screen, SAVE and the DSP stay in sync.
 // effects.json is generated from the firmware catalog (tools/export_effects.py).
 import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, switchY, sliderCells, sliderGeom, eqLabel, PANEL } from './gear.js?v=1.14.0';
-import { isColor, effectColor, colorFace, colorKnobHtml, toggleHtml, displaySvg, modelSvg, sliderXs, switchText, cabSpots, knobLabel } from './color.js?v=1.14.0';
+import { isColor, effectColor, colorFace, colorKnobHtml, toggleHtml, displaySvg, modelSvg, SCREEN, sliderXs, switchText, cabSpots, knobLabel } from './color.js?v=1.14.0';
 import { keepName } from './i18n.js?v=1.14.0';
 import { loadFavorites, saveFavorites, toggleFavorite, sortFavoritesFirst } from './favorites.js?v=1.14.0';
 /** "SQUASH on" (Color skins: "Squash on"; short codes such as NR or DST stay as they are). */
@@ -338,7 +338,7 @@ export class LiveView extends EventTarget {
       place(f, CK[i].x, CK[i].y, CK[i].k);
     });
     // the IR list over the screen: the screen shows the chosen IR like the NAM capture's model (number small, name big)
-    const pick = this.cabPick(s, editable), sel = pick.querySelector?.('select'), face = el('div', 'namface'), SW = spots.w - 12;
+    const pick = this.cabPick(s, editable), sel = pick.querySelector?.('select'), face = el('div', 'namface'), SW = spots.w - 2 * SCREEN.cab;
     const show = () => { const t = sel?.options?.[sel.selectedIndex]?.text || '', m = /^(\d+)\s*·\s*(.*)$/.exec(t); face.innerHTML = modelSvg(m ? Number(m[1]) : 0, m ? m[2] : t.replace('…', '').trim(), SW, 9.4); };
     if (sel) { sel.addEventListener('change', () => setTimeout(show)); sel.addEventListener('cabfill', show); }
     pick.classList.add('facepick'); pick.prepend(face); show();
