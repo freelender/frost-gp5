@@ -153,11 +153,12 @@ export class LiveView extends EventTarget {
     // The chain is sized to the space it has: every block fits, whatever the window.
     if (typeof ResizeObserver === 'function' && strip.parentElement) new ResizeObserver(() => { this.layoutChain(); if (this.fxDialog?.open) this.renderLibrary(); }).observe(strip.parentElement);
   }
-  /** `chooseCategory`: start on the categories (an empty block); else keep the last filter. */
+  /** `chooseCategory`: start on the categories (an empty block); else on the category of the block's effect. */
   openLibrary(chooseCategory = false) {
     if (!this.fxDialog) { this.fxSearch.focus(); return; }
-    this.fxCategory = chooseCategory ? -3 : this.fxCategory === -3 ? -1 : this.fxCategory;
-    if (chooseCategory) this.fxSearch.value = '';
+    const eff = catalog?.effects[this.chainState?.types[this.selected]];
+    this.fxCategory = chooseCategory ? -3 : eff && this.chainState.types[this.selected] !== EMPTY ? eff.category : this.fxCategory === -3 ? -1 : this.fxCategory;
+    this.fxSearch.value = '';
     if (!this.fxDialog.open) this.fxDialog.showModal();
     this.fxPage = 0; this.renderLibrary(); this.fxSearch.focus();
   }
