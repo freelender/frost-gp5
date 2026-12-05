@@ -30,7 +30,7 @@ class CtlTests(unittest.TestCase):
         self.fail('slot not found')
     def assign(self,slot,on=1):
         c=self.lib;self.select(slot);c.ge_press()
-        c.ge_turn(c.ge_row_total()-2);self.assertEqual(c.ge_row_kind(c.ge_parameter()),7)
+        c.ge_turn(c.ge_row_total()-3);self.assertEqual(c.ge_row_kind(c.ge_parameter()),7)   # CTL, then ON/OFF, BACK
         c.ge_press();c.ge_turn(on-((c.ge_ctl_mask()>>slot)&1));self.assertEqual(c.ge_paint(),0)
         c.ge_press();c.ge_foot();self.settle()
     def mode(self,on=1,tap=False,home=None):
@@ -65,11 +65,11 @@ class CtlTests(unittest.TestCase):
         self.assertEqual(c.ge_flash_load(1),1);self.settle();self.assertEqual(c.ge_ctl_mask(),6)
         c.ge_reboot();self.settle();c.ge_paint();self.settle()
         self.assertEqual(c.ge_ctl_mode(),1);self.assertEqual(c.ge_ctl_mask(),6)
-    def test_ctl_overrides_tap_tempo_in_stomp(self):
-        c=self.lib;self.assign(0);self.mode(tap=True,home=2)
-        self.assertEqual(c.ge_view(),13);before=self.states();c.ge_foot();self.settle()
-        self.assertEqual(self.states(),[v^(i==0) for i,v in enumerate(before)])
-        self.assertEqual(c.ge_tap_mode(),0)
+    def test_stomp_ignores_ctl_mode(self):
+        """2026-12-05: CTL mode is for the home chain; in STOMP the footswitch always switches the selected block."""
+        c=self.lib;self.assign(0);self.mode(home=2)
+        self.assertEqual(c.ge_view(),13);self.select(1);before=self.states();c.ge_foot();self.settle()
+        self.assertEqual(self.states(),[v^(i==1) for i,v in enumerate(before)])
     def test_legacy_preset_defaults_to_disabled_and_replacement_clears_ctl(self):
         c=self.lib;self.assertEqual(c.ge_flash_save(0),1);self.settle()
         self.assign(1);self.assertEqual(c.ge_flash_load(0),1);self.settle();self.assertEqual(c.ge_ctl_mask(),0)
@@ -82,7 +82,7 @@ class CtlTests(unittest.TestCase):
         self.mode();before=self.states();c.ge_drop(1,1);c.ge_foot();self.settle()
         self.assertEqual(self.states(),[v^(i==0) for i,v in enumerate(before)])
     def test_edit_cancel_preserves_assignment_and_menu_foot_is_back(self):
-        c=self.lib;self.assign(0);before=self.states();self.select(0);c.ge_press();c.ge_turn(c.ge_row_total()-2)
+        c=self.lib;self.assign(0);before=self.states();self.select(0);c.ge_press();c.ge_turn(c.ge_row_total()-3)
         c.ge_press();c.ge_turn(1);c.ge_foot();self.assertEqual(c.ge_view(),1)
         self.assertEqual(c.ge_ctl_mask(),1);c.ge_foot();self.settle();self.assertEqual(self.states(),before)
 

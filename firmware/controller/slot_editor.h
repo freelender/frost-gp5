@@ -190,16 +190,16 @@ static unsigned preset_row_pos(unsigned c){return c==PRESET_ROW_SAVE?0u:c>=FROST
 static unsigned preset_row_at(unsigned pos){return pos==0u?PRESET_ROW_SAVE:pos>FROST_PRESETS?FROST_PRESETS:pos-1u;}
 static unsigned row_has_cab(void){return editor.types[selected]==FROST_IR;}
 static unsigned row_has_remove(void){return editor.types[selected]!=FROST_EMPTY;}
-static unsigned row_total(const FrostControlEffect *e){return e->count+2u+row_has_cab()+2u*row_has_remove();}   /* POSITION, BACK (+ CAB, + REMOVE and CTL) */
+static unsigned row_total(const FrostControlEffect *e){return e->count+2u+row_has_cab()+3u*row_has_remove();}   /* POSITION, BACK (+ CAB, + REMOVE, CTL and ON/OFF) */
 static unsigned row_kind(const FrostControlEffect *e,unsigned row,unsigned *p)
 {
     if(row_has_cab()){if(!row)return ROW_CAB;--row;}   /* the cabinet: its IR selector first, then its knobs */
-    if(row<e->count){if(p)*p=row;return ROW_PARAM;}   /* the knobs, then POSITION, REMOVE, CTL, BACK */
+    if(row<e->count){if(p)*p=row;return ROW_PARAM;}   /* the knobs, then POSITION, REMOVE, CTL, ON/OFF, BACK */
     row-=e->count;
-    /* no TYPE row (the title bar picks the effect), no ACTIVE row (the footswitch switches the block), no PRESETS row */
+    /* no TYPE row (the effect's block before the rows picks it), no PRESETS row */
     if(row==0)return ROW_POSITION;
     --row;
-    if(row_has_remove()){if(!row)return ROW_REMOVE;--row;if(!row)return ROW_CTL;}
+    if(row_has_remove()){if(!row)return ROW_REMOVE;--row;if(!row)return ROW_CTL;--row;if(!row)return ROW_ACTIVE;}
     return ROW_BACK;
 }
 static const char *editor_message(void)
@@ -640,14 +640,16 @@ static void render_popup(void)
     rect(8,20,144,40,FOCUS);rect(10,22,140,36,BG);
     text(80-(int)length(title)*3,29,title,FOCUS);text(80-(int)length(hint)*3,43,hint,INK);
 }
-/* The name under a logo: bold up to 6 letters, small up to 7. */
-static void name_under(int cx,const char *s,uint16_t c)
+/* A word in a block-menu control, centred on cx: bold when it fits `room` px, the small font otherwise (cut to fit). */
+static void menu_word(int cx,int y,const char *s,uint16_t c,int room)
 {
-    char cut[10];unsigned n=0;while(s[n] && n<7u){cut[n]=s[n];++n;}cut[n]=0;
-    if(n<=6u)text_bold(cx-(int)(n*7u-1u)/2,62,cut,c);else text(cx-(int)(n*6u-1u)/2,63,cut,c);
+    char cut[16];unsigned n=0;while(s[n] && n<15u){cut[n]=s[n];++n;}cut[n]=0;
+    if((int)n*7-1<=room){text_bold(cx-((int)n*7-1)/2,y,cut,c);return;}
+    while(n && (int)n*6-1>room)cut[--n]=0;
+    text(cx-((int)n*6-1)/2,y,cut,c);
 }
-/* NAM and IR logos: one big block in the effect's colour (y 22..57), the word in heavy letters in the middle and the
- * model's or the IR's name under it (y 62), the two centred in the control's frame (y 14..78). */
+/* NAM and IR logos: one big block in the effect's colour (y 22..57, the block menu draws it 8 px higher), the word in
+ * heavy letters in the middle; the model's or the IR's name goes at the frame's bottom. */
 static void icon_word(int cx,const char *w,int scale,uint16_t c)
 {
     int n=(int)length(w),tw=n*(6*scale+1)-1,th=7*scale+1;
@@ -753,77 +755,65 @@ static void render(void)
             list_row(2,"SAVE",INK,preset_action==2,0);
         }
     }else{
-        unsigned first=parameter>=3?parameter-2:0,total=row_total(e),pk=0,kind=row_kind(e,parameter,&pk);
-        /* The block menu: every row three at a time, moving sideways like the knobs: the parameters (knobs and switches),
-         * then CAB (a cabinet), POSITION, REMOVE, CTL and BACK, each a control in the knobs' look. */
-        unsigned pages=(total+2u)/3u,page=param_head && view==PARAMETERS?0u:parameter/3u;
-        (void)first;(void)kind;(void)pk;
-        {   /* the title bar: the effect's full name; selectable (PARA before the first row) to change the effect */
-            char right[8],nm[28];unsigned n=0;const char *name=editor.types[selected]==FROST_EMPTY?"EMPTY BLOCK":e->name;
-            {unsigned k=0;while(name[k] && k<27){nm[k]=name[k];++k;}nm[k]=0;if(k>3 && nm[k-3]==' ' && nm[k-2]=='O' && nm[k-1]=='D')nm[k-3]=0;name=nm;}   /* overdrives without their "OD" */
-            if(pages>1u){right[n++]=(char)('1'+page);right[n++]='/';right[n++]=(char)('0'+pages);}
-            else {const char *t=editor.desired_enabled[selected]?"ON":"OFF";while(*t)right[n++]=*t++;}
-            right[n]=0;
-            /* a block that is on: the bar in its colour (its letters dark or white, as on the home screen); off: dark */
-            unsigned lit=editor.types[selected]!=FROST_EMPTY && editor.desired_enabled[selected];
-            uint16_t ink=lit?effect_ink(editor.types[selected]):INK;
-            if(lit){if(param_head && view==PARAMETERS){round_fill(0,0,160,13,3,FOCUS);round_fill(2,2,156,9,2,effect_color(editor.types[selected]));}
-                    else round_fill(0,0,160,13,3,effect_color(editor.types[selected]));}
-            else if(param_head && view==PARAMETERS)round_box(1,0,158,13,3,SELECTION,FOCUS);
-            if((int)length(name)*7<=154-(int)n*7-12)text_bold(5,3,name,ink);else text(5,3,name,ink);
-            text_bold(155-(int)n*7,3,right,ink);
-        }
-        {
-            static const int at[3][3]={{80,0,0},{52,108,0},{27,80,133}};
-            unsigned first_r=page*3u,count=total-first_r>3u?3u:total-first_r,j;
-            uint16_t color=editor.types[selected]==FROST_EMPTY?WIRE:effect_color(editor.types[selected]);
-            for(j=0;j<count;++j){
-                unsigned row=first_r+j,ip=0,rk=row_kind(e,row,&ip),sel=!param_head && row==parameter,turning=sel && view==VALUE,n;
-                int cx=at[count-1u][j];char shown[24];
-                if(sel){round_fill(cx-25,14,50,65,5,color);round_fill(cx-24+(view==VALUE),15+(view==VALUE),48-2*(view==VALUE),63-2*(view==VALUE),4,BG);}
-                if(rk!=ROW_PARAM){   /* the block's other controls: a picture, its name over it, its value under it */
-                    const char *top=rk==ROW_CAB?"CAB":rk==ROW_POSITION?"POSITION":rk==ROW_REMOVE?(turning?"SURE":"REMOVE"):rk==ROW_CTL?"CTL":"BACK";
-                    const char *word="";uint16_t tc=sel?color:INK,wc=turning?FOCUS:sel?color:INK;
-                    n=length(top);
-                    if(rk==ROW_REMOVE && turning)tc=COLOR(255,69,69);
-                    if(rk!=ROW_CAB){if(n*7u<=46u)text_bold(cx-(int)(n*7u-1u)/2,17,top,tc);else text(cx-(int)(n*6u-1u)/2,17,top,tc);}   /* the IR logo fills its place */
-                    if(rk==ROW_POSITION){
-                        uint16_t cols[FROST_SLOT_COUNT];uint8_t lit[FROST_SLOT_COUNT];unsigned k;
-                        for(k=0;k<FROST_SLOT_COUNT;++k){unsigned t=editor.types[editor.order[k]];lit[k]=t!=FROST_EMPTY;cols[k]=lit[k]?effect_color(t):BG;}
-                        pos_dial(cx,48,turning?choice:editor_position(selected),FROST_SLOT_COUNT,cols,lit);
-                    }else if(rk==ROW_REMOVE){icon_trash(cx,48,turning?COLOR(255,69,69):color);}   /* asking: red, SURE over it */
-                    else if(rk==ROW_CTL){unsigned on=turning?choice:(ctl_mask>>selected)&1u;switch_draw(cx,2u,on,color,BG);word=on?"ON":"OFF";}   /* the slide toggle of the switches */
-                    else if(rk==ROW_CAB){
-                        icon_ir(cx,color);(void)pick_name(1u,ir_cabs[selected],shown);name_under(cx,shown,sel?color:INK);
-                    }else icon_back(cx,50,22,INK);   /* a circle as big as the knobs, where they are */
-                    if(word[0]){n=length(word);text_bold(cx-(int)(n*7u-1u)/2,63,word,wc);}
-                    continue;
-                }
-                {
-                const Parameter *p=&e->p[ip];int v=editor_integer(&editor,selected,ip);
-                n=length(p->name);
-                {   /* the knob's name over it; while it is being turned, its exact value instead, in blue
-                     * (a switch keeps its name: its word is already under it, and turns blue) */
-                    const char *top=p->name;uint16_t tc=sel?color:INK;
-                    if(sel && view==VALUE && !p->labels){formatted(shown,p,v);top=shown;tc=FOCUS;}
-                    n=length(top);
-                    if(!(editor.types[selected]==FROST_FCM && ip==0u)){   /* the NAM logo fills the model's place */
-                        if(n*7u<=46u)text_bold(cx-(int)(n*7u-1u)/2,17,top,tc);else text(cx-(int)(n*6u-1u)/2,17,top,tc);}
-                }
-                if(p->labels){   /* a switch (two words a slide toggle, more a rotary selector), the current word under it */
-                    unsigned pos=(unsigned)(v-p->minimum),np=(unsigned)(p->maximum-p->minimum)+1u;
-                    uint16_t wc=sel && view==VALUE?FOCUS:sel?color:INK;
-                    switch_draw(cx,np,pos,color,BG);
-                    formatted(shown,p,v);n=length(shown);
-                    if(n*7u<=46u)text_bold(cx-(int)(n*7u-1u)/2,SWITCH_WORD_Y(np),shown,wc);
-                    else {if(n>7u){shown[7]=0;n=7;}text(cx-(int)(n*6u-1u)/2,SWITCH_WORD_Y(np),shown,wc);}
-                }else if(editor.types[selected]==FROST_FCM && ip==0u){   /* the amp model: its word, not a knob */
-                    icon_nam(cx,color);(void)pick_name(0u,(unsigned)(v<0?0:v),shown);name_under(cx,shown,sel?color:INK);
-                }else knob_draw(cx,50,(unsigned)((long)(v-p->minimum)*1000L/(long)(p->maximum>p->minimum?p->maximum-p->minimum:1)),color,BG,22);
-                }
+        /* The block menu, without a title bar: every control a tall frame (y 1..78), three at a time, moving sideways
+         * like the knobs. First the effect itself (a block in its colour with its tag and name, like the categories:
+         * a press picks another), then the parameters (knobs and switches), CAB (a cabinet), POSITION, REMOVE, CTL,
+         * ON/OFF and BACK. Each control: its name at the top, its picture, its value at the bottom. */
+        unsigned total=row_total(e)+1u,shown_at=param_head && view==PARAMETERS?0u:parameter+1u,page=shown_at/3u;
+        static const int at[3][3]={{80,0,0},{52,108,0},{27,80,133}};
+        unsigned first_v=page*3u,count=total-first_v>3u?3u:total-first_v,j;
+        uint16_t color=editor.types[selected]==FROST_EMPTY?WIRE:effect_color(editor.types[selected]);
+        for(j=0;j<count;++j){
+            unsigned vrow=first_v+j,row=vrow-1u,ip=0,rk,sel,turning;
+            int cx=at[count-1u][j];char shown[24];const char *word="";uint16_t wc;
+            if(vrow==0u){   /* the effect: its block, outlined when off, a blue ring when selected */
+                unsigned t=editor.types[selected],empty=t==FROST_EMPTY,on=!empty && editor.desired_enabled[selected];
+                uint16_t ink=on?effect_ink(t):empty?MUTED:INK;const char *tag=chain_tag(t),*nm=screen_name(t);
+                char l1[16],l2[16];int k,cut=-1,best=99,m=(int)length(nm),tn=(int)length(tag);
+                if(param_head && view==PARAMETERS){round_fill(cx-25,1,50,78,5,FOCUS);round_fill(cx-23,3,46,74,4,BG);}
+                round_box(cx-22,4,44,72,4,on?color:BG,color);
+                if(tn*13-1<=40)text_heavy(cx-(tn*13-1)/2,15,tag,ink,2);else text_tag(cx-(tn*11-1)/2,16,tag,ink);
+                for(k=0;k<m;++k)if(nm[k]==' '){int d=k-(m-k-1);if(d<0)d=-d;if(d<best){best=d;cut=k;}}
+                if(cut<0){for(k=0;k<15 && nm[k];++k)l1[k]=nm[k];l1[k]=0;l2[0]=0;}
+                else {for(k=0;k<cut && k<15;++k)l1[k]=nm[k];l1[k]=0;for(k=0;k<15 && nm[cut+1+k];++k)l2[k]=nm[cut+1+k];l2[k]=0;}
+                menu_word(cx,l2[0]?44:50,l1,ink,42);
+                if(l2[0])menu_word(cx,56,l2,ink,42);
+                continue;
             }
-            if(message){rect(2,1,156,11,BG);text(5,3,message,LIST_ALERT);}   /* no bottom line: an error takes the title's place */
+            rk=row_kind(e,row,&ip);sel=!param_head && row==parameter;turning=sel && view==VALUE;
+            wc=turning?FOCUS:sel?color:INK;
+            if(sel){int v=view==VALUE;round_fill(cx-25,1,50,78,5,color);round_fill(cx-24+v,2+v,48-2*v,76-2*v,4,BG);}
+            if(rk!=ROW_PARAM){   /* the block's other controls */
+                const char *top=rk==ROW_CAB?"CAB":rk==ROW_POSITION?"POSITION":rk==ROW_REMOVE?(turning?"SURE":"REMOVE"):rk==ROW_CTL?"CTL":rk==ROW_ACTIVE?"POWER":"BACK";
+                uint16_t tc=sel?color:INK;
+                if(rk==ROW_REMOVE && turning)tc=COLOR(255,69,69);
+                if(rk!=ROW_CAB)menu_word(cx,6,top,tc,46);   /* the IR logo fills its place */
+                if(rk==ROW_POSITION){
+                    uint16_t cols[FROST_SLOT_COUNT];uint8_t lit[FROST_SLOT_COUNT];unsigned k;
+                    for(k=0;k<FROST_SLOT_COUNT;++k){unsigned t=editor.types[editor.order[k]];lit[k]=t!=FROST_EMPTY;cols[k]=lit[k]?effect_color(t):BG;}
+                    pos_dial(cx,44,turning?choice:editor_position(selected),FROST_SLOT_COUNT,cols,lit);
+                }else if(rk==ROW_REMOVE){draw_dy=-2;icon_trash(cx,48,turning?COLOR(255,69,69):color);draw_dy=0;}   /* asking: red, SURE over it */
+                else if(rk==ROW_CTL){unsigned on=turning?choice:(ctl_mask>>selected)&1u;switch_draw(cx,2u,on,color,BG);word=on?"ON":"OFF";}
+                else if(rk==ROW_ACTIVE){unsigned on=editor.desired_enabled[selected];switch_draw(cx,2u,on,color,BG);word=on?"ON":"OFF";}   /* a press switches the block */
+                else if(rk==ROW_CAB){draw_dy=-8;icon_ir(cx,color);draw_dy=0;(void)pick_name(1u,ir_cabs[selected],shown);word=shown;wc=sel?color:INK;}
+                else {draw_dy=-6;icon_back(cx,50,22,INK);draw_dy=0;}   /* a circle as big as the knobs, where they are */
+                if(word[0])menu_word(cx,66,word,wc,46);
+                continue;
+            }
+            {
+            const Parameter *p=&e->p[ip];int v=editor_integer(&editor,selected,ip);
+            if(!(editor.types[selected]==FROST_FCM && ip==0u))menu_word(cx,6,p->name,sel?color:INK,46);   /* the NAM logo fills the model's place */
+            if(p->labels){   /* a switch (two words a slide toggle, more a rotary selector), the current word under it */
+                unsigned pos=(unsigned)(v-p->minimum),np=(unsigned)(p->maximum-p->minimum)+1u;
+                if(np>2u)draw_dy=-6;
+                switch_draw(cx,np,pos,color,BG);draw_dy=0;
+            }else if(editor.types[selected]==FROST_FCM && ip==0u){   /* the amp model: its word, not a knob */
+                draw_dy=-8;icon_nam(cx,color);draw_dy=0;(void)pick_name(0u,(unsigned)(v<0?0:v),shown);menu_word(cx,66,shown,sel?color:INK,46);continue;
+            }else {draw_dy=-6;knob_draw(cx,50,(unsigned)((long)(v-p->minimum)*1000L/(long)(p->maximum>p->minimum?p->maximum-p->minimum:1)),color,BG,22);draw_dy=0;}
+            formatted(shown,p,v);menu_word(cx,66,shown,wc,46);   /* its value (blue while it is being turned) */
+            }
         }
+        if(message){rect(0,0,160,12,BG);text(5,3,message,LIST_ALERT);}   /* an error: over the tops of the frames */
     }
 }
 void fw_init(void)
@@ -903,9 +893,9 @@ unsigned fw_active(void)
 {
     unsigned on=editor.desired_enabled[selected],slot=tap_mode?tap_slot:selected,beat;uint32_t now;
     if(loop_state){now=gp5_ms();if((uint32_t)(now-loop_state_ms)<FROST_LOOP_KEEP_MS)return loop_light(now);loop_state=0;}
-    if(editor.types[selected]==FROST_EMPTY && !tap_mode && view!=SETTINGS_VALUE && !(globals.footswitch_ctl && (view==CHAIN || view==STOMP)))
+    if(editor.types[selected]==FROST_EMPTY && !tap_mode && view!=SETTINGS_VALUE && !(globals.footswitch_ctl && view==CHAIN))
         return GP5_LED(0,0,0);                                          /* an empty block: no light */
-    if(globals.footswitch_ctl && (view==CHAIN || view==STOMP)){unsigned i;on=0;
+    if(globals.footswitch_ctl && view==CHAIN){unsigned i;on=0;   /* STOMP always switches the selected block */
         for(i=0;i<FROST_SLOT_COUNT;++i)if((ctl_mask&(1u<<i)) && editor.types[i]!=FROST_EMPTY && editor.desired_enabled[i])on=1;return led_colour(on);}
     if(!tap_tempo_on())return led_colour(on);                          /* 32u: TAP TEMPO OFF = the usual light */
     if(!globals.tempo_light || !(tap_mode || (on && (view==CHAIN || view==STOMP))))return tap_mode?FROST_LED_BLUE:led_colour(on);
@@ -1270,7 +1260,7 @@ static void foot_press(uint32_t now)
     if(tap_mode && tap_slot!=selected){tap_mode=0;++generation;}   /* selection changed */
     if(view==SETLIST_HOME){foot_down=1;foot_long=0;foot_down_ms=now;foot_pending=0;return;}
     mode=foot_mode();foot_held=0;
-    if(globals.footswitch_ctl && (view==CHAIN || view==STOMP)){
+    if(globals.footswitch_ctl && view==CHAIN){   /* CTL mode: the home chain only; STOMP always switches the selected block */
         ctl_sync();foot_down=1;foot_long=0;foot_down_ms=now;foot_pending=0;ctl_pending=1;return;
     }
     if(tap_tempo_on() && !mode && (view==CHAIN || view==STOMP) && tap_param(editor.types[selected])>=0){
@@ -1497,7 +1487,7 @@ void fw_para_push(void)
         unsigned pk=0,kind=row_kind(e,parameter,&pk);
         if(kind==ROW_BACK)view=home_view();
         else if(kind==ROW_TYPE && editor_editable(&editor))open_picker();
-        else if(kind==ROW_ACTIVE){if(editor_editable(&editor))view=VALUE;}
+        else if(kind==ROW_ACTIVE){if(editor_editable(&editor) && editor_queue_enable(&editor,selected,!editor.desired_enabled[selected]))changed=1;}   /* a press switches the block */
         else if(kind==ROW_CTL){ctl_sync();choice=(ctl_mask>>selected)&1u;view=VALUE;}
         else if(kind==ROW_CAB)list_open(1u,ir_cabs[selected]<=FROST_IR_SLOTS?ir_cabs[selected]:0u);
         else if(kind==ROW_PARAM && editor.types[selected]==FROST_FCM && pk==0u){if(editor_editable(&editor)){int v=editor_integer(&editor,selected,0);list_open(0u,v<0?0u:(unsigned)v>=FROST_FCM_MODELS?FROST_FCM_MODELS-1u:(unsigned)v);}}
