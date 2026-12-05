@@ -189,7 +189,7 @@
   & #edit-tools .btn { background: transparent; color: var(--c-ink-mid); box-shadow: none; }
   & #edit-tools .btn:hover:not(:disabled) { background: var(--c-panel2); color: var(--c-ink); }
   & #edit-tools #compare-saved { background: var(--c-panel); box-shadow: 0 0 0 1px var(--c-line2); }
-  & :is(#edit-tools #compare-saved, .rigbar .edittools #compare-saved, #stock-compare)[aria-pressed="true"] { background: var(--c-steel); border-color: var(--c-focus); color: #fff; }
+  & :is(#edit-tools #compare-saved, .rigbar .edittools #compare-saved)[aria-pressed="true"] { background: var(--c-steel); border-color: var(--c-focus); color: #fff; }
   & .savesplit { background: var(--c-line); box-shadow: 0 0 0 1px var(--c-focus); }
   & .savesplit .btn { background: var(--c-steel); color: #fff; box-shadow: none; }
   & .savesplit .btn:hover:not(:disabled) { background: var(--c-steel-d); }
@@ -266,15 +266,6 @@
   & #view-looper .lptabs button { color: var(--c-ink-mid); }
   & #view-looper .lptabs button[aria-selected="true"] { background: var(--c-steel); color: #fff; }
 
-  /* ---- stock presets ---- */
-  & .stockpanel { background: var(--c-panel); box-shadow: 0 0 0 1px var(--c-line2), 0 8px 24px #00000066; }
-  & :is(.stock-title, .stock-note, .stock-banklabel) { color: var(--c-ink2); }
-  & .stock-tile { box-shadow: 0 0 0 1px var(--c-line2); }
-  & .stock-tile.empty { background: var(--c-panel3); color: var(--c-ink2); box-shadow: 0 0 0 1px var(--c-line); }
-  & .stock-tile.filled { box-shadow: inset 0 1px 0 #ffffff14, 0 0 0 1px #00000066; }
-  & .stock-tile.filled.off { background: var(--c-panel); box-shadow: 0 0 0 1px color-mix(in srgb, var(--fx) 60%, var(--c-line2)); }
-  & .stock-chip { background: color-mix(in srgb, var(--fx) 16%, var(--c-panel)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--fx) 60%, transparent); }
-  & .stock-banklist { background: var(--c-panel3); box-shadow: 0 0 0 1px var(--c-line); }
 
   /* ---- the preset library ---- */
   & #view-presets .libmain { background: var(--c-panel); box-shadow: 0 0 0 1px var(--c-line); }
