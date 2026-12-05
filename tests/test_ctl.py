@@ -67,7 +67,7 @@ class CtlTests(unittest.TestCase):
         self.assertEqual(c.ge_ctl_mode(),1);self.assertEqual(c.ge_ctl_mask(),6)
     def test_stomp_ignores_ctl_mode(self):
         """2026-12-05: CTL mode is for the home chain; in STOMP the footswitch always switches the selected block."""
-        c=self.lib;self.assign(0);self.mode(home=2)
+        c=self.lib;self.assign(0);self.mode(home=1)
         self.assertEqual(c.ge_view(),13);self.select(1);before=self.states();c.ge_foot();self.settle()
         self.assertEqual(self.states(),[v^(i==1) for i,v in enumerate(before)])
     def test_stomp_preset_screen_footswitch_loads_the_next_preset(self):
@@ -75,11 +75,12 @@ class CtlTests(unittest.TestCase):
         c=self.lib
         self.assertEqual(c.ge_flash_save(0),1);self.settle();self.assertEqual(c.ge_flash_save(1),1);self.settle()
         self.assertEqual(c.ge_flash_load(0),1);self.settle();self.assertEqual(c.ge_current_preset(),0)
-        self.mode(on=0,home=2);self.assertEqual(c.ge_view(),13)
+        self.mode(on=0,home=1);self.assertEqual(c.ge_view(),13)
         order=[c.ge_order(i) for i in range(9)];c.ge_turn(-(order.index(c.ge_selected())+1))   # the preset screen
-        before=self.states();c.ge_foot();self.settle()
-        self.assertEqual(c.ge_current_preset(),1);self.assertEqual(c.ge_view(),13)
-        self.select(order[0]);before=self.states();c.ge_foot();self.settle()   # on a block: switches it, as always
+        self.assertEqual(c.ge_view(),12);c.ge_foot();self.settle()
+        self.assertEqual(c.ge_current_preset(),1);self.assertEqual(c.ge_view(),12)
+        c.ge_turn(1);self.assertEqual((c.ge_view(),c.ge_selected()),(13,order[0]))   # back to STOMP, on block 1
+        before=self.states();c.ge_foot();self.settle()   # on a block: switches it, as always
         self.assertEqual(self.states(),[v^(i==order[0]) for i,v in enumerate(before)])
     def test_legacy_preset_defaults_to_disabled_and_replacement_clears_ctl(self):
         c=self.lib;self.assertEqual(c.ge_flash_save(0),1);self.settle()

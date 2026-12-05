@@ -78,7 +78,7 @@ static unsigned foot_down,foot_long,foot_pending,tuner_ref_dirty,tuner_ref_unloc
 static uint32_t foot_down_ms;
 static unsigned tuner_home;                      /* the home view to return to */
 /* Stage 2b: global settings menu, home screens, long press (docs/User%20Guide.md). */
-enum { SET_IN_GAIN, SET_OUT_LEVEL, SET_OUT_MODE, SET_CAB, SET_BRIGHT, SET_HOME, SET_SETLIST_HOLD, SET_VERSION, SET_RESET, SET_FACTORY, SET_EQ_BASS, SET_EQ_MIDDLE, SET_EQ_TREBLE, SET_TAP_NOTE, SET_TEMPO_LIGHT, SET_TAP_TEMPO, SET_TAP_TARGET, SET_BACK, SET_FOOTSWITCH, SET_FIRMWARE, SET_DIRECT_MONITOR, SET_BLUETOOTH, SET_LED_ON, SET_LED_OFF, SET_CHAIN, SET_ROWS };
+enum { SET_IN_GAIN, SET_OUT_LEVEL, SET_OUT_MODE, SET_CAB, SET_BRIGHT, SET_HOME, SET_SETLIST_HOLD, SET_VERSION, SET_RESET, SET_FACTORY, SET_EQ_BASS, SET_EQ_MIDDLE, SET_EQ_TREBLE, SET_TAP_NOTE, SET_TEMPO_LIGHT, SET_TAP_TEMPO, SET_TAP_TARGET, SET_BACK, SET_FOOTSWITCH, SET_FIRMWARE, SET_DIRECT_MONITOR, SET_BLUETOOTH, SET_LED_ON, SET_LED_OFF, SET_CHAIN, SET_LIST, SET_ROWS };
 #define FROST_LONG_PRESS_MS 700u
 #define FROST_HOME_RETURN_MS 15000u
 /* DISPLAY -> LED ON / LED OFF (global_settings.h FROST_LED_*): names on screen and colours (0..32 per channel).
@@ -92,21 +92,21 @@ static const uint32_t led_off_rgb[FROST_LED_OFF_CHOICES]={0u,GP5_LED(0,0,0),GP5_
  * highlighted leaf stays in settings_row, so editing is unchanged. */
 enum { SM_TOP, SM_AUDIO, SM_DISPLAY, SM_SYSTEM, SM_EQ, SM_TAP, SM_MENUS };
 enum { SE_AUDIO=32, SE_DISPLAY, SE_SYSTEM, SE_EQ, SE_TAP };
-static const uint8_t settings_menus[SM_MENUS][8]={
-    {SE_AUDIO,SE_DISPLAY,SE_TAP,SE_SYSTEM,SET_BACK,255,255,255},
+static const uint8_t settings_menus[SM_MENUS][9]={
+    {SE_AUDIO,SE_DISPLAY,SE_TAP,SE_SYSTEM,SET_BACK,255,255,255,255},
 #ifdef FROST_USB_AUDIO
-    {SET_IN_GAIN,SET_OUT_LEVEL,SET_OUT_MODE,SET_CAB,SE_EQ,SET_DIRECT_MONITOR,SET_BACK,255},
+    {SET_IN_GAIN,SET_OUT_LEVEL,SET_OUT_MODE,SET_CAB,SE_EQ,SET_DIRECT_MONITOR,SET_BACK,255,255},
 #else
-    {SET_IN_GAIN,SET_OUT_LEVEL,SET_OUT_MODE,SET_CAB,SE_EQ,SET_BACK,255,255},
+    {SET_IN_GAIN,SET_OUT_LEVEL,SET_OUT_MODE,SET_CAB,SE_EQ,SET_BACK,255,255,255},
 #endif
-    {SET_HOME,SET_CHAIN,SET_BRIGHT,SET_SETLIST_HOLD,SET_FOOTSWITCH,SET_LED_ON,SET_LED_OFF,SET_BACK},
+    {SET_HOME,SET_LIST,SET_CHAIN,SET_BRIGHT,SET_SETLIST_HOLD,SET_FOOTSWITCH,SET_LED_ON,SET_LED_OFF,SET_BACK},
 #ifdef FROST_USB_AUDIO
-    {SET_FIRMWARE,SET_VERSION,SET_BLUETOOTH,SET_RESET,SET_FACTORY,SET_BACK,255,255},
+    {SET_FIRMWARE,SET_VERSION,SET_BLUETOOTH,SET_RESET,SET_FACTORY,SET_BACK,255,255,255},
 #else
-    {SET_FIRMWARE,SET_VERSION,SET_RESET,SET_FACTORY,SET_BACK,255,255,255},
+    {SET_FIRMWARE,SET_VERSION,SET_RESET,SET_FACTORY,SET_BACK,255,255,255,255},
 #endif
-    {SET_EQ_BASS,SET_EQ_MIDDLE,SET_EQ_TREBLE,SET_BACK,255,255,255,255},
-    {SET_TAP_TEMPO,SET_TAP_NOTE,SET_TAP_TARGET,SET_TEMPO_LIGHT,SET_BACK,255,255,255}};
+    {SET_EQ_BASS,SET_EQ_MIDDLE,SET_EQ_TREBLE,SET_BACK,255,255,255,255,255},
+    {SET_TAP_TEMPO,SET_TAP_NOTE,SET_TAP_TARGET,SET_TEMPO_LIGHT,SET_BACK,255,255,255,255}};
 /* Submenu entry SE_* <-> menu SM_*: SE_AUDIO..SE_SYSTEM map in order. */
 static unsigned settings_submenu(unsigned entry){return entry==SE_EQ?SM_EQ:entry==SE_TAP?SM_TAP:SM_AUDIO+entry-SE_AUDIO;}
 static unsigned settings_menu_entry(unsigned menu){return menu==SM_EQ?SE_EQ:menu==SM_TAP?SE_TAP:SE_AUDIO+menu-SM_AUDIO;}
@@ -131,11 +131,17 @@ static unsigned editor_transport_status;
 static unsigned midi_volume=127;
 static void midi_init(void);
 static void midi_boot(void);
-static unsigned home_view(void){return globals.home==HOME_SETLIST?SETLIST_HOME:globals.home==HOME_PRESET?PRESET_HOME:globals.home==HOME_STOMP?STOMP:CHAIN;}
+static unsigned home_view(void){return globals.home==HOME_STOMP?STOMP:CHAIN;}
+/* The LIST screen (DISPLAY -> LIST), a stop before block 1 in CHAIN and STOMP: the preset or the setlist, full screen;
+ * list_base is the home it was reached from (PARA goes back to its blocks). */
+static unsigned list_view(void){return globals.list_mode==LIST_SETLIST?SETLIST_HOME:PRESET_HOME;}
+static unsigned list_base;
+/* The screen at start: the home, or the setlist card when LIST is SETLIST (so its first song loads). */
+static unsigned start_view(void){list_base=home_view();return globals.list_mode==LIST_SETLIST?SETLIST_HOME:list_base;}
 static int is_home_view(unsigned v){return v==CHAIN || v==PRESET_HOME || v==STOMP || v==SETLIST_HOME;}
 static unsigned preset_choice,preset_action;
 /* Home chain: PARA also stops on the title bar (the preset); a press there opens PRESETS, whose BACK returns home. */
-static unsigned chain_head,presets_from_home,foot_next_preset;   /* foot_next_preset: STOMP's preset screen, next preset on release */
+static unsigned chain_head,presets_from_home;
 /* Block settings: PARA also stops on the title bar (the effect's name); a press there opens the effect picker. */
 static unsigned param_head;
 static void preset_label(unsigned i,char out[24]);
@@ -415,7 +421,8 @@ static void settings_value(unsigned row,char out[24])
     case SET_DIRECT_MONITOR:{const char *t=direct_monitor_now()?"ON":"OFF";while(*t)*q++=*t++;*q=0;break;}
     case SET_BLUETOOTH:{const char *t=globals.bluetooth?"ON":"OFF";while(*t)*q++=*t++;*q=0;break;}
     case SET_BRIGHT:q=number(q,globals.brightness);*q++='%';*q=0;break;
-    case SET_HOME:{const char *t=globals.home==HOME_SETLIST?"SETLIST":globals.home==HOME_PRESET?"PRESET":globals.home==HOME_STOMP?"STOMP":"CHAIN";while(*t)*q++=*t++;*q=0;break;}
+    case SET_HOME:{const char *t=globals.home==HOME_STOMP?"STOMP":"CHAIN";while(*t)*q++=*t++;*q=0;break;}
+    case SET_LIST:{const char *t=globals.list_mode==LIST_SETLIST?"SETLIST":"PRESETS";while(*t)*q++=*t++;*q=0;break;}
     case SET_SETLIST_HOLD:{const char *t=globals.setlist_hold?"PREV PART":"TUNER";while(*t)*q++=*t++;*q=0;break;}
     case SET_FIRMWARE:{const char *t="FROST";while(*t)*q++=*t++;*q=0;break;}
     case SET_VERSION:{const char *t=FROST_FIRMWARE_TEXT;while(*t)*q++=*t++;*q=0;break;}
@@ -431,7 +438,7 @@ static void settings_value(unsigned row,char out[24])
     }
 }
 static unsigned settings_count(unsigned menu)
-{unsigned n=0;while(n<8u && settings_menus[menu][n]!=255u)++n;return n;}
+{unsigned n=0;while(n<9u && settings_menus[menu][n]!=255u)++n;return n;}
 static unsigned settings_entry(void){return settings_menus[settings_menu][settings_pos];}
 static void settings_select(unsigned menu,unsigned pos)
 {settings_menu=menu;settings_pos=pos;settings_row=settings_entry()<SET_ROWS?settings_entry():SET_BACK;}
@@ -473,16 +480,30 @@ static void setting_line(unsigned n,const char *label,const char *value,unsigned
     if(arrow)text_tag(145,y,">",INK);
     else if(value && value[0]){fit_tag(short_value(value),155-(16+lw+8),b);text_tag(155-((int)length(b)*11-1),y,b,focus?FOCUS:INK);}
 }
+/* A name split for the LIST cards: one line when it fits `max` letters, else at the space that keeps both lines
+ * shortest. */
+static void split_name(const char *name,char l1[17],char l2[17],unsigned max)
+{
+    int m=(int)length(name),k,cut=-1,best=99;
+    if(m<=(int)max){for(k=0;k<16 && name[k];++k)l1[k]=name[k];l1[k]=0;l2[0]=0;return;}
+    for(k=0;k<m;++k)if(name[k]==' '){int a=k,b=m-k-1,w=a>b?a:b;if(w<best){best=w;cut=k;}}
+    if(cut<0)cut=(int)max;
+    for(k=0;k<cut && k<16;++k)l1[k]=name[k];l1[k]=0;
+    {int j=cut+(name[cut]==' ');for(k=0;k<16 && name[j];++k,++j)l2[k]=name[j];l2[k]=0;}
+}
+/* A line on a LIST card, from x: the heavy double font up to 11 letters, the double font up to 13, bold beyond. */
+static void card_line(int x,int y,const char *s,uint16_t c)
+{int n=(int)length(s);if(n*13-1<=148)text_heavy(x,y,s,c,2);else if(n*11-1<=148)text_tag(x,y+1,s,c);else text_bold(x,y+4,s,c);}
 static void render_stage2b(const char *message)
 {
-    static const char *const labels[SET_ROWS]={"INPUT GAIN","OUTPUT LEVEL","OUTPUT MODE","CAB OVERRIDE","BRIGHTNESS","HOME SCREEN","SETLIST HOLD","VERSION","RESET SETTINGS","FACTORY RESET","GLOBAL BASS","GLOBAL MIDDLE","GLOBAL TREBLE","TAP NOTE","TEMPO LIGHT","TAP TEMPO","TAP TARGET","BACK","FOOTSWITCH","FIRMWARE","DIRECT MONITORING","BLUETOOTH","LED ON","LED OFF","SIGNAL CHAIN"};
+    static const char *const labels[SET_ROWS]={"INPUT GAIN","OUTPUT LEVEL","OUTPUT MODE","CAB OVERRIDE","BRIGHTNESS","HOME SCREEN","SETLIST HOLD","VERSION","RESET SETTINGS","FACTORY RESET","GLOBAL BASS","GLOBAL MIDDLE","GLOBAL TREBLE","TAP NOTE","TEMPO LIGHT","TAP TEMPO","TAP TARGET","BACK","FOOTSWITCH","FIRMWARE","DIRECT MONITORING","BLUETOOTH","LED ON","LED OFF","SIGNAL CHAIN","LIST"};
     static const char *const menus[]={"AUDIO","DISPLAY","SYSTEM","GLOBAL EQ","TAP TEMPO"};
     static const char *const titles[SM_MENUS]={"GLOBAL SETTINGS","AUDIO","DISPLAY","SYSTEM","AUDIO / GLOBAL EQ","TAP TEMPO"};
     unsigned i;char value[24];
     if(view==SETTINGS || view==SETTINGS_VALUE){
         /* three big rows, no hint line; the labels short for the screen (the settings are unchanged) */
         static const char *const shorts[SET_ROWS]={"INPUT","OUTPUT","MODE","CAB OVR","BRIGHT","HOME","HOLD","VER","RESET","FACTORY",
-            "BASS","MIDDLE","TREBLE","NOTE","TEMPO LED","TAP TEMPO","TARGET","BACK","FOOTSW","FW","MONITOR","BLUETOOTH","LED ON","LED OFF","CHAIN"};
+            "BASS","MIDDLE","TREBLE","NOTE","TEMPO LED","TAP TEMPO","TARGET","BACK","FOOTSW","FW","MONITOR","BLUETOOTH","LED ON","LED OFF","CHAIN","LIST"};
         unsigned count=settings_count(settings_menu),first=settings_pos>=3?settings_pos-2:0;
         (void)labels;
         list_title(titles[settings_menu],message);
@@ -500,31 +521,44 @@ static void render_stage2b(const char *message)
         list_row(0,"CANCEL",INK,!settings_confirm,0);
         list_row(1,factory?(factory_stage?"ERASE ALL":"YES"):"RESET",INK,settings_confirm,0);
     }else if(view==PRESET_HOME){
-        char num[8]="PRESET ";char name[17];unsigned n;
+        /* LIST: the preset as a colour card in the colour of the chain's first effect that is on: its number big at the
+         * top left, the DSP load big at the top right, its name in heavy letters under them (two lines when long) */
+        char num[4]="--",name[17],l1[17],l2[17];unsigned n,k,lead=FROST_EMPTY;uint16_t card=FOCUS,ink=BG;
+        for(k=0;k<FROST_SLOT_COUNT;++k){unsigned sl=editor.order[k];if(editor.types[sl]!=FROST_EMPTY && editor.desired_enabled[sl]){lead=editor.types[sl];break;}}
+        if(lead!=FROST_EMPTY){card=effect_color(lead);ink=effect_ink(lead);}
+        round_fill(0,0,160,80,6,card);
         if(current_preset<FROST_PRESETS && store_preset(current_preset)){
-            num[0]=(char)('0'+(current_preset+1)/10);num[1]=(char)('0'+(current_preset+1)%10);num[2]=0;
-            text(5,3,num,FOCUS);text(23,3,changed?"*":"",INK);
-            store_preset_name(current_preset,name);
-            for(n=0;name[n];++n){char c=name[n];if(c>='a' && c<='z')c=(char)(c-32);if(!((c>='A' && c<='Z') || (c>='0' && c<='9') || c==' ' || c=='-' || c=='.' || c=='/' || c==':' || c=='+'))c='*';name[n]=c;}
-            if(n<=8)text_center(24,name,INK,3);
-            else if(n<=13)text_center(28,name,INK,2);
-            else {char a[14],b[14];unsigned k=13,m;while(k && name[k]!=' ')--k;if(!k)k=13;
-                for(m=0;m<k;++m)a[m]=name[m];a[m]=0;
-                {unsigned j=k+(name[k]==' ');for(m=0;name[j] && m<13;++m,++j)b[m]=name[j];b[m]=0;}
-                text_center(18,a,INK,2);text_center(38,b,INK,2);}
-        }else {text(5,3,"PRESETS",FOCUS);text_center(28,"NO PRESET",WIRE,2);}
-        text(5,72,message?message:"PARA / FOOT: NEXT PRESET",INK);
+            num[0]=(char)('0'+(current_preset+1)/10);num[1]=(char)('0'+(current_preset+1)%10);store_preset_name(current_preset,name);
+        }else {const char *u="UNSAVED";for(n=0;u[n];++n)name[n]=u[n];name[n]=0;}
+        for(n=0;name[n];++n){unsigned c=(unsigned char)name[n];if(c>='a' && c<='z')c-=32;name[n]=(char)(c>=32 && c<=90?c:'*');}
+        text_heavy(6,6,num,ink,3);
+        if(changed)text_heavy(6+2*19+3,6,"*",ink,2);   /* edited since loaded */
+#ifdef FROST_DSP_USAGE
+        {char dsp[16];const char *d;frost_dsp_usage_text(&dsp_usage,dsp);d=dsp[0]=='D' && dsp[3]==' '?dsp+4:dsp;   /* "DSP 42%" -> "42%" */
+         text(154-(3*6-1),5,"DSP",ink);text_heavy(155-((int)length(d)*13-1),15,d,ink,2);}
+#endif
+        split_name(name,l1,l2,11u);
+        if(l2[0]){card_line(6,36,l1,ink);card_line(6,56,l2,ink);}else card_line(6,44,l1,ink);
+        if(message){rect(0,68,160,12,BG);text(5,71,message,LIST_ALERT);}
     }else if(view==SETLIST_HOME){
+        /* LIST: the setlist as a green card: the song's place at the top, the song in heavy letters, its part bigger,
+         * the next song under a line */
         char name[24],pos[16],*q;uint32_t song=setlist_song(set_order),part=setlist_part(set_order,set_part);
-        setlist_name(set_addr?set_addr+8u:0,name);text(5,3,name[0]?name:"SETLIST",FOCUS);
+        const uint16_t card=COLOR(72,216,120),ink=BG;
+        round_fill(0,0,160,80,6,card);
         if(song && part){
-            setlist_name(song+2u,name);text_center(19,name,INK,length(name)<=13?2:1);
-            setlist_name(part,name);text_center(39,name,FOCUS,length(name)<=13?2:1);
-            preset_label(FROST_FILE_AT(part)[16],name);text(5,59,name,INK);
-            q=number(pos,set_order+1u);*q++='/';q=number(q,set_count);*q=0;text(155-(int)length(pos)*6,3,pos,WIRE);
-        }else if(setlist_updating()){text_center(26,"UPDATING",FOCUS,2);text_center(48,"PLEASE WAIT",INK,1);}
-        else {text_center(26,"NO SETLIST",WIRE,2);text_center(48,"ADD SONGS ON WEBSITE",INK,1);}
-        text(5,72,message?message:set_error?"PRESET MISSING / LOAD FAIL":set_pending?"LOADING / WAIT":"TAP NEXT / PARA SONG",INK);
+            q=number(pos,set_order+1u);*q++='/';q=number(q,set_count);*q=0;text_bold(6,4,pos,ink);
+            setlist_name(set_addr?set_addr+8u:0,name);if(name[0]){unsigned n=length(name);if(n>12u){name[12]=0;n=12;}text(154-(int)(n*6u-1u),4,name,ink);}
+            setlist_name(song+2u,name);card_line(6,15,name,ink);
+            setlist_name(part,name);
+            if((int)length(name)*19-1<=148)text_heavy(6,33,name,ink,3);else card_line(6,37,name,ink);
+            rect(6,59,148,2,ink);
+            if(message || set_error || set_pending)text_bold(6,66,message?message:set_error?"PRESET MISSING":"LOADING",ink);
+            else if(set_order+1u<set_count){uint32_t next=setlist_song(set_order+1u);char line[32]="NEXT ";unsigned n=5,k;
+                if(next){setlist_name(next+2u,name);for(k=0;name[k] && n<21u;++k)line[n++]=name[k];}line[n]=0;text_bold(6,66,line,ink);}
+            else text_bold(6,66,"LAST SONG",ink);
+        }else if(setlist_updating()){text_heavy(6,20,"UPDATING",ink,2);text_bold(6,50,"PLEASE WAIT",ink);}
+        else {text_heavy(6,20,"NO SETLIST",ink,2);text_bold(6,50,"ADD SONGS ON",ink);text_bold(6,62,"THE WEBSITE",ink);}
     }else if(view==TUNER){
         static const char *const names[12]={"C","C","D","D","E","F","F","G","G","A","A","B"};
         static const unsigned sharp[12]={0,1,0,1,0,0,1,0,1,0,1,0};
@@ -664,45 +698,12 @@ static void render(void)
     rect(0,0,160,80,BG);
     if(view>=SETTINGS && view<=SETLIST_HOME){render_stage2b(message);return;}
     if(view==CHAIN){
-#ifndef FROST_DSP_USAGE
-        char count[8]="0/0";count[2]=(char)('0'+FROST_SLOT_COUNT);unsigned on=0;
-        for(i=0;i<FROST_SLOT_COUNT;++i)on+=editor.desired_enabled[i];count[0]=(char)('0'+on);
-#endif
-        const unsigned medium=globals.chain_size==FROST_CHAIN_MEDIUM;   /* MEDIUM: no footer, a message shows in the title bar */
+        /* no title bar in any size (2026-12-05): the blocks fill the screen; the preset (or the setlist) is the LIST
+         * screen, a PARA stop before block 1; an error shows in a strip at the bottom */
         FrostChainShow v;v.types=editor.types;v.enabled=editor.desired_enabled;v.order=editor.order;v.count=FROST_SLOT_COUNT;
-        const unsigned large=globals.chain_size==FROST_CHAIN_LARGE;
-        char name[17],dsp[16];
-        v.selected=chain_head && !large?FROST_CHAIN_VIEW_MAX:selected;   /* no block ringed (LARGE keeps its centre block) */
-        v.head=large && chain_head;v.preset=name;v.dsp=0;
-        {unsigned n;
-            if(current_preset<FROST_PRESETS && store_preset(current_preset))store_preset_name(current_preset,name);
-            else {const char *u="UNSAVED";for(n=0;u[n];++n)name[n]=u[n];name[n]=0;}
-            for(n=0;name[n];++n){unsigned c=(unsigned char)name[n];if(c>='a' && c<='z')c-=32;name[n]=(char)(c>=32 && c<=90?c:'*');}
-        }
-        if(large){   /* LARGE: no title bar; the preset is a block before the first effect (name and DSP load) */
-#ifdef FROST_DSP_USAGE
-            frost_dsp_usage_text(&dsp_usage,dsp);v.dsp=dsp;   /* "DSP 42%" */
-#else
-            (void)dsp;
-#endif
-            chain_view_draw(&v,globals.chain_size);
-            if(message){rect(0,69,160,11,BG);{unsigned n=length(message);text(80-(int)(n*6u-1u)/2,71,message,COLOR(240,212,82));}}   /* an error in the dots' place */
-            return;
-        }
-        if(chain_head)round_box(1,0,158,13,3,SELECTION,FOCUS);   /* the title bar selected: PARA press opens PRESETS */
-        {unsigned n;const char *t=name;int end;(void)n;
-            if(message)t=message;   /* errors stay visible: in place of the name (yellow), the DSP meter hidden when too long */
-            title_wide=t==message && length(t)>16u;
-            {uint16_t c=t==message?COLOR(240,212,82):INK;   /* bold up to 14 letters (x 102), clear of "DSP 100%" at x 108 */
-             if(length(t)<=14u){text_bold(5,3,t,c);end=5+(int)length(t)*7-2;}else {text(5,3,t,c);end=5+(int)length(t)*6-1;}}
-            if(medium && t!=message)chain_page_dots(&v,end);   /* MEDIUM's page, when there is room */
-        }
-#ifdef FROST_DSP_USAGE
-        frost_render_dsp_usage();
-#else
-        if(!title_wide)text(119,3,count,INK);
-#endif
-        chain_view_draw(&v,globals.chain_size);   /* no footer in any size: errors are in the title */
+        v.selected=selected;v.head=0;v.preset=0;v.dsp=0;
+        chain_view_draw(&v,globals.chain_size);
+        if(message){rect(0,69,160,11,BG);{unsigned n=length(message);text(80-(int)(n*6u-1u)/2,71,message,LIST_ALERT);}}
     }else if(view==TYPE_CATEGORY){
         /* the categories three across like the LARGE home chain: the chosen one ringed in the middle with its
          * neighbours either side (the list wraps), each a block in its colour with its short name; BACK at the end */
@@ -833,7 +834,8 @@ void fw_init(void)
 #endif
     para_down_ms=last_input_ms=gp5_ms();recall_pending=editor_transport_status=0;
     tuner_client_init(&tuner_client,gp5_ms());foot_down=foot_long=foot_pending=tuner_ref_dirty=tuner_ref_unlocked=0;foot_down_ms=gp5_ms();tuner_home=CHAIN;
-    editor_init(&editor,gp5_ms());selected=1;view=home_view();parameter=choice=changed=0;pick_category=pick_model=foot_held=0;
+    editor_init(&editor,gp5_ms());selected=1;view=start_view();
+    parameter=choice=changed=0;pick_category=pick_model=foot_held=0;
     preset_client_init(&preset_client);preset_choice=preset_action=0;
     ram_bank_init();capture_client_init(&capture_client);
     {unsigned i;for(i=0;i<FROST_SLOT_COUNT;++i)ir_cabs[i]=0;}ir_file_client_init(&editor);
@@ -857,7 +859,7 @@ frost_dsp_usage_init(&dsp_usage,gp5_ms());dsp_usage_dirty=0;dsp_usage_band=16;
 #ifdef FROST_LINE_TEST
 frost_line_control_init(&line_control);
 #endif
-preset_client_init(&preset_client);capture_client_init(&capture_client);ir_file_client_init(&editor);fcm_client_init(&fcm_client,gp5_ms());global_client_init(&global_client,gp5_ms());tuner_client_init(&tuner_client,gp5_ms());foot_down=0;editor_reconnect(&editor,gp5_ms());view=home_view();parameter=0;boot_load_done=0;++generation;}
+preset_client_init(&preset_client);capture_client_init(&capture_client);ir_file_client_init(&editor);fcm_client_init(&fcm_client,gp5_ms());global_client_init(&global_client,gp5_ms());tuner_client_init(&tuner_client,gp5_ms());foot_down=0;editor_reconnect(&editor,gp5_ms());view=start_view();parameter=0;boot_load_done=0;++generation;}
 /* One coherent editor-state unit drives the platform startup indicator. */
 unsigned fw_setting_count(void){return 1;}
 unsigned fw_level(void){
@@ -1263,9 +1265,6 @@ static void foot_press(uint32_t now)
     if(globals.footswitch_ctl && view==CHAIN){   /* CTL mode: the home chain only; STOMP always switches the selected block */
         ctl_sync();foot_down=1;foot_long=0;foot_down_ms=now;foot_pending=0;ctl_pending=1;return;
     }
-    if(view==STOMP && chain_head){   /* STOMP's preset screen: the next preset on release; a hold still opens the tuner */
-        foot_down=1;foot_long=0;foot_down_ms=now;foot_pending=0;foot_next_preset=1;return;
-    }
     if(tap_tempo_on() && !mode && (view==CHAIN || view==STOMP) && tap_param(editor.types[selected])>=0){
         foot_down=1;foot_long=0;foot_down_ms=now;foot_pending=0;tap_pending=1;tap_press_ms=now;return;   /* 32v: tap on release, on/off on hold */
     }
@@ -1315,7 +1314,6 @@ static void foot_release(void)
         if(foot_pending){slot=foot_pending-1u;foot_pending=0;
             if(!foot_long && (view==CHAIN || view==STOMP) && editor_queue_enable(&editor,slot,!editor.desired_enabled[slot])){changed=1;++generation;}}
         if(!foot_long && view==SETLIST_HOME)setlist_step(1,0);
-        if(foot_next_preset){foot_next_preset=0;if(!foot_long && view==STOMP){unsigned from=midi_preset<FROST_PRESETS?midi_preset:current_preset;unsigned next=preset_step(from,1);if(next!=255u && midi_load(next))++generation;}}
         if(!foot_long && view==PRESET_HOME){unsigned from=midi_preset<FROST_PRESETS?midi_preset:current_preset;unsigned next=preset_step(from,1);if(next!=255u && midi_load(next))++generation;}
         foot_long=0;return;
     }
@@ -1401,7 +1399,8 @@ static void settings_turn(int d)
     case SET_DIRECT_MONITOR:globals.direct_monitor=(unsigned)(((int)direct_monitor_now()+d%2+2)%2);globals_apply_direct_monitor();break;
     case SET_BLUETOOTH:globals.bluetooth=(unsigned)(((int)globals.bluetooth+d%2+2)%2);globals_apply_bluetooth();break;
     case SET_BRIGHT:{int v=(int)globals.brightness+10*d;globals.brightness=(unsigned)(v<0?0:v>100?100:v);globals_apply_backlight();break;}
-    case SET_HOME:globals.home=(unsigned)(((int)globals.home+d%HOMES+HOMES)%HOMES);break;
+    case SET_HOME:if(d%2)globals.home=globals.home==HOME_STOMP?HOME_CHAIN:HOME_STOMP;break;   /* CHAIN / STOMP */
+    case SET_LIST:if(d%2)globals.list_mode=globals.list_mode==LIST_SETLIST?LIST_PRESETS:LIST_SETLIST;break;
     case SET_SETLIST_HOLD:globals.setlist_hold=(unsigned)(((int)globals.setlist_hold+d%2+2)%2);break;
     case SET_TAP_NOTE:globals.tap_note=(unsigned)(((int)tap_note_now()+d%3+3)%3);midi_tap_note=255u;break;
     case SET_TEMPO_LIGHT:globals.tempo_light=(unsigned)(((int)globals.tempo_light+d%2+2)%2);break;
@@ -1420,7 +1419,8 @@ void fw_para_release(void)
     if(!para_down)return;
     para_down=0;
     if(para_long || !is_home_view(view)){para_long=0;return;}
-    if(view==PRESET_HOME || view==SETLIST_HOME)view=CHAIN;                    /* edit the current sound */
+    if(view==PRESET_HOME){chain_head=0;presets_from_home=1;view=PRESETS;preset_choice=current_preset<FROST_PRESETS?current_preset:0u;}   /* the preset list */
+    else if(view==SETLIST_HOME)setlist_step(1,1);                              /* the next song */
     else if((view==CHAIN || view==STOMP) && chain_head){   /* the title bar / STOMP's preset screen: the preset list */
         chain_head=0;presets_from_home=1;view=PRESETS;preset_choice=current_preset<FROST_PRESETS?current_preset:0u;}
     else {view=PARAMETERS;parameter=0;param_head=editor.types[selected]==FROST_EMPTY;}    /* chain and stomp: the selected effect (an empty one: its title bar, a press picks the effect) */
@@ -1531,20 +1531,15 @@ void fw_para_turn(int detents)
     last_input_ms=gp5_ms();
     if(view==SETTINGS || view==SETTINGS_VALUE || view==SETTINGS_CONFIRM){settings_turn(detents);++generation;return;}
     if(view==TUNER){int r;if(!tuner_ref_unlocked)return;r=detents>20?450:detents< -20?425:(int)globals.tuner_ref+detents;globals.tuner_ref=(unsigned)(r<425?425:r>450?450:r);tuner_ref_dirty=1;tuner_client_update(&tuner_client,globals.tuner_ref);++generation;return;}
-    if(view==SETLIST_HOME){setlist_step(detents>0?1:-1,1);++generation;return;}
-    if(view==PRESET_HOME){
-        if(!capture_client.state){
-            unsigned from=midi_preset<FROST_PRESETS?midi_preset:current_preset;
-            unsigned next=preset_step(from,detents>0?1:-1);if(next!=255u)(void)midi_load(next);
-        }
+    if(view==CHAIN || view==STOMP || view==PRESET_HOME || view==SETLIST_HOME){
+        /* the LIST screen (preset or setlist, full screen), then the blocks in chain order, round again: turning past
+         * the last block (or back from block 1) shows the LIST screen; turning on from it, the blocks of its home */
+        int n=(int)FROST_SLOT_COUNT+1,list=view==PRESET_HOME || view==SETLIST_HOME,pos=list?0:(int)editor_position(selected)+1;
+        pos=(pos+detents%n+n)%n;chain_head=0;
+        if(!pos){if(!list){list_base=view;view=list_view();}}
+        else {if(list)view=list_base==STOMP?STOMP:CHAIN;selected=editor.order[pos-1];}
         ++generation;return;
     }
-    if(view==CHAIN){   /* the title bar, then the blocks in chain order, round again */
-        int n=(int)FROST_SLOT_COUNT+1,pos=chain_head?0:(int)editor_position(selected)+1;pos=(pos+detents%n+n)%n;
-        chain_head=pos==0;if(pos)selected=editor.order[pos-1];}
-    else if(view==STOMP){   /* like CHAIN: the preset is a stop before block 1 */
-        int n=(int)FROST_SLOT_COUNT+1,pos=chain_head?0:(int)editor_position(selected)+1;pos=(pos+detents%n+n)%n;
-        chain_head=pos==0;if(pos)selected=editor.order[pos-1];}
     else if(ir_file_client.state || preset_client.state || capture_client.state)return;
     else if(view==PRESETS){int count=(int)PRESET_ROWS;preset_choice=preset_row_at((unsigned)(((int)preset_row_pos(preset_choice)+detents%count+count)%count));}
     else if(view==PRESET_CONFIRM)preset_action=(unsigned)(((int)preset_action+detents%3+3)%3);
@@ -1638,8 +1633,7 @@ int fw_draw(unsigned knob,int force)
     }
     if(band>=80){
 #ifdef FROST_DSP_USAGE
-        if(view==CHAIN && dsp_usage_dirty){if(globals.chain_size!=FROST_CHAIN_LARGE)frost_render_dsp_usage();else if(chain_head)++generation;dsp_usage_dirty=0;dsp_usage_band=0;}
-        else if(view==STOMP && dsp_usage_dirty){if(chain_head)++generation;dsp_usage_dirty=0;dsp_usage_band=0;}   /* STOMP: the load is on its preset screen */   /* LARGE: the load is in the preset block */
+        if(dsp_usage_dirty){if(view==PRESET_HOME)++generation;dsp_usage_dirty=0;}   /* the load shows only on the preset LIST card */
         if(view==CHAIN && dsp_usage_band<16){
             gp5_blit(0,dsp_usage_band,160,8,framebuffer+dsp_usage_band*160);
             dsp_usage_band+=8;return dsp_usage_band<16;

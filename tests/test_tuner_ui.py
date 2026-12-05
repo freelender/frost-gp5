@@ -68,12 +68,13 @@ class TunerUiTests(unittest.TestCase):
     def test_preset_view_tap_is_next_preset_and_hold_is_tuner(self):
         c=self.lib
         for i in (1,3):self.assertEqual(c.ge_flash_save(i),1);self.settle()
-        c.ge_long_press();settings_nav.set_value(c,settings_nav.HOME,1);settings_nav.leave(c);self.settle()
+        c.ge_long_press();settings_nav.leave(c);self.settle()
+        order=[c.ge_order(i) for i in range(9)];c.ge_turn(-(order.index(c.ge_selected())+1))   # the preset screen, before block 1
         self.assertEqual(c.ge_view(),PHOME);cur=c.ge_current_preset()
         c.ge_foot();self.settle();self.assertNotEqual(c.ge_current_preset(),cur);cur=c.ge_current_preset()
         c.ge_foot_hold();self.assertEqual(c.ge_view(),TUNER);self.assertEqual(c.ge_current_preset(),cur)   # hold: no preset change
         c.ge_foot();self.assertEqual(c.ge_view(),PHOME)
     def test_stomp_view_hold(self):
-        c=self.lib;c.ge_long_press();settings_nav.set_value(c,settings_nav.HOME,2);settings_nav.leave(c);self.settle()
+        c=self.lib;c.ge_long_press();settings_nav.set_value(c,settings_nav.HOME,1);settings_nav.leave(c);self.settle()
         self.assertEqual(c.ge_view(),STOMP);c.ge_foot_hold();self.assertEqual(c.ge_view(),TUNER);c.ge_foot();self.assertEqual(c.ge_view(),STOMP)
 if __name__=='__main__':unittest.main()

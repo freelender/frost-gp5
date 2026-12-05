@@ -50,9 +50,6 @@ static uint16_t chain_dim(uint16_t c)   /* half brightness, either RGB565 byte o
     return c;
 }
 #define CHAIN_DOT COLOR(58,72,92)
-/* A round 5x5 dot. */
-static void chain_dot(int x,int y,uint16_t color)
-{rect(x+1,y,3,1,color);rect(x,y+1,5,3,color);rect(x+1,y+4,3,1,color);}
 static unsigned chain_position(const FrostChainShow *v,unsigned slot)
 {unsigned i;for(i=0;i<v->count;++i)if(v->order[i]==slot)return i;return 0;}
 /* The block's label on the chain says what the block does, not which model it is (the footer has the model's full
@@ -107,9 +104,9 @@ static void chain_grid_block(const FrostChainShow *v,unsigned slot,int x,int y,i
     int n=(int)length(name);
     if(slot==v->selected){round_fill(x-3,y-3,w+6,h+6,5,FOCUS);round_fill(x-1,y-1,w+2,h+2,4,BG);}
     round_box(x,y,w,h,3,on?color:BG,color);
-    if(h>=28){   /* MEDIUM: the heavy double font (thicker strokes, as STOMP's); four letters 1 px closer to fit */
-        /* up to three letters two and a half times the font (18 px tall, 14 px a letter), four at twice it */
-        int big=n<=3,adv=big?14:12,lh=big?18:15;const char *s=name;int tx=x+(w-(n*adv-1)+1)/2,ty=y+(h-lh)/2;
+    if(h>=22){   /* SMALL and MEDIUM: the heavy double font (thicker strokes, as STOMP's); four letters 1 px closer to fit */
+        /* MEDIUM: up to three letters two and a half times the font (18 px tall, 14 px a letter); else twice it */
+        int big=n<=3 && h>=28,adv=big?14:n*13-1<=44?13:12,lh=big?18:15;const char *s=name;int tx=x+(w-(n*adv-1)+1)/2,ty=y+(h-lh)/2;
         for(;*s;++s,tx+=adv){unsigned c=(unsigned char)*s,col,row;if(c<32 || c>90)continue;
             for(col=0;col<5;++col)for(row=0;row<7;++row)if(frost_font[c-32][col]&(1u<<row)){
                 int x0=big?(int)col*5/2:(int)col*2,x1=big?((int)col+1)*5/2:(int)col*2+2,y0=big?(int)row*5/2:(int)row*2,y1=big?((int)row+1)*5/2:(int)row*2+2;
@@ -121,40 +118,30 @@ static void chain_grid_block(const FrostChainShow *v,unsigned slot,int x,int y,i
 }
 static void chain_small(const FrostChainShow *v)
 {
-    /* All nine blocks: 48 x 18, 3 px apart, rows 15..32, 36..53, 57..74, no footer. Snake order: row 0 left to right,
-     * row 1 right to left, row 2 left to right. */
-    static const int xs[3]={3,56,109},ys[3]={15,36,57};unsigned i;
+    /* All nine blocks: 48 x 22, 4 px apart, rows 3..24, 29..50, 55..76 (no title bar). Snake order: row 0 left to
+     * right, row 1 right to left, row 2 left to right. */
+    static const int xs[3]={3,56,109},ys[3]={3,29,55};unsigned i;
     for(i=0;i<v->count && i<9u;++i){
         unsigned row=i/3u,col=row&1u?2u-i%3u:i%3u;int x=xs[col],y=ys[row];
-        if(i+1u<v->count && i%3u!=2u){if(row&1u)arrow(x-1,y+9,x-5,y+9);else arrow(x+48,y+9,x+52,y+9);}
-        if(i+1u<v->count && i%3u==2u)line(x+24,y+18,x+24,y+20,WIRE);
-        chain_grid_block(v,v->order[i],x,y,48,18);
+        if(i+1u<v->count && i%3u!=2u){if(row&1u)arrow(x-1,y+11,x-5,y+11);else arrow(x+48,y+11,x+52,y+11);}
+        if(i+1u<v->count && i%3u==2u)line(x+24,y+22,x+24,y+25,WIRE);
+        chain_grid_block(v,v->order[i],x,y,48,22);
     }
 }
 static void chain_medium(const FrostChainShow *v)
 {
-    /* 48 x 28 blocks, 5 px apart, no footer: as big as the room allows with the focus ring (3 px) clear of the
-     * screen edges and of the title bar (0..12). Rows 16..43 and 49..76; the page is the selected block's (the
-     * title bar shows the page dots, chain_page_dots). */
-    static const int xy[6][2]={{3,16},{56,16},{109,16},{109,49},{56,49},{3,49}};
+    /* 48 x 33 blocks, no title bar: as big as the room allows with the focus ring (3 px) clear of the screen edges.
+     * Rows 4..36 and 43..75; the page is the selected block's. */
+    static const int xy[6][2]={{3,4},{56,4},{109,4},{109,43},{56,43},{3,43}};
     unsigned first=chain_position(v,v->selected)/6u*6u,i;
     for(i=0;i<6u && first+i<v->count;++i){
         unsigned last=first+i+1u>=v->count;
         if(!last){
-            if(i==0)arrow(51,30,55,30);else if(i==1)arrow(104,30,108,30);else if(i==2)arrow(133,44,133,48);
-            else if(i==3)arrow(108,62,104,62);else if(i==4)arrow(55,62,51,62);
+            if(i==0)arrow(51,20,55,20);else if(i==1)arrow(104,20,108,20);else if(i==2)arrow(133,38,133,42);
+            else if(i==3)arrow(108,59,104,59);else if(i==4)arrow(55,59,51,59);
         }
-        chain_grid_block(v,v->order[first+i],xy[i][0],xy[i][1],48,28);
+        chain_grid_block(v,v->order[first+i],xy[i][0],xy[i][1],48,33);
     }
-}
-/* MEDIUM's page dots in the title bar, just left of the DSP meter (x 108), when the title text (ending at x `end`)
- * leaves room for them. */
-static void chain_page_dots(const FrostChainShow *v,int end)
-{
-    unsigned page=chain_position(v,v->selected)/6u,pages=(v->count+5u)/6u,i;
-    int x0=106-(int)pages*7;
-    if(pages<2u || end+5>x0)return;
-    for(i=0;i<pages;++i)chain_dot(x0+(int)i*7,4,i==page?INK:CHAIN_DOT);
 }
 /* A name cut to `max` letters (the screen's own names; the preset's too). */
 static void chain_cut(const char *name,char *out,unsigned max){unsigned k;for(k=0;k<max && name[k];++k)out[k]=name[k];out[k]=0;}
@@ -210,24 +197,15 @@ static void big_word(int x,const char *word,uint16_t fill,uint16_t edge,uint16_t
 }
 /* The window of three over `total` positions keeping `pos` in the middle where it can. */
 static unsigned big_first(unsigned pos,unsigned total){return total<=3u || pos==0u?0u:pos+1u>=total?total-3u:pos-1u;}
-/* The preset as the first block of the LARGE row: its name in tall letters and the DSP load under it. */
-static void chain_large_preset(const FrostChainShow *v,int x)
-{
-    const char *name=v->preset && v->preset[0]?v->preset:"UNSAVED";
-    round_box(x,3,50,74,4,BG,INK);
-    big_name(x,name,INK,v->dsp?14:26);
-    if(v->dsp){char line[10];chain_cut(v->dsp,line,8u);{int n=(int)length(line);text(x+25-(n*6-1)/2,62,line,MUTED);}}
-}
 static void chain_large(const FrostChainShow *v)
 {
-    /* No title bar: three pedals at a time across the screen, the preset first (a block before block 1), the selected
-     * one ringed and kept in the middle where it can be. */
-    unsigned pos=v->head?0u:chain_position(v,v->selected)+1u,total=v->count+1u,first=big_first(pos,total),i;
+    /* No title bar: three pedals at a time across the screen, the selected one ringed and kept in the middle where it
+     * can be (the preset is the LIST screen, a PARA stop before block 1). */
+    unsigned pos=chain_position(v,v->selected),total=v->count,first=big_first(pos,total),i;
     for(i=0;i<3u && first+i<total;++i){
-        unsigned at=first+i;int x=big_xs[i];
+        unsigned at=first+i,slot=v->order[at];int x=big_xs[i];
         if(at==pos)big_ring(x);
-        if(at==0u)chain_large_preset(v,x);
-        else {unsigned slot=v->order[at-1u];big_pedal(x,v->types[slot],v->types[slot]!=FROST_EMPTY && v->enabled[slot]);}
+        big_pedal(x,v->types[slot],v->types[slot]!=FROST_EMPTY && v->enabled[slot]);
     }
 }
 /* Draws the chain area (rows 13..79); the caller draws the title row. No size has a footer any more. */
