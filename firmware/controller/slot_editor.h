@@ -135,7 +135,7 @@ static unsigned home_view(void){return globals.home==HOME_SETLIST?SETLIST_HOME:g
 static int is_home_view(unsigned v){return v==CHAIN || v==PRESET_HOME || v==STOMP || v==SETLIST_HOME;}
 static unsigned preset_choice,preset_action;
 /* Home chain: PARA also stops on the title bar (the preset); a press there opens PRESETS, whose BACK returns home. */
-static unsigned chain_head,presets_from_home;
+static unsigned chain_head,presets_from_home,foot_next_preset;   /* foot_next_preset: STOMP's preset screen, next preset on release */
 /* Block settings: PARA also stops on the title bar (the effect's name); a press there opens the effect picker. */
 static unsigned param_head;
 static void preset_label(unsigned i,char out[24]);
@@ -1263,6 +1263,9 @@ static void foot_press(uint32_t now)
     if(globals.footswitch_ctl && view==CHAIN){   /* CTL mode: the home chain only; STOMP always switches the selected block */
         ctl_sync();foot_down=1;foot_long=0;foot_down_ms=now;foot_pending=0;ctl_pending=1;return;
     }
+    if(view==STOMP && chain_head){   /* STOMP's preset screen: the next preset on release; a hold still opens the tuner */
+        foot_down=1;foot_long=0;foot_down_ms=now;foot_pending=0;foot_next_preset=1;return;
+    }
     if(tap_tempo_on() && !mode && (view==CHAIN || view==STOMP) && tap_param(editor.types[selected])>=0){
         foot_down=1;foot_long=0;foot_down_ms=now;foot_pending=0;tap_pending=1;tap_press_ms=now;return;   /* 32v: tap on release, on/off on hold */
     }
@@ -1312,6 +1315,7 @@ static void foot_release(void)
         if(foot_pending){slot=foot_pending-1u;foot_pending=0;
             if(!foot_long && (view==CHAIN || view==STOMP) && editor_queue_enable(&editor,slot,!editor.desired_enabled[slot])){changed=1;++generation;}}
         if(!foot_long && view==SETLIST_HOME)setlist_step(1,0);
+        if(foot_next_preset){foot_next_preset=0;if(!foot_long && view==STOMP){unsigned from=midi_preset<FROST_PRESETS?midi_preset:current_preset;unsigned next=preset_step(from,1);if(next!=255u && midi_load(next))++generation;}}
         if(!foot_long && view==PRESET_HOME){unsigned from=midi_preset<FROST_PRESETS?midi_preset:current_preset;unsigned next=preset_step(from,1);if(next!=255u && midi_load(next))++generation;}
         foot_long=0;return;
     }
