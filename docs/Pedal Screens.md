@@ -102,15 +102,24 @@ at the top of the list, saves the current sound in the current preset. **BACK**,
 ### Songs
 
 <table><tr>
-<td align="center"><img src="../assets/docs/screen-list-song.png" alt="LIST screen with a song" width="330"><br><sub>The song card: song 1 of 2, part INTRO</sub></td>
-<td align="center"><img src="../assets/docs/screen-list-song-part-2.png" alt="The next part of the song" width="330"><br><sub>After one push of the footswitch: part SOLO</sub></td>
+<td align="center"><img src="../assets/docs/screen-list-song.png" alt="LIST screen with a song" width="330"><br><sub>The song card: song NIGHT RIDE, part INTRO</sub></td>
+<td align="center"><img src="../assets/docs/screen-list-song-part-2.png" alt="The next part of the song" width="330"><br><sub>Push the footswitch: the next part (SOLO)</sub></td>
+</tr><tr>
+<td align="center"><img src="../assets/docs/screen-list-song-next.png" alt="The next song" width="330"><br><sub>Push PARA: the next song (SLOW BURN, VERSE)</sub></td>
+<td></td>
 </tr></table>
 
-The song card is green. It shows:
+The song card shows the song name in a band at the top and the current part below it. Both are as large as
+possible.
 
-- The position of the song in the setlist at the top left. For example, **1/2** is song 1 of 2.
-- The name of the current part at the top right. If a preset is missing, the card shows **PRESET MISSING** there.
-- The song name, as large as possible.
+The colours tell you where you are:
+
+- The **band** changes colour for each song in the setlist. Two songs that follow each other always have different
+  colours.
+- The **part** has a colour for each type of part: INTRO blue, VERSE green, CHORUS red, SOLO yellow, BRIDGE purple and
+  OUTRO grey. A part name that starts with one of these words (for example **VERSE 2**) has the same colour. Other
+  part names get a colour from their position in the song.
+- If the preset of a part is missing, the part area is red and shows **PRESET MISSING**.
 
 | Control | Action |
 |---|---|

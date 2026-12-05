@@ -513,6 +513,23 @@ static void card_name(int x,int y,int w,int h,const char *name,uint16_t c)
         text_stretch(x+(w-((int)length(l2)*(6*kx2+1)-1))/2,top+lh+3,l2,c,kx2,ky2);
     }else text_stretch(x+(w-(m*(6*kx+1)-1))/2,y+(h-(7*ky+1))/2,name,c,kx,ky);
 }
+/* One line centred in (x, y, w, h), as big as it fits. */
+static void card_line_fit(int x,int y,int w,int h,const char *str,uint16_t c)
+{int kx,ky,m=(int)length(str);stretch_fit(m,w,h,&kx,&ky);text_stretch(x+(w-(m*(6*kx+1)-1))/2,y+(h-(7*ky+1))/2,str,c,kx,ky);}
+/* The song card's colours (2026-12-05, option 2): a colour a song, round the setlist order so neighbours differ, and
+ * a colour a kind of part, learnt by sight: INTRO blue, VERSE green, CHORUS red, SOLO yellow, BRIDGE purple, OUTRO
+ * grey (a name that starts with the word, as "VERSE 2", counts); other parts take a song colour by their place. */
+static const uint32_t song_rgb[6]={0xFFAE1Fu,0x1FD6C2u,0xF25CCBu,0x9C7BFFu,0xFF6A2Bu,0xB8DC2Eu};
+static uint16_t rgb_color(uint32_t v){return COLOR((v>>16)&255u,(v>>8)&255u,v&255u);}
+static uint16_t part_color(const char *name,unsigned index)
+{
+    static const char *const words[6]={"INTRO","VERSE","CHORUS","SOLO","BRIDGE","OUTRO"};
+    static const uint32_t rgb[6]={0x3D8EFFu,0x48D878u,0xFF4545u,0xF0D452u,0x9C7BFFu,0xA9B6CCu};
+    unsigned w,k;
+    for(w=0;w<6u;++w){for(k=0;words[w][k] && name[k]==words[w][k];++k){}
+        if(!words[w][k] && (name[k]==0 || name[k]==' '))return rgb_color(rgb[w]);}
+    return rgb_color(song_rgb[(index+3u)%6u]);
+}
 static void render_stage2b(const char *message)
 {
     static const char *const labels[SET_ROWS]={"INPUT GAIN","OUTPUT LEVEL","OUTPUT MODE","CAB OVERRIDE","BRIGHTNESS","HOME SCREEN","SETLIST HOLD","VERSION","RESET SETTINGS","FACTORY RESET","GLOBAL BASS","GLOBAL MIDDLE","GLOBAL TREBLE","TAP NOTE","TEMPO LIGHT","TAP TEMPO","TAP TARGET","BACK","FOOTSWITCH","FIRMWARE","DIRECT MONITORING","BLUETOOTH","LED ON","LED OFF","SIGNAL CHAIN","LIST"};
@@ -560,21 +577,20 @@ static void render_stage2b(const char *message)
         card_name(4,12,152,66,name,ink);
         if(message){rect(0,68,160,12,BG);text(5,71,message,LIST_ALERT);}
     }else if(view==SETLIST_HOME){
-        /* LIST (design V2, as the presets): the setlist as a green card: the song's place small at the top left, its
-         * part (or what is wrong) small at the top right, the song centred as big as it fits under them */
-        char name[24],pos[16],*q;uint32_t song=setlist_song(set_order),part=setlist_part(set_order,set_part);
-        const uint16_t card=COLOR(72,216,120),ink=BG;
-        round_fill(0,0,160,80,6,card);
+        /* LIST (2026-12-05, option 2): the song's name in a band on top in the song's colour, its part big under it
+         * in the part's colour (part_color), both as big as they fit; a missing preset shows in place of the part */
+        char name[24];uint32_t song=setlist_song(set_order),part=setlist_part(set_order,set_part);
+        const uint16_t ink=BG;
         if(song && part){
-            unsigned room;
-            q=number(pos,set_order+1u);*q++='/';q=number(q,set_count);*q=0;text_bold(5,3,pos,ink);
-            room=(150u-length(pos)*7u)/7u;   /* letters left at the top right */
-            if(message || set_error || set_pending){const char *w=message?message:set_error?"PRESET MISSING":"LOADING";
-                if(length(w)*7u<=room*7u)text_bold(156-(int)(length(w)*7u-1u),3,w,ink);else text(156-(int)(length(w)*6u-1u),3,w,ink);}
-            else {setlist_name(part,name);if(length(name)>room)name[room]=0;text_bold(156-(int)(length(name)*7u-1u),3,name,ink);}
-            setlist_name(song+2u,name);card_name(4,12,152,66,name,ink);
-        }else if(setlist_updating()){text_heavy(6,20,"UPDATING",ink,2);text_bold(6,50,"PLEASE WAIT",ink);}
-        else {text_heavy(6,20,"NO SETLIST",ink,2);text_bold(6,50,"ADD SONGS ON",ink);text_bold(6,62,"THE WEBSITE",ink);}
+            uint16_t sc=rgb_color(song_rgb[set_order%6u]);
+            setlist_name(part,name);
+            round_fill(0,0,160,80,6,set_error?COLOR(255,69,69):part_color(name,set_part));
+            round_fill(0,0,160,30,6,sc);rect(0,20,160,10,sc);rect(0,30,160,2,BG);   /* a dark line keeps close colours apart */
+            if(set_error)card_line_fit(6,35,148,41,"PRESET MISSING",ink);else card_line_fit(6,35,148,41,name,ink);
+            setlist_name(song+2u,name);card_line_fit(6,3,148,24,name,ink);
+            if(message){rect(0,68,160,12,BG);text(5,71,message,LIST_ALERT);}
+        }else if(setlist_updating()){round_fill(0,0,160,80,6,COLOR(72,216,120));text_heavy(6,20,"UPDATING",ink,2);text_bold(6,50,"PLEASE WAIT",ink);}
+        else {round_fill(0,0,160,80,6,COLOR(72,216,120));text_heavy(6,20,"NO SETLIST",ink,2);text_bold(6,50,"ADD SONGS ON",ink);text_bold(6,62,"THE WEBSITE",ink);}
     }else if(view==TUNER){
         static const char *const names[12]={"C","C","D","D","E","F","F","G","G","A","A","B"};
         static const unsigned sharp[12]={0,1,0,1,0,0,1,0,1,0,1,0};
