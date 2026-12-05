@@ -72,7 +72,8 @@ still need qualification. Bluetooth phone-audio streaming is not implemented.
 1. Follow the [Installation Guide](docs/Installation%20Guide.MD) to back up
    your sounds and install the matching firmware file.
 2. Read the [User Guide](docs/User%20Guide.md) for controls, presets, tuning
-   and performance workflows, and the [Effects list](docs/Effects%20list.md)
+   and performance workflows, the [Pedal Screens](docs/Pedal%20Screens.md) guide
+   for every screen and menu on the pedal, and the [Effects list](docs/Effects%20list.md)
    for every effect and amp.
 3. Open [Frost Studio](https://freelender.github.io/frost-gp5/) and follow the
    [Website Guide](docs/Website%20Guide.md) to connect and manage your pedal.
