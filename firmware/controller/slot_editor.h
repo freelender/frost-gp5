@@ -691,6 +691,15 @@ static void icon_word(int cx,const char *w,int scale,uint16_t c)
 }
 static void icon_nam(int cx,uint16_t c){icon_word(cx,"NAM",2,c);}
 static void icon_ir(int cx,uint16_t c){icon_word(cx,"IR",3,c);}
+/* LARGE chain in CTL mode (2026-12-05): only the blocks in the preset's CTL group are shown and PARA steps between
+ * them; none assigned: every block. */
+static unsigned chain_only(void)
+{
+    unsigned i,m=0;
+    if(globals.chain_size!=FROST_CHAIN_LARGE || !globals.footswitch_ctl)return 0;
+    for(i=0;i<FROST_SLOT_COUNT;++i)if((ctl_mask>>i)&1u && editor.types[i]!=FROST_EMPTY)m|=1u<<i;
+    return m;
+}
 static void render(void)
 {
     const FrostControlEffect *e=frost_control_find(editor.types[selected]);
@@ -701,7 +710,7 @@ static void render(void)
         /* no title bar in any size (2026-12-05): the blocks fill the screen; the preset (or the setlist) is the LIST
          * screen, a PARA stop before block 1; an error shows in a strip at the bottom */
         FrostChainShow v;v.types=editor.types;v.enabled=editor.desired_enabled;v.order=editor.order;v.count=FROST_SLOT_COUNT;
-        v.selected=selected;v.head=0;v.preset=0;v.dsp=0;
+        v.selected=selected;v.head=0;v.preset=0;v.dsp=0;v.only=chain_only();
         chain_view_draw(&v,globals.chain_size);
         if(message){rect(0,69,160,11,BG);{unsigned n=length(message);text(80-(int)(n*6u-1u)/2,71,message,LIST_ALERT);}}
     }else if(view==TYPE_CATEGORY){
@@ -716,14 +725,15 @@ static void render(void)
         }
         if(message){rect(0,0,160,11,BG);text(80-(int)(length(message)*6u-1u)/2,2,message,LIST_ALERT);}
     }else if(view==TYPE_MODEL){
-        /* the category's effects as pedals, three across: pictogram and name, the chosen one ringed; BACK at the end */
-        unsigned count=picker_count(pick_category),total=count+1u,first=big_first(pick_model,total),k;
-        for(k=0;k<3u && first+k<total;++k){
-            unsigned at=first+k;int x=big_xs[k];
-            if(at==pick_model)big_ring(x);
-            if(at==count)big_word(x,"BACK",BG,WIRE,INK);
-            else {unsigned t=picker_type(pick_category,at);big_pedal(x,t,1u);
-                  if(t==editor.types[selected])round_fill(x+43,6,4,4,1,effect_ink(t));}   /* the block's current effect: a dot in the corner */
+        /* the category's effects as pedals, two across (2026-12-05: bigger names): pictogram and name, the chosen one
+         * ringed; BACK at the end */
+        unsigned count=picker_count(pick_category),total=count+1u,first=two_first(pick_model,total),k;
+        for(k=0;k<2u && first+k<total;++k){
+            unsigned at=first+k;int x=two_xs[k];
+            if(at==pick_model)two_ring(x);
+            if(at==count)two_word(x,"BACK",BG,WIRE,INK);
+            else {unsigned t=picker_type(pick_category,at);two_pedal(x,t,1u);
+                  if(t==editor.types[selected])round_fill(x+67,6,5,5,2,effect_ink(t));}   /* the block's current effect: a dot in the corner */
         }
         if(message){rect(0,0,160,11,BG);text(80-(int)(length(message)*6u-1u)/2,2,message,LIST_ALERT);}
     }else if(view==NAM_LIST || view==IR_LIST){
@@ -760,25 +770,21 @@ static void render(void)
          * like the knobs. First the effect itself (a block in its colour with its tag and name, like the categories:
          * a press picks another), then the parameters (knobs and switches), CAB (a cabinet), POSITION, REMOVE, CTL,
          * ON/OFF and BACK. Each control: its name at the top, its picture, its value at the bottom. */
-        unsigned total=row_total(e)+1u,shown_at=param_head && view==PARAMETERS?0u:parameter+1u,page=shown_at/3u;
+        /* 2026-12-05: the effect is two thirds of the first page (its name only, as big as it fits), the first
+         * control beside it; then three controls a page. Slots: the effect takes 0 and 1, row r slot r+2. */
+        unsigned total=row_total(e)+1u,shown_at=param_head && view==PARAMETERS?0u:parameter+1u,page=(shown_at?shown_at+1u:0u)/3u;
         static const int at[3][3]={{80,0,0},{52,108,0},{27,80,133}};
-        unsigned first_v=page*3u,count=total-first_v>3u?3u:total-first_v,j;
+        unsigned first_v=page?page*3u-1u:0u,count=page?(total-first_v>3u?3u:total-first_v):(total>2u?2u:total),j;
         uint16_t color=editor.types[selected]==FROST_EMPTY?WIRE:effect_color(editor.types[selected]);
         for(j=0;j<count;++j){
             unsigned vrow=first_v+j,row=vrow-1u,ip=0,rk,sel,turning;
-            int cx=at[count-1u][j];char shown[24];const char *word="";uint16_t wc;
+            int cx=page?at[count-1u][j]:133;char shown[24];const char *word="";uint16_t wc;
             if(vrow==0u){   /* the effect: its block, outlined when off, a blue ring when selected */
                 unsigned t=editor.types[selected],empty=t==FROST_EMPTY,on=!empty && editor.desired_enabled[selected];
-                uint16_t ink=on?effect_ink(t):empty?MUTED:INK;const char *tag=chain_tag(t),*nm=screen_name(t);
-                char l1[16],l2[16];int k,cut=-1,best=99,m=(int)length(nm),tn=(int)length(tag);
-                if(param_head && view==PARAMETERS){round_fill(cx-25,1,50,78,5,FOCUS);round_fill(cx-23,3,46,74,4,BG);}
-                round_box(cx-22,4,44,72,4,on?color:BG,color);
-                if(tn*13-1<=40)text_heavy(cx-(tn*13-1)/2,15,tag,ink,2);else text_tag(cx-(tn*11-1)/2,16,tag,ink);
-                for(k=0;k<m;++k)if(nm[k]==' '){int d=k-(m-k-1);if(d<0)d=-d;if(d<best){best=d;cut=k;}}
-                if(cut<0){for(k=0;k<15 && nm[k];++k)l1[k]=nm[k];l1[k]=0;l2[0]=0;}
-                else {for(k=0;k<cut && k<15;++k)l1[k]=nm[k];l1[k]=0;for(k=0;k<15 && nm[cut+1+k];++k)l2[k]=nm[cut+1+k];l2[k]=0;}
-                menu_word(cx,l2[0]?44:50,l1,ink,42);
-                if(l2[0])menu_word(cx,56,l2,ink,42);
+                uint16_t ink=on?effect_ink(t):empty?MUTED:INK;
+                if(param_head && view==PARAMETERS){round_fill(1,1,104,78,6,FOCUS);round_fill(3,3,100,74,4,BG);}
+                round_box(5,5,96,70,4,on?color:BG,color);
+                if(empty)fit_word(53,29,"+",ink,88,1);else fit_name(53,40,screen_name(t),ink,88,1);
                 continue;
             }
             rk=row_kind(e,row,&ip);sel=!param_head && row==parameter;turning=sel && view==VALUE;
@@ -1423,7 +1429,7 @@ void fw_para_release(void)
     else if(view==SETLIST_HOME)setlist_step(1,1);                              /* the next song */
     else if((view==CHAIN || view==STOMP) && chain_head){   /* the title bar / STOMP's preset screen: the preset list */
         chain_head=0;presets_from_home=1;view=PRESETS;preset_choice=current_preset<FROST_PRESETS?current_preset:0u;}
-    else {view=PARAMETERS;parameter=0;param_head=editor.types[selected]==FROST_EMPTY;}    /* chain and stomp: the selected effect (an empty one: its title bar, a press picks the effect) */
+    else {view=PARAMETERS;parameter=0;param_head=1;}    /* chain and stomp: the block menu, on the effect (a press picks another) */
     ++generation;
 }
 /* Picking another effect for the selected block: the list of its category's effects, on the one it has (BACK there
@@ -1431,7 +1437,7 @@ void fw_para_release(void)
 static void open_picker(void)
 {
     unsigned t=editor.types[selected],i,n;
-    param_head=0;pick_category=frost_type_category(t);pick_model=0;
+    pick_category=frost_type_category(t);pick_model=0;   /* back out unchanged: on the effect again */
     if(t==FROST_EMPTY){view=TYPE_CATEGORY;return;}
     n=picker_count(pick_category);for(i=0;i<n;++i)if(picker_type(pick_category,i)==t)pick_model=i;
     view=TYPE_MODEL;
@@ -1447,7 +1453,7 @@ void fw_para_push(void)
     if(view==TUNER){tuner_ref_unlocked=!tuner_ref_unlocked;++generation;return;}
     if(is_home_view(view)){para_down=1;para_long=0;para_down_ms=now;return;}   /* decided on release / after the hold time */
     if(view==SETTINGS || view==SETTINGS_VALUE || view==SETTINGS_CONFIRM){settings_press();++generation;return;}
-    if(view==CHAIN){view=PARAMETERS;parameter=0;param_head=editor.types[selected]==FROST_EMPTY;}
+    if(view==CHAIN){view=PARAMETERS;parameter=0;param_head=1;}
     else if(view==PRESETS){
         if(preset_choice==FROST_PRESETS){view=presets_from_home?home_view():PARAMETERS;presets_from_home=0;}
         else if(preset_choice==PRESET_ROW_SAVE){if(current_preset<FROST_PRESETS && fw_flash_save(current_preset))view=home_view();}
@@ -1535,7 +1541,11 @@ void fw_para_turn(int detents)
         /* the LIST screen (preset or setlist, full screen), then the blocks in chain order, round again: turning past
          * the last block (or back from block 1) shows the LIST screen; turning on from it, the blocks of its home */
         int n=(int)FROST_SLOT_COUNT+1,list=view==PRESET_HOME || view==SETLIST_HOME,pos=list?0:(int)editor_position(selected)+1;
-        pos=(pos+detents%n+n)%n;chain_head=0;
+        unsigned only=view==CHAIN || (list && list_base==CHAIN)?chain_only():0u;
+        if(!only)pos=(pos+detents%n+n)%n;
+        else {int step=detents>0?1:-1,k=detents>0?detents:-detents;k%=n;
+              while(k--){do pos=(pos+step+n)%n;while(pos && !((only>>editor.order[pos-1])&1u));}}
+        chain_head=0;
         if(!pos){if(!list){list_base=view;view=list_view();}}
         else {if(list)view=list_base==STOMP?STOMP:CHAIN;selected=editor.order[pos-1];}
         ++generation;return;

@@ -8,6 +8,7 @@ import unittest
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
 from host import build
+import settings_nav
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import frost_layout as L
 def bits(x):return struct.unpack('<I',struct.pack('<f',x))[0]
@@ -21,7 +22,15 @@ class SlotEditorTests(unittest.TestCase):
         cls.lib.ge_queue_raw.argtypes=[ct.c_uint,ct.c_uint,ct.c_int]
         cls.lib.ge_wire.argtypes=[ct.c_uint,ct.POINTER(ct.c_uint8),ct.c_uint]
         cls.lib.ge_actual_value.restype=ct.c_float
+        settings_nav.open_on_first_row(cls.lib)
     def setUp(self):self.lib.ge_init()
+    def test_block_menu_opens_on_the_effect(self):
+        """2026-12-05: the block menu opens on the effect itself (a press there picks another); one turn on is the
+        first control."""
+        c=self.lib;self.settle();c._raw_press();self.assertEqual(c.ge_view(),1);self.assertEqual(c.ge_paint(),0)
+        c._raw_press();self.assertEqual(c.ge_view(),8)              # the effect picker (TYPE_MODEL)
+        c.ge_foot();c.ge_foot();self.assertEqual(c.ge_view(),1)
+        c._raw_press();self.assertEqual(c.ge_view(),8)              # still on the effect
     def settle(self,n=100):
         for _ in range(n):
             self.lib.ge_pump(1)
@@ -126,8 +135,9 @@ class SlotEditorTests(unittest.TestCase):
         c.ge_press();c.ge_turn(-1)          # the title bar (no TYPE row since 2026-12-03)
         c.ge_press();self.assertEqual(c.ge_view(),TYPE_MODEL);c.ge_turn(1)  # straight into the block's category (2026-12-04)
         c.ge_foot();self.assertEqual(c.ge_view(),TYPE_CATEGORY)            # model list -> categories
-        c.ge_foot();self.assertEqual(c.ge_view(),PARAMETERS)               # categories -> menu
-        c.ge_turn(1);c.ge_press();self.assertEqual(c.ge_view(),VALUE);c.ge_turn(2)   # POSITION choice
+        c.ge_foot();self.assertEqual(c.ge_view(),PARAMETERS)               # categories -> menu, on the effect (2026-12-05)
+        c.ge_turn(c.ge_human_count(c.ge_type(c.ge_selected()))+1);self.assertEqual(c.ge_row_kind(c.ge_parameter()),3)
+        c.ge_press();self.assertEqual(c.ge_view(),VALUE);c.ge_turn(2)   # POSITION choice
         c.ge_foot();self.assertEqual(c.ge_view(),PARAMETERS)               # cancels the pending choice
         c.ge_foot();self.assertEqual(c.ge_view(),CHAIN)
         c.ge_pump(10);self.settle()

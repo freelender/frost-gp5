@@ -13,6 +13,7 @@ class CtlTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.lib=ct.CDLL(str(build(ROOT/('build/ctl.dll' if os.name=='nt' else 'build/ctl.so'),ROOT/'tests/slot_editor_host.c',includes=[ROOT/'tests/stubs'])))
+        N.open_on_first_row(cls.lib)
     def setUp(self):
         self.lib.ge_init();self.settle();self.lib.ge_paint();self.settle()
     def settle(self):
@@ -65,6 +66,17 @@ class CtlTests(unittest.TestCase):
         self.assertEqual(c.ge_flash_load(1),1);self.settle();self.assertEqual(c.ge_ctl_mask(),6)
         c.ge_reboot();self.settle();c.ge_paint();self.settle()
         self.assertEqual(c.ge_ctl_mode(),1);self.assertEqual(c.ge_ctl_mask(),6)
+    def test_large_chain_in_ctl_mode_steps_only_through_the_ctl_group(self):
+        """2026-12-05: LARGE chain + CTL mode shows (and PARA visits) only the CTL blocks and the LIST screen."""
+        c=self.lib;self.assign(0);self.assign(2);c.ge_long_press();N.set_value(c,N.CHAIN,1);N.leave(c);self.settle();self.mode()
+        self.assertEqual(c.ge_chain_size(),2);self.assertEqual(c.ge_view(),0)
+        seen=[]
+        for _ in range(6):
+            c.ge_turn(1);self.assertEqual(c.ge_paint(),0);seen.append(c.ge_selected() if c.ge_view()==0 else 'list')
+        self.assertEqual(set(seen),{0,2,'list'})
+        self.mode(on=0);seen=set()
+        for _ in range(12):c.ge_turn(1);seen.add(c.ge_selected())
+        self.assertGreater(len(seen),2)                                 # CTL mode off: every block again
     def test_stomp_ignores_ctl_mode(self):
         """2026-12-05: CTL mode is for the home chain; in STOMP the footswitch always switches the selected block."""
         c=self.lib;self.assign(0);self.mode(home=1)
