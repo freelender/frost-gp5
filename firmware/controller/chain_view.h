@@ -107,7 +107,12 @@ static void chain_grid_block(const FrostChainShow *v,unsigned slot,int x,int y,i
     int n=(int)length(name);
     if(slot==v->selected){round_fill(x-3,y-3,w+6,h+6,5,FOCUS);round_fill(x-1,y-1,w+2,h+2,4,BG);}
     round_box(x,y,w,h,3,on?color:BG,color);
-    if(h>=18)   /* the double-size font, as wide as it is tall (the lists use it too), centred in the block */
+    if(h>=28){   /* MEDIUM: the heavy double font (thicker strokes, as STOMP's); four letters 1 px closer to fit */
+        int adv=n*13-1<=44?13:12;const char *s=name;int tx=x+(w-(n*adv-1)+1)/2,ty=y+(h-15)/2;
+        for(;*s;++s,tx+=adv){unsigned c=(unsigned char)*s,col,row;if(c<32 || c>90)continue;
+            for(col=0;col<5;++col)for(row=0;row<7;++row)if(frost_font[c-32][col]&(1u<<row))rect(tx+(int)col*2,ty+(int)row*2,3,3,ink);}
+    }
+    else if(h>=18)   /* the double-size font, as wide as it is tall (the lists use it too), centred in the block */
         text_tag(x+(w-(n*11-1)+1)/2,y+(h-14)/2,name,ink);
     else text_bold(x+(w-n*7+1)/2,y+(h-7)/2,name,ink);
 }
