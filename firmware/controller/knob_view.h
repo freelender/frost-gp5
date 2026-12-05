@@ -33,4 +33,64 @@ static void knob_draw(int cx,int cy,unsigned permille,uint16_t color,uint16_t in
     knob_ring(cx,cy,body-3,chain_dim(color));
     for(r=0;r<=body-1;++r){knob_point(cx,cy,at,r,&x,&y);rect(x,y,2,2,ink);}                       /* the pointer, 2 px wide */
 }
+/* A parameter with labels as a switch in the knobs' look: `n` positions, `at` the current one (0..n-1), centred on cx.
+ * Two positions: a slide toggle (a pill track, the thumb in the effect's colour left on the first word, right on the
+ * second, the track lit dim then), in y 34..51. More: a rotary selector (the knob's body, a tick per position, the
+ * chosen one lit and the pointer on it), in y 25..59. The caller writes the word under it (y SWITCH_WORD_Y(n)). */
+#define SWITCH_WORD_Y(n) ((n)==2u?63:66)
+static void switch_draw(int cx,unsigned n,unsigned at,uint16_t color,uint16_t ink)
+{
+    if(n<2u)n=2u;
+    if(at>=n)at=n-1u;
+    if(n==2u){
+        int x=cx-20,y=34,w=40,h=18,cy=y+h/2,tx=at?x+w-10:x+9;
+        round_fill(x,y,w,h,h/2,at?chain_dim(color):KNOB_TRACK);
+        knob_disc(tx,cy,7,color);
+        rect(tx-2,cy-3,1,7,chain_dim(color));rect(tx+1,cy-3,1,7,chain_dim(color));                   /* the thumb's grip */
+    }else {
+        int cy=44,R=17,span=(int)(n-1u)*60>270?270:(int)(n-1u)*60,body=12,a,r,x,y;unsigned i;
+        for(i=0;i<n;++i){int ang=-span/2+(int)i*span/(int)(n-1u),lit=i==at;                         /* the ticks */
+            for(r=R-4;r<=R+lit;++r){knob_point(cx,cy,ang,r,&x,&y);rect(x-lit,y-lit,2+lit,2+lit,lit?color:KNOB_TRACK);}}
+        a=-span/2+(int)at*span/(int)(n-1u);
+        knob_disc(cx,cy,body,color);
+        knob_ring(cx,cy,body-3,chain_dim(color));
+        for(r=0;r<=body-1;++r){knob_point(cx,cy,a,r,&x,&y);rect(x,y,2,2,ink);}                       /* the pointer */
+    }
+}
+
+/* ---- the block menu's other controls, in the knobs' look (centre cx, the picture in y 26..60) ---- */
+/* POSITION: the block's place in the chain, big in the middle, and one sphere a slot around it (the chain order,
+ * input at the left end of the arc), each in its block's colour, an empty slot dark; the place shown is ringed. */
+static void pos_dial(int cx,int cy,unsigned shown,unsigned count,const uint16_t *colors,const uint8_t *lit)
+{
+    unsigned i;int x,y;char num[3]={0,0,0};
+    for(i=0;i<count;++i){
+        int a=-135+(int)(count>1u?i*270u/(count-1u):0u);knob_point(cx,cy,a,20,&x,&y);
+        if(i==shown){knob_disc(x,y,4,INK);}
+        knob_disc(x,y,i==shown?2:3,lit[i]?colors[i]:BG);
+        if(!lit[i] && i!=shown)knob_ring(x,y,3,CHAIN_DOT);
+    }
+    num[0]=(char)('1'+shown);text_big(cx-(1*18-3)/2,cy-10,num,INK,3);
+}
+/* REMOVE: a trash can as tall as a knob, lines 3 px wide like the knobs' track (y cy-22..cy+18). */
+static void icon_trash(int cx,int cy,uint16_t color)
+{
+    rect(cx-5,cy-22,10,3,color);rect(cx-5,cy-22,3,6,color);rect(cx+2,cy-22,3,6,color);                     /* handle */
+    rect(cx-14,cy-17,28,3,color);                                                                           /* lid */
+    rect(cx-11,cy-12,3,30,color);rect(cx+8,cy-12,3,30,color);rect(cx-11,cy+16,22,3,color);                 /* bin */
+    rect(cx-5,cy-8,3,21,color);rect(cx+2,cy-8,3,21,color);                                                  /* ribs */
+}
+/* BACK: an X in a circle as big as a knob (its track's radius `R`, 3 px wide like the track). */
+static void icon_back(int cx,int cy,int R,uint16_t color)
+{
+    int a,r,x,y,k;
+    for(a=0;a<360;a+=2)for(r=R-2;r<=R;++r){knob_point(cx,cy,a,r,&x,&y);pixel(x,y,color);}
+    for(k=-8;k<=8;++k){rect(cx+k-1,cy+k-1,3,3,color);rect(cx+k-1,cy-k-1,3,3,color);}
+}
+/* CAB: a speaker cabinet (the IR's number goes under it). */
+static void icon_cab(int cx,int cy,uint16_t color)
+{
+    round_box(cx-13,cy-14,26,28,3,BG,color);round_box(cx-12,cy-13,24,26,2,BG,color);
+    knob_ring(cx,cy+2,8,color);knob_ring(cx,cy+2,7,color);knob_disc(cx,cy+2,3,color);rect(cx-8,cy-10,16,2,color);
+}
 #endif

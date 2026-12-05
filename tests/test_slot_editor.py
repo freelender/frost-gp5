@@ -124,8 +124,7 @@ class SlotEditorTests(unittest.TestCase):
         c=self.lib;self.settle();enabled=[c.ge_enabled(i) for i in range(6)]
         types=[c.ge_type(i) for i in range(6)];mutations=c.ge_mutations()
         c.ge_press();c.ge_turn(-1)          # the title bar (no TYPE row since 2026-12-03)
-        c.ge_press();self.assertEqual(c.ge_view(),TYPE_CATEGORY)
-        c.ge_press();self.assertEqual(c.ge_view(),TYPE_MODEL);c.ge_turn(1)
+        c.ge_press();self.assertEqual(c.ge_view(),TYPE_MODEL);c.ge_turn(1)  # straight into the block's category (2026-12-04)
         c.ge_foot();self.assertEqual(c.ge_view(),TYPE_CATEGORY)            # model list -> categories
         c.ge_foot();self.assertEqual(c.ge_view(),PARAMETERS)               # categories -> menu
         c.ge_turn(1);c.ge_press();self.assertEqual(c.ge_view(),VALUE);c.ge_turn(2)   # POSITION choice
