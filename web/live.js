@@ -3,7 +3,7 @@
 // editor does the work, so the pedal screen, SAVE and the DSP stay in sync.
 // effects.json is generated from the firmware catalog (tools/export_effects.py).
 import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, switchY, sliderCells, sliderGeom, eqLabel, PANEL, isNam, namCells } from './gear.js?v=1.14.0';
-import { isColor, effectColor, colorFace, colorKnobHtml, toggleHtml, displaySvg, sliderXs, switchText, cabSpots, knobLabel } from './color.js?v=1.14.0';
+import { isColor, effectColor, colorFace, colorKnobHtml, toggleHtml, displaySvg, modelSvg, SCREEN, sliderXs, switchText, cabSpots, knobLabel } from './color.js?v=1.14.0';
 import { keepName } from './i18n.js?v=1.14.0';
 import { loadFavorites, saveFavorites, toggleFavorite, sortFavoritesFirst } from './favorites.js?v=1.14.0';
 /** "SQUASH on" (Color skins: "Squash on"; short codes such as NR or DST stay as they are). */
@@ -140,7 +140,7 @@ export class LiveView extends EventTarget {
     // A skin change redraws the board (the Color skins have their own gear art and Title Case names).
     if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('skinchange', () => { if (this.live && this.chainState) this.render(this.chainState); });
     if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('pointerdown', e => { if (this.moreSlot != null && !e.target?.closest?.('.morepop, .block-more')) this.closeMore(); }, true);
-    this.fxCategory = -1; this.fxPage = 0; this.favorites = null;   // fxCategory -2 = the ★ Favorites chip
+    this.fxCategory = -1; this.fxPage = 0; this.favorites = null;   // fxCategory -2 = the ★ Favorites chip, -3 = the categories (an empty block's first step)
     this.fxSearch = document.getElementById('fx-search');
     this.fxResults = document.getElementById('fx-results');
     this.fxSearch.addEventListener('input', () => { this.fxPage = 0; this.renderLibrary(); });
@@ -153,8 +153,12 @@ export class LiveView extends EventTarget {
     // The chain is sized to the space it has: every block fits, whatever the window.
     if (typeof ResizeObserver === 'function' && strip.parentElement) new ResizeObserver(() => { this.layoutChain(); if (this.fxDialog?.open) this.renderLibrary(); }).observe(strip.parentElement);
   }
-  openLibrary() {
+  /** `chooseCategory`: start on the categories (an empty block); else on the category of the block's effect. */
+  openLibrary(chooseCategory = false) {
     if (!this.fxDialog) { this.fxSearch.focus(); return; }
+    const eff = catalog?.effects[this.chainState?.types[this.selected]];
+    this.fxCategory = chooseCategory ? -3 : eff && this.chainState.types[this.selected] !== EMPTY ? eff.category : this.fxCategory === -3 ? -1 : this.fxCategory;
+    this.fxSearch.value = '';
     if (!this.fxDialog.open) this.fxDialog.showModal();
     this.fxPage = 0; this.renderLibrary(); this.fxSearch.focus();
   }
@@ -306,12 +310,15 @@ export class LiveView extends EventTarget {
         const D = F.display; box.style.left = `${D.x * u}cqw`; box.style.top = `${D.y * u}cqw`; box.style.width = `${D.w * u}cqw`; box.style.height = `${D.h * u}cqw`; kit.append(box);
       }
     });
+    if (lay.model && F.display) {   // the NAM capture: its model list opens from the screen at the top
+      const D = F.display, box = el('div', 'colordisplay nampick'), face = el('div', 'namface'), sel = this.modelSelect(s, values[0] ?? eff.params[0].initial, false);
+      const show = () => { const i = Number(sel.value), m = this.ui.models?.() || {}; face.innerHTML = modelSvg(i, m[i]?.label || (i === 0 ? 'Built-in default' : 'Empty'), D.w, D.h); sel.title = sel.options[sel.selectedIndex]?.text || ''; };
+      sel.addEventListener('sync', show); sel.addEventListener('change', show); sel.disabled = !editable;
+      box.style.left = `${D.x * u}cqw`; box.style.top = `${D.y * u}cqw`; box.style.width = `${D.w * u}cqw`; box.style.height = `${D.h * u}cqw`;
+      box.append(face, sel); kit.append(box); show();
+    }
     const xs = sliderXs(lay.sliders.length, F.W);
     lay.sliders.forEach((pi, j) => { const p = eff.params[pi], f = this.sliderField(s, pi, p, values[pi] ?? p.initial); f.style.setProperty('--sh', (F.slider.h * u).toFixed(3)); place(f, xs[j], F.slider.top); });
-    if (lay.pick) {   // the NAM capture's model screen on top
-      const pick = this.namPick(s, values[0] ?? eff.params[0].initial, editable), PK = cabSpots().pick;
-      pick.style.setProperty('--x', PK.x); pick.style.setProperty('--y', PK.y); kit.append(pick);
-    }
     lay.toggles.forEach((pi, j) => {
       const p = eff.params[pi], c = F.switches[j], f = this.field(s, pi, p, values[pi] ?? p.initial, true), sw = f.querySelector?.('.pswitch'), lab = f.querySelector?.('.knoblabel'), [up, down] = switchText(p);
       if (sw) sw.innerHTML = toggleHtml();
@@ -331,29 +338,21 @@ export class LiveView extends EventTarget {
       const kn = f.querySelector?.('.knob'); if (kn) kn.innerHTML = colorKnobHtml();
       place(f, CK[i].x, CK[i].y, CK[i].k);
     });
-    place(this.cabPick(s, editable), CP.x, CP.y);
+    // the IR list over the screen: the screen shows the chosen IR like the NAM capture's model (number small, name big)
+    const pick = this.cabPick(s, editable), sel = pick.querySelector?.('select'), face = el('div', 'namface'), SW = spots.w - 2 * SCREEN.cab;
+    const show = () => { const t = sel?.options?.[sel.selectedIndex]?.text || '', m = /^(\d+)\s*·\s*(.*)$/.exec(t); face.innerHTML = modelSvg(m ? Number(m[1]) : 0, m ? m[2] : t.replace('…', '').trim(), SW, 9.4); };
+    if (sel) { sel.addEventListener('change', () => setTimeout(show)); sel.addEventListener('cabfill', show); }
+    pick.classList.add('facepick'); pick.prepend(face); show();
+    place(pick, CP.x, CP.y);
     return kit;
   }
-  /** The NAM model selector on the capture pedal (every skin): the same screen as the cabinet's, "00 · Built-in default" and the
-   *  models stored on the pedal. It is the parameter 0 control (data-p), so queue() (undo included) and the poll's syncStrip
-   *  (the pedal changed it) keep it equal to the pedal through the 'sync' event, like the other controls. */
+  /** The NAM model selector on the capture pedal (Frost / Vintage / Noir): the cabinet's screen style, on top of the panel. It is
+   *  the same list as the strip's and the Color screen's (modelSelect), so queue() and the poll's 'sync' keep it equal to the pedal. */
   namPick(s, value, editable) {
-    const pick = el('div', 'field cabpick nampick'), sel = el('select'); pick.append(sel);
-    sel.id = `m-${s}-0`; sel.dataset.p = 0; sel.setAttribute('aria-label', 'NAM model'); sel.disabled = !editable;
-    const show = () => {
-      const models = this.ui.models?.() || {}, shown = this.vals?.[s]?.values?.[0];
-      if (shown !== undefined) value = Number(shown);
-      sel.textContent = '';
-      for (let i = 0; i <= 63; i++) { const n = models[i]?.label; if (i === 0 || n || i === value) sel.add(keepName(new Option(`${String(i).padStart(2, '0')} · ${n || (i === 0 ? 'Built-in default' : 'Empty')}`, i), !!n)); }
-      if (this.ui.addFile) sel.add(new Option('Add a model…', 'add'));
-      sel.value = value; sel.title = `NAM model: ${sel.selectedOptions?.[0]?.text ?? value}`;
-    };
-    show();
-    sel.addEventListener('sync', show);
-    sel.addEventListener('change', () => {
-      if (sel.value === 'add') { sel.value = value; this.ui.addFile('amps', s); return; }
-      value = Number(sel.value); sel.title = `NAM model: ${sel.selectedOptions?.[0]?.text ?? value}`; this.queue(s, 0, value);
-    });
+    const pick = el('div', 'field cabpick nampick'), sel = this.modelSelect(s, value, false);
+    sel.disabled = !editable; pick.append(sel);
+    const title = () => { sel.title = `NAM model: ${sel.options[sel.selectedIndex]?.text || ''}`; };
+    sel.addEventListener('sync', title); sel.addEventListener('change', title); title();
     return pick;
   }
   /** The IR (CAB) selector on a cabinet pedal (every skin): "00 · Built in", the stored cabinets and "Add a cabinet…". It
@@ -364,7 +363,7 @@ export class LiveView extends EventTarget {
     this.cabFace ??= {};
     this.live?.cab(s).then(cab => {
       if (sel.isConnected === false) return;   // the board was drawn again meanwhile
-      if (!cab) { sel.options[0].text = 'CAB: needs IR firmware'; return; }
+      if (!cab) { sel.options[0].text = 'CAB: needs IR firmware'; sel.dispatchEvent(new Event('cabfill')); return; }
       const fill = c => {
         const names = this.ui.cabs?.() || {}, irSlots = this.irSlots || this.live?.irSlots || 63, keep = sel.value;
         sel.textContent = ''; sel.add(new Option('00 · Built in', 0));
@@ -372,6 +371,7 @@ export class LiveView extends EventTarget {
         if (this.ui.addFile) sel.add(new Option('Add a cabinet…', 'add'));
         sel.value = c.number; sel.dataset.now = c.number; sel.disabled = !editable; sel.title = `CAB ${String(c.number).padStart(2, '0')}${c.exists ? ` · ${c.name}` : ''}`;
         if (keep !== '' && keep !== String(c.number)) sel.blur?.();
+        sel.dispatchEvent(new Event('cabfill'));   // the Color cabinet's screen shows the IR picked
       };
       let last = cab; const refill = c => { last = c || last; fill(last); };
       refill(cab); this.cabFace[s] = refill;
@@ -515,7 +515,7 @@ export class LiveView extends EventTarget {
       }
       b.onclick = async () => {
         await this.select(s);
-        if (empty && c.editable) this.openLibrary();
+        if (empty && c.editable) this.openLibrary(true);
       };
       // Drag a block onto another position to reorder the chain (7E 1F).
       b.draggable = c.editable;
@@ -692,7 +692,7 @@ export class LiveView extends EventTarget {
     }
     if (e.key === 'Enter' && t === blk) { e.preventDefault(); blk.click(); return; }
     if ((e.key === 'm' || e.key === 'M') && !e.altKey && this.chainState && slot != null && !t.closest?.('dialog')) {   // M: the model picker
-      e.preventDefault(); this.select(slot).then(() => this.openLibrary()); return;
+      e.preventDefault(); this.select(slot).then(() => this.openLibrary(!catalog.effects[this.chainState.types[slot]])); return;
     }
     if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && this.chainState?.editable) {   // Alt+arrow moves the block
       e.preventDefault(); const pos = this.chainState.order.indexOf(this.selected);
@@ -727,7 +727,10 @@ export class LiveView extends EventTarget {
     for(const b of filters.children)b.setAttribute('aria-pressed',Number(b.dataset.category)===this.fxCategory);
     const q=this.fxSearch.value.trim().toLowerCase();
     const favs=this.favorites,favOnly=this.fxCategory===-2;
-    const ids=sortFavoritesFirst([...new Set(catalog.picker.flat())].filter(t=>{const e=catalog.effects[t];return e&&t!==EMPTY&&(favOnly?favs.includes(t):(this.fxCategory===-1||e.category===this.fxCategory))&&`${e.name} ${e.short} ${catalog.categories[e.category]}`.toLowerCase().includes(q);}),favs);
+    const hint=document.querySelector('#fx-dialog .fx-results-head > span:last-child'),choosing=this.fxCategory===-3&&!q;
+    if(hint)hint.textContent=choosing?'Pick a category to see its effects':'Click an effect to load it into the selected block';
+    if(choosing){this.renderCategories(pos);return;}
+    const ids=sortFavoritesFirst([...new Set(catalog.picker.flat())].filter(t=>{const e=catalog.effects[t];return e&&t!==EMPTY&&(favOnly?favs.includes(t):(this.fxCategory<0||e.category===this.fxCategory))&&`${e.name} ${e.short} ${catalog.categories[e.category]}`.toLowerCase().includes(q);}),favs);
     document.getElementById('fx-count').textContent=`${ids.length} effects`;
     this.fxResults.replaceChildren();
     for(const t of ids){
@@ -752,6 +755,24 @@ export class LiveView extends EventTarget {
       this.fxResults.append(b);
     }
     if(!ids.length)this.fxResults.append(el('p','fx-no-results',favOnly&&!favs.length&&!q?'No favorites yet. Click the ☆ on an effect to keep it here.':'No matching effects. Try another search or category.'));
+    this.paginate();
+  }
+  /** The categories as cards (an empty block's first step): each shows its first effect and how many it has; a click shows them. */
+  renderCategories(pos) {
+    const all=[...new Set(catalog.picker.flat())].filter(t=>catalog.effects[t]&&t!==EMPTY);
+    document.getElementById('fx-count').textContent=`${catalog.categories.length} categories`;
+    this.fxResults.replaceChildren();
+    catalog.categories.forEach((name,i)=>{
+      const mine=all.filter(t=>catalog.effects[t].category===i);
+      if(!mine.length)return;
+      const e=catalog.effects[mine[0]],b=el('button','fx-card fx-catcard');b.type='button';b.dataset.category=i;b.style.setProperty('--effect-color',effectColor(catalog,i));
+      const art=el('span','fx-mini');art.setAttribute('aria-hidden','true');art.innerHTML=gearSvg(mine[0],e,catalog.colors[i],true);
+      const info=el('span','fx-info');info.append(el('strong','',name),el('small','',`${mine.length} effect${mine.length===1?'':'s'}`));
+      b.append(art,info,el('span','fx-add','›'));
+      b.setAttribute('aria-label',`${name}: ${mine.length} effects for slot ${pos+1}`);
+      b.onclick=()=>{this.fxCategory=i;this.fxPage=0;this.renderLibrary();this.fxResults.querySelector?.('.fx-card')?.focus();};
+      this.fxResults.append(b);
+    });
     this.paginate();
   }
   /** Star or unstar an effect, remember it in this browser, and keep focus on its star. */
@@ -820,7 +841,7 @@ export class LiveView extends EventTarget {
     this.switchEl = null; this.switchText = null;
     const noun = amp ? 'amp' : kind === 'cab' ? 'cabinet' : 'effect';
     const browse = el('button', 'btn primary small browse-effects', eff ? (amp ? 'Change amp' : 'Replace effect') : 'Add Effect');
-    browse.type = 'button'; browse.disabled = !c.editable; browse.onclick = async () => { if (this.selected !== s) await this.select(s); this.openLibrary(); };
+    browse.type = 'button'; browse.disabled = !c.editable; browse.onclick = async () => { if (this.selected !== s) await this.select(s); this.openLibrary(!eff); };
     if (eff) browse.title = `Pick another ${noun} model (opens the library for this block)`;
     const caption = el('span', 'stripcap', eff ? `${amp ? 'Amp' : kind === 'cab' ? 'Cabinet' : 'Effect'}, ${niceName(eff.name)}` : `Block ${pos + 1}`);
     let sw = null;
@@ -856,9 +877,14 @@ export class LiveView extends EventTarget {
     }
   }
   modelField(s,value) {
-    const row=el('label','picker'), sel=el('select');
+    const row=el('label','picker'), sel=this.modelSelect(s,value);
     row.append(el('span','inputlabel','MODEL'),sel);
-    sel.id=`p-${s}-0`;sel.dataset.p=0;
+    return row;
+  }
+  /** The NAM model list: "00 · Built-in default", the 63 model places and "Add a model…"; a pick is sent to the pedal. */
+  modelSelect(s,value,withId=true) {
+    const sel=el('select');
+    if(withId)sel.id=`p-${s}-0`;sel.dataset.p=0;
     sel.setAttribute('aria-label','MODEL');
     for(let i=0;i<=63;i++)sel.add(new Option('',i));
     if(this.ui.addFile)sel.add(new Option('Add a model…','add'));
@@ -872,7 +898,7 @@ export class LiveView extends EventTarget {
       if(sel.value==='add'){sel.value=value;this.ui.addFile('amps',s);return;}
       value=Number(sel.value);this.queue(s,0,value);
     });
-    return row;
+    return sel;
   }
   cabField(s,cab) {
     const row=el('label','picker'), sel=el('select'), status=el('p','noparams');

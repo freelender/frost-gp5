@@ -14,7 +14,6 @@ import { storedValuesToHuman } from './stored_units.js?v=1.14.0';
 import { libraryRoute, fileKind, matchingSlots, useLibraryFile } from './model_library.js?v=1.14.0';
 import { startI18n, keepName } from './i18n.js?v=1.14.0';
 import { startSkins } from './skin.js?v=1.14.0';
-import { StockView } from './stock_view.js?v=1.14.0';
 import { ControllerView } from './controller_view.js?v=1.14.0';
 import { LooperView } from './looper_view.js?v=1.14.0';
 import { detectFrost } from './onboarding.js?v=1.14.0';
@@ -146,8 +145,6 @@ const live = new LiveView($('chain-strip'), $('inspector'), {
   lost: () => lost(),
 });
 live.addEventListener('history', () => renderEditTools());
-// Layout comparison with the stock chain: hidden until switched on (?demo=stock switches it on).
-new StockView({ panel: $('stock-panel'), button: $('stock-compare'), live, toast, force: new URLSearchParams(location.search).get('demo') === 'stock' });
 function renderDirty() {
   const p = $('edit-state'), shown = state.mode === 'frost' || state.mode === 'demo', cmp = !!state.compare;
   p.hidden = !shown || cmp;
@@ -159,13 +156,12 @@ function renderDirty() {
   $('view-live').classList.toggle('comparing', cmp);
   renderEditTools();
 }
-/** Undo, Redo, Compare, Discard and the save buttons: what each can do right now. */
+/** Undo, Redo, Compare and the save buttons: what each can do right now. */
 function renderEditTools() {
   const op = state.op || isBusy(), idle = live.attached && !op, cmp = !!state.compare, cur = state.current;
   const saved = cur != null && cur < PRESETS && !!state.presets[cur], store = !!state.store;
   $('undo-edit').disabled = !idle || cmp || !live.canUndo;
   $('redo-edit').disabled = !idle || cmp || !live.canRedo;
-  $('discard-edits').disabled = !idle || !store || !state.dirty || !saved;
   $('compare-saved').setAttribute('aria-pressed', cmp);
   $('compare-saved').disabled = !idle || !store || !(cmp || (state.dirty && saved));
   $('save-preset').disabled = !idle || !store || cmp || !saved || !!state.partial;
@@ -570,16 +566,16 @@ $('cab-write').onclick = async () => {
 
 // ---------- presets ----------
 /** Load preset i (0..59) on the pedal; asks first when live edits would be lost. */
-async function loadPreset(i, { force = false } = {}) {
-  if (!force && state.dirty && !await ask(`Load preset ${pad2(i + 1)}?`, 'Unsaved live edits will be replaced.', 'Load')) return false;
+async function loadPreset(i) {
+  if (state.dirty && !await ask(`Load preset ${pad2(i + 1)}?`, 'Unsaved live edits will be replaced.', 'Load')) return false;
   const ok = await exclusive('Loading preset', async () => {
-    dropCompare();   // another preset (or a discard) ends a comparison: the edits it kept are gone
+    dropCompare();   // another preset ends a comparison: the edits it kept are gone
     clearPartial();
     try { await live.live.loadPreset(i); } finally { await live.ackRefusals(); }   // its own error says why; no second popup
     state.dirty = false; renderDirty();
     const c = await live.live.chain(); if (c) await live.renderOwned(c);
   }, refreshCurrent);
-  if (ok) toast(force ? `Edits discarded. Preset ${pad2(i + 1)} reloaded.` : `Preset ${pad2(i + 1)} loaded.`, 'ok');
+  if (ok) toast(`Preset ${pad2(i + 1)} loaded.`, 'ok');
   return ok;
 }
 /** The preset the pedal is really on right now (null when it does not answer). */
@@ -597,16 +593,10 @@ function setPartial() {
     b = document.createElement('span'); b.id = 'partial-banner'; b.className = 'comparebanner'; b.style.borderColor = 'var(--red, #d9534f)'; b.setAttribute('role', 'alert');
     const ref = $('compare-banner'); ref.parentNode.insertBefore(b, ref);
   }
-  b.textContent = 'Your edits could only be partly restored on the pedal. Quick save is off: reload the preset (Discard) or make a new edit to continue.';
+  b.textContent = 'Your edits could only be partly restored on the pedal. Quick save is off: load the preset again from the list, or make a new edit to continue.';
   b.hidden = false; updateButtons();
 }
 function clearPartial() { state.partial = false; const b = $('partial-banner'); if (b) b.hidden = true; }
-$('discard-edits').onclick = async () => {
-  const i = state.current; if (!state.dirty || i == null || !state.presets[i]) return;
-  const now = await pedalCurrent();
-  if (now !== i) { if (now != null) { pedalSwitched(now); await refreshCurrent(); } else toast('Could not confirm which preset the pedal is on. Nothing was changed.', 'bad'); return; }
-  if (await ask(`Discard your changes to ${pad2(i + 1)} ${state.presets[i].name}?`, 'The saved version is loaded back onto the pedal.', 'Discard', { danger: true })) loadPreset(i, { force: true });
-};
 $('undo-edit').onclick = () => live.undo();
 $('redo-edit').onclick = () => live.redo();
 

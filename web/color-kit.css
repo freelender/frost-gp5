@@ -52,7 +52,7 @@
 [data-gear="color"] .rig .colorkit .swdown { top: calc(13.6 * var(--mm)); opacity: .95; }
 
 /* ---- the cabinet: its IR selector is the display ---- */
-[data-gear="color"] #view-live .rig .pedalkit.cabkit.colorkit > .cabpick { width: 80cqw; height: 13cqw; }
+[data-gear="color"] #view-live .rig .pedalkit.cabkit.colorkit > .cabpick { width: calc(4800cqw / 66); height: calc(940cqw / 66); }   /* the screen: 48 x 9.4 of 66 mm (color.js SCREEN) */
 [data-gear="color"] #view-live .rig .cabpick select, [data-gear="color"] #view-live .rig .cabpick select:not([multiple]):not([size]) { font-size: 4.6cqw; color: #eaf6ff; }
 
 /* ---- the display and the EQ sliders ---- */
@@ -74,10 +74,19 @@
 /* the drawings inside a pedal (pictogram, display) keep their light when the pedal is off: only the LED goes out */
 [data-gear="color"] #view-live .rig .block .gear-art svg svg { filter: none; }
 
-/* the lit LED of a pedal that is on blinks once a second (Color and Color Dark skins), also with reduced motion
-   (asked for: style.css turns every other animation off then) */
-[data-gear="color"] .rig .block:not(.off) .led-lit { animation: color-led-blink 1s steps(1, end) infinite !important; }
-@keyframes color-led-blink { 0% { opacity: 1; } 50% { opacity: .15; } }
+/* the lit LED of a pedal that is on stays lit (red, color.js), no blinking */
 
-/* ---- the NAM capture: its model selector is the display on top ---- */
-[data-gear="color"] #view-live .rig .pedalkit.colorkit > .nampick { width: 80cqw; height: 13cqw; }
+/* ---- the NAM capture's screen: its model list (a clear select over the drawn screen, color.js modelSvg) ---- */
+[data-gear="color"] #view-live .rig .colorkit .nampick { pointer-events: auto; z-index: 2; border-radius: calc(1.6 * var(--mm)); }
+[data-gear="color"] #view-live .rig .colorkit .nampick .namface, [data-gear="color"] #view-live .rig .colorkit .nampick .namface svg { width: 100%; height: 100%; display: block; }
+[data-gear="color"] #view-live .rig .colorkit .nampick select { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 0; opacity: 0; cursor: pointer; font-size: 13px; }
+[data-gear="color"] #view-live .rig .colorkit .nampick select:disabled { cursor: default; }
+[data-gear="color"] #view-live .rig .colorkit .nampick:hover:has(select:not(:disabled)) { box-shadow: 0 0 0 1px #ffffff40; }
+[data-gear="color"] #view-live .rig .colorkit .nampick:has(select:focus-visible) { outline: 2px solid var(--focus, #8acdf0); outline-offset: 1px; }
+
+/* the cabinet's IR list over its screen, as the NAM capture's model list (color.js modelSvg draws what is picked) */
+[data-gear="color"] #view-live .rig .colorkit .cabpick.facepick { z-index: 2; border-radius: calc(1.6 * var(--mm, .5cqw)); }
+[data-gear="color"] #view-live .rig .colorkit .cabpick.facepick .namface, [data-gear="color"] #view-live .rig .colorkit .cabpick.facepick .namface svg { width: 100%; height: 100%; display: block; pointer-events: none; }
+[data-gear="color"] #view-live .rig .colorkit .cabpick.facepick select, [data-gear="color"] #view-live .rig .colorkit .cabpick.facepick select:not([multiple]):not([size]) { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 0; opacity: 0; cursor: pointer; font-size: 13px; }
+[data-gear="color"] #view-live .rig .colorkit .cabpick.facepick:hover:has(select:not(:disabled)) { box-shadow: 0 0 0 1px #ffffff40; }
+[data-gear="color"] #view-live .rig .colorkit .cabpick.facepick:has(select:focus-visible) { outline: 2px solid var(--focus, #8acdf0); outline-offset: 1px; }
