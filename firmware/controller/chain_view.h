@@ -148,58 +148,59 @@ static void chain_page_dots(const FrostChainShow *v,int end)
     if(pages<2u || end+5>x0)return;
     for(i=0;i<pages;++i)chain_dot(x0+(int)i*7,4,i==page?INK:CHAIN_DOT);
 }
-static void chain_large_side(const FrostChainShow *v,unsigned slot,int x)
-{
-    /* a neighbour: a 7 px tab at the screen's edge in its colour, lit when on, outlined when off */
-    unsigned type=v->types[slot],empty=type==FROST_EMPTY,on=!empty && v->enabled[slot];
-    uint16_t color=empty?WIRE:effect_color(type);
-    round_box(x,12,7,46,2,on?color:BG,color);
-}
-/* A line of the large view's name: the double font (7 letters fit), the bold one when longer. */
-static void chain_large_line(int cx,int y,const char *s,uint16_t ink)
-{int n=(int)length(s);if(n*11-1<=78)text_tag(cx-(n*11-1)/2,y,s,ink);else text_bold(cx-(n*7-1)/2,y+4,s,ink);}
-/* A name on one or two lines, split at the space that makes the halves most even. */
-static void chain_large_split(const char *name,char l1[17],char l2[17])
+/* A name cut to `max` letters (the screen's own names; the preset's too). */
+static void chain_cut(const char *name,char *out,unsigned max){unsigned k;for(k=0;k<max && name[k];++k)out[k]=name[k];out[k]=0;}
+/* A name on up to two lines of at most 8 letters, split at the space that keeps both lines shortest. */
+static void chain_two_lines(const char *name,char l1[10],char l2[10])
 {
     int m=(int)length(name),k,cut=-1,best=99;
-    for(k=0;k<m;++k)if(name[k]==' '){int d=k-(m-k-1);if(d<0)d=-d;if(d<best){best=d;cut=k;}}
-    if(cut<0 || m<=7){for(k=0;k<16 && name[k];++k)l1[k]=name[k];l1[k]=0;l2[0]=0;}
-    else {for(k=0;k<cut && k<16;++k)l1[k]=name[k];l1[k]=0;for(k=0;k<16 && name[cut+1+k];++k)l2[k]=name[cut+1+k];l2[k]=0;}
+    if(m<=8){chain_cut(name,l1,8u);l2[0]=0;return;}
+    for(k=0;k<m;++k)if(name[k]==' '){int a=k,b=m-k-1,w=a>b?a:b;if(w<best){best=w;cut=k;}}
+    if(cut<0){chain_cut(name,l1,8u);chain_cut(name+8,l2,8u);return;}
+    {int i;for(i=0;i<cut && i<8;++i)l1[i]=name[i];l1[i]=0;}
+    chain_cut(name+cut+1,l2,8u);
+}
+static void chain_line(int cx,int y,const char *s,uint16_t ink)
+{int n=(int)length(s);if(n<=7)text_bold(cx-(n*7-1)/2,y,s,ink);else text(cx-(n*6-1)/2,y,s,ink);}
+/* One pedal of the LARGE row: a 50 x 68 block, its pictogram on top and its whole name under it (one or two lines);
+ * lit when on, an outline when off, a "+" when empty. */
+static void chain_large_pedal(const FrostChainShow *v,unsigned slot,int x)
+{
+    unsigned type=v->types[slot],empty=type==FROST_EMPTY,on=!empty && v->enabled[slot];
+    uint16_t color=empty?WIRE:effect_color(type),ink=on?effect_ink(type):empty?MUTED:INK;
+    char l1[10],l2[10];
+    round_box(x,2,50,68,4,on?color:BG,color);
+    if(empty){text_heavy(x+25-(13-1)/2,28,"+",ink,2);return;}
+    fx_icon(x+1,3,type,ink);
+    chain_two_lines(screen_name(type),l1,l2);
+    if(l2[0]){chain_line(x+25,52,l1,ink);chain_line(x+25,61,l2,ink);}else chain_line(x+25,57,l1,ink);
+}
+/* The preset as the first pedal of the LARGE row: its name on up to three lines and the DSP load under it. */
+static void chain_large_preset(const FrostChainShow *v,int x)
+{
+    const char *name=v->preset && v->preset[0]?v->preset:"UNSAVED";char line[10];unsigned m=length(name),i,lines=(m+7u)/8u;int y;
+    round_box(x,2,50,68,4,BG,INK);
+    if(lines>3u)lines=3u;
+    y=(v->dsp?10:22)+(3-(int)lines)*5;
+    for(i=0;i<lines;++i){chain_cut(name+i*8u,line,8u);{int n=(int)length(line);
+        if(n<=7)text_bold(x+25-(n*7-1)/2,y+(int)i*11,line,INK);else text(x+25-(n*6-1)/2,y+(int)i*11,line,INK);}}
+    if(v->dsp){chain_cut(v->dsp,line,8u);{int n=(int)length(line);text(x+25-(n*6-1)/2,57,line,MUTED);}}
 }
 static void chain_large(const FrostChainShow *v)
 {
-    /* No title bar: the preset is a block before the first effect. The selected one big across the screen (the
-     * preset: its name and the DSP load; an effect: its pictogram on the left and its name in the double font on the
-     * right, one or two lines), its neighbours as tabs at the edges, one dot a block (the preset first) at the bottom. */
-    unsigned pos=v->head?0u:chain_position(v,v->selected)+1u,total=v->count+1u,i;
-    char l1[17],l2[17];int h,top;
-    if(pos==1u)round_box(1,12,7,46,2,BG,INK);else if(pos>1u)chain_large_side(v,v->order[pos-2u],1);   /* the preset's tab: white */
-    if(pos<v->count)chain_large_side(v,v->order[pos],152);
-    round_fill(10,2,140,66,6,FOCUS);round_fill(12,4,136,62,5,BG);   /* the selection ring */
-    if(pos==0u){
-        const char *name=v->preset && v->preset[0]?v->preset:"UNSAVED";
-        round_box(13,5,134,60,5,BG,INK);
-        chain_large_split(name,l1,l2);
-        h=14+(l2[0]?3+14:0)+(v->dsp?6+7:0);top=5+(60-h)/2;
-        chain_large_line(80,top,l1,INK);
-        if(l2[0])chain_large_line(80,top+17,l2,INK);
-        if(v->dsp){int n=(int)length(v->dsp);text_bold(80-(n*7-1)/2,top+h-7,v->dsp,MUTED);}
-    }else{
-        unsigned slot=v->selected,type=v->types[slot],empty=type==FROST_EMPTY,on=!empty && v->enabled[slot];
-        uint16_t color=empty?WIRE:effect_color(type),ink=on?effect_ink(type):empty?MUTED:INK;
-        round_box(13,5,134,60,5,on?color:BG,color);
-        if(empty){text_heavy(80-(1*13-1)/2,12,"+",ink,2);text_tag(80-(5*11-1)/2,36,"EMPTY",ink);}
-        else {   /* only the name: no category tag */
-            chain_large_split(screen_name(type),l1,l2);
-            fx_icon(17,13,type,ink);
-            h=14+(l2[0]?3+14:0);top=5+(60-h)/2;
-            chain_large_line(106,top,l1,ink);
-            if(l2[0])chain_large_line(106,top+17,l2,ink);
-        }
+    /* No title bar: three pedals at a time across the screen, the preset first (a pedal before block 1), the selected
+     * one ringed and kept in the middle where it can be; one dot a position at the bottom. */
+    unsigned pos=v->head?0u:chain_position(v,v->selected)+1u,total=v->count+1u,first,i;
+    static const int xs[3]={2,55,108};
+    first=pos==0u?0u:pos+1u>=total?total-3u:pos-1u;
+    for(i=0;i<3u && first+i<total;++i){
+        unsigned at=first+i;int x=xs[i];
+        if(at==pos){round_fill(x-2,0,54,72,6,FOCUS);round_fill(x,2,50,68,4,BG);}   /* the selection ring */
+        if(at==0u)chain_large_preset(v,x);else chain_large_pedal(v,v->order[at-1u],x);
     }
-    {   /* one dot a block (the preset first), the selected one white */
+    {   /* one dot a position (the preset first), the selected one white */
         int w=(int)total*9-4,x0=80-w/2;
-        for(i=0;i<total;++i)chain_dot(x0+(int)i*9,73,i==pos?INK:CHAIN_DOT);
+        for(i=0;i<total;++i)chain_dot(x0+(int)i*9,75,i==pos?INK:CHAIN_DOT);
     }
 }
 /* Draws the chain area (rows 13..79); the caller draws the title row. No size has a footer any more. */
