@@ -193,9 +193,9 @@ static unsigned row_has_remove(void){return editor.types[selected]!=FROST_EMPTY;
 static unsigned row_total(const FrostControlEffect *e){return e->count+2u+row_has_cab()+2u*row_has_remove();}   /* POSITION, BACK (+ CAB, + REMOVE and CTL) */
 static unsigned row_kind(const FrostControlEffect *e,unsigned row,unsigned *p)
 {
-    if(row<e->count){if(p)*p=row;return ROW_PARAM;}   /* the knobs first (the cabinet too), then the list: CAB, TYPE... */
+    if(row_has_cab()){if(!row)return ROW_CAB;--row;}   /* the cabinet: its IR selector first, then its knobs */
+    if(row<e->count){if(p)*p=row;return ROW_PARAM;}   /* the knobs, then POSITION, REMOVE, CTL, BACK */
     row-=e->count;
-    if(row_has_cab()){if(!row)return ROW_CAB;--row;}
     /* no TYPE row (the title bar picks the effect), no ACTIVE row (the footswitch switches the block), no PRESETS row */
     if(row==0)return ROW_POSITION;
     --row;
@@ -623,22 +623,17 @@ static void render_popup(void)
 static void name_under(int cx,const char *s,uint16_t c)
 {
     char cut[10];unsigned n=0;while(s[n] && n<7u){cut[n]=s[n];++n;}cut[n]=0;
-    if(n<=6u)text_bold(cx-(int)(n*7u-1u)/2,56,cut,c);else text(cx-(int)(n*6u-1u)/2,57,cut,c);
+    if(n<=6u)text_bold(cx-(int)(n*7u-1u)/2,62,cut,c);else text(cx-(int)(n*6u-1u)/2,63,cut,c);
 }
-/* NAM logo: a badge with NAM in heavy letters and a waveform under them (y 26..51). */
-static void icon_nam(int cx,uint16_t c)
+/* NAM and IR logos: one big block in the effect's colour (y 22..57), the word in heavy letters in the middle and the
+ * model's or the IR's name under it (y 62), the two centred in the control's frame (y 14..78). */
+static void icon_word(int cx,const char *w,int scale,uint16_t c)
 {
-    static const uint8_t bars[11]={2,4,7,5,8,4,6,3,5,2,3};unsigned k;
-    round_fill(cx-21,26,42,26,4,c);text_bold(cx-10,29,"NAM",BG);
-    for(k=0;k<11u;++k)rect(cx-16+(int)k*3,44-(int)bars[k]/2,2,(int)bars[k],BG);
+    int n=(int)length(w),tw=n*(6*scale+1)-1,th=7*scale+1;
+    round_fill(cx-22,22,44,36,5,c);text_heavy(cx-tw/2,22+(36-th)/2,w,BG,scale);
 }
-/* IR logo: a speaker cabinet with its cone and an IR badge beside it (y 26..51). */
-static void icon_ir(int cx,uint16_t c)
-{
-    round_box(cx-24,26,23,26,3,BG,c);
-    knob_ring(cx-12,41,7,c);knob_ring(cx-12,41,6,c);knob_disc(cx-12,41,2,c);rect(cx-18,30,13,2,c);
-    round_fill(cx+2,32,21,18,3,c);text_bold(cx+5,37,"IR",BG);
-}
+static void icon_nam(int cx,uint16_t c){icon_word(cx,"NAM",2,c);}
+static void icon_ir(int cx,uint16_t c){icon_word(cx,"IR",3,c);}
 static void render(void)
 {
     const FrostControlEffect *e=frost_control_find(editor.types[selected]);
@@ -652,12 +647,27 @@ static void render(void)
 #endif
         const unsigned medium=globals.chain_size==FROST_CHAIN_MEDIUM;   /* MEDIUM: no footer, a message shows in the title bar */
         FrostChainShow v;v.types=editor.types;v.enabled=editor.desired_enabled;v.order=editor.order;v.count=FROST_SLOT_COUNT;
-        v.selected=chain_head && globals.chain_size!=FROST_CHAIN_LARGE?FROST_CHAIN_VIEW_MAX:selected;   /* no block ringed (LARGE keeps its centre block) */
-        if(chain_head)round_box(1,0,158,13,3,SELECTION,FOCUS);   /* the title bar selected: PARA press opens PRESETS */
-        {char name[17];unsigned n;const char *t=name;int end;
+        const unsigned large=globals.chain_size==FROST_CHAIN_LARGE;
+        char name[17],dsp[16];
+        v.selected=chain_head && !large?FROST_CHAIN_VIEW_MAX:selected;   /* no block ringed (LARGE keeps its centre block) */
+        v.head=large && chain_head;v.preset=name;v.dsp=0;
+        {unsigned n;
             if(current_preset<FROST_PRESETS && store_preset(current_preset))store_preset_name(current_preset,name);
             else {const char *u="UNSAVED";for(n=0;u[n];++n)name[n]=u[n];name[n]=0;}
             for(n=0;name[n];++n){unsigned c=(unsigned char)name[n];if(c>='a' && c<='z')c-=32;name[n]=(char)(c>=32 && c<=90?c:'*');}
+        }
+        if(large){   /* LARGE: no title bar; the preset is a block before the first effect (name and DSP load) */
+#ifdef FROST_DSP_USAGE
+            frost_dsp_usage_text(&dsp_usage,dsp);v.dsp=dsp;   /* "DSP 42%" */
+#else
+            (void)dsp;
+#endif
+            chain_view_draw(&v,globals.chain_size);
+            if(message){rect(0,69,160,11,BG);{unsigned n=length(message);text(80-(int)(n*6u-1u)/2,71,message,COLOR(240,212,82));}}   /* an error in the dots' place */
+            return;
+        }
+        if(chain_head)round_box(1,0,158,13,3,SELECTION,FOCUS);   /* the title bar selected: PARA press opens PRESETS */
+        {unsigned n;const char *t=name;int end;(void)n;
             if(message)t=message;   /* errors stay visible: in place of the name (yellow), the DSP meter hidden when too long */
             title_wide=t==message && length(t)>16u;
             {uint16_t c=t==message?COLOR(240,212,82):INK;   /* bold up to 14 letters (x 102), clear of "DSP 100%" at x 108 */
@@ -758,7 +768,7 @@ static void render(void)
                     const char *word="";uint16_t tc=sel?color:INK,wc=turning?FOCUS:sel?color:INK;
                     n=length(top);
                     if(rk==ROW_REMOVE && turning)tc=COLOR(255,69,69);
-                    if(n*7u<=46u)text_bold(cx-(int)(n*7u-1u)/2,17,top,tc);else text(cx-(int)(n*6u-1u)/2,17,top,tc);
+                    if(rk!=ROW_CAB){if(n*7u<=46u)text_bold(cx-(int)(n*7u-1u)/2,17,top,tc);else text(cx-(int)(n*6u-1u)/2,17,top,tc);}   /* the IR logo fills its place */
                     if(rk==ROW_POSITION){
                         uint16_t cols[FROST_SLOT_COUNT];uint8_t lit[FROST_SLOT_COUNT];unsigned k;
                         for(k=0;k<FROST_SLOT_COUNT;++k){unsigned t=editor.types[editor.order[k]];lit[k]=t!=FROST_EMPTY;cols[k]=lit[k]?effect_color(t):BG;}
@@ -766,7 +776,7 @@ static void render(void)
                     }else if(rk==ROW_REMOVE){icon_trash(cx,48,turning?COLOR(255,69,69):color);}   /* asking: red, SURE over it */
                     else if(rk==ROW_CTL){unsigned on=turning?choice:(ctl_mask>>selected)&1u;switch_draw(cx,2u,on,color,BG);word=on?"ON":"OFF";}   /* the slide toggle of the switches */
                     else if(rk==ROW_CAB){
-                        icon_ir(cx,sel?color:INK);(void)pick_name(1u,ir_cabs[selected],shown);name_under(cx,shown,sel?color:INK);
+                        icon_ir(cx,color);(void)pick_name(1u,ir_cabs[selected],shown);name_under(cx,shown,sel?color:INK);
                     }else icon_back(cx,50,22,INK);   /* a circle as big as the knobs, where they are */
                     if(word[0]){n=length(word);text_bold(cx-(int)(n*7u-1u)/2,63,word,wc);}
                     continue;
@@ -779,7 +789,8 @@ static void render(void)
                     const char *top=p->name;uint16_t tc=sel?color:INK;
                     if(sel && view==VALUE && !p->labels){formatted(shown,p,v);top=shown;tc=FOCUS;}
                     n=length(top);
-                    if(n*7u<=46u)text_bold(cx-(int)(n*7u-1u)/2,17,top,tc);else text(cx-(int)(n*6u-1u)/2,17,top,tc);
+                    if(!(editor.types[selected]==FROST_FCM && ip==0u)){   /* the NAM logo fills the model's place */
+                        if(n*7u<=46u)text_bold(cx-(int)(n*7u-1u)/2,17,top,tc);else text(cx-(int)(n*6u-1u)/2,17,top,tc);}
                 }
                 if(p->labels){   /* a switch (two words a slide toggle, more a rotary selector), the current word under it */
                     unsigned pos=(unsigned)(v-p->minimum),np=(unsigned)(p->maximum-p->minimum)+1u;
@@ -789,7 +800,7 @@ static void render(void)
                     if(n*7u<=46u)text_bold(cx-(int)(n*7u-1u)/2,SWITCH_WORD_Y(np),shown,wc);
                     else {if(n>7u){shown[7]=0;n=7;}text(cx-(int)(n*6u-1u)/2,SWITCH_WORD_Y(np),shown,wc);}
                 }else if(editor.types[selected]==FROST_FCM && ip==0u){   /* the amp model: its word, not a knob */
-                    icon_nam(cx,sel?color:INK);(void)pick_name(0u,(unsigned)(v<0?0:v),shown);name_under(cx,shown,sel?color:INK);
+                    icon_nam(cx,color);(void)pick_name(0u,(unsigned)(v<0?0:v),shown);name_under(cx,shown,sel?color:INK);
                 }else knob_draw(cx,50,(unsigned)((long)(v-p->minimum)*1000L/(long)(p->maximum>p->minimum?p->maximum-p->minimum:1)),color,BG,22);
                 }
             }
@@ -1613,7 +1624,7 @@ int fw_draw(unsigned knob,int force)
     }
     if(band>=80){
 #ifdef FROST_DSP_USAGE
-        if(view==CHAIN && dsp_usage_dirty){frost_render_dsp_usage();dsp_usage_dirty=0;dsp_usage_band=0;}
+        if(view==CHAIN && dsp_usage_dirty){if(globals.chain_size!=FROST_CHAIN_LARGE)frost_render_dsp_usage();else if(chain_head)++generation;dsp_usage_dirty=0;dsp_usage_band=0;}   /* LARGE: the load is in the preset block */
         if(view==CHAIN && dsp_usage_band<16){
             gp5_blit(0,dsp_usage_band,160,8,framebuffer+dsp_usage_band*160);
             dsp_usage_band+=8;return dsp_usage_band<16;

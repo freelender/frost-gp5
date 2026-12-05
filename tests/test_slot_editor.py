@@ -171,17 +171,17 @@ class SlotEditorTests(unittest.TestCase):
         self.assertEqual([c.ge_type(i) for i in range(6)],[255 if i==1 else before[i] for i in range(6)])
         self.assertEqual(c.ge_view(),1);self.assertEqual(c.ge_parameter(),0);self.assertEqual(c.ge_paint(),0)
         self.assertNotIn(self.ROW_REMOVE,[c.ge_row_kind(i) for i in range(c.ge_row_total())])  # an empty slot has nothing to remove
-    def test_ir_cab_is_the_first_row_after_the_knobs(self):
-        """2026-12-03: the cabinet opens on its knobs (VOL, LOW CUT, HIGH CUT); CAB heads the list after them."""
+    def test_ir_cab_is_the_first_row(self):
+        """2026-12-05: the cabinet opens on its IR selector (CAB), then its knobs (VOL, LOW CUT, HIGH CUT)."""
         c=self.lib;self.settle();self.select(3);c.ge_press()
         n=c.ge_human_count(c.ge_type(3));self.assertEqual(c.ge_row_total(),n+5)
-        self.assertEqual(c.ge_row_kind(0),self.ROW_PARAM);self.assertEqual(c.ge_row_kind(n),self.ROW_CAB)
+        self.assertEqual(c.ge_row_kind(0),self.ROW_CAB);self.assertEqual(c.ge_row_kind(1),self.ROW_PARAM);self.assertEqual(c.ge_row_kind(n),self.ROW_PARAM)
         self.assertEqual(c.ge_row_kind(c.ge_row_total()-1),self.ROW_BACK);self.assertEqual(c.ge_paint(),0)
-        c.ge_turn(n);self.assertEqual(c.ge_paint(),0);c.ge_press();self.assertEqual(c.ge_view(),self.IR_LIST);c.ge_turn(1);self.assertEqual(c.ge_paint(),0)
+        c.ge_press();self.assertEqual(c.ge_view(),self.IR_LIST);c.ge_turn(1);self.assertEqual(c.ge_paint(),0)
         c.ge_foot();self.assertEqual(c.ge_view(),1)
     IR_LIST,NAM_LIST=17,16
     def open_cab_list(self):
-        c=self.lib;self.settle();self.select(3);c.ge_press();c.ge_turn(c.ge_human_count(c.ge_type(3)));c.ge_press()
+        c=self.lib;self.settle();self.select(3);c.ge_press();c.ge_press()   # CAB is the cabinet's first control
         self.assertEqual(c.ge_view(),self.IR_LIST)
     def test_cab_ir_list_names_moves_applies_and_refuses_empty(self):
         c=self.lib;self.settle();c.ge_plant_ir(0,b'ROOM MIC');c.ge_plant_ir(2,b'Alpha');self.assertEqual(c.ge_ir_cab(3),0)
