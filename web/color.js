@@ -174,12 +174,11 @@ export const sliderXs = (n, W) => Array.from({ length: n }, (_, j) => 8 + (W - 1
 // Seven-segment digits for the delay display (a b c d e f g), in a 6 x 10 cell.
 const SEG = { 0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgedc', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg', '-': 'g' };
 const SEGPATH = { a: 'M1 .6H5', b: 'M5.4 1V4.6', c: 'M5.4 5.4V9', d: 'M1 9.4H5', e: 'M.6 5.4V9', f: 'M.6 1V4.6', g: 'M1 5H5' };
-/** The text of the display ("650 ms"): lit segments over dim ones. */
+/** The text of the display ("650 ms"): dot-matrix digits like the NAM capture's screen, lit dots over dim ones, "MS" small. */
 export function displaySvg(text) {
-  const s = String(text).replace(/[^0-9-]/g, '').slice(-4).padStart(4, ' ');
-  return '<svg viewBox="0 0 44 15.8" aria-hidden="true" focusable="false">' +
-    [...s].map((ch, i) => `<g transform="translate(${5 + i * 7.1} 3) skewX(-5)" fill="none" stroke-width="1.05" stroke-linecap="round">${Object.entries(SEGPATH).map(([k, d]) => `<path d="${d}" stroke="${(SEG[ch] || '').includes(k) ? '#eaf6ff' : '#ffffff0d'}"/>`).join('')}</g>`).join('') +
-    '<text x="33.8" y="12.6" font-size="5" font-weight="700" fill="#eaf6ff" font-family="ui-monospace,Consolas,monospace">ms</text></svg>';
+  const s = String(text).replace(/[^0-9-]/g, '').slice(-4).padStart(4, ' '), P = 1.3, y = (15.8 - 7 * P) / 2, p = .7;
+  return '<svg viewBox="0 0 44 15.8" aria-hidden="true" focusable="false">' + [...s].map((ch, i) => dotCell(ch, 5 + i * 7.1, y, P, 1)).join('') +
+    dotCell('M', 34, y + 7 * P - 7 * p, p, 1) + dotCell('S', 34 + 4, y + 7 * P - 7 * p, p, 1) + '</svg>';
 }
 // Dot-matrix letters (5 x 7) for the NAM and cabinet screens: each row's five dots as bits, the left one the highest.
 const DOTS = { A: [14, 17, 17, 31, 17, 17, 17], B: [30, 17, 17, 30, 17, 17, 30], C: [14, 17, 16, 16, 16, 17, 14], D: [30, 17, 17, 17, 17, 17, 30],
@@ -208,8 +207,7 @@ export function modelSvg(num, name, w, h) {
   for (const ch of n) { out += cell(SEG[ch] || '', SEGPATH, x, (h - 10 * nu) / 2, nu); x += 7.1 * nu; }
   x += 3.2 * U;
   const text = String(name || '').toUpperCase().replace(/\s+/g, ' ').trim(), room = w - x - 4 * U;
-  let step = 7.1 * U, sx = 1;
-  if (text.length * step > room) { sx = Math.max(.62, room / (text.length * step)); step *= sx; }
+  const step = 7.1 * U, sx = 1;   // every screen's letters keep their shape: a name too long is cut
   const fit = Math.max(0, Math.floor(room / step)), shown = text.length > fit ? text.slice(0, Math.max(0, fit - 1)) + '…' : text;
   [...shown].forEach((ch, i) => {
     const cx = x + i * step;
