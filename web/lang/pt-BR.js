@@ -410,7 +410,7 @@ export default {
     'All 33 model places are used: remove a model first.': 'As 33 posições de modelo estão em uso: remova um modelo antes.',
     // ---- setlists
     'Setlists need Frost 31z6 or later. Update the firmware first.': 'Setlists precisam do Frost 31z6 ou mais novo. Atualize o firmware antes.',
-    'Songs and setlist saved. On the pedal: GLOBAL SETTINGS → DISPLAY → HOME SCREEN → SETLIST.': 'Músicas e setlist salvos. No pedal: GLOBAL SETTINGS → DISPLAY → HOME SCREEN → SETLIST.',
+    'Songs and setlist saved. On the pedal: GLOBAL SETTINGS → DISPLAY → LIST → SETLIST, then turn PARA back from block 1.': 'Músicas e setlist salvos. No pedal: GLOBAL SETTINGS → DISPLAY → LIST → SETLIST e depois gire o PARA para trás a partir do bloco 1.',
     'Setlist removed from the pedal.': 'Setlist removido do pedal.',
     'Names must have 1–16 printable English characters.': 'Os nomes precisam ter de 1 a 16 caracteres, sem acentos.',
     'Invalid Frost setlist.': 'Setlist do Frost inválido.',
@@ -458,9 +458,12 @@ export default {
     'Missing preset': 'Preset ausente',
     'saved on the pedal': 'salvo no pedal',
     'playing now': 'tocando agora',
+    'The setlist is empty': 'O setlist está vazio',
+    'Your songs are in the library but not in the setlist, so the pedal would show NO SETLIST. Add every song to the setlist, in library order, and save?': 'Suas músicas estão na biblioteca, mas não no setlist, então o pedal mostraria NO SETLIST. Adicionar todas as músicas ao setlist, na ordem da biblioteca, e salvar?',
+    'Add and save': 'Adicionar e salvar',
     'Add songs from the library, then arrange them in performance order. A song may appear more than once.': 'Adicione músicas da biblioteca e coloque na ordem do show. Uma música pode aparecer mais de uma vez.',
     'Connect the pedal to save or remove its setlist.': 'Conecte o pedal para salvar ou remover o setlist dele.',
-    'On the pedal: GLOBAL SETTINGS → DISPLAY → HOME SCREEN → SETLIST. Tap the footswitch for the next part. DISPLAY → SETLIST HOLD chooses Previous part or Tuner. Turn PARA to select a song; press PARA to edit the sound. The first and last parts stop at the ends of the setlist.': 'No pedal: GLOBAL SETTINGS → DISPLAY → HOME SCREEN → SETLIST. Toque o footswitch para a próxima parte. DISPLAY → SETLIST HOLD escolhe entre a parte anterior ou o afinador. Gire o PARA para escolher uma música; aperte o PARA para editar o som. A primeira e a última parte param nas pontas do setlist.',
+    'On the pedal: GLOBAL SETTINGS → DISPLAY → LIST → SETLIST. The setlist is the LIST screen: turn PARA back from block 1 (the pedal also starts there). Tap the footswitch for the next part; press PARA for the next song. DISPLAY → SETLIST HOLD chooses Previous part or Tuner. The first and last parts stop at the ends of the setlist.': 'No pedal: GLOBAL SETTINGS → DISPLAY → LIST → SETLIST. O setlist é a tela LIST: gire o PARA para trás a partir do bloco 1 (o pedal também liga nela). Toque o footswitch para a próxima parte; aperte o PARA para a próxima música. DISPLAY → SETLIST HOLD escolhe entre a parte anterior ou o afinador. A primeira e a última parte param nas pontas do setlist.',
     // ---- firmware
     'Install & recover': 'Instalar e recuperar',
     'Firmware.': 'Firmware.',
