@@ -78,3 +78,6 @@
    (asked for: style.css turns every other animation off then) */
 [data-gear="color"] .rig .block:not(.off) .led-lit { animation: color-led-blink 1s steps(1, end) infinite !important; }
 @keyframes color-led-blink { 0% { opacity: 1; } 50% { opacity: .15; } }
+
+/* ---- the NAM capture: its model selector is the display on top ---- */
+[data-gear="color"] #view-live .rig .pedalkit.colorkit > .nampick { width: 80cqw; height: 13cqw; }

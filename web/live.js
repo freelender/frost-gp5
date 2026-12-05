@@ -2,7 +2,7 @@
 // 7E 20 save in slot_editor.h): the pedal's
 // editor does the work, so the pedal screen, SAVE and the DSP stay in sync.
 // effects.json is generated from the firmware catalog (tools/export_effects.py).
-import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, switchY, sliderCells, sliderGeom, eqLabel, PANEL } from './gear.js?v=1.14.0';
+import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, switchY, sliderCells, sliderGeom, eqLabel, PANEL, isNam, namCells } from './gear.js?v=1.14.0';
 import { isColor, effectColor, colorFace, colorKnobHtml, toggleHtml, displaySvg, sliderXs, switchText, cabSpots, knobLabel } from './color.js?v=1.14.0';
 import { keepName } from './i18n.js?v=1.14.0';
 import { loadFavorites, saveFavorites, toggleFavorite, sortFavoritesFirst } from './favorites.js?v=1.14.0';
@@ -265,18 +265,19 @@ export class LiveView extends EventTarget {
    *  Positions are in pedal units; css (rig.css) turns a unit into 1cqw of the block. */
   pedalKit(s, eff, values, editable) {
     if (isColor()) return this.colorKit(s, eff, values, editable);
-    const lay = pedalLayout(eff), kit = el('div', 'pedalkit'), cells = knobCells(lay.knobs.length), cols = lay.knobs.length <= 3 ? lay.knobs.length : lay.knobs.length === 4 ? 2 : 3;
+    const lay = pedalLayout(eff), kit = el('div', 'pedalkit'), nam = isNam(eff) && namCells(), cells = nam ? nam.knobs : knobCells(lay.knobs.length), cols = lay.knobs.length <= 3 ? lay.knobs.length : lay.knobs.length === 4 ? 2 : 3;
     const place = (f, x, y, k) => { f.style.setProperty('--x', x); f.style.setProperty('--y', y); if (k) f.style.setProperty('--k', k); const inp = f.querySelector?.('input,select'), sw = f.querySelector?.('.pswitch'); if (inp) inp.disabled = !editable; if (sw) sw.disabled = !editable; kit.append(f); };
-    // The cabinet: its knobs and, under them on the same panel, the IR (CAB) selector, the two centred together in the panel.
-    const cab = this.chainState?.types?.[s] === 3 && cells.length, PICK = { h: 12, gap: 5, margin: 4 };
-    if (cab) { const k = cells[0].k, top = PANEL.y + (PANEL.h - (k * 0.86 + 7 + PICK.gap + PICK.h)) / 2; for (const c of cells) c.y = top; PICK.y = top + k * 0.86 + 7 + PICK.gap; }
+    // The cabinet: the IR (CAB) selector on top of its panel and its knobs under it, the two centred together in the panel.
+    // The NAM capture: the model selector on top, GAIN / LEVEL / QUALITY in row 1, BASS / MIDDLE / TREBLE in row 2 (gear.js namCells).
+    const cab = this.chainState?.types?.[s] === 3 && cells.length, PICK = nam ? { ...nam.pick } : { h: 12, gap: 5, margin: 4 };
+    if (cab) { const k = cells[0].k, top = PANEL.y + (PANEL.h - (k * 0.86 + 7 + PICK.gap + PICK.h)) / 2; PICK.y = top; for (const c of cells) c.y = top + PICK.h + PICK.gap; }
     lay.knobs.forEach((pi, j) => {
       const p = eff.params[pi], f = this.field(s, pi, p, values[pi] ?? p.initial, true), lab = f.querySelector?.('.knoblabel');
       if (lab) lab.textContent = p.name.replace(/\s+/g, '').slice(0, cols > 2 ? 6 : 8);
       place(f, cells[j].x, cells[j].y, cells[j].k);
     });
-    if (cab) {   // placed by hand: place() would enable the select before the pedal has said which CAB is loaded
-      const pick = this.cabPick(s, editable);
+    if (cab || nam) {   // placed by hand: place() would enable the select before the pedal has said which CAB is loaded
+      const pick = nam ? this.namPick(s, values[0] ?? eff.params[0].initial, editable) : this.cabPick(s, editable);
       pick.style.setProperty('--x', PANEL.x + PANEL.w / 2); pick.style.setProperty('--y', PICK.y.toFixed(2));
       pick.style.setProperty('--pw', PANEL.w - 2 * PICK.margin); pick.style.setProperty('--ph', PICK.h);
       kit.append(pick);
@@ -284,7 +285,7 @@ export class LiveView extends EventTarget {
     const xs = sliderCells(lay.sliders.length);
     lay.sliders.forEach((pi, j) => { const p = eff.params[pi]; const g = sliderGeom(), f = this.sliderField(s, pi, p, values[pi] ?? p.initial); f.style.setProperty('--sh', g.h); place(f, xs[j], g.top); });
     const sc = switchCells(lay.toggles.length);
-    lay.toggles.forEach((pi, j) => { const p = eff.params[pi]; place(this.field(s, pi, p, values[pi] ?? p.initial, true), sc[j], switchY()); });
+    lay.toggles.forEach((pi, j) => { const p = eff.params[pi]; place(this.field(s, pi, p, values[pi] ?? p.initial, true), nam ? nam.toggle.x : sc[j], nam ? nam.toggle.y : switchY()); });
     return kit;
   }
   /** The Color pedal's working controls (color.js colorFace: millimetres; here 1 mm = 100 / W cqw). */
@@ -307,6 +308,10 @@ export class LiveView extends EventTarget {
     });
     const xs = sliderXs(lay.sliders.length, F.W);
     lay.sliders.forEach((pi, j) => { const p = eff.params[pi], f = this.sliderField(s, pi, p, values[pi] ?? p.initial); f.style.setProperty('--sh', (F.slider.h * u).toFixed(3)); place(f, xs[j], F.slider.top); });
+    if (lay.pick) {   // the NAM capture's model screen on top
+      const pick = this.namPick(s, values[0] ?? eff.params[0].initial, editable), PK = cabSpots().pick;
+      pick.style.setProperty('--x', PK.x); pick.style.setProperty('--y', PK.y); kit.append(pick);
+    }
     lay.toggles.forEach((pi, j) => {
       const p = eff.params[pi], c = F.switches[j], f = this.field(s, pi, p, values[pi] ?? p.initial, true), sw = f.querySelector?.('.pswitch'), lab = f.querySelector?.('.knoblabel'), [up, down] = switchText(p);
       if (sw) sw.innerHTML = toggleHtml();
@@ -328,6 +333,28 @@ export class LiveView extends EventTarget {
     });
     place(this.cabPick(s, editable), CP.x, CP.y);
     return kit;
+  }
+  /** The NAM model selector on the capture pedal (every skin): the same screen as the cabinet's, "00 · Built-in default" and the
+   *  models stored on the pedal. It is the parameter 0 control (data-p), so queue() (undo included) and the poll's syncStrip
+   *  (the pedal changed it) keep it equal to the pedal through the 'sync' event, like the other controls. */
+  namPick(s, value, editable) {
+    const pick = el('div', 'field cabpick nampick'), sel = el('select'); pick.append(sel);
+    sel.id = `m-${s}-0`; sel.dataset.p = 0; sel.setAttribute('aria-label', 'NAM model'); sel.disabled = !editable;
+    const show = () => {
+      const models = this.ui.models?.() || {}, shown = this.vals?.[s]?.values?.[0];
+      if (shown !== undefined) value = Number(shown);
+      sel.textContent = '';
+      for (let i = 0; i <= 63; i++) { const n = models[i]?.label; if (i === 0 || n || i === value) sel.add(keepName(new Option(`${String(i).padStart(2, '0')} · ${n || (i === 0 ? 'Built-in default' : 'Empty')}`, i), !!n)); }
+      if (this.ui.addFile) sel.add(new Option('Add a model…', 'add'));
+      sel.value = value; sel.title = `NAM model: ${sel.selectedOptions?.[0]?.text ?? value}`;
+    };
+    show();
+    sel.addEventListener('sync', show);
+    sel.addEventListener('change', () => {
+      if (sel.value === 'add') { sel.value = value; this.ui.addFile('amps', s); return; }
+      value = Number(sel.value); sel.title = `NAM model: ${sel.selectedOptions?.[0]?.text ?? value}`; this.queue(s, 0, value);
+    });
+    return pick;
   }
   /** The IR (CAB) selector on a cabinet pedal (every skin): "00 · Built in", the stored cabinets and "Add a cabinet…". It
    *  registers its refill in this.cabFace, so the poll (syncCabs) and refreshCabNames keep it up to date. */
@@ -369,6 +396,7 @@ export class LiveView extends EventTarget {
   refreshCabNames() {
     if (typeof document !== 'undefined' && document.activeElement?.closest?.('.cabpick')) return;   // its list is open: the next poll refreshes it
     for (const fill of Object.values(this.cabFace || {})) try { fill(); } catch { /* a board drawn again since */ }
+    this.strip?.querySelectorAll?.('.nampick select').forEach(sel => { if (document.activeElement !== sel) sel.dispatchEvent(new Event('sync')); });   // the NAM model screens list the models just read
   }
   closeMore(focusBack = false) {
     const pop = this.strip?.querySelector?.('.morepop'); if (!pop) return;
@@ -388,7 +416,7 @@ export class LiveView extends EventTarget {
     const head = el('div', 'morehead'), close = el('button', 'morex', '✕'); close.type = 'button'; close.setAttribute('aria-label', 'Close'); close.onclick = e => { e.stopPropagation(); this.closeMore(true); };
     head.append(el('b', '', niceName(eff.name)), close);
     const body = el('fieldset', 'morebody'); body.disabled = !c.editable;
-    if (type === 33 && !inStrip) body.append(this.modelField(s, values[0] ?? eff.params[0].initial));
+    // The NAM model selector is on the capture pedal itself (pedalKit, namPick) in every skin, so it is not repeated here.
     // Frost / Vintage / Noir: the CAB selector is on the cabinet pedal itself (pedalKit), so it is not repeated here.
     if (type === 3 && !inStrip && isColor()) { const cab = await this.live.cab(s); body.append(cab ? this.cabField(s, cab) : el('p', 'noparams', 'Cabinet selection requires the IR-control firmware update.')); }
     const knobs = el('div', 'moreknobs');

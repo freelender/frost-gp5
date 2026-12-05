@@ -25,6 +25,7 @@ export function colorLayout(eff, graphicEq) {
   if (graphicEq) return { knobs: [], toggles: [], rest: [], sliders: params.map((p, i) => i), size: 'W', display: -1 };
   if (eff?.short === 'IR') return { knobs: [0, 1, 2], toggles: [], rest: [], sliders: [], size: 'N', display: -1 };
   const knobs = [], toggles = [], rest = [], display = displayParam(eff);
+  if (eff?.short === 'NAM') return { knobs: [1, 2, 3, 4, 5], toggles: [6], rest: [], sliders: [], size: 'N', display: -1, pick: true };   // GAIN LEVEL (QUALITY) / BASS MIDDLE TREBLE under the model screen
   params.forEach((p, i) => {
     if (eff.short === 'NAM' && i === 0) return;   // the model: live.js modelField, in the "more" popover
     (!p.labels ? (knobs.length < 8 ? knobs : rest) : p.labels.length === 2 && toggles.length < 2 ? toggles : rest).push(i);
@@ -50,6 +51,10 @@ export function colorFace(lay) {
   // the controls start 4 mm lower than the edge allows, so the names above the top knobs keep a margin
   const W = CSIZES[lay.size], n = lay.knobs.length, d = lay.display >= 0, T = CTOP + 4, at = (x, y, k, up) => ({ x, y: T + y, k: k * KB, up });
   let knobs;
+  if (lay.pick) {   // the NAM capture: the model screen on top (live.js namPick, COLOR_PICK), two rows of three under it
+    const R = 8.2, d = R / RING, y1 = 23.4 + R, y2 = y1 + 2 * R + 6.4, at3 = (f, y) => ({ x: f * W, y, k: d * KB, up: true });
+    return { W, swH: 10, knobs: [at3(.2, y1), at3(.5, y1), at3(.2, y2), at3(.5, y2), at3(.8, y2)], switches: [{ x: W * .8, y: y1 - 3.5 }], slider: null, display: null, led: { x: W / 2 + 14, y: CTOP + 90.6 }, icon: { x: W / 2, y: CTOP + 71, k: 15 }, feet: [{ x: W / 2 + 0.2, y: CTOP + 90.6, k: 17 }], title: { x: 4.6, y: CTOP + 109.2, w: W / 2 - 13, full: W - 12 } };
+  }
   const xs = m => (m === 1 ? [.5] : m === 2 ? [.3, .7] : m === 3 ? [.2, .5, .8] : [.14, .38, .62, .86]).map(f => f * W);
   const low = d && n > 3;   // a display and two rows of knobs: the LED and the switches go lower
   if (d && n <= 3) knobs = xs(n).map(x => at(x, 31, 13, true));
@@ -70,7 +75,7 @@ export function colorFace(lay) {
     led: wideOn || low || mid ? { x: W / 2 + 14, y: CTOP + 90.6 } : { x: W / 2 + 0.2, y: T + 51.5 }, icon: { x: W / 2, y: CTOP + 71, k: 15 }, feet: [{ x: wideOn ? W / 2 : W / 2 + 0.2, y: CTOP + 90.6, k: 17 }], title: { x: 4.6, y: CTOP + 109.2, w: lay.size === 'S' ? W - 12 : W / 2 - 13, full: W - 12 } };
 }
 /** The cabinet's controls (live.js cabKit), in 1/100 of its width: three knobs and the IR selector. */
-export const COLOR_CAB = [{ x: 20, y: 24, k: 14 * KB / 66 * 100 }, { x: 50, y: 24, k: 14 * KB / 66 * 100 }, { x: 80, y: 24, k: 14 * KB / 66 * 100 }], COLOR_PICK = { x: 50, y: 58 };
+export const COLOR_CAB = [{ x: 20, y: 46, k: 14 * KB / 66 * 100 }, { x: 50, y: 46, k: 14 * KB / 66 * 100 }, { x: 80, y: 46, k: 14 * KB / 66 * 100 }], COLOR_PICK = { x: 50, y: 11 };   // the screen on top, the knobs under it
 // The light of the cap: it turns about the middle of its round part, which sits above the knob's centre (the picture's
 // perspective): in the knob box at (48.65 %, 33.65 %), and its picture is a knob box centred there.
 const CAP = { x: .4865, y: .3365 };
@@ -131,8 +136,8 @@ export function colorPedal(eff, color, on, bare, lay) {
   let art = img(boxPic(`${box[0]}-${cat}`), -8.08, T - 0.94, box[1], 119.2);
   const K = eff.short === 'IR' ? COLOR_CAB.map(c => ({ x: c.x * W / 100, y: c.y * W / 100 + c.k * W / 200, k: c.k * W / 100, up: true })) : F.knobs;
   art += K.map(c => dots(c)).join('');
-  // the cabinet: its IR selector (live.js cabKit, COLOR_PICK: the top at 52 % of the width, 13 % tall) sits on the black screen
-  if (eff.short === 'IR') art += lcd(W, COLOR_PICK.y * W / 100 + 0.065 * W);
+  // the cabinet: its IR selector (live.js cabKit, COLOR_PICK: the top at 11 % of the width, 13 % tall) sits on the black screen
+  if (eff.short === 'IR' || lay.pick) art += lcd(W, COLOR_PICK.y * W / 100 + 0.065 * W);
   if (F.display) art += img(pic('display'), F.display.x, F.display.y, F.display.w, F.display.h);
   if (!bare) {
     art += K.map((c, j) => {

@@ -1022,3 +1022,6 @@ button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
   :root:not([data-gear="color"]) #view-live .rig .cabpick select:not([multiple]):not([size]) { padding-right: 7cqw; background-repeat: no-repeat; background-position: right 2.6cqw center, 0 0; background-size: 2.8cqw 1.9cqw, 100% 100%;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23dfe6ec' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"), linear-gradient(180deg, #08090b, #121418); }
 }
+
+/* The NAM capture pedal's model screen (live.js namPick): the cabinet's screen (.cabpick) on top of its panel. */
+:root:not([data-gear="color"]) #view-live .rig .nampick select { font-size: 4.2cqw; }
