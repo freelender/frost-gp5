@@ -1,0 +1,89 @@
+/* Frost web: "Skin · Realistic" - the Color skins' shell (color-shell.css) with realistic pedals (real.js) on a wooden floor.
+   Everything here is under [data-gear="real"]. Inside a pedal 1 mm = var(--mm). */
+.hand-font { font-family: "Covered By Your Grace", "Segoe Print", "Bradley Hand", cursive; letter-spacing: .02em; }
+[data-gear="real"] .rig .block .realkit > * { --mm: calc(100cqw / var(--w)); }
+
+/* ---- the floor: planks of dark stained wood, lit from the top ---- */
+[data-gear="real"] .rig .signal, [data-gear="real"] .rig .signal.board {
+  border: 0;
+  background:
+    radial-gradient(ellipse 75% 90% at 50% 32%, #ffe1b81f, transparent 60%),
+    radial-gradient(ellipse 100% 130% at 50% 45%, transparent 45%, #000000a6 100%),
+    url("gear/real/wood.webp?v=1.14.0") center / cover,
+    #4a2a1b;
+  box-shadow: inset 0 0 60px #000a;
+}
+[data-gear="real"] .rig .signal::before, [data-gear="real"] .rig .signal::after { display: none; }
+/* a soft shadow on the wood, cast straight down */
+[data-gear="real"] .rig .block { --cast: drop-shadow(0 3px 3px #0009) drop-shadow(0 12px 10px #0008) drop-shadow(0 26px 22px #0007); }
+[data-gear="real"] #view-live .rig .block .gear-art svg.realpedal { filter: var(--cast); }
+[data-gear="real"] #view-live .rig .block:hover .gear-art svg.realpedal { filter: brightness(1.05) var(--cast); }
+/* switched off: the LED goes out and the pedal only dims a little */
+[data-gear="real"] #view-live .rig .block.off .gear-art svg.realpedal { filter: brightness(.8) var(--cast); }
+[data-gear="real"] .rig .block .led-dark, [data-gear="real"] .rig .block.off .led-lit { display: none; }
+[data-gear="real"] .rig .block.off .led-dark { display: inline; }
+[data-gear="real"] .rig .block.off .pedalkit { opacity: 1; filter: brightness(.8); }
+[data-gear="real"] #view-live .rig .block.empty .gear-art svg { filter: none; }
+
+/* ---- knobs: three layers, only the middle one turns ---- */
+[data-gear="real"] #view-live .rig .realkit .knobfield { height: calc(var(--knob) + 6 * var(--mm)); }
+[data-gear="real"] #view-live .rig .realkit .knob { position: relative; }
+[data-gear="real"] #view-live .rig .realkit .knob > img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; pointer-events: none; -webkit-user-drag: none; filter: none; }
+[data-gear="real"] #view-live .rig .realkit .knoblabel, [data-gear="real"] #view-live .rig .realkit .knobvalue { top: calc(var(--knob) * .93 + 3 * var(--mm)); }   /* a margin under the knob */
+[data-gear="real"] #view-live .rig .realkit .knoblabel { font: 400 calc(5.6 * var(--mm))/1 "Covered By Your Grace", "Segoe Print", cursive; letter-spacing: .02em; color: #f2f0e9; opacity: .95; max-width: none; text-shadow: 0 0 1px #0008; }
+[data-gear="real"] #view-live .rig .realkit .knobvalue { font-size: calc(4.4 * var(--mm)); padding: calc(.7 * var(--mm)) calc(1.4 * var(--mm)); border-radius: calc(1 * var(--mm)); }
+[data-gear="real"] #view-live .rig .realkit .knobfield:is(:hover, :focus-within, :has(.knob.turning)) .knoblabel { opacity: 0; }
+
+[data-gear="real"] #view-live .rig .realkit .knob > img.knob-cast { inset: -25%; width: 150%; height: 150%; max-width: none; }
+
+/* ---- the footswitch is the block's on / off switch (live.js): a clear button over its picture ---- */
+[data-gear="real"] #view-live .rig .footsw, [data-gear="real"] #view-live .rig .block-sw.footsw {
+  all: unset; box-sizing: border-box; position: absolute; z-index: 2; transform: translate(-50%, -50%); border-radius: 50%; cursor: pointer; background: none; }
+[data-gear="real"] #view-live .rig .footsw .block-sw-thumb { display: none; }
+[data-gear="real"] #view-live .rig .footsw:hover:not(:disabled) { background: radial-gradient(circle, #ffffff2e 0 45%, transparent 68%); }
+[data-gear="real"] #view-live .rig .footsw:active:not(:disabled) { background: radial-gradient(circle, #0000006b 0 46%, transparent 66%); }
+[data-gear="real"] #view-live .rig .footsw:disabled { cursor: default; }
+[data-gear="real"] #view-live .rig .footsw:focus-visible { outline: 2px solid var(--focus, #8acdf0); outline-offset: 1px; }
+
+/* ---- toggle switches ---- */
+[data-gear="real"] #view-live .rig .realkit .pedalswitch { display: block; width: calc(14 * var(--mm)); height: calc(14 * var(--mm)); }
+[data-gear="real"] .rig .realkit .pswitch { display: block; width: 100%; height: 100%; background: none; box-shadow: none; border-radius: 50%; }
+[data-gear="real"] .rig .realkit .pswitch::after { inset: 0; }
+[data-gear="real"] .rig .realkit .pswitch img { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; -webkit-user-drag: none; }
+[data-gear="real"] .rig .realkit .pswitch .bat { object-fit: contain; filter: drop-shadow(0 calc(.8 * var(--mm)) calc(1 * var(--mm)) #000a); }
+[data-gear="real"] .rig .realkit .pswitch:not([aria-checked="true"]) .bat { transform: scaleY(-1); }
+[data-gear="real"] #view-live .rig .realkit .pedalswitch .knoblabel, [data-gear="real"] .rig .realkit .swdown { position: absolute; left: 50%; transform: translateX(-50%); width: max-content; font: 400 calc(var(--swt, 5.8) * var(--mm))/1 "Covered By Your Grace", "Segoe Print", cursive; color: #f2f0e9; text-transform: uppercase; pointer-events: none; }
+[data-gear="real"] #view-live .rig .realkit .pedalswitch .knoblabel { top: calc(-5.4 * var(--mm)); opacity: .95; }
+[data-gear="real"] .rig .realkit .swdown { top: calc(13.6 * var(--mm)); opacity: .95; }
+
+/* ---- the cabinet: its IR selector is the display ---- */
+[data-gear="real"] #view-live .rig .pedalkit.cabkit.realkit > .cabpick { width: 80cqw; height: 13cqw; }
+[data-gear="real"] #view-live .rig .cabpick select, [data-gear="real"] #view-live .rig .cabpick select:not([multiple]):not([size]) { font-size: 4.6cqw; color: #eaf6ff; }
+
+/* ---- the display and the EQ sliders ---- */
+[data-gear="real"] .rig .realkit .realdisplay { position: absolute; pointer-events: none; font-size: 0; }
+[data-gear="real"] .rig .realkit .realdisplay svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 0 2px #bfe3ff40); }
+[data-gear="real"] #view-live .rig .realkit .sliderfield .eqlabel { font: 400 calc(5.4 * var(--mm))/1 "Covered By Your Grace", "Segoe Print", cursive; color: #f2f0e9; }
+[data-gear="real"] #view-live .rig .realkit .sliderfield .eqcap { background: linear-gradient(180deg, color-mix(in srgb, var(--effect-color) 70%, #fff), var(--effect-color) 46%, color-mix(in srgb, var(--effect-color) 70%, #000) 54%, color-mix(in srgb, var(--effect-color) 88%, #000)); }
+
+/* ---- under the pedals: quieter selectors, so the pedals are what you see ---- */
+[data-gear="real"] .rig .block .block-model { background: #0b0806b8; box-shadow: 0 0 0 1px #ffffff1a; }
+[data-gear="real"] .rig .gear-chip, [data-gear="real"] .rig .block .gear-name { color: #ffffffd9; }
+
+/* ---- under the pedals: room for their shadow, and no slide switch for the amp (its footswitch does it) ---- */
+[data-gear="real"] #view-live .rig .block-model { top: calc(100% + 26px); }
+[data-gear="real"] #view-live .rig .block-foot { top: calc(100% + 26px + var(--mh) + 8px); }
+[data-gear="real"] .rig .signal { padding-bottom: 112px; }
+[data-gear="real"] .rig .stripsw .switch, [data-gear="real"] .rig .stripsw .switchcap { display: none; }
+
+/* the drawings inside a pedal (pictogram, display) keep their light when the pedal is off: only the LED goes out */
+[data-gear="real"] #view-live .rig .block .gear-art svg svg { filter: none; }
+
+/* Realistic: no value read-outs on the pedals (the knob shows it); the name stays while turning */
+[data-gear="real"] #view-live .rig .realkit .knobvalue { display: none; }
+[data-gear="real"] #view-live .rig .realkit .knobfield:is(:hover, :focus-within, :has(.knob.turning)) .knoblabel { opacity: .95; }
+
+/* the cap turns with the value (--pct, set by live.js on .knob); the knob shows keyboard focus as a ring */
+[data-gear="real"] #view-live .rig .realkit .knob > img.knob-sprite { transform: rotate(calc(-135deg + 270deg * var(--pct, .5))); }
+[data-gear="real"] #view-live .rig .realkit .knobdial:focus-within .knob { outline: none; }
+[data-gear="real"] #view-live .rig .realkit .knobdial:has(.knobinput:focus-visible) .knob { outline: 2px solid var(--focus, #8acdf0); outline-offset: 1px; border-radius: 50%; }

@@ -9,6 +9,8 @@ const V = '1.14.0', dark = () => typeof document !== 'undefined' && document.doc
 const pic = n => `gear/color/${n}.webp?v=${V}`, boxPic = n => `gear/color/${dark() ? 'dark/' : ''}${n}.webp?v=${V}`;
 /** The pedals of the Color skins (data-gear="color"). */
 export const isColor = () => typeof document !== 'undefined' && document.documentElement?.dataset?.gear === 'color';
+/** Pedals made from pictures, footswitch and all: the Color skins or Skin · Realistic (real.js, data-gear="real"). */
+export const isPictured = () => typeof document !== 'undefined' && ['color', 'real'].includes(document.documentElement?.dataset?.gear);
 // widths: S one knob, N most effects, W many controls, XS a free place
 export const CSIZES = { S: 48, N: 66, W: 99, XS: 34 }, CTOP = 0.6, CBODY = 117.5, CTALL = CTOP + CBODY + 1.2;
 export const colorShape = size => [(CSIZES[size] || CSIZES.N) / CTALL, 1];
