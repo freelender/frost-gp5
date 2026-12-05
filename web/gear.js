@@ -1,15 +1,14 @@
-// Frost web: the drawn gear of the live editor (pedals, amp heads, capture heads, cabinets) as SVG.
-// Every block carries its category colour, the same as the pedal's own screen (effects.json "colors",
-// engine/control_catalog.h): a stompbox is painted in it, an amp or capture head and a cabinet show it on the
-// piping, the control strip and the nameplate. The skin's CSS variables (rig.css, [data-skin]) only restyle
-// what carries no category (tolex, grille, knobs, cables). Pure functions: they return SVG text.
+// Frost web: the drawn gear of the live editor as SVG. Every block, the amp, the NAM capture and the cabinet included,
+// is a stompbox painted in its category colour, the same as the pedal's own screen (effects.json "colors",
+// engine/control_catalog.h). The skin's CSS variables (rig.css, [data-skin]) only restyle what carries no category
+// (knobs, the empty slot, cables). Pure functions: they return SVG text.
 
 import { isColor, colorLayout, colorPedal, colorEmpty, colorShape } from './color.js?v=1.14.0';
 const CAB = 3, NAM = 33, AMP_CATEGORY = 7;
 /** What a block looks like: 'pedal', 'amp', 'capture', 'cab' or 'empty'. */
 export const gearKind = (type, eff) => !eff ? 'empty' : type === CAB ? 'cab' : type === NAM ? 'capture' : eff.category === AMP_CATEGORY ? 'amp' : 'pedal';
-/** [width / height, height relative to a pedal] of each kind: a pedal is 100 x 175; amps are wide and short, cabinets squarer. */
-export const GEAR_SHAPE = { pedal: [100 / 175, 1], amp: [170 / 104, 0.52], capture: [170 / 104, 0.52], cab: [118 / 124, 0.66], empty: [100 / 175, 1] };
+/** [width / height, height relative to a pedal] of a block: a pedal is 100 x 175, and so are the amp, the capture and the cabinet. */
+const PEDAL_SHAPE = [100 / 175, 1];
 const CHIPS = ['OD', 'DS', 'DLY', 'REV', 'MOD', 'DYN', 'UTL', 'AMP', 'PIT'];
 /** The short tag above a block: its category and its number among the blocks of that category. */
 export const gearChip = (type, eff, nth) => !eff ? '—' : type === CAB ? 'CAB' : type === NAM ? 'NAM' : `${CHIPS[eff.category] || 'FX'} ${nth}`;
@@ -24,9 +23,6 @@ function miniKnob(x, y, r, a, id) {
 }
 const miniDefs = id => `<radialGradient id="mk${id}" cx="40%" cy="35%"><stop offset="0" stop-color="#4a4f56"/><stop offset="1" stop-color="#0d0f11"/></radialGradient>` +
   `<radialGradient id="mc${id}" cx="35%" cy="30%"><stop offset="0" stop-color="#f3f6f9"/><stop offset=".6" stop-color="#9aa4ae"/><stop offset="1" stop-color="#4b525a"/></radialGradient>`;
-const tolex = id => `<pattern id="tx${id}" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="3" style="fill:var(--gear-tolex)"/><circle cx="1" cy="1" r=".55" style="fill:var(--gear-tolex-dot)"/></pattern>`;
-const grille = (id, w) => `<pattern id="gr${id}" width="${w}" height="${w}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="${w}" height="${w}" style="fill:var(--gear-grille)"/><line x1="0" y1="0" x2="0" y2="${w}" style="stroke:var(--gear-grille-line)" stroke-width="${w * 0.46}"/></pattern>`;
-const corners = pts => pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4.5" style="fill:var(--gear-corner)" stroke="#0007" stroke-width=".6"/>`).join('');
 
 /** The ink for text printed on paint of this colour: whichever of near-black and white contrasts more with it
  * (WCAG relative luminance). The category colours are all light, so their pedals get dark lettering. */
@@ -58,6 +54,7 @@ export function pedalLayout(eff) {
   if (isGraphicEq(eff)) return { knobs: [], toggles: [], rest: [], sliders: eff.params.map((p, i) => i) };
   const knobs = [], toggles = [], rest = [];
   (eff?.params || []).forEach((p, i) => {
+    if (eff.short === 'NAM' && i === 0) return;   // the capture's model: live.js modelField, in the "more" popover or the strip
     if (!p.labels) (knobs.length < MAX_KNOBS ? knobs : rest).push(i);
     else if (p.labels.length === 2) (toggles.length < MAX_SWITCHES ? toggles : rest).push(i);
     else rest.push(i);
@@ -131,49 +128,6 @@ export function pedalSvg(eff, color, on, { bare = false } = {}) {
   </svg>`;
 }
 
-/** An amp head (or a NAM capture head): handle, control strip, pilot light, grille and nameplate, the piping
- *  and the nameplate in the category colour. */
-export function headSvg(eff, on, capture, color = '#E8B85A') {
-  const id = ++uid;
-  const top = capture ? 'NAM CAPTURE' : eff.short.replace('-', ' ');
-  const sub = capture ? 'CAPTURE MODEL' : eff.name;
-  const plate = Math.min(128, 20 + top.length * 10.8);
-  return `<svg viewBox="0 0 170 104" aria-hidden="true" focusable="false"><defs>${miniDefs(id)}${tolex(id)}${grille(id, 2.6)}
-    <linearGradient id="hd${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5d646c"/><stop offset="1" stop-color="#1c1f23"/></linearGradient></defs>
-    <ellipse cx="85" cy="102" rx="80" ry="2.5" fill="#000" opacity=".6"/>
-    <path d="M58 12 v-6 q0-4 4-4 h46 q4 0 4 4 v6" fill="none" stroke="url(#hd${id})" stroke-width="4" stroke-linecap="round"/>
-    <rect x="3" y="11" width="164" height="89" rx="7" style="fill:url(#tx${id})" stroke="#000" stroke-width="1.5"/>
-    <rect x="9" y="16" width="152" height="19" rx="2.5" fill="#0c0d0f" stroke="#ffffff22" stroke-width=".6"/><rect x="9" y="33" width="152" height="2" rx="1" fill="${color}"/>
-    ${Array.from({ length: 8 }, (_, i) => miniKnob(36 + i * 14.5, 25.5, 4.2, -40 + i * 25, id)).join('')}
-    <rect x="14" y="21.5" width="8" height="8" rx="1" fill="#26292d"/><circle cx="18" cy="25.5" r="2.2" fill="#111"/>
-    <circle cx="153" cy="25.5" r="3.4" fill="${on ? '#ff2d22' : '#3a0d0a'}"${on ? ' style="filter:drop-shadow(0 0 4px #ff2d22)"' : ''}/>
-    <rect x="9" y="39" width="152" height="55" rx="3" style="fill:url(#gr${id})" stroke="${color}" stroke-width="1.6"/>
-    ${capture ? '<path d="M24 66 q8 -14 16 0 t16 0 t16 0" fill="none" style="stroke:var(--accent-ice, #64caff)" stroke-width="1.6" opacity=".8"/>' : ''}
-    <rect x="${85 - plate / 2}" y="54" width="${plate}" height="25" rx="2" fill="#0009" stroke="${color}" stroke-opacity=".7" stroke-width=".8"/>
-    <text x="85" y="69" text-anchor="middle" class="gear-font" font-weight="600" font-size="13" letter-spacing="1" fill="${color}">${esc(top)}</text>
-    <text x="85" y="76" text-anchor="middle" class="gear-font" font-size="4.6" letter-spacing="1.2" style="fill:var(--gear-logo)" opacity=".75">${esc(sub.toUpperCase())}</text>
-    ${corners([[7, 15], [163, 15], [7, 96], [163, 96]])}
-  </svg>`;
-}
-
-/** A 4x12 cabinet: the speakers show through the grille cloth; piping and label in the category colour. */
-export function cabSvg(on, label = '4X12', color = '#C5D0DE') {
-  const id = ++uid;
-  return `<svg viewBox="0 0 118 124" aria-hidden="true" focusable="false"><defs>${tolex(id)}${grille(id, 2.4)}
-    <radialGradient id="cn${id}"><stop offset="0" stop-color="#7a828c"/><stop offset=".16" stop-color="#24272b"/><stop offset=".24" stop-color="#3a3f45"/><stop offset=".8" stop-color="#16181b"/><stop offset=".93" stop-color="#5b626b"/><stop offset="1" stop-color="#2a2e33"/></radialGradient>
-    <linearGradient id="sh${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".10"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
-    <ellipse cx="59" cy="122" rx="56" ry="2.5" fill="#000" opacity=".6"/>
-    <rect x="3" y="3" width="112" height="117" rx="6" style="fill:url(#tx${id})" stroke="#000" stroke-width="1.5"/>
-    <rect x="10" y="10" width="98" height="103" rx="3" fill="#060607"/>
-    ${[[35, 37], [83, 37], [35, 86], [83, 86]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="21" fill="url(#cn${id})"/><circle cx="${x}" cy="${y}" r="5" fill="#2e3237"/>`).join('')}
-    <rect x="10" y="10" width="98" height="103" rx="3" style="fill:url(#gr${id})" opacity=".68"/>
-    <rect x="10" y="10" width="98" height="103" rx="3" fill="url(#sh${id})" stroke="${color}" stroke-width="1.6"/>
-    <rect x="16" y="102" width="26" height="7" rx="1.2" fill="#0009"/><text x="29" y="107.6" text-anchor="middle" class="gear-font" font-size="5" letter-spacing=".6" fill="${color}">${esc(label)}</text>
-    ${corners([[7, 7], [111, 7], [7, 116], [111, 116]])}
-    ${on ? '' : '<rect x="3" y="3" width="112" height="117" rx="6" fill="#0006"/>'}
-  </svg>`;
-}
-
 const emptySvg = () => isColor() ? colorEmpty() : `<svg viewBox="0 0 100 175" aria-hidden="true" focusable="false"><rect x="5" y="3" width="90" height="169" rx="8" fill="#ffffff05" style="stroke:var(--gear-empty)" stroke-width="1.6" stroke-dasharray="6 5"/><text x="50" y="98" text-anchor="middle" class="gear-font" font-size="30" style="fill:var(--gear-empty)">+</text></svg>`;
 
 // ---- the skin is read at call time, so a switch shows on the next redraw ----
@@ -188,13 +142,11 @@ export function niceName(name) {
   if (!name || !isColor()) return name;
   return String(name).replace(/[A-Za-z0-9&+.']+/g, w => KEEP_UP.has(w) || /\d/.test(w) || w !== w.toUpperCase() ? w : w[0] + w.slice(1).toLowerCase());
 }
-export const gearShape = (kind, size) => (isColor() ? colorShape(kind === 'empty' ? 'XS' : size) : GEAR_SHAPE[kind] || GEAR_SHAPE.pedal);
+export const gearShape = (kind, size) => (isColor() ? colorShape(kind === 'empty' ? 'XS' : size) : PEDAL_SHAPE);
 
-/** The drawing of one block. */
+/** The drawing of one block: a stompbox in every skin, the amp, the NAM capture and the cabinet too. */
 export function gearSvg(type, eff, color, on, opts) {
-  const kind = gearKind(type, eff);
-  if (isColor() && eff) return colorPedal(eff, color, on, !!opts?.bare, pedalLayout(eff));   // amp and cabinet are pedals on this board too
-  return kind === 'empty' ? emptySvg() : kind === 'cab' ? cabSvg(on, undefined, color || undefined) : kind === 'pedal' ? pedalSvg(eff, color, on, opts) : headSvg(eff, on, kind === 'capture', color || undefined);
+  return eff ? pedalSvg(eff, color, on, opts) : emptySvg();
 }
 
 /** A big panel knob: tick scale, knurled skirt, cap and pointer (rotate .knob-pointer to show the value). */
