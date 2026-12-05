@@ -702,30 +702,27 @@ static void render(void)
 #endif
         chain_view_draw(&v,globals.chain_size);   /* no footer in any size: errors are in the title */
     }else if(view==TYPE_CATEGORY){
-        /* the categories side by side, turning sideways like the block menu: the chosen one big in the middle with
-         * its neighbours either side (the list wraps), each a block in its colour with its tag; BACK at the end. The
-         * title names the chosen one in full. */
+        /* the categories three across like the LARGE home chain: the chosen one ringed in the middle with its
+         * neighbours either side (the list wraps), each a block in its colour with its short name; BACK at the end */
+        static const char *const pick_tags[FROST_CATEGORIES]={"OV","DST","DLY","REV","MOD","EQ","CAB","AMP","PIT"};
         unsigned n=FROST_CATEGORIES+1u,k;
-        list_title(pick_category<FROST_CATEGORIES?frost_category_names[pick_category]:"BACK",message);
         for(k=0;k<3u;++k){
-            unsigned c=(pick_category+n+k-1u)%n,back=c==FROST_CATEGORIES,mid=k==1u;
-            int w=mid?62:40,h=mid?50:38,x=k==0u?4:k==2u?116:49,y=mid?21:27,tw;
-            uint16_t fill=back?BG:category_color(c),ink=back?INK:category_ink(c);
-            const char *t=back?"BACK":chain_category_tags[c];
-            if(mid){round_fill(x-3,y-3,w+6,h+6,6,FOCUS);round_fill(x-1,y-1,w+2,h+2,5,BG);}
-            round_box(x,y,w,h,4,fill,back?WIRE:fill);
-            if(mid){tw=(int)length(t)*13-1;text_heavy(x+(w-tw+1)/2,y+(h-15)/2,t,ink,2);}
-            else if((tw=(int)length(t)*11-1)<=w-4)text_tag(x+(w-tw+1)/2,y+(h-14)/2,t,ink);
-            else {tw=(int)length(t)*7-1;text_bold(x+(w-tw+1)/2,y+(h-7)/2,t,ink);}
+            unsigned c=(pick_category+n+k-1u)%n,back=c==FROST_CATEGORIES;int x=big_xs[k];
+            if(k==1u)big_ring(x);
+            if(back)big_word(x,"BACK",BG,WIRE,INK);else big_word(x,pick_tags[c],category_color(c),category_color(c),category_ink(c));
         }
+        if(message){rect(0,0,160,11,BG);text(80-(int)(length(message)*6u-1u)/2,2,message,LIST_ALERT);}
     }else if(view==TYPE_MODEL){
-        unsigned count=picker_count(pick_category);
-        unsigned cursor=pick_model,first=cursor>=3?cursor-2:0;
-        list_title(frost_category_names[pick_category],message);
-        for(i=first;i<count+1 && i<first+3;++i){
-            const char *label=i==count?"BACK":screen_name(picker_type(pick_category,i));
-            list_row(i-first,label,INK,i==cursor,i<count && picker_type(pick_category,i)==editor.types[selected]);
+        /* the category's effects as pedals, three across: pictogram and name, the chosen one ringed; BACK at the end */
+        unsigned count=picker_count(pick_category),total=count+1u,first=big_first(pick_model,total),k;
+        for(k=0;k<3u && first+k<total;++k){
+            unsigned at=first+k;int x=big_xs[k];
+            if(at==pick_model)big_ring(x);
+            if(at==count)big_word(x,"BACK",BG,WIRE,INK);
+            else {unsigned t=picker_type(pick_category,at);big_pedal(x,t,1u);
+                  if(t==editor.types[selected])round_fill(x+43,6,4,4,1,effect_ink(t));}   /* the block's current effect: a dot in the corner */
         }
+        if(message){rect(0,0,160,11,BG);text(80-(int)(length(message)*6u-1u)/2,2,message,LIST_ALERT);}
     }else if(view==NAM_LIST || view==IR_LIST){
         unsigned kind=view==IR_LIST,total=list_total(),first=list_pos>=3u?list_pos-2u:0u;
         unsigned cur=kind?ir_cabs[selected]:(unsigned)editor_integer(&editor,selected,0);char label[24];
