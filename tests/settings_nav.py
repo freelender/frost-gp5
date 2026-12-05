@@ -37,3 +37,14 @@ def leave(c):
     go_row(c,BACK);c.ge_press()
 def set_value(c,row,turns):
     go_row(c,row);c.ge_press();c.ge_turn(turns);c.ge_press()
+
+def open_on_first_row(c):
+    """2026-12-05: a press on the chain opens the block menu on the effect (its name, two thirds of the screen). The
+    older tests count turns from the first control, so for them a press that opens the menu of a full block also turns
+    once onto that control (an empty block's menu stays on the effect, as it always did)."""
+    if getattr(c,'_first_row',False):return
+    press,turn=c.ge_press,c.ge_turn
+    def wrapped():
+        before=c.ge_view();press()
+        if before in (0,13) and c.ge_view()==1 and c.ge_type(c.ge_selected())!=255:turn(1)
+    c.ge_press=wrapped;c._first_row=True;c._raw_press=press

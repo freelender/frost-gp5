@@ -14,6 +14,7 @@ typedef struct {
     unsigned count,selected;                 /* blocks, selected slot id */
     unsigned head;                           /* LARGE: the preset (the block before the first effect) is selected */
     const char *preset,*dsp;                 /* LARGE: the preset's name and the DSP load ("DSP 42%"), 0 = none */
+    unsigned only;                           /* LARGE: a mask of the slots shown (CTL mode: the CTL blocks), 0 = all */
 } FrostChainShow;
 static void text_big(int x,int y,const char *str,uint16_t color,int scale)
 {
@@ -195,16 +196,65 @@ static void big_word(int x,const char *word,uint16_t fill,uint16_t edge,uint16_t
     round_box(x,3,50,74,4,fill,edge);
     if(tw<=46)text_heavy(x+25-tw/2,32,word,ink,2);else {tw=n*11-1;text_tag(x+25-tw/2,33,word,ink);}
 }
+/* A word as big as it fits `w` px, centred on cx with its top at y: heavy double (13 px a letter), the double font
+ * (11), tall bold (7) or plain; `big` allows the heavy triple (19 px a letter) first. Returns its height. */
+static int fit_word(int cx,int y,const char *s,uint16_t c,int w,int big)
+{
+    int n=(int)length(s);
+    if(big && n*19-1<=w){text_heavy(cx-(n*19-1)/2,y,s,c,3);return 21;}
+    if(n*13-1<=w){text_heavy(cx-(n*13-1)/2,y,s,c,2);return 14;}
+    if(n*11-1<=w){text_tag(cx-(n*11-1)/2,y,s,c);return 14;}
+    if(n*7-1<=w){text_tall(cx,y,s,c);return 14;}
+    text(cx-(n*6-1)/2,y+3,s,c);return 7;
+}
+/* A name on one or two lines, as big as it fits `w` px, centred on (cx, cy). */
+static void fit_name(int cx,int cy,const char *name,uint16_t c,int w,int big)
+{
+    char l1[10],l2[10];chain_two_lines(name,l1,l2);
+    if(!l2[0]){int n=(int)length(l1),h=big && n*19-1<=w?21:14;fit_word(cx,cy-h/2,l1,c,w,big);}
+    else {fit_word(cx,cy-16,l1,c,w,0);fit_word(cx,cy+2,l2,c,w,0);}
+}
+/* Two across (the effect picker): 76 x 74 blocks at x 2 and 82. */
+static const int two_xs[2]={2,82};
+static void two_ring(int x){round_fill(x-2,1,80,78,6,FOCUS);round_fill(x,3,76,74,4,BG);}
+static void two_pedal(int x,unsigned type,unsigned lit)
+{
+    uint16_t color=effect_color(type),ink=lit?effect_ink(type):INK;
+    round_box(x,3,76,74,4,lit?color:BG,color);
+    fx_icon_sized(x+38-14,6,type,ink,28u);
+    fit_name(x+38,56,screen_name(type),ink,72,0);
+}
+static void two_word(int x,const char *word,uint16_t fill,uint16_t edge,uint16_t ink)
+{round_box(x,3,76,74,4,fill,edge);fit_word(x+38,33,word,ink,72,0);}
+/* One across (LARGE chain, CTL mode with a single CTL block): the whole screen, the pictogram at full size on the
+ * left and the name as big as it fits on the right. */
+static void wide_pedal(unsigned type,unsigned lit,unsigned ringed)
+{
+    uint16_t color=effect_color(type),ink=lit?effect_ink(type):INK;
+    if(ringed){round_fill(0,1,160,78,6,FOCUS);round_fill(2,3,156,74,4,BG);}
+    round_box(2,3,156,74,4,lit?color:BG,color);
+    fx_icon_sized(8,16,type,ink,48u);
+    fit_name(108,40,screen_name(type),ink,92,1);
+}
+/* The window of two over `total` keeping `pos` on the right where it can (on the left at the start). */
+static unsigned two_first(unsigned pos,unsigned total){return total<=2u || pos==0u?0u:pos-1u;}
 /* The window of three over `total` positions keeping `pos` in the middle where it can. */
 static unsigned big_first(unsigned pos,unsigned total){return total<=3u || pos==0u?0u:pos+1u>=total?total-3u:pos-1u;}
 static void chain_large(const FrostChainShow *v)
 {
     /* No title bar: three pedals at a time across the screen, the selected one ringed and kept in the middle where it
      * can be (the preset is the LIST screen, a PARA stop before block 1). */
-    unsigned pos=chain_position(v,v->selected),total=v->count,first=big_first(pos,total),i;
+    unsigned list[FROST_CHAIN_VIEW_MAX],total=0,pos=0,first,i;
+    for(i=0;i<v->count && total<FROST_CHAIN_VIEW_MAX;++i)if(!v->only || (v->only>>v->order[i])&1u){if(v->order[i]==v->selected)pos=total;list[total++]=v->order[i];}
+    if(v->only && total==1u){wide_pedal(v->types[list[0]],v->enabled[list[0]],list[0]==v->selected);return;}   /* CTL: one block, full screen */
+    if(v->only && total==2u){                                                                                   /* two: half and half */
+        for(i=0;i<2u;++i){if(list[i]==v->selected)two_ring(two_xs[i]);two_pedal(two_xs[i],v->types[list[i]],v->enabled[list[i]]);}
+        return;
+    }
+    first=big_first(pos,total);
     for(i=0;i<3u && first+i<total;++i){
-        unsigned at=first+i,slot=v->order[at];int x=big_xs[i];
-        if(at==pos)big_ring(x);
+        unsigned at=first+i,slot=list[at];int x=big_xs[i];
+        if(slot==v->selected)big_ring(x);
         big_pedal(x,v->types[slot],v->types[slot]!=FROST_EMPTY && v->enabled[slot]);
     }
 }

@@ -15,6 +15,7 @@ class GlobalSettingsTests(unittest.TestCase):
     def setUpClass(cls):
         c=cls.lib=ct.CDLL(str(build(ROOT/('build/global_settings.dll' if os.name=='nt' else 'build/global_settings.so'),ROOT/'tests/slot_editor_host.c',includes=[ROOT/'tests/stubs'])))
         c.ge_actual_value.restype=ct.c_float;c.ge_preset_label.restype=ct.c_char_p
+        settings_nav.open_on_first_row(c)
     def setUp(self):self.lib.ge_init();self.settle()
     def settle(self,n=300):
         for _ in range(n):
