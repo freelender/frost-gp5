@@ -49,7 +49,10 @@ export function wideKnobs(n, W) {
 }
 // The NAM capture: its two knob rows (mm under the controls' top) and how far above the top row the switch sits, so the
 // switch's name (5.4 mm over a 10 mm switch) is on the line of the knob names (0.69 of a 13.6 mm knob plus 4.7 mm over its centre).
-const NAM_ROW = [30, 55], NAM_SW = 13 * KB * .69 + 4.7 - 10.4;
+// Every pedal with a screen (delays, the NAM capture, the cabinet) shares one face: the screen 3.4 mm under the controls'
+// top and 9.4 mm tall, then 13 mm knobs in rows whose names (all above the knobs) sit on one line 2.5 mm under the screen.
+export const SCREEN = { y: 3.4, h: 9.4 };
+const NAM_ROW = [29.5, 55], NAM_SW = 13 * KB * .69 + 4.7 - 10.4;
 export function colorFace(lay) {
   // the controls start 4 mm lower than the edge allows, so the names above the top knobs keep a margin
   const W = CSIZES[lay.size], n = lay.knobs.length, d = lay.display >= 0 || !!lay.model, T = CTOP + 4, at = (x, y, k, up) => ({ x, y: T + y, k: k * KB, up });
@@ -60,8 +63,8 @@ export function colorFace(lay) {
     const top = Math.max(0, 3 - lay.toggles.length), c3 = xs(3);
     knobs = lay.knobs.map((_, i) => (i < top ? at(c3[i], NAM_ROW[0], 13, true) : at(c3[(i - top) % 3], NAM_ROW[1], 13, true)));
   }
-  else if (d && n <= 3) knobs = xs(n).map(x => at(x, 31, 13, true));
-  else if (d) { const a = Math.ceil(n / 2); knobs = [...xs(a).map(x => at(x, 26.5, 12, true)), ...xs(n - a).map(x => at(x, 43.5, 12, false))]; }
+  else if (d && n <= 3) knobs = xs(n).map(x => at(x, NAM_ROW[0], 13, true));
+  else if (d) { const a = Math.ceil(n / 2); knobs = [...xs(a).map(x => at(x, NAM_ROW[0], 13, true)), ...xs(n - a).map(x => at(x, NAM_ROW[1], 13, true))]; }
   else if (n === 1) knobs = [at(W / 2, 22, 18, true)];
   else if (n === 2) knobs = [at(W * .28, 22, 16, true), at(W * .72, 22, 16, true)];
   else if (n === 3) knobs = [at(W * .25, 35, 15, false), at(W / 2, 16, 15, true), at(W * .75, 35, 15, false)];
@@ -70,15 +73,17 @@ export function colorFace(lay) {
   else { const per = Math.ceil(n / 2), k = per > 3 ? 12.5 : 14; knobs = Array.from({ length: n }, (_, i) => { const r = i < per ? 0 : 1, c = r ? i - per : i, m = r ? n - per : per; return at(W * (r ? .14 + .72 * (c + .5) / m : .14 + .72 * (c + .5) / m), r ? 37.5 : 15, k, !r); }); }
   // switches: between the lower knobs (three knobs, one switch), else beside the LED or under it, clear of the knob names
   const t = lay.toggles.length, row = (xs, y) => xs.slice(0, t).map(x => ({ x, y: T + y }));
-  const sw = lay.model ? xs(3).slice(3 - t).map(x => ({ x, y: T + NAM_ROW[0] - NAM_SW })) : d ? row([W * .2, W * .8], low ? 67 : 51.5) : n === 3 && t === 1 ? row([W / 2], 36) : n >= 3 ? row(t === 1 ? [W * .8] : [W * .2, W * .8], lay.size === 'W' ? 64 : 62) : row(t === 1 ? [lay.size === 'S' ? W * .25 : W * .8] : [W * .2, W * .8], 51.5);
+  const sw = lay.model ? xs(3).slice(3 - t).map(x => ({ x, y: T + NAM_ROW[0] - NAM_SW })) : d ? row([W * .2, W * .8], low ? 73 : 51.5) : n === 3 && t === 1 ? row([W / 2], 36) : n >= 3 ? row(t === 1 ? [W * .8] : [W * .2, W * .8], lay.size === 'W' ? 64 : 62) : row(t === 1 ? [lay.size === 'S' ? W * .25 : W * .8] : [W * .2, W * .8], 51.5);
   // a knob in the middle of the lower row takes the LED's place: the LED goes lower; every pictogram sits on one line (71 mm), over the footswitch
   const wideOn = lay.size === 'W' && !d, mid = !wideOn && !low && knobs.some(k => Math.abs(k.x - W / 2) < 8 && !k.up);
-  return { W, swH: 10, knobs, switches: sw, slider: lay.sliders.length ? (wideOn ? { top: 9, h: 42, w: 8 } : { top: T + 9, h: 34, w: 6.4 }) : null, display: d ? (lay.model ? { x: 8, y: T + 3.4, w: W - 16, h: 9.4 } : { x: W / 2 - 13, y: T + (low ? 3.4 : 5), w: 26, h: 9.4 }) : null,
-    // the LED: between the knobs when there is room, else beside the footswitch (wide pedals, and pedals full of knobs)
-    led: wideOn || low || mid ? { x: W / 2 + 14, y: CTOP + 90.6 } : { x: W / 2 + 0.2, y: T + 51.5 }, icon: { x: W / 2, y: CTOP + 71, k: 15 }, feet: [{ x: wideOn ? W / 2 : W / 2 + 0.2, y: CTOP + 90.6, k: 17 }], title: { x: 4.6, y: CTOP + 109.2, w: lay.size === 'S' ? W - 12 : W / 2 - 13, full: W - 12 } };
+  return { W, swH: 10, knobs, switches: sw, slider: lay.sliders.length ? (wideOn ? { top: 9, h: 42, w: 8 } : { top: T + 9, h: 34, w: 6.4 }) : null, display: d ? (lay.model ? { x: 11, y: T + SCREEN.y, w: W - 22, h: SCREEN.h } : { x: W / 2 - 13, y: T + SCREEN.y, w: 26, h: SCREEN.h }) : null,
+    // the LED: between the knobs when there is room, else beside the footswitch (wide pedals, and pedals full of knobs);
+    // under a screen with two rows of knobs the pictogram sits a little lower
+    led: wideOn || low || mid ? { x: W / 2 + 14, y: CTOP + 90.6 } : { x: W / 2 + 0.2, y: T + 51.5 }, icon: { x: W / 2, y: CTOP + (low ? 74 : 71), k: 15 }, feet: [{ x: wideOn ? W / 2 : W / 2 + 0.2, y: CTOP + 90.6, k: 17 }], title: { x: 4.6, y: CTOP + 109.2, w: lay.size === 'S' ? W - 12 : W / 2 - 13, full: W - 12 } };
 }
 /** The cabinet's controls (live.js cabKit), in 1/100 of its width: three knobs and the IR selector. */
-export const COLOR_CAB = [{ x: 20, y: 41, k: 14 * KB / 66 * 100 }, { x: 50, y: 41, k: 14 * KB / 66 * 100 }, { x: 80, y: 41, k: 14 * KB / 66 * 100 }], COLOR_PICK = { x: 50, y: 10 };   // the screen on top, the knobs under it
+const CK = 13 * KB / 66 * 100, CKY = (CTOP + 4 + 29.5 - 13 * KB / 2) / 66 * 100;   // the knob row of every pedal with a screen
+export const COLOR_CAB = [{ x: 20, y: CKY, k: CK }, { x: 50, y: CKY, k: CK }, { x: 80, y: CKY, k: CK }], COLOR_PICK = { x: 50, y: (CTOP + 4 + 3.4) / 66 * 100 };   // the screen on top, the knobs under it
 // The light of the cap: it turns about the middle of its round part, which sits above the knob's centre (the picture's
 // perspective): in the knob box at (48.65 %, 33.65 %), and its picture is a knob box centred there.
 const CAP = { x: .4865, y: .3365 };
@@ -126,20 +131,6 @@ function wideDisplay(D) {
   const part = (x, w, vx, vw) => `<svg x="${x.toFixed(2)}" y="${D.y.toFixed(2)}" width="${w.toFixed(2)}" height="${D.h}" viewBox="${vx} 0 ${vw} ${PH}" preserveAspectRatio="none"><image href="${src}" width="${PW}" height="${PH}"/></svg>`;
   return part(D.x, e, 0, cap) + part(D.x + e, mid, cap, PW - 2 * cap) + part(D.x + e + mid, e, PW - cap, cap);
 }
-/** The cabinet's screen: black glass in a dark bezel; the IR selector of live.js cabKit (white letters) sits on its
- *  middle line, centred at `cy`. */
-let lcdId = 0;   // each screen's gradients get their own ids: two cabinets on one page must not share them
-function lcd(W, cy) {
-  const x = 6, w = W - 12, h = 13.6, y = cy - h / 2, g = 1.3, u = ++lcdId;
-  return `<defs><linearGradient id="lcdb${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2e31"/><stop offset="1" stop-color="#0e1011"/></linearGradient>
-      <linearGradient id="lcdg${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16191b"/><stop offset="1" stop-color="#050607"/></linearGradient>
-      <linearGradient id="lcds${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".09"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
-    <rect x="${x}" y="${y + .5}" width="${w}" height="${h}" rx="2" fill="#000" opacity=".35"/>
-    <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="url(#lcdb${u})" stroke="#000" stroke-opacity=".6" stroke-width=".3"/>
-    <rect x="${x + g}" y="${y + g}" width="${w - 2 * g}" height="${h - 2 * g}" rx="1.1" fill="url(#lcdg${u})"/>
-    <rect x="${x + g}" y="${y + g}" width="${w - 2 * g}" height="${(h - 2 * g) / 2}" rx="1.1" fill="url(#lcds${u})"/>
-    <rect x="${x + g}" y="${y + g}" width="${w - 2 * g}" height="${h - 2 * g}" rx="1.1" fill="none" stroke="#fff" stroke-opacity=".08" stroke-width=".3"/>`;
-}
 export function colorPedal(eff, color, on, bare, lay) {
   const F = colorFace(lay), W = F.W, cat = Math.max(0, Math.min(8, eff.category | 0)); INK = inkOf(cat); const wide = lay.size === 'W', T = CTOP;
   const S = lay.size === 'S', box = wide ? ['boxw', 115.22] : S ? ['boxs', 64.22] : ['box', 82.27];   // the pictures: 9.53 px per mm, the body 8.08 mm in
@@ -147,7 +138,8 @@ export function colorPedal(eff, color, on, bare, lay) {
   const K = eff.short === 'IR' ? COLOR_CAB.map(c => ({ x: c.x * W / 100, y: c.y * W / 100 + c.k * W / 200, k: c.k * W / 100, up: true })) : F.knobs;
   art += K.map(c => dots(c)).join('');
   // the cabinet: its IR selector (live.js cabKit, COLOR_PICK: the top at 52 % of the width, 13 % tall) sits on the black screen
-  if (eff.short === 'IR') art += lcd(W, COLOR_PICK.y * W / 100 + 0.065 * W);
+  const cabScreen = { x: 6, y: CTOP + 4 + SCREEN.y, w: W - 12, h: SCREEN.h };   // the cabinet's IR screen (live.js cabKit lays the list over it)
+  if (eff.short === 'IR') art += wideDisplay(cabScreen) + (bare ? '' : `<svg x="${cabScreen.x}" y="${cabScreen.y}" width="${cabScreen.w}" height="${cabScreen.h}">${modelSvg(0, 'Built in', cabScreen.w, cabScreen.h)}</svg>`);
   if (F.display) art += lay.model ? wideDisplay(F.display) : img(pic('display'), F.display.x, F.display.y, F.display.w, F.display.h);
   if (!bare) {
     art += K.map((c, j) => {
@@ -199,10 +191,10 @@ const cell = (on, paths, x, y, u) => `<g transform="translate(${x.toFixed(2)} ${
  *  tall as the delay's digits (narrower letters for a long name, cut when even those do not fit). */
 export function modelSvg(num, name, w, h) {
   const U = h / 15.8, n = String(Math.max(0, num | 0)).padStart(2, '0').slice(-2), nu = U * .62;   // the delay's unit; the number at 62 %
-  let x = 3 * U, out = '';
+  let x = 5 * U, out = '';
   for (const ch of n) { out += cell(SEG[ch] || '', SEGPATH, x, (h - 10 * nu) / 2, nu); x += 7.1 * nu; }
   x += 3.2 * U;
-  const text = String(name || '').toUpperCase().replace(/\s+/g, ' ').trim(), room = w - x - 2.4 * U;
+  const text = String(name || '').toUpperCase().replace(/\s+/g, ' ').trim(), room = w - x - 4 * U;
   let step = 7.1 * U, sx = 1;
   if (text.length * step > room) { sx = Math.max(.62, room / (text.length * step)); step *= sx; }
   const fit = Math.max(0, Math.floor(room / step)), shown = text.length > fit ? text.slice(0, Math.max(0, fit - 1)) + '…' : text;

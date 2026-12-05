@@ -337,7 +337,12 @@ export class LiveView extends EventTarget {
       const kn = f.querySelector?.('.knob'); if (kn) kn.innerHTML = colorKnobHtml();
       place(f, CK[i].x, CK[i].y, CK[i].k);
     });
-    place(this.cabPick(s, editable), CP.x, CP.y);
+    // the IR list over the screen: the screen shows the chosen IR like the NAM capture's model (number small, name big)
+    const pick = this.cabPick(s, editable), sel = pick.querySelector?.('select'), face = el('div', 'namface'), SW = spots.w - 12;
+    const show = () => { const t = sel?.options?.[sel.selectedIndex]?.text || '', m = /^(\d+)\s*·\s*(.*)$/.exec(t); face.innerHTML = modelSvg(m ? Number(m[1]) : 0, m ? m[2] : t.replace('…', '').trim(), SW, 9.4); };
+    if (sel) { sel.addEventListener('change', () => setTimeout(show)); sel.addEventListener('cabfill', show); }
+    pick.classList.add('facepick'); pick.prepend(face); show();
+    place(pick, CP.x, CP.y);
     return kit;
   }
   /** The IR (CAB) selector on a cabinet pedal (every skin): "00 · Built in", the stored cabinets and "Add a cabinet…". It
@@ -348,7 +353,7 @@ export class LiveView extends EventTarget {
     this.cabFace ??= {};
     this.live?.cab(s).then(cab => {
       if (sel.isConnected === false) return;   // the board was drawn again meanwhile
-      if (!cab) { sel.options[0].text = 'CAB: needs IR firmware'; return; }
+      if (!cab) { sel.options[0].text = 'CAB: needs IR firmware'; sel.dispatchEvent(new Event('cabfill')); return; }
       const fill = c => {
         const names = this.ui.cabs?.() || {}, irSlots = this.irSlots || this.live?.irSlots || 63, keep = sel.value;
         sel.textContent = ''; sel.add(new Option('00 · Built in', 0));
@@ -356,6 +361,7 @@ export class LiveView extends EventTarget {
         if (this.ui.addFile) sel.add(new Option('Add a cabinet…', 'add'));
         sel.value = c.number; sel.dataset.now = c.number; sel.disabled = !editable; sel.title = `CAB ${String(c.number).padStart(2, '0')}${c.exists ? ` · ${c.name}` : ''}`;
         if (keep !== '' && keep !== String(c.number)) sel.blur?.();
+        sel.dispatchEvent(new Event('cabfill'));   // the Color cabinet's screen shows the IR picked
       };
       let last = cab; const refill = c => { last = c || last; fill(last); };
       refill(cab); this.cabFace[s] = refill;

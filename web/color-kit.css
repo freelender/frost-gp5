@@ -52,7 +52,7 @@
 [data-gear="color"] .rig .colorkit .swdown { top: calc(13.6 * var(--mm)); opacity: .95; }
 
 /* ---- the cabinet: its IR selector is the display ---- */
-[data-gear="color"] #view-live .rig .pedalkit.cabkit.colorkit > .cabpick { width: 80cqw; height: 13cqw; }
+[data-gear="color"] #view-live .rig .pedalkit.cabkit.colorkit > .cabpick { width: calc(5400cqw / 66); height: calc(940cqw / 66); }   /* the screen: 54 x 9.4 of 66 mm */
 [data-gear="color"] #view-live .rig .cabpick select, [data-gear="color"] #view-live .rig .cabpick select:not([multiple]):not([size]) { font-size: 4.6cqw; color: #eaf6ff; }
 
 /* ---- the display and the EQ sliders ---- */
@@ -83,3 +83,10 @@
 [data-gear="color"] #view-live .rig .colorkit .nampick select:disabled { cursor: default; }
 [data-gear="color"] #view-live .rig .colorkit .nampick:hover:has(select:not(:disabled)) { box-shadow: 0 0 0 1px #ffffff40; }
 [data-gear="color"] #view-live .rig .colorkit .nampick:has(select:focus-visible) { outline: 2px solid var(--focus, #8acdf0); outline-offset: 1px; }
+
+/* the cabinet's IR list over its screen, as the NAM capture's model list (color.js modelSvg draws what is picked) */
+[data-gear="color"] #view-live .rig .colorkit .cabpick.facepick { z-index: 2; border-radius: calc(1.6 * var(--mm, .5cqw)); }
+[data-gear="color"] #view-live .rig .colorkit .cabpick.facepick .namface, [data-gear="color"] #view-live .rig .colorkit .cabpick.facepick .namface svg { width: 100%; height: 100%; display: block; pointer-events: none; }
+[data-gear="color"] #view-live .rig .colorkit .cabpick.facepick select, [data-gear="color"] #view-live .rig .colorkit .cabpick.facepick select:not([multiple]):not([size]) { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 0; opacity: 0; cursor: pointer; font-size: 13px; }
+[data-gear="color"] #view-live .rig .colorkit .cabpick.facepick:hover:has(select:not(:disabled)) { box-shadow: 0 0 0 1px #ffffff40; }
+[data-gear="color"] #view-live .rig .colorkit .cabpick.facepick:has(select:focus-visible) { outline: 2px solid var(--focus, #8acdf0); outline-offset: 1px; }
