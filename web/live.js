@@ -3,7 +3,7 @@
 // editor does the work, so the pedal screen, SAVE and the DSP stay in sync.
 // effects.json is generated from the firmware catalog (tools/export_effects.py).
 import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, switchY, sliderCells, sliderGeom, eqLabel, PANEL } from './gear.js?v=1.14.0';
-import { isColor, effectColor, colorFace, colorKnobHtml, toggleHtml, displaySvg, sliderXs, switchText, cabSpots, knobLabel } from './color.js?v=1.14.0';
+import { isColor, effectColor, colorFace, colorKnobHtml, toggleHtml, displaySvg, modelSvg, sliderXs, switchText, cabSpots, knobLabel } from './color.js?v=1.14.0';
 import { keepName } from './i18n.js?v=1.14.0';
 import { loadFavorites, saveFavorites, toggleFavorite, sortFavoritesFirst } from './favorites.js?v=1.14.0';
 /** "SQUASH on" (Color skins: "Squash on"; short codes such as NR or DST stay as they are). */
@@ -309,6 +309,13 @@ export class LiveView extends EventTarget {
         const D = F.display; box.style.left = `${D.x * u}cqw`; box.style.top = `${D.y * u}cqw`; box.style.width = `${D.w * u}cqw`; box.style.height = `${D.h * u}cqw`; kit.append(box);
       }
     });
+    if (lay.model && F.display) {   // the NAM capture: its model list opens from the screen at the top
+      const D = F.display, box = el('div', 'colordisplay nampick'), face = el('div', 'namface'), sel = this.modelSelect(s, values[0] ?? eff.params[0].initial, false);
+      const show = () => { const i = Number(sel.value), m = this.ui.models?.() || {}; face.innerHTML = modelSvg(i, m[i]?.label || (i === 0 ? 'Built-in default' : 'Empty'), D.w, D.h); sel.title = sel.options[sel.selectedIndex]?.text || ''; };
+      sel.addEventListener('sync', show); sel.addEventListener('change', show); sel.disabled = !editable;
+      box.style.left = `${D.x * u}cqw`; box.style.top = `${D.y * u}cqw`; box.style.width = `${D.w * u}cqw`; box.style.height = `${D.h * u}cqw`;
+      box.append(face, sel); kit.append(box); show();
+    }
     const xs = sliderXs(lay.sliders.length, F.W);
     lay.sliders.forEach((pi, j) => { const p = eff.params[pi], f = this.sliderField(s, pi, p, values[pi] ?? p.initial); f.style.setProperty('--sh', (F.slider.h * u).toFixed(3)); place(f, xs[j], F.slider.top); });
     lay.toggles.forEach((pi, j) => {
@@ -392,7 +399,7 @@ export class LiveView extends EventTarget {
     const head = el('div', 'morehead'), close = el('button', 'morex', '✕'); close.type = 'button'; close.setAttribute('aria-label', 'Close'); close.onclick = e => { e.stopPropagation(); this.closeMore(true); };
     head.append(el('b', '', niceName(eff.name)), close);
     const body = el('fieldset', 'morebody'); body.disabled = !c.editable;
-    if (type === 33 && !inStrip) body.append(this.modelField(s, values[0] ?? eff.params[0].initial));
+    if (type === 33 && !inStrip && !isColor()) body.append(this.modelField(s, values[0] ?? eff.params[0].initial));   // Color: on the pedal's screen
     // Frost / Vintage / Noir: the CAB selector is on the cabinet pedal itself (pedalKit), so it is not repeated here.
     if (type === 3 && !inStrip && isColor()) { const cab = await this.live.cab(s); body.append(cab ? this.cabField(s, cab) : el('p', 'noparams', 'Cabinet selection requires the IR-control firmware update.')); }
     const knobs = el('div', 'moreknobs');
@@ -853,9 +860,14 @@ export class LiveView extends EventTarget {
     }
   }
   modelField(s,value) {
-    const row=el('label','picker'), sel=el('select');
+    const row=el('label','picker'), sel=this.modelSelect(s,value);
     row.append(el('span','inputlabel','MODEL'),sel);
-    sel.id=`p-${s}-0`;sel.dataset.p=0;
+    return row;
+  }
+  /** The NAM model list: "00 · Built-in default", the 63 model places and "Add a model…"; a pick is sent to the pedal. */
+  modelSelect(s,value,withId=true) {
+    const sel=el('select');
+    if(withId)sel.id=`p-${s}-0`;sel.dataset.p=0;
     sel.setAttribute('aria-label','MODEL');
     for(let i=0;i<=63;i++)sel.add(new Option('',i));
     if(this.ui.addFile)sel.add(new Option('Add a model…','add'));
@@ -869,7 +881,7 @@ export class LiveView extends EventTarget {
       if(sel.value==='add'){sel.value=value;this.ui.addFile('amps',s);return;}
       value=Number(sel.value);this.queue(s,0,value);
     });
-    return row;
+    return sel;
   }
   cabField(s,cab) {
     const row=el('label','picker'), sel=el('select'), status=el('p','noparams');
