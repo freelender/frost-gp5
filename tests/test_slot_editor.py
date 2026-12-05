@@ -177,7 +177,33 @@ class SlotEditorTests(unittest.TestCase):
         n=c.ge_human_count(c.ge_type(3));self.assertEqual(c.ge_row_total(),n+5)
         self.assertEqual(c.ge_row_kind(0),self.ROW_PARAM);self.assertEqual(c.ge_row_kind(n),self.ROW_CAB)
         self.assertEqual(c.ge_row_kind(c.ge_row_total()-1),self.ROW_BACK);self.assertEqual(c.ge_paint(),0)
-        c.ge_turn(n);c.ge_press();self.assertEqual(c.ge_view(),2);c.ge_turn(1);self.assertEqual(c.ge_paint(),0);c.ge_press();self.assertEqual(c.ge_view(),1)
+        c.ge_turn(n);self.assertEqual(c.ge_paint(),0);c.ge_press();self.assertEqual(c.ge_view(),self.IR_LIST);c.ge_turn(1);self.assertEqual(c.ge_paint(),0)
+        c.ge_foot();self.assertEqual(c.ge_view(),1)
+    IR_LIST,NAM_LIST=17,16
+    def open_cab_list(self):
+        c=self.lib;self.settle();self.select(3);c.ge_press();c.ge_turn(c.ge_human_count(c.ge_type(3)));c.ge_press()
+        self.assertEqual(c.ge_view(),self.IR_LIST)
+    def test_cab_ir_list_names_moves_applies_and_refuses_empty(self):
+        c=self.lib;self.settle();c.ge_plant_ir(0,b'ROOM MIC');c.ge_plant_ir(2,b'Alpha');self.assertEqual(c.ge_ir_cab(3),0)
+        self.open_cab_list();self.assertEqual(c.ge_paint(),0)           # opens on the current cab (00 NONE)
+        c.ge_turn(1);c.ge_press();self.assertEqual(c.ge_view(),1);self.assertEqual(c.ge_ir_cab(3),1)   # 01 ROOM MIC, applied
+        self.assertEqual(c.ge_row_kind(c.ge_parameter()),self.ROW_CAB);self.assertEqual(c.ge_paint(),0)
+        c.ge_press();self.assertEqual(c.ge_view(),self.IR_LIST);c.ge_turn(1);c.ge_press()   # 02 is empty: refused
+        self.assertEqual(c.ge_view(),self.IR_LIST);self.assertEqual(c.ge_ir_cab(3),1);self.assertEqual(c.ge_paint(),0)
+        c.ge_turn(1);c.ge_press();self.assertEqual(c.ge_view(),1);self.assertEqual(c.ge_ir_cab(3),3)   # 03 ALPHA
+        c.ge_press();c.ge_turn(-1);c.ge_turn(-1);c.ge_turn(-1);c.ge_foot();self.assertEqual(c.ge_view(),1)   # footswitch backs out unchanged
+        self.assertEqual(c.ge_ir_cab(3),3)
+        c.ge_press();self.assertEqual(c.ge_view(),self.IR_LIST)
+        c.ge_turn(-3);c.ge_turn(-1)                      # opens on 03; back to 00 and one more wraps to BACK (the last row)
+        c.ge_press();self.assertEqual(c.ge_view(),1);self.assertEqual(c.ge_ir_cab(3),3)   # BACK: no change
+    def test_nam_model_list_sets_parameter_zero(self):
+        c=self.lib;self.settle();c.ge_plant_amp(5,b'jcm800');c.ge_plant_amp(6,b'Fender')
+        self.assertEqual(c.ge_type_change(3,33),1);self.settle();self.select(3);c.ge_press();self.assertEqual(c.ge_row_kind(0),self.ROW_PARAM)
+        self.assertEqual(c.ge_parameter(),0);c.ge_press();self.assertEqual(c.ge_view(),self.NAM_LIST);self.assertEqual(c.ge_paint(),0)
+        c.ge_turn(5);c.ge_press();self.assertEqual(c.ge_view(),1);self.settle();self.assertEqual(c.ge_value(3,0),5)
+        c.ge_press();c.ge_turn(2);c.ge_press();self.assertEqual(c.ge_view(),self.NAM_LIST)   # 07 is empty: refused, still model 5
+        self.assertEqual(c.ge_value(3,0),5);c.ge_turn(-1);c.ge_press();self.settle();self.assertEqual(c.ge_value(3,0),6)
+        self.assertEqual(c.ge_view(),1);self.assertEqual(c.ge_paint(),0)
     def test_remote_route_duplicates_and_foreign_values_are_imported(self):
         c=self.lib;self.settle()
         self.remote_route(types=(2,0,2,3,255,255),order=(3,2,1,0,4,5),pre=1)

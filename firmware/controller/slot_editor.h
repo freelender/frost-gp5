@@ -65,7 +65,8 @@ static uint16_t category_ink(unsigned c){return c==5u || c==7u?INK:BG;}
 static uint16_t effect_ink(unsigned type){return category_ink(frost_type_category(type));}
 typedef FrostControlParameter Parameter;
 enum { CHAIN, PARAMETERS, VALUE, PRESETS, PRESET_CONFIRM, VIEW_RETIRED_5, VIEW_RETIRED_6 /* IR SOURCE picker, removed; numbers kept */, TYPE_CATEGORY, TYPE_MODEL,
-       SETTINGS, SETTINGS_VALUE, SETTINGS_CONFIRM, PRESET_HOME, STOMP, TUNER, SETLIST_HOME };
+       SETTINGS, SETTINGS_VALUE, SETTINGS_CONFIRM, PRESET_HOME, STOMP, TUNER, SETLIST_HOME,
+       NAM_LIST, IR_LIST /* the NAM model and CAB IR pickers, lists like PRESETS */ };
 static FrostEditor editor;
 static FrostPresetClient preset_client;
 static FrostCaptureClient capture_client;
@@ -315,6 +316,9 @@ static unsigned tap_flash_beat(unsigned slot)
 }
 /* MODEL row of an AMP block: "NN NAME" from its file, "NN DEFAULT" without one.
  * Uppercase; characters the font lacks become '*'. */
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((unused))
+#endif
 static void fcm_model_label(char out[24],int index)
 {
     char name[17];unsigned i,n=0;
@@ -328,6 +332,57 @@ static void fcm_model_label(char out[24],int index)
     }
     out[n]=0;
 }
+/* NAM model / IR names for the logos and lists: read from flash (a group CRC check each), so a few are cached,
+ * direct-mapped by index, and dropped whenever any flash file changes (files_epoch). Uppercase, font-safe, 10 letters. */
+#define NAME_CACHE 8u
+static struct {unsigned epoch;uint8_t kind,index,state;char name[11];} name_cache[NAME_CACHE];
+static const char *list_notice;                         /* a refusal shown in the list's title until the next move */
+static unsigned list_pos;                               /* cursor row of NAM_LIST / IR_LIST */
+static char name_clean(char ch)
+{
+    if(ch>='a' && ch<='z')ch=(char)(ch-'a'+'A');
+    return (ch>='A' && ch<='Z') || (ch>='0' && ch<='9') || ch==' ' || ch=='-' || ch=='.' || ch=='/' || ch==':' || ch=='+'?ch:'*';
+}
+/* 1 = a model (kind 0, NAM) or IR (kind 1) is stored at `index` and its name is in `out`; 0 = empty slot. */
+static int stored_name(unsigned kind,unsigned index,char out[11])
+{
+    unsigned s=(index+kind*4u)%NAME_CACHE,n;
+    if(name_cache[s].state && name_cache[s].epoch==files_epoch && name_cache[s].kind==kind && name_cache[s].index==index){
+        for(n=0;n<11u;++n)out[n]=name_cache[s].name[n];
+        return name_cache[s].state==1u;
+    }else{
+        char raw[17];unsigned ok=0;uint32_t crc,a;const volatile uint8_t *q;
+        raw[0]=0;
+        if(kind==0u)ok=(unsigned)fcm_file_label(index,raw);
+        else if((a=store_ir_record(index,&crc))){q=FROST_FILE_AT(a);for(n=0;n<16u && q[n];++n)raw[n]=(char)q[n];raw[n]=0;ok=1;}
+        n=0;
+        if(ok){for(;raw[n] && n<10u;++n)out[n]=name_clean(raw[n]);while(n && out[n-1u]==' ')--n;
+               if(!n){const char *u="UNNAMED";for(;u[n];++n)out[n]=u[n];}}
+        out[n]=0;
+        name_cache[s].epoch=files_epoch;name_cache[s].kind=(uint8_t)kind;name_cache[s].index=(uint8_t)index;name_cache[s].state=ok?1u:2u;
+        for(n=0;n<11u;++n)name_cache[s].name[n]=out[n];
+        return (int)ok;
+    }
+}
+/* The name of NAM model `row` (kind 0) or of cab `row` (kind 1: 0 = built in, k = user IR k-1): "DEFAULT" / "EMPTY" for an empty
+ * slot. Returns 1 when something is there (or it is the built-in cab). */
+static unsigned pick_name(unsigned kind,unsigned row,char out[11])
+{
+    const char *t;unsigned i,have;
+    if(kind==1u && row==0u){t="NONE";have=1u;}
+    else{have=(unsigned)stored_name(kind,kind?row-1u:row,out);if(have)return 1u;t=kind==0u && row==0u?"DEFAULT":"EMPTY";}
+    for(i=0;t[i];++i)out[i]=t[i];out[i]=0;return have;
+}
+/* One list row: "NN NAME". */
+static unsigned pick_row(unsigned kind,unsigned row,char out[24])
+{
+    char name[11];unsigned i,n=0,have=pick_name(kind,row,name);
+    out[n++]=(char)('0'+row/10u%10u);out[n++]=(char)('0'+row%10u);out[n++]=' ';
+    for(i=0;name[i];++i)out[n++]=name[i];
+    out[n]=0;return have;
+}
+static unsigned list_total(void){return view==NAM_LIST?FROST_FCM_MODELS+1u:FROST_IR_SLOTS+2u;}   /* + BACK */
+static void list_open(unsigned kind,unsigned row){view=kind?IR_LIST:NAM_LIST;list_pos=row;list_notice=0;}
 /* Heavy letters for STOMP: the font at `scale` with every dot one pixel wider and taller, so the strokes are thick. */
 static void text_heavy(int x,int y,const char *str,uint16_t color,int scale)
 {
@@ -564,12 +619,32 @@ static void render_popup(void)
     rect(8,20,144,40,FOCUS);rect(10,22,140,36,BG);
     text(80-(int)length(title)*3,29,title,FOCUS);text(80-(int)length(hint)*3,43,hint,INK);
 }
+/* The name under a logo: bold up to 6 letters, small up to 7. */
+static void name_under(int cx,const char *s,uint16_t c)
+{
+    char cut[10];unsigned n=0;while(s[n] && n<7u){cut[n]=s[n];++n;}cut[n]=0;
+    if(n<=6u)text_bold(cx-(int)(n*7u-1u)/2,56,cut,c);else text(cx-(int)(n*6u-1u)/2,57,cut,c);
+}
+/* NAM logo: a badge with NAM in heavy letters and a waveform under them (y 26..51). */
+static void icon_nam(int cx,uint16_t c)
+{
+    static const uint8_t bars[11]={2,4,7,5,8,4,6,3,5,2,3};unsigned k;
+    round_fill(cx-21,26,42,26,4,c);text_bold(cx-10,29,"NAM",BG);
+    for(k=0;k<11u;++k)rect(cx-16+(int)k*3,44-(int)bars[k]/2,2,(int)bars[k],BG);
+}
+/* IR logo: a speaker cabinet with its cone and an IR badge beside it (y 26..51). */
+static void icon_ir(int cx,uint16_t c)
+{
+    round_box(cx-24,26,23,26,3,BG,c);
+    knob_ring(cx-12,41,7,c);knob_ring(cx-12,41,6,c);knob_disc(cx-12,41,2,c);rect(cx-18,30,13,2,c);
+    round_fill(cx+2,32,21,18,3,c);text_bold(cx+5,37,"IR",BG);
+}
 static void render(void)
 {
     const FrostControlEffect *e=frost_control_find(editor.types[selected]);
     unsigned i;const char *message=editor_message();
     rect(0,0,160,80,BG);
-    if(view>=SETTINGS){render_stage2b(message);return;}
+    if(view>=SETTINGS && view<=SETLIST_HOME){render_stage2b(message);return;}
     if(view==CHAIN){
 #ifndef FROST_DSP_USAGE
         char count[8]="0/0";count[2]=(char)('0'+FROST_SLOT_COUNT);unsigned on=0;
@@ -619,6 +694,14 @@ static void render(void)
         for(i=first;i<count+1 && i<first+3;++i){
             const char *label=i==count?"BACK":screen_name(picker_type(pick_category,i));
             list_row(i-first,label,INK,i==cursor,i<count && picker_type(pick_category,i)==editor.types[selected]);
+        }
+    }else if(view==NAM_LIST || view==IR_LIST){
+        unsigned kind=view==IR_LIST,total=list_total(),first=list_pos>=3u?list_pos-2u:0u;
+        unsigned cur=kind?ir_cabs[selected]:(unsigned)editor_integer(&editor,selected,0);char label[24];
+        list_title(kind?"CAB IR":"NAM MODELS",message?message:list_notice);
+        for(i=first;i<total && i<first+3u;++i){
+            if(i+1u==total)list_row(i-first,"BACK",INK,i==list_pos,0);
+            else{unsigned have=pick_row(kind,i,label);list_row(i-first,label,have?INK:WIRE,i==list_pos,i==cur);}
         }
     }else if(view==PRESETS || view==PRESET_CONFIRM){
         char label[24];
@@ -683,8 +766,7 @@ static void render(void)
                     }else if(rk==ROW_REMOVE){icon_trash(cx,48,turning?COLOR(255,69,69):color);}   /* asking: red, SURE over it */
                     else if(rk==ROW_CTL){unsigned on=turning?choice:(ctl_mask>>selected)&1u;switch_draw(cx,2u,on,color,BG);word=on?"ON":"OFF";}   /* the slide toggle of the switches */
                     else if(rk==ROW_CAB){
-                        unsigned cab=turning?choice:ir_cabs[selected];icon_cab(cx,42,INK);
-                        shown[0]=(char)('0'+cab/10);shown[1]=(char)('0'+cab%10);shown[2]=0;word=shown;
+                        icon_ir(cx,sel?color:INK);(void)pick_name(1u,ir_cabs[selected],shown);name_under(cx,shown,sel?color:INK);
                     }else icon_back(cx,50,22,INK);   /* a circle as big as the knobs, where they are */
                     if(word[0]){n=length(word);text_bold(cx-(int)(n*7u-1u)/2,63,word,wc);}
                     continue;
@@ -707,9 +789,7 @@ static void render(void)
                     if(n*7u<=46u)text_bold(cx-(int)(n*7u-1u)/2,SWITCH_WORD_Y(np),shown,wc);
                     else {if(n>7u){shown[7]=0;n=7;}text(cx-(int)(n*6u-1u)/2,SWITCH_WORD_Y(np),shown,wc);}
                 }else if(editor.types[selected]==FROST_FCM && ip==0u){   /* the amp model: its word, not a knob */
-                    fcm_model_label(shown,v);
-                    n=length(shown);if(n>6u){shown[6]=0;n=6;}
-                    round_box(cx-22,40,44,20,4,BG,chain_dim(color));text_bold(cx-(int)(n*7u-1u)/2,47,shown,color);
+                    icon_nam(cx,sel?color:INK);(void)pick_name(0u,(unsigned)(v<0?0:v),shown);name_under(cx,shown,sel?color:INK);
                 }else knob_draw(cx,50,(unsigned)((long)(v-p->minimum)*1000L/(long)(p->maximum>p->minimum?p->maximum-p->minimum:1)),color,BG,22);
                 }
             }
@@ -1144,6 +1224,7 @@ static void foot_back(void)
     case VALUE:case TYPE_CATEGORY:view=PARAMETERS;break;
     case TYPE_MODEL:view=TYPE_CATEGORY;break;
     case PRESET_CONFIRM:view=PRESETS;break;
+    case NAM_LIST:case IR_LIST:view=PARAMETERS;break;
     default:view=home_view();break;                        /* PARAMETERS */
     }
 }
@@ -1354,6 +1435,16 @@ void fw_para_push(void)
             if(fw_flash_load(preset_choice)){view=home_view();changed=1;}
         }else if(fw_flash_save(preset_choice)){view=home_view();}
     }
+    else if(view==NAM_LIST || view==IR_LIST){
+        unsigned kind=view==IR_LIST;char label[24];list_notice=0;
+        if(list_pos+1u==list_total())view=PARAMETERS;                      /* BACK */
+        else if(!pick_row(kind,list_pos,label))list_notice="EMPTY SLOT";    /* nothing stored there: refused */
+        else{
+            if(kind){ir_cabs[selected]=(uint16_t)list_pos;ir_file_client.held_cab[selected]=64;ir_file_client.next_check=0;changed=1;}
+            else if(editor_editable(&editor) && editor_queue_parameter(&editor,selected,0,(int)list_pos))changed=1;
+            view=PARAMETERS;
+        }
+    }
     else if(view==TYPE_CATEGORY){
         if(pick_category==FROST_CATEGORIES)view=PARAMETERS;
         else {unsigned i,n=picker_count(pick_category);view=TYPE_MODEL;pick_model=0;
@@ -1374,12 +1465,13 @@ void fw_para_push(void)
         if(editor_editable(&editor))open_picker();   /* straight into the effects of the block's category */
     }
     else if(view==PARAMETERS){
-        unsigned kind=row_kind(e,parameter,0);
+        unsigned pk=0,kind=row_kind(e,parameter,&pk);
         if(kind==ROW_BACK)view=home_view();
         else if(kind==ROW_TYPE && editor_editable(&editor))open_picker();
         else if(kind==ROW_ACTIVE){if(editor_editable(&editor))view=VALUE;}
         else if(kind==ROW_CTL){ctl_sync();choice=(ctl_mask>>selected)&1u;view=VALUE;}
-        else if(kind==ROW_CAB){choice=ir_cabs[selected];view=VALUE;}
+        else if(kind==ROW_CAB)list_open(1u,ir_cabs[selected]<=FROST_IR_SLOTS?ir_cabs[selected]:0u);
+        else if(kind==ROW_PARAM && editor.types[selected]==FROST_FCM && pk==0u){if(editor_editable(&editor)){int v=editor_integer(&editor,selected,0);list_open(0u,v<0?0u:(unsigned)v>=FROST_FCM_MODELS?FROST_FCM_MODELS-1u:(unsigned)v);}}
         else if(kind==ROW_PRESETS){view=PRESETS;preset_choice=current_preset<FROST_PRESETS?current_preset:0u;}
         else if(kind==ROW_REMOVE){if(editor_editable(&editor))view=VALUE;}  /* asks first: CONFIRM? */
         else if(editor_editable(&editor)){
@@ -1431,6 +1523,7 @@ void fw_para_turn(int detents)
     else if(ir_file_client.state || preset_client.state || capture_client.state)return;
     else if(view==PRESETS){int count=(int)PRESET_ROWS;preset_choice=preset_row_at((unsigned)(((int)preset_row_pos(preset_choice)+detents%count+count)%count));}
     else if(view==PRESET_CONFIRM)preset_action=(unsigned)(((int)preset_action+detents%3+3)%3);
+    else if(view==NAM_LIST || view==IR_LIST){int count=(int)list_total();list_notice=0;list_pos=(unsigned)(((int)list_pos+detents%count+count)%count);}
     else if(view==TYPE_CATEGORY){int count=FROST_CATEGORIES+1;pick_category=(unsigned)(((int)pick_category+detents%count+count)%count);}
     else if(view==TYPE_MODEL){int count=(int)picker_count(pick_category)+1;pick_model=(unsigned)(((int)pick_model+detents%count+count)%count);}
     else if(view==PARAMETERS){   /* the title bar, then the rows, round again */
