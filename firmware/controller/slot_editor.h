@@ -480,20 +480,39 @@ static void setting_line(unsigned n,const char *label,const char *value,unsigned
     if(arrow)text_tag(145,y,">",INK);
     else if(value && value[0]){fit_tag(short_value(value),155-(16+lw+8),b);text_tag(155-((int)length(b)*11-1),y,b,focus?FOCUS:INK);}
 }
-/* A name split for the LIST cards: one line when it fits `max` letters, else at the space that keeps both lines
- * shortest. */
-static void split_name(const char *name,char l1[17],char l2[17],unsigned max)
+/* The LIST cards' name (2026-12-05, design V2): the heavy font stretched, kx wide and ky tall a dot (each dot one
+ * pixel more both ways), so a name fills its box; ky may be up to 2 more than kx. */
+static void text_stretch(int x,int y,const char *str,uint16_t color,int kx,int ky)
 {
-    int m=(int)length(name),k,cut=-1,best=99;
-    if(m<=(int)max){for(k=0;k<16 && name[k];++k)l1[k]=name[k];l1[k]=0;l2[0]=0;return;}
-    for(k=0;k<m;++k)if(name[k]==' '){int a=k,b=m-k-1,w=a>b?a:b;if(w<best){best=w;cut=k;}}
-    if(cut<0)cut=(int)max;
-    for(k=0;k<cut && k<16;++k)l1[k]=name[k];l1[k]=0;
-    {int j=cut+(name[cut]==' ');for(k=0;k<16 && name[j];++k,++j)l2[k]=name[j];l2[k]=0;}
+    for(;*str;++str,x+=6*kx+1){unsigned c=(unsigned char)*str,col,row;if(c>='a' && c<='z')c-=32;if(c<32 || c>90)continue;
+        for(col=0;col<5;++col)for(row=0;row<7;++row)if(frost_font[c-32][col]&(1u<<row))rect(x+(int)col*kx,y+(int)row*ky,kx+1,ky+1,color);}
 }
-/* A line on a LIST card, from x: the heavy double font up to 11 letters, the double font up to 13, bold beyond. */
-static void card_line(int x,int y,const char *s,uint16_t c)
-{int n=(int)length(s);if(n*13-1<=148)text_heavy(x,y,s,c,2);else if(n*11-1<=148)text_tag(x,y+1,s,c);else text_bold(x,y+4,s,c);}
+static void stretch_fit(int n,int w,int h,int *kx,int *ky)
+{
+    int k;
+    for(k=6;k>1;--k)if(n*(6*k+1)-1<=w)break;
+    *kx=k;*ky=k;
+    while(*ky<k+2 && 7*(*ky+1)+1<=h)++*ky;
+    while(*ky>1 && 7**ky+1>h)--*ky;
+}
+/* A name centred in (x, y, w, h) as big as it can be: on one line, or on two split at the most even space when
+ * that is bigger. */
+static void card_name(int x,int y,int w,int h,const char *name,uint16_t c)
+{
+    char l1[17],l2[17];int m=(int)length(name),k,cut=-1,best=99,kx,ky,kx2=0,ky2=0;
+    for(k=0;k<m;++k)if(name[k]==' '){int a=k,b=m-k-1,d=a>b?a-b:b-a;if(d<best){best=d;cut=k;}}
+    stretch_fit(m,w,h,&kx,&ky);
+    if(cut>0){
+        for(k=0;k<cut && k<16;++k)l1[k]=name[k];l1[k]=0;
+        for(k=0;k<16 && name[cut+1+k];++k)l2[k]=name[cut+1+k];l2[k]=0;
+        {int n=(int)length(l1)>(int)length(l2)?(int)length(l1):(int)length(l2);stretch_fit(n,w,(h-3)/2,&kx2,&ky2);}
+    }
+    if(kx2*ky2>kx*ky){
+        int lh=7*ky2+1,top=y+(h-2*lh-3)/2;
+        text_stretch(x+(w-((int)length(l1)*(6*kx2+1)-1))/2,top,l1,c,kx2,ky2);
+        text_stretch(x+(w-((int)length(l2)*(6*kx2+1)-1))/2,top+lh+3,l2,c,kx2,ky2);
+    }else text_stretch(x+(w-(m*(6*kx+1)-1))/2,y+(h-(7*ky+1))/2,name,c,kx,ky);
+}
 static void render_stage2b(const char *message)
 {
     static const char *const labels[SET_ROWS]={"INPUT GAIN","OUTPUT LEVEL","OUTPUT MODE","CAB OVERRIDE","BRIGHTNESS","HOME SCREEN","SETLIST HOLD","VERSION","RESET SETTINGS","FACTORY RESET","GLOBAL BASS","GLOBAL MIDDLE","GLOBAL TREBLE","TAP NOTE","TEMPO LIGHT","TAP TEMPO","TAP TARGET","BACK","FOOTSWITCH","FIRMWARE","DIRECT MONITORING","BLUETOOTH","LED ON","LED OFF","SIGNAL CHAIN","LIST"};
@@ -521,9 +540,10 @@ static void render_stage2b(const char *message)
         list_row(0,"CANCEL",INK,!settings_confirm,0);
         list_row(1,factory?(factory_stage?"ERASE ALL":"YES"):"RESET",INK,settings_confirm,0);
     }else if(view==PRESET_HOME){
-        /* LIST: the preset as a colour card in the colour of the chain's first effect that is on: its number big at the
-         * top left, the DSP load big at the top right, its name in heavy letters under them (two lines when long) */
-        char num[4]="--",name[17],l1[17],l2[17];unsigned n,k,lead=FROST_EMPTY;uint16_t card=FOCUS,ink=BG;
+        /* LIST (design V2): the preset as a colour card in the colour of the chain's first effect that is on: its
+         * number (and "*" when edited) small at the top left, the DSP load small at the top right, the name centred
+         * as big as it fits under them */
+        char num[4]="--",name[17];unsigned n,k,lead=FROST_EMPTY;uint16_t card=FOCUS,ink=BG;
         for(k=0;k<FROST_SLOT_COUNT;++k){unsigned sl=editor.order[k];if(editor.types[sl]!=FROST_EMPTY && editor.desired_enabled[sl]){lead=editor.types[sl];break;}}
         if(lead!=FROST_EMPTY){card=effect_color(lead);ink=effect_ink(lead);}
         round_fill(0,0,160,80,6,card);
@@ -531,32 +551,28 @@ static void render_stage2b(const char *message)
             num[0]=(char)('0'+(current_preset+1)/10);num[1]=(char)('0'+(current_preset+1)%10);store_preset_name(current_preset,name);
         }else {const char *u="UNSAVED";for(n=0;u[n];++n)name[n]=u[n];name[n]=0;}
         for(n=0;name[n];++n){unsigned c=(unsigned char)name[n];if(c>='a' && c<='z')c-=32;name[n]=(char)(c>=32 && c<=90?c:'*');}
-        text_heavy(6,6,num,ink,3);
-        if(changed)text_heavy(6+2*19+3,6,"*",ink,2);   /* edited since loaded */
+        if(changed){num[2]='*';num[3]=0;}   /* edited since loaded */
+        text_bold(5,3,num,ink);
 #ifdef FROST_DSP_USAGE
         {char dsp[16];const char *d;frost_dsp_usage_text(&dsp_usage,dsp);d=dsp[0]=='D' && dsp[3]==' '?dsp+4:dsp;   /* "DSP 42%" -> "42%" */
-         text(154-(3*6-1),5,"DSP",ink);text_heavy(155-((int)length(d)*13-1),15,d,ink,2);}
+         text_bold(156-((int)length(d)*7-1),3,d,ink);}
 #endif
-        split_name(name,l1,l2,11u);
-        if(l2[0]){card_line(6,36,l1,ink);card_line(6,56,l2,ink);}else card_line(6,44,l1,ink);
+        card_name(4,12,152,66,name,ink);
         if(message){rect(0,68,160,12,BG);text(5,71,message,LIST_ALERT);}
     }else if(view==SETLIST_HOME){
-        /* LIST: the setlist as a green card: the song's place at the top, the song in heavy letters, its part bigger,
-         * the next song under a line */
+        /* LIST (design V2, as the presets): the setlist as a green card: the song's place small at the top left, its
+         * part (or what is wrong) small at the top right, the song centred as big as it fits under them */
         char name[24],pos[16],*q;uint32_t song=setlist_song(set_order),part=setlist_part(set_order,set_part);
         const uint16_t card=COLOR(72,216,120),ink=BG;
         round_fill(0,0,160,80,6,card);
         if(song && part){
-            q=number(pos,set_order+1u);*q++='/';q=number(q,set_count);*q=0;text_bold(6,4,pos,ink);
-            setlist_name(set_addr?set_addr+8u:0,name);if(name[0]){unsigned n=length(name);if(n>12u){name[12]=0;n=12;}text(154-(int)(n*6u-1u),4,name,ink);}
-            setlist_name(song+2u,name);card_line(6,15,name,ink);
-            setlist_name(part,name);
-            if((int)length(name)*19-1<=148)text_heavy(6,33,name,ink,3);else card_line(6,37,name,ink);
-            rect(6,59,148,2,ink);
-            if(message || set_error || set_pending)text_bold(6,66,message?message:set_error?"PRESET MISSING":"LOADING",ink);
-            else if(set_order+1u<set_count){uint32_t next=setlist_song(set_order+1u);char line[32]="NEXT ";unsigned n=5,k;
-                if(next){setlist_name(next+2u,name);for(k=0;name[k] && n<21u;++k)line[n++]=name[k];}line[n]=0;text_bold(6,66,line,ink);}
-            else text_bold(6,66,"LAST SONG",ink);
+            unsigned room;
+            q=number(pos,set_order+1u);*q++='/';q=number(q,set_count);*q=0;text_bold(5,3,pos,ink);
+            room=(150u-length(pos)*7u)/7u;   /* letters left at the top right */
+            if(message || set_error || set_pending){const char *w=message?message:set_error?"PRESET MISSING":"LOADING";
+                if(length(w)*7u<=room*7u)text_bold(156-(int)(length(w)*7u-1u),3,w,ink);else text(156-(int)(length(w)*6u-1u),3,w,ink);}
+            else {setlist_name(part,name);if(length(name)>room)name[room]=0;text_bold(156-(int)(length(name)*7u-1u),3,name,ink);}
+            setlist_name(song+2u,name);card_name(4,12,152,66,name,ink);
         }else if(setlist_updating()){text_heavy(6,20,"UPDATING",ink,2);text_bold(6,50,"PLEASE WAIT",ink);}
         else {text_heavy(6,20,"NO SETLIST",ink,2);text_bold(6,50,"ADD SONGS ON",ink);text_bold(6,62,"THE WEBSITE",ink);}
     }else if(view==TUNER){
