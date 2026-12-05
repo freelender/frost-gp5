@@ -563,6 +563,27 @@ static void render_stage2b(const char *message)
             rect(x,y,6,k==0?17:14,lit?(distance<=1?good:distance<=5?near:COLOR(240,120,48)):SELECTION);
         }
         for(k=0;k<4;++k)line(79-k,73+k,79+k,73+k,have?INK:WIRE);
+    }else if(chain_head){                        /* STOMP's first screen: the preset (its name and the DSP load); PARA press opens PRESETS */
+        char name[17],l1[16],l2[16];unsigned n=0;int k,cut=-1,best=99,m,h,top;
+        if(current_preset<FROST_PRESETS && store_preset(current_preset))store_preset_name(current_preset,name);
+        else {const char *u="UNSAVED";for(n=0;u[n];++n)name[n]=u[n];name[n]=0;}
+        for(n=0;name[n];++n){unsigned c=(unsigned char)name[n];if(c>='a' && c<='z')c-=32;name[n]=(char)(c>=32 && c<=90?c:'*');}
+        if(message)text_bold(5,3,message,LIST_ALERT);else {text_bold(5,3,"PRESET",INK);text_bold(155-5*7+1,3,"STOMP",INK);}
+        round_box(3,15,154,63,5,BG,INK);
+        m=(int)length(name);
+        for(k=0;k<m;++k)if(name[k]==' '){int d=k-(m-k-1);if(d<0)d=-d;if(d<best){best=d;cut=k;}}
+        if(cut<0 || m*13-1<=146){for(k=0;k<15 && name[k];++k)l1[k]=name[k];l1[k]=0;l2[0]=0;}
+        else {for(k=0;k<cut && k<15;++k)l1[k]=name[k];l1[k]=0;for(k=0;k<15 && name[cut+1+k];++k)l2[k]=name[cut+1+k];l2[k]=0;}
+        {int sc=(int)length(l1)*13-1<=146 && (!l2[0] || (int)length(l2)*13-1<=146)?2:1;
+#ifdef FROST_DSP_USAGE
+         char dsp[16];frost_dsp_usage_text(&dsp_usage,dsp);
+#else
+         const char *dsp="";
+#endif
+         h=(l2[0]?2*(7*sc+1)+4:7*sc+1)+(dsp[0]?6+7:0);top=15+(63-h)/2;
+         text_heavy_center(top,l1,INK,sc);
+         if(l2[0])text_heavy_center(top+7*sc+5,l2,INK,sc);
+         if(dsp[0]){int dn=(int)length(dsp);text_bold(80-(dn*7-1)/2,top+h-7,dsp,MUTED);}}
     }else{                                      /* STOMP: read from a distance, so thick, big letters and no hint line */
         char pos[8]="0/0";unsigned on=editor.desired_enabled[selected],empty=editor.types[selected]==FROST_EMPTY;
         const char *name=screen_name(editor.types[selected]);int n=(int)length(name),scale=n*(6*3+1)-1<=150?3:2,top;
@@ -1409,7 +1430,7 @@ void fw_para_release(void)
     para_down=0;
     if(para_long || !is_home_view(view)){para_long=0;return;}
     if(view==PRESET_HOME || view==SETLIST_HOME)view=CHAIN;                    /* edit the current sound */
-    else if(view==CHAIN && chain_head){                 /* the title bar: the preset list */
+    else if((view==CHAIN || view==STOMP) && chain_head){   /* the title bar / STOMP's preset screen: the preset list */
         chain_head=0;presets_from_home=1;view=PRESETS;preset_choice=current_preset<FROST_PRESETS?current_preset:0u;}
     else {view=PARAMETERS;parameter=0;param_head=editor.types[selected]==FROST_EMPTY;}    /* chain and stomp: the selected effect (an empty one: its title bar, a press picks the effect) */
     ++generation;
@@ -1530,7 +1551,9 @@ void fw_para_turn(int detents)
     if(view==CHAIN){   /* the title bar, then the blocks in chain order, round again */
         int n=(int)FROST_SLOT_COUNT+1,pos=chain_head?0:(int)editor_position(selected)+1;pos=(pos+detents%n+n)%n;
         chain_head=pos==0;if(pos)selected=editor.order[pos-1];}
-    else if(view==STOMP){int n=(int)FROST_SLOT_COUNT,pos=(int)editor_position(selected);selected=editor.order[(pos+detents%n+n)%n];}
+    else if(view==STOMP){   /* like CHAIN: the preset is a stop before block 1 */
+        int n=(int)FROST_SLOT_COUNT+1,pos=chain_head?0:(int)editor_position(selected)+1;pos=(pos+detents%n+n)%n;
+        chain_head=pos==0;if(pos)selected=editor.order[pos-1];}
     else if(ir_file_client.state || preset_client.state || capture_client.state)return;
     else if(view==PRESETS){int count=(int)PRESET_ROWS;preset_choice=preset_row_at((unsigned)(((int)preset_row_pos(preset_choice)+detents%count+count)%count));}
     else if(view==PRESET_CONFIRM)preset_action=(unsigned)(((int)preset_action+detents%3+3)%3);
@@ -1624,7 +1647,8 @@ int fw_draw(unsigned knob,int force)
     }
     if(band>=80){
 #ifdef FROST_DSP_USAGE
-        if(view==CHAIN && dsp_usage_dirty){if(globals.chain_size!=FROST_CHAIN_LARGE)frost_render_dsp_usage();else if(chain_head)++generation;dsp_usage_dirty=0;dsp_usage_band=0;}   /* LARGE: the load is in the preset block */
+        if(view==CHAIN && dsp_usage_dirty){if(globals.chain_size!=FROST_CHAIN_LARGE)frost_render_dsp_usage();else if(chain_head)++generation;dsp_usage_dirty=0;dsp_usage_band=0;}
+        else if(view==STOMP && dsp_usage_dirty){if(chain_head)++generation;dsp_usage_dirty=0;dsp_usage_band=0;}   /* STOMP: the load is on its preset screen */   /* LARGE: the load is in the preset block */
         if(view==CHAIN && dsp_usage_band<16){
             gp5_blit(0,dsp_usage_band,160,8,framebuffer+dsp_usage_band*160);
             dsp_usage_band+=8;return dsp_usage_band<16;
