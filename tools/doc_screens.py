@@ -174,6 +174,7 @@ def main():
     c.ge_long_press(); N.go_row(c, N.LIST); c.ge_press(); c.ge_turn(1); c.ge_press(); N.leave(c); settle()
     to_list(); shot('list-song', SETLIST_HOME)
     c.ge_foot(); shot('list-song-part-2', SETLIST_HOME)
+    c.ge_press(); shot('list-song-next', SETLIST_HOME)
 
     print('wrote', len(made), 'captures in', OUT)
 

@@ -186,7 +186,7 @@ To open the LIST screen, turn PARA back from block 1, or forward from the last b
 <td align="center"><img src="../assets/docs/screen-stomp.png" alt="STOMP" width="330"><br><sub>STOMP: the selected block, large</sub></td>
 </tr><tr>
 <td align="center"><img src="../assets/docs/screen-list-preset.png" alt="LIST: PRESETS" width="330"><br><sub>LIST: PRESETS: number, DSP load and name (* = edited)</sub></td>
-<td align="center"><img src="../assets/docs/screen-list-song.png" alt="LIST: SETLIST" width="330"><br><sub>LIST: SETLIST: song position, part and song name</sub></td>
+<td align="center"><img src="../assets/docs/screen-list-song.png" alt="LIST: SETLIST" width="330"><br><sub>LIST: SETLIST: the song in a band, the part below it</sub></td>
 </tr></table>
 
 ## 3. Build and edit a sound
