@@ -3,8 +3,7 @@
 // engine/control_catalog.h). The skin's CSS variables (rig.css, [data-skin]) only restyle what carries no category
 // (knobs, the empty slot, cables). Pure functions: they return SVG text.
 
-import { isColor, isPictured, colorLayout, colorPedal, colorEmpty, colorShape } from './color.js?v=1.14.0';
-import { isReal, realLayout, realPedal, realEmpty, realShape } from './real.js?v=1.14.0';
+import { isColor, colorLayout, colorPedal, colorEmpty, colorShape } from './color.js?v=1.14.0';
 const CAB = 3, NAM = 33, AMP_CATEGORY = 7;
 /** What a block looks like: 'pedal', 'amp', 'capture', 'cab' or 'empty'. */
 export const gearKind = (type, eff) => !eff ? 'empty' : type === CAB ? 'cab' : type === NAM ? 'capture' : eff.category === AMP_CATEGORY ? 'amp' : 'pedal';
@@ -51,7 +50,6 @@ export const sliderGeom = () => SLIDER;
 export const switchY = () => SWITCH_Y;
 export const sliderCells = n => Array.from({ length: n }, (_, j) => PANEL.x + PANEL.w * (j + 0.5) / n);
 export function pedalLayout(eff) {
-  if (isReal()) return realLayout(eff, isGraphicEq(eff));
   if (isColor()) return colorLayout(eff, isGraphicEq(eff));
   if (isGraphicEq(eff)) return { knobs: [], toggles: [], rest: [], sliders: eff.params.map((p, i) => i) };
   const knobs = [], toggles = [], rest = [];
@@ -95,7 +93,6 @@ export const eqLabel = name => /^LEVEL$/i.test(name) ? 'LVL' : name;
 /** A stompbox in its category colour. `bare` (the board): no knobs or switches are drawn, the editor puts the working
  *  ones on the panel; otherwise little knobs are drawn on it (library cards). */
 export function pedalSvg(eff, color, on, { bare = false } = {}) {
-  if (isReal()) return realPedal(eff, color, on, bare, pedalLayout(eff));
   if (isColor()) return colorPedal(eff, color, on, bare, pedalLayout(eff));
   const id = ++uid, ink = inkOn(color), dark = ink === '#fff', name = String(eff.name || '').toUpperCase();
   const lay = pedalLayout(eff), cells = knobCells(lay.knobs.length);
@@ -131,7 +128,7 @@ export function pedalSvg(eff, color, on, { bare = false } = {}) {
   </svg>`;
 }
 
-const emptySvg = () => isReal() ? realEmpty() : isColor() ? colorEmpty() : `<svg viewBox="0 0 100 175" aria-hidden="true" focusable="false"><rect x="5" y="3" width="90" height="169" rx="8" fill="#ffffff05" style="stroke:var(--gear-empty)" stroke-width="1.6" stroke-dasharray="6 5"/><text x="50" y="98" text-anchor="middle" class="gear-font" font-size="30" style="fill:var(--gear-empty)">+</text></svg>`;
+const emptySvg = () => isColor() ? colorEmpty() : `<svg viewBox="0 0 100 175" aria-hidden="true" focusable="false"><rect x="5" y="3" width="90" height="169" rx="8" fill="#ffffff05" style="stroke:var(--gear-empty)" stroke-width="1.6" stroke-dasharray="6 5"/><text x="50" y="98" text-anchor="middle" class="gear-font" font-size="30" style="fill:var(--gear-empty)">+</text></svg>`;
 
 // ---- the skin is read at call time, so a switch shows on the next redraw ----
 if (typeof document !== 'undefined') {   // tell the editor to redraw when the skin <select> changes
@@ -142,10 +139,10 @@ const fitSize = (text, width, max, k = 0.58) => Math.min(max, width / Math.max(1
 const KEEP_UP = new Set(['BBD', 'NAM', 'IR', 'EQ', 'OD', 'DI', 'US', 'FCM', 'LFO', 'DS']);
 /** Color skins: the catalog's ALL CAPS names in Title Case (short acronyms and model numbers stay as they are). */
 export function niceName(name) {
-  if (!name || !isPictured()) return name;
+  if (!name || !isColor()) return name;
   return String(name).replace(/[A-Za-z0-9&+.']+/g, w => KEEP_UP.has(w) || /\d/.test(w) || w !== w.toUpperCase() ? w : w[0] + w.slice(1).toLowerCase());
 }
-export const gearShape = (kind, size) => (isReal() ? realShape(kind === 'empty' ? 'XS' : size) : isColor() ? colorShape(kind === 'empty' ? 'XS' : size) : PEDAL_SHAPE);
+export const gearShape = (kind, size) => (isColor() ? colorShape(kind === 'empty' ? 'XS' : size) : PEDAL_SHAPE);
 
 /** The drawing of one block: a stompbox in every skin, the amp, the NAM capture and the cabinet too. */
 export function gearSvg(type, eff, color, on, opts) {
