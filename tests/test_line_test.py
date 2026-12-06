@@ -84,7 +84,7 @@ class LineTestTests(unittest.TestCase):
             previous=self.c.line_value(4);out=self.block(sign*268435456)
             self.assertTrue(any(out));self.assertEqual(self.c.line_value(1),0)
             self.assertEqual(self.c.line_value(4),previous);self.assertGreaterEqual(previous,clipped)
-            # Real numeric faults remain fatal even after an ordinary overload.
+            # A real numeric fault still cuts the block after an ordinary overload.
             self.c.line_eq_nan();self.assertEqual(self.block(),[0]*64)
             self.assertTrue(self.c.line_value(1)&1)
             self.assertEqual(self.block(),[0]*64)
@@ -272,9 +272,69 @@ class LateReleaseTests(unittest.TestCase):
         self.open_output();self.c.line_late(130);self.block()
         for k in range(30):self.c.line_late(131+k);self.block()
         self.assertEqual(self.c.line_value(1),16)
-    def test_numeric_fault_still_latches_for_good(self):
-        self.open_output();self.c.line_eq_nan()
-        for _ in range(60):self.block()
-        self.assertNotEqual(self.c.line_value(1),0)
+    def test_overload_and_numeric_latches_release_separately(self):
+        self.open_output();self.c.line_eq_nan();self.block();self.c.line_late(130);self.block()
+        self.assertEqual(self.c.line_value(1),1|16)
+        for _ in range(80):self.block()
+        self.assertEqual(self.c.line_value(1),0)                               # both released by their own rules
+        self.assertEqual(self.c.line_fault(1),1)
+
+
+class FaultRecoveryTests(unittest.TestCase):
+    """Numeric-fault recovery (fault_recovery.h, user decision 2026-12-06): a
+    numeric fault silences the output, which resumes after ~51 ms of silence
+    and fades back in over the normal gain ramp. A third fault within 2 s, or
+    a fault before the output ever opened, stays silent until reboot."""
+    QUIET=35       # blocks: FROST_FAULT_QUIET 2240 samples
+    WINDOW=1378    # blocks: FROST_FAULT_WINDOW 88200 samples
+    @classmethod
+    def setUpClass(cls):
+        cls.c=ct.CDLL(str(build(ROOT/('build/line_recovery_host'+('.dll' if os.name=='nt' else '.so')),
+                              ROOT/'tests/line_host.c',includes=[ROOT/'tests/stubs'])))
+        cls.c.line_block.argtypes=[ct.c_int32,ct.c_uint32,ct.c_uint];cls.c.line_sample.restype=ct.c_int32
+    def block(self,x=536870912,gain=65536):
+        self.c.line_block(x,gain,0);return [self.c.line_sample(i) for i in range(64)]
+    def open_output(self):
+        self.c.line_init()
+        for _ in range(300):self.block()
+        self.assertNotEqual(self.block(),[0]*64)
+    def fault_and_recover(self):
+        """One transient numeric fault; returns blocks until the output is released."""
+        self.c.line_eq_nan();self.assertEqual(self.block(),[0]*64);self.assertEqual(self.c.line_value(1),1)
+        for n in range(1,200):
+            out=self.block()
+            if self.c.line_value(1)==0:return n
+            self.assertEqual(out,[0]*64)
+        self.fail('never released')
+    def test_transient_fault_goes_silent_then_fades_back_in(self):
+        self.open_output()
+        n=self.fault_and_recover();self.assertEqual(n,self.QUIET+1)          # ~51 ms of silence after the fault block
+        self.assertEqual(self.c.line_value(3),0);self.assertLessEqual(self.c.line_value(0),256)   # counter cleared; gain restarts from 0 (one block of ramp)
+        peaks=[max(abs(v) for v in self.block()) for _ in range(300)]
+        self.assertGreater(peaks[-1],0);self.assertEqual(self.c.line_value(1),0)
+        self.assertLess(peaks[1],peaks[100]);self.assertLessEqual(peaks[100],peaks[299])   # ramps up, no jump
+        self.assertEqual([self.c.line_fault(i) for i in range(4)],[1,1,0,0])
+    def test_third_fault_within_two_seconds_stays_silent(self):
+        self.open_output()
+        self.fault_and_recover();self.fault_and_recover()
+        self.c.line_eq_nan()
+        for _ in range(self.WINDOW):self.assertEqual(self.block(),[0]*64)
+        self.assertEqual(self.c.line_value(1),1);self.assertEqual([self.c.line_fault(i) for i in range(3)],[3,2,1])
+    def test_faults_spread_out_keep_recovering(self):
+        self.open_output()
+        for k in range(5):
+            self.fault_and_recover()
+            for _ in range(self.WINDOW//2+10):self.block()                   # > 2 s between the 1st and 3rd
+        self.assertEqual([self.c.line_fault(i) for i in range(3)],[5,5,0])
+        self.assertNotEqual(self.block(),[0]*64)
+    def test_fault_before_the_output_opened_stays_silent(self):
+        self.c.line_init();self.c.line_eq_nan()
+        for _ in range(100):self.assertEqual(self.block(),[0]*64)
+        self.assertEqual(self.c.line_value(1),1);self.assertEqual(self.c.line_fault(2),1)
+    def test_other_latches_are_not_released(self):
+        for fault,flag in ((lambda:self.c.line_route_bad(1),8),(lambda:self.c.line_late(128),16)):
+            self.open_output();fault()
+            for _ in range(100):self.assertEqual(self.block(),[0]*64)
+            self.assertEqual(self.c.line_value(1),flag);self.assertEqual(self.c.line_fault(0),0)
 
 if __name__=='__main__':unittest.main()

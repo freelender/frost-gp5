@@ -2,7 +2,7 @@
 #define FROST_AUDIO_ADC 1
 #include "slot_protocol_host.c"
 static uint32_t left_buffer[66],right_buffer[66];
-API void line_init(void){GP5_CYCLES_LAST=GP5_CYCLES_WORST=GP5_LATE_BLOCKS=0;protocol_init();fw_prepare();}
+API void line_init(void){GP5_CYCLES_LAST=GP5_CYCLES_WORST=GP5_LATE_BLOCKS=0;protocol_init();{unsigned char *z=(unsigned char *)&frost_fault_recovery;unsigned k;for(k=0;k<sizeof frost_fault_recovery;++k)z[k]=0;}fw_prepare();}
 API unsigned line_block(int32_t input,uint32_t requested,unsigned direct)
 {int32_t x[64],l[64],r[64];unsigned i;
 for(i=0;i<64;++i)x[i]=input;
@@ -20,6 +20,7 @@ API void line_bad_tail(uint32_t bits,uint32_t requested)
 API unsigned line_equal(void){for(unsigned i=1;i<=64;++i)if(left_buffer[i]!=right_buffer[i])return 0;return 1;}
 API unsigned line_value(unsigned i){uint32_t v[]={line_output.gain,line_output.flags,line_output.requested,frost_chain.faults,frost_output_meter.pcm_rails,line_output.opened,line_output.late_base,line_output.late_tolerated,line_output.late_recent,line_output.late_in_fades,line_output.shed_blocks};return i<11?v[i]:0;}
 API void line_late(unsigned n){GP5_LATE_BLOCKS=n;}
+API unsigned line_fault(unsigned i){const FrostFaultRecovery *f=&frost_fault_recovery;uint32_t v[]={f->events,f->recoveries,f->latched,f->seen};return i<4?v[i]:0;}
 API void line_eq_nan(void){frost_chain.slots[2].state.eq.low=0.0f/0.0f;}
 /* 31a: the baked table may be float or q15; taps past it run zero taps, as control.h does. */
 static unsigned line_load_taps(unsigned taps)

@@ -141,10 +141,14 @@
  * cold code there moves no existing function (XFLASH placement is
  * cache-sensitive, memory note 2026-12-02). */
 #define FROST_XCODE_TAIL __attribute__((section(".frost_xcode_tail")))
+/* Zeroed state linked after every existing .large object (LARGE is zeroed at
+ * start-up): new state moves no existing RAM address. */
+#define FROST_RAM_TAIL __attribute__((section(".frost_ram_tail")))
 #else
 #define FROST_XCODE FROST_LARGE_ONLY
 #define FROST_XDATA
 #define FROST_XCODE_TAIL FROST_LARGE_ONLY
+#define FROST_RAM_TAIL
 #endif
 /* Keep shared helpers out of line to bound DSP flash; no arithmetic change. */
 #if defined(FROST_REVERB_INT16) && defined(__arm__) && defined(GP5_FIRMWARE)

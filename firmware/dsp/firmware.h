@@ -388,6 +388,9 @@ FROST_COLD static void fw_init(void)
 #endif
 }
 #include "recall_gate.h"
+#ifdef FROST_LINE_TEST
+#include "fault_recovery.h"
+#endif
 FROST_HOT FROST_CORE __attribute__((noinline)) FROST_AUDIO_RAM static void fw_process(const int32_t *in,int32_t *left,int32_t *right)
 {
     float dry[GP5_BLOCK],wet[GP5_BLOCK],side[GP5_BLOCK],g=frost_in_gain;unsigned i;
@@ -402,9 +405,10 @@ FROST_HOT FROST_CORE __attribute__((noinline)) FROST_AUDIO_RAM static void fw_pr
         (void)input;dry[i]=(float)((int)((sample_number++)&255u)-128)*0.001f;
 #endif
     }
-    /* Existing cumulative fault counter is the boot-lifetime latch. The guarded
-     * core returns independently of saturation. Commands/cycle reset cannot
-     * resume audio after a numeric fault; only normal initialization clears it. */
+    /* Nonzero fault counter = silent. The guarded core returns independently of
+     * saturation. Line-test builds resume after a numeric fault unless faults
+     * repeat or the output never opened (fault_recovery.h); other builds stay
+     * silent until initialization. */
 #ifdef FROST_IR_LINK
     /* Before the shed/latch decision: a shed block must skip ALL processing
      * (31y2/31y4 had this inside the else and kept processing shed blocks). */
@@ -414,7 +418,19 @@ FROST_HOT FROST_CORE __attribute__((noinline)) FROST_AUDIO_RAM static void fw_pr
 #ifdef FROST_LINE_TEST
     if(!frost_line_route_ok())frost_line_latch(&line_output,FROST_LINE_ROUTE);
     if(frost_line_late(&line_output,GP5_LATE_BLOCKS,frost_chain.transition!=FROST_ROUTE_IDLE) || line_output.flags)
-        {for(i=0;i<GP5_BLOCK;++i)wet[i]=0.0f;}   /* shed one block after a late, or latched */
+        {   /* shed one block after a late, or latched (fault_recovery.h) */
+#if defined(__arm__) && defined(GP5_FIRMWARE)
+            /* Address in movw/movt, call through a register: no linker veneer
+             * and no literal-pool word, so this branch keeps the 12 bytes of the
+             * old zeroing loop and every later LARGE/dsp-data address (and the
+             * hot rest of this function) stays where beta.1 had it. */
+            void (*shed)(float *);
+            __asm__("movw %0, #:lower16:frost_line_shed\n\tmovt %0, #:upper16:frost_line_shed" : "=r"(shed));
+            shed(wet);
+#else
+            frost_line_shed(wet);
+#endif
+        }
     else
 #endif
     if(frost_tuner.active)frost_tuner_run(dry,wet);
