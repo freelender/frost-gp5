@@ -14,6 +14,7 @@ import { storedValuesToHuman } from './stored_units.js?v=1.14.0';
 import { libraryRoute, fileKind, matchingSlots, useLibraryFile } from './model_library.js?v=1.14.0';
 import { startI18n, keepName } from './i18n.js?v=1.14.0';
 import { startSkins } from './skin.js?v=1.14.0';
+import { startPoster } from './poster.js?v=1.14.0';
 import { ControllerView } from './controller_view.js?v=1.14.0';
 import { LooperView } from './looper_view.js?v=1.14.0';
 import { detectFrost } from './onboarding.js?v=1.14.0';
@@ -34,6 +35,7 @@ $('version').textContent = VERSION;
 startDiagnostics();
 startI18n();
 startSkins();
+startPoster();
 
 // ---------- feedback: status, toasts, banner, dialog ----------
 function status(kind, text) { $('status').dataset.kind = kind; $('status-text').textContent = text; }
