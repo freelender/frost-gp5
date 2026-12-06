@@ -245,7 +245,7 @@ static void wide_pedal(unsigned type,unsigned lit,unsigned ringed)
 /* A tag stretched to fill (x, y, w, h): every font column and row scaled to the box, each dot grown by about a
  * column and half a row so the strokes are heavy (as text_heavy); letters 2 px apart, at most 16 px wide (EQ or IR
  * do not go fat), centred. */
-static void tag_fill(int x,int y,int w,int h,const char *s,uint16_t c)
+static void __attribute__((unused)) tag_fill(int x,int y,int w,int h,const char *s,uint16_t c)
 {
     int n=(int)length(s),gap=2,lw,tx,ty,i;if(n<1)return;
     gap=3;lw=(w-(n-1)*gap)*5/(6*n);if(lw>13)lw=13;tx=lw/5;ty=h/14;   /* a letter is lw+tx wide */
@@ -254,13 +254,14 @@ static void tag_fill(int x,int y,int w,int h,const char *s,uint16_t c)
         for(col=0;col<5;++col)for(row=0;row<7;++row)if(frost_font[ch-32][col]&(1u<<row)){
             int x0=(int)col*lw/5,x1=((int)col+1)*lw/5+tx,y0=(int)row*h/7,y1=((int)row+1)*h/7+ty;rect(x+x0,y+y0,x1-x0,y1-y0,c);}}
 }
-/* LARGE chain (2026-12-05): each block its tag only, the letters as tall as the block; lit (filled) or an outline. */
+/* LARGE chain: each block its tag only, centred in the heavy font at its normal proportions (2026-12-06: the
+ * stretched letters were too tall); every tag of up to three letters the same size; lit (filled) or an outline. */
 static void tag_pedal(int x,unsigned type,unsigned lit)
 {
     unsigned empty=type==FROST_EMPTY;uint16_t color=empty?WIRE:effect_color(type),ink=lit && !empty?effect_ink(type):empty?MUTED:INK;
     round_box(x,3,50,74,4,lit && !empty?color:BG,color);
     if(empty){text_heavy(x+25-(13-1)/2,33,"+",ink,2);return;}
-    tag_fill(x+3,7,44,66,chain_tag(type),ink);
+    fit_word_n(x+25,33,chain_tag(type),ink,46,0,3);
 }
 /* The window of two over `total` keeping `pos` on the right where it can (on the left at the start). */
 static unsigned two_first(unsigned pos,unsigned total){return total<=2u || pos==0u?0u:pos-1u;}
