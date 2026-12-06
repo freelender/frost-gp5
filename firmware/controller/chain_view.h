@@ -54,11 +54,11 @@ static uint16_t chain_dim(uint16_t c)   /* half brightness, either RGB565 byte o
 static unsigned chain_position(const FrostChainShow *v,unsigned slot)
 {unsigned i;for(i=0;i<v->count;++i)if(v->order[i]==slot)return i;return 0;}
 /* The block's label on the chain says what the block does, not which model it is (the footer has the model's full
- * name): OV, DST, DLY, REV, MOD, AMP, IR, EQ, CMP... at most 4 letters, drawn twice as big. By category, with the
+ * name): OD, DST, DLY, REV, MOD, AMP, IR, EQ, CMP... at most 4 letters, drawn twice as big. By category, with the
  * effects whose job differs from their category's (a compressor in DYNAMICS, a wah in MODULATION...) named here.
  * An empty block shows "+". */
 /* A category's tag (the effect picker's blocks; an effect without a tag of its own shows its category's). */
-static const char *const chain_category_tags[FROST_CATEGORIES]={"OV","DST","DLY","REV","MOD","DYN","UTL","AMP","PIT"};
+static const char *const chain_category_tags[FROST_CATEGORIES]={"OD","DST","DLY","REV","MOD","DYN","UTL","AMP","PIT"};
 static const char *chain_tag(unsigned type)
 {
     const char *const *by_category=chain_category_tags;
@@ -107,11 +107,14 @@ static void chain_grid_block(const FrostChainShow *v,unsigned slot,int x,int y,i
     round_box(x,y,w,h,3,on?color:BG,color);
     if(h>=22){   /* SMALL and MEDIUM: the heavy double font (thicker strokes, as STOMP's); four letters 1 px closer to fit */
         /* MEDIUM: up to three letters two and a half times the font (18 px tall, 14 px a letter); else twice it */
-        int big=n<=3 && h>=28,adv=big?14:n*13-1<=44?13:12,lh=big?18:15;const char *s=name;int tx=x+(w-(n*adv-1)+1)/2,ty=y+(h-lh)/2;
+        /* four letters (GATE, RING, DROP, BASS): strokes 2 px wide instead of 3, 11 px a letter, so the word is 43 px
+         * and sits in the middle of the 48 px block with a margin on both sides (2026-12-05: GATE touched the edges) */
+        int big=n<=3 && h>=28,narrow=!big && n*13-1>44,adv=big?14:narrow?11:13,lh=big?18:15;const char *s=name;
+        int gw=big?13:narrow?10:11,tx=x+(w-((n-1)*adv+gw))/2,ty=y+(h-lh)/2;
         for(;*s;++s,tx+=adv){unsigned c=(unsigned char)*s,col,row;if(c<32 || c>90)continue;
             for(col=0;col<5;++col)for(row=0;row<7;++row)if(frost_font[c-32][col]&(1u<<row)){
                 int x0=big?(int)col*5/2:(int)col*2,x1=big?((int)col+1)*5/2:(int)col*2+2,y0=big?(int)row*5/2:(int)row*2,y1=big?((int)row+1)*5/2:(int)row*2+2;
-                rect(tx+x0,ty+y0,x1-x0+1,y1-y0+1,ink);}}
+                rect(tx+x0,ty+y0,x1-x0+(narrow?0:1),y1-y0+1,ink);}}
     }
     else if(h>=18)   /* the double-size font, as wide as it is tall (the lists use it too), centred in the block */
         text_tag(x+(w-(n*11-1)+1)/2,y+(h-14)/2,name,ink);
@@ -148,18 +151,20 @@ static void chain_medium(const FrostChainShow *v)
 static void chain_cut(const char *name,char *out,unsigned max){unsigned k;for(k=0;k<max && name[k];++k)out[k]=name[k];out[k]=0;}
 /* Tall letters: the font with every row doubled (14 px high); bold (7 px a letter) up to 7 letters in a 50 px block,
  * the plain font (6 px) for 8. */
-static void text_tall(int cx,int y,const char *str,uint16_t color)
+static void text_tall_w(int cx,int y,const char *str,uint16_t color,int bold)
 {
-    int n=(int)length(str),bold=n<=7,adv=bold?7:6,x=cx-(n*adv-1)/2;
+    int n=(int)length(str),adv=bold?7:6,x=cx-(n*adv-1)/2;
     for(;*str;++str,x+=adv){unsigned c=(unsigned char)*str,col,row;if(c>='a' && c<='z')c-=32;if(c<32 || c>90)continue;
         for(col=0;col<5;++col)for(row=0;row<7;++row)if(frost_font[c-32][col]&(1u<<row))rect(x+(int)col,y+(int)row*2,bold?2:1,2,color);}
 }
-/* A name on up to two lines of at most 8 letters, split at the space that keeps both lines shortest. */
+/* A name on up to two lines of at most 8 letters, split at the space that keeps both lines shortest. Up to 7 letters
+ * stay one line; 8 with a space (JAZZ 120, RING MOD) split too, so every line fits the tall bold font. */
 static void chain_two_lines(const char *name,char l1[10],char l2[10])
 {
     int m=(int)length(name),k,cut=-1,best=99;
-    if(m<=8){chain_cut(name,l1,8u);l2[0]=0;return;}
+    if(m<=7){chain_cut(name,l1,8u);l2[0]=0;return;}
     for(k=0;k<m;++k)if(name[k]==' '){int a=k,b=m-k-1,w=a>b?a:b;if(w<best){best=w;cut=k;}}
+    if(cut<0 && m<=8){chain_cut(name,l1,8u);l2[0]=0;return;}
     if(cut<0){chain_cut(name,l1,8u);chain_cut(name+8,l2,8u);return;}
     {int i;for(i=0;i<cut && i<8;++i)l1[i]=name[i];l1[i]=0;}
     chain_cut(name+cut+1,l2,8u);
@@ -174,21 +179,6 @@ static void fx_icon_sized(int x,int y,unsigned type,uint16_t color,unsigned size
 /* The three-across screens (LARGE home chain, effect picker): 50 x 74 blocks at x 2, 55 and 108, y 3..76. */
 static const int big_xs[3]={2,55,108};
 static void big_ring(int x){round_fill(x-2,1,54,78,6,FOCUS);round_fill(x,3,50,74,4,BG);}
-static void big_name(int x,const char *name,uint16_t ink,int top)
-{
-    char l1[10],l2[10];chain_two_lines(name,l1,l2);
-    if(l2[0]){text_tall(x+25,top,l1,ink);text_tall(x+25,top+17,l2,ink);}else text_tall(x+25,top+8,l1,ink);
-}
-/* An effect as a pedal: its pictogram (36 px) on top and its whole name under it in tall letters; lit (filled with its
- * colour) or an outline; a "+" when empty. */
-static void big_pedal(int x,unsigned type,unsigned lit)
-{
-    unsigned empty=type==FROST_EMPTY;uint16_t color=empty?WIRE:effect_color(type),ink=lit && !empty?effect_ink(type):empty?MUTED:INK;
-    round_box(x,3,50,74,4,lit && !empty?color:BG,color);
-    if(empty){text_heavy(x+25-(13-1)/2,32,"+",ink,2);return;}
-    fx_icon_sized(x+7,6,type,ink,36u);
-    big_name(x,screen_name(type),ink,44);
-}
 /* A word as a block (the effect picker's categories): big heavy letters in the middle. */
 static void big_word(int x,const char *word,uint16_t fill,uint16_t edge,uint16_t ink)
 {
@@ -197,32 +187,38 @@ static void big_word(int x,const char *word,uint16_t fill,uint16_t edge,uint16_t
     if(tw<=46)text_heavy(x+25-tw/2,32,word,ink,2);else {tw=n*11-1;text_tag(x+25-tw/2,33,word,ink);}
 }
 /* A word as big as it fits `w` px, centred on cx with its top at y: heavy double (13 px a letter), the double font
- * (11), tall bold (7) or plain; `big` allows the heavy triple (19 px a letter) first. Returns its height. */
-static int fit_word(int cx,int y,const char *s,uint16_t c,int w,int big)
+ * (11), tall bold (7) or plain; `big` allows the heavy triple (19 px a letter) first. The font is chosen for `fit`
+ * letters when that is more than the word has, so words drawn together share one font. Returns its height. */
+static int fit_word_n(int cx,int y,const char *s,uint16_t c,int w,int big,int fit)
 {
-    int n=(int)length(s);
-    if(big && n*19-1<=w){text_heavy(cx-(n*19-1)/2,y,s,c,3);return 21;}
-    if(n*13-1<=w){text_heavy(cx-(n*13-1)/2,y,s,c,2);return 14;}
-    if(n*11-1<=w){text_tag(cx-(n*11-1)/2,y,s,c);return 14;}
-    if(n*7-1<=w){text_tall(cx,y,s,c);return 14;}
+    int n=(int)length(s),m=fit>n?fit:n;
+    if(big && m*19-1<=w){text_heavy(cx-(n*19-1)/2,y,s,c,3);return 21;}
+    if(m*13-1<=w){text_heavy(cx-(n*13-1)/2,y,s,c,2);return 14;}
+    if(m*11-1<=w){text_tag(cx-(n*11-1)/2,y,s,c);return 14;}
+    if(m*7-1<=w){text_tall_w(cx,y,s,c,1);return 14;}
     text(cx-(n*6-1)/2,y+3,s,c);return 7;
 }
-/* A name on one or two lines, as big as it fits `w` px, centred on (cx, cy). */
-static void fit_name(int cx,int cy,const char *name,uint16_t c,int w,int big)
+static int fit_word(int cx,int y,const char *s,uint16_t c,int w,int big){return fit_word_n(cx,y,s,c,w,big,0);}
+/* The longest line of a name as chain_two_lines splits it. */
+static int name_fit(const char *name)
+{char l1[10],l2[10];unsigned a,b;chain_two_lines(name,l1,l2);a=length(l1);b=length(l2);return (int)(a>b?a:b);}
+/* A name on one or two lines, centred on (cx, cy), both lines in one font: the biggest that fits `w` px for `fit`
+ * letters (0: this name's longest line; the effect picker passes its category's longest, so all its names match). */
+static void fit_name(int cx,int cy,const char *name,uint16_t c,int w,int big,int fit)
 {
-    char l1[10],l2[10];chain_two_lines(name,l1,l2);
-    if(!l2[0]){int n=(int)length(l1),h=big && n*19-1<=w?21:14;fit_word(cx,cy-h/2,l1,c,w,big);}
-    else {fit_word(cx,cy-16,l1,c,w,0);fit_word(cx,cy+2,l2,c,w,0);}
+    char l1[10],l2[10];int m=name_fit(name);chain_two_lines(name,l1,l2);if(fit>m)m=fit;
+    if(!l2[0]){int h=big && m*19-1<=w?21:m*7-1<=w?14:7;fit_word_n(cx,cy-h/2,l1,c,w,big,m);}
+    else {fit_word_n(cx,cy-16,l1,c,w,0,m);fit_word_n(cx,cy+2,l2,c,w,0,m);}
 }
 /* Two across (the effect picker): 76 x 74 blocks at x 2 and 82. */
 static const int two_xs[2]={2,82};
 static void two_ring(int x){round_fill(x-2,1,80,78,6,FOCUS);round_fill(x,3,76,74,4,BG);}
-static void two_pedal(int x,unsigned type,unsigned lit)
+static void two_pedal(int x,unsigned type,unsigned lit,int fit)
 {
     uint16_t color=effect_color(type),ink=lit?effect_ink(type):INK;
     round_box(x,3,76,74,4,lit?color:BG,color);
     fx_icon_sized(x+38-14,6,type,ink,28u);
-    fit_name(x+38,56,screen_name(type),ink,72,0);
+    fit_name(x+38,56,screen_name(type),ink,72,0,fit);
 }
 static void two_word(int x,const char *word,uint16_t fill,uint16_t edge,uint16_t ink)
 {round_box(x,3,76,74,4,fill,edge);fit_word(x+38,33,word,ink,72,0);}
@@ -234,7 +230,27 @@ static void wide_pedal(unsigned type,unsigned lit,unsigned ringed)
     if(ringed){round_fill(0,1,160,78,6,FOCUS);round_fill(2,3,156,74,4,BG);}
     round_box(2,3,156,74,4,lit?color:BG,color);
     fx_icon_sized(8,16,type,ink,48u);
-    fit_name(108,40,screen_name(type),ink,92,1);
+    fit_name(108,40,screen_name(type),ink,92,1,0);
+}
+/* A tag stretched to fill (x, y, w, h): every font column and row scaled to the box, each dot grown by about a
+ * column and half a row so the strokes are heavy (as text_heavy); letters 2 px apart, at most 16 px wide (EQ or IR
+ * do not go fat), centred. */
+static void tag_fill(int x,int y,int w,int h,const char *s,uint16_t c)
+{
+    int n=(int)length(s),gap=2,lw,tx,ty,i;if(n<1)return;
+    gap=3;lw=(w-(n-1)*gap)*5/(6*n);if(lw>13)lw=13;tx=lw/5;ty=h/14;   /* a letter is lw+tx wide */
+    x+=(w-(n*(lw+tx)+(n-1)*gap))/2;h-=ty;
+    for(i=0;i<n;++i,x+=lw+tx+gap){unsigned ch=(unsigned char)s[i],col,row;if(ch>='a' && ch<='z')ch-=32;if(ch<32 || ch>90)continue;
+        for(col=0;col<5;++col)for(row=0;row<7;++row)if(frost_font[ch-32][col]&(1u<<row)){
+            int x0=(int)col*lw/5,x1=((int)col+1)*lw/5+tx,y0=(int)row*h/7,y1=((int)row+1)*h/7+ty;rect(x+x0,y+y0,x1-x0,y1-y0,c);}}
+}
+/* LARGE chain (2026-12-05): each block its tag only, the letters as tall as the block; lit (filled) or an outline. */
+static void tag_pedal(int x,unsigned type,unsigned lit)
+{
+    unsigned empty=type==FROST_EMPTY;uint16_t color=empty?WIRE:effect_color(type),ink=lit && !empty?effect_ink(type):empty?MUTED:INK;
+    round_box(x,3,50,74,4,lit && !empty?color:BG,color);
+    if(empty){text_heavy(x+25-(13-1)/2,33,"+",ink,2);return;}
+    tag_fill(x+3,7,44,66,chain_tag(type),ink);
 }
 /* The window of two over `total` keeping `pos` on the right where it can (on the left at the start). */
 static unsigned two_first(unsigned pos,unsigned total){return total<=2u || pos==0u?0u:pos-1u;}
@@ -248,14 +264,15 @@ static void chain_large(const FrostChainShow *v)
     for(i=0;i<v->count && total<FROST_CHAIN_VIEW_MAX;++i)if(!v->only || (v->only>>v->order[i])&1u){if(v->order[i]==v->selected)pos=total;list[total++]=v->order[i];}
     if(v->only && total==1u){wide_pedal(v->types[list[0]],v->enabled[list[0]],list[0]==v->selected);return;}   /* CTL: one block, full screen */
     if(v->only && total==2u){                                                                                   /* two: half and half */
-        for(i=0;i<2u;++i){if(list[i]==v->selected)two_ring(two_xs[i]);two_pedal(two_xs[i],v->types[list[i]],v->enabled[list[i]]);}
+        int a=name_fit(screen_name(v->types[list[0]])),b=name_fit(screen_name(v->types[list[1]]));   /* both names in one font */
+        for(i=0;i<2u;++i){if(list[i]==v->selected)two_ring(two_xs[i]);two_pedal(two_xs[i],v->types[list[i]],v->enabled[list[i]],a>b?a:b);}
         return;
     }
     first=big_first(pos,total);
     for(i=0;i<3u && first+i<total;++i){
         unsigned at=first+i,slot=list[at];int x=big_xs[i];
         if(slot==v->selected)big_ring(x);
-        big_pedal(x,v->types[slot],v->types[slot]!=FROST_EMPTY && v->enabled[slot]);
+        tag_pedal(x,v->types[slot],v->types[slot]!=FROST_EMPTY && v->enabled[slot]);
     }
 }
 /* Draws the chain area (rows 13..79); the caller draws the title row. No size has a footer any more. */
