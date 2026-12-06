@@ -399,7 +399,7 @@ static void text_heavy(int x,int y,const char *str,uint16_t color,int scale)
 static void text_heavy_center(int y,const char *str,uint16_t color,int scale)
 {text_heavy((160-((int)length(str)*(6*scale+1)-1))/2,y,str,color,scale);}
 #include "fx_icons.h"   /* the website's pictograms, 48 x 48, one bit a pixel */
-static void fx_icon(int x,int y,unsigned type,uint16_t color)
+static void __attribute__((unused)) fx_icon(int x,int y,unsigned type,uint16_t color)
 {
     unsigned r,c;if(type>=sizeof frost_fx_icons/sizeof frost_fx_icons[0])return;
     for(r=0;r<FROST_FX_ICON_SIZE;++r)for(c=0;c<FROST_FX_ICON_SIZE;++c)if(frost_fx_icons[type][r*6u+(c>>3)]&(0x80u>>(c&7u)))pixel(x+(int)c,y+(int)r,color);
@@ -664,17 +664,7 @@ static void render_stage2b(const char *message)
         if(message){rect(0,0,160,12,BG);text_bold(5,3,message,LIST_ALERT);}
         else {uint16_t hc=empty?INK:ink;text_bold(5,3,pos,hc);text_bold(155-5*7+1,3,"STOMP",hc);}
         if(empty){top=15+(63-7*scale)/2;text_heavy_center(top,name,ink,scale);}
-        else {   /* its pictogram on the left (every drawing fills the same 44 px area), its name on the right in one or two
-                  * lines, always the same heavy double font (7 letters a line: the screen names have no longer word) */
-            char l1[16],l2[16];int k,cut=-1,best=99,sc=2,area=95,h;
-            for(k=0;name[k];++k)if(name[k]==' '){int d=k-(n-k-1);if(d<0)d=-d;if(d<best){best=d;cut=k;}}
-            if(cut<0){for(k=0;k<15 && name[k];++k)l1[k]=name[k];l1[k]=0;l2[0]=0;}
-            else {for(k=0;k<cut && k<15;++k)l1[k]=name[k];l1[k]=0;for(k=0;k<15 && name[cut+1+k];++k)l2[k]=name[cut+1+k];l2[k]=0;}
-            fx_icon(8,22,editor.types[selected],ink);
-            h=l2[0]?2*7*sc+6:7*sc;top=15+(63-h)/2;
-            text_heavy(60+(area-((int)length(l1)*(6*sc+1)-1))/2,top,l1,ink,sc);
-            if(l2[0])text_heavy(60+(area-((int)length(l2)*(6*sc+1)-1))/2,top+7*sc+6,l2,ink,sc);
-        }
+        else card_name(4,12,152,66,name,ink);   /* 2026-12-06: no pictogram; the name as big as it fits, like the preset screen */
     }
 }
 /* The website's looper on the screen: the mode, the state in large letters, the loop's progress, track and section. */

@@ -216,7 +216,7 @@ static void two_ring(int x){round_fill(x-2,1,80,78,6,FOCUS);round_fill(x,3,76,74
 /* The effect picker's names (2026-12-05): one bold font and one size for every effect of every category, heavy like
  * text_heavy (strokes about 3 px) but 9 px a letter and 1 px apart, so the longest lines (7 letters: CRUSHER,
  * FLANGER...) fit the 72 px. Letters 15 px tall. */
-static void bold_line(int cx,int y,const char *s,uint16_t c)
+static void __attribute__((unused)) bold_line(int cx,int y,const char *s,uint16_t c)
 {
     int n=(int)length(s),x=cx-(n*10-1)/2;
     for(;*s;++s,x+=10){unsigned ch=(unsigned char)*s,col,row;if(ch>='a' && ch<='z')ch-=32;if(ch<32 || ch>90)continue;
@@ -227,9 +227,8 @@ static void two_pedal(int x,unsigned type,unsigned lit)
 {
     uint16_t color=effect_color(type),ink=lit?effect_ink(type):INK;char l1[10],l2[10];
     round_box(x,3,76,74,4,lit?color:BG,color);
-    fx_icon_sized(x+38-14,6,type,ink,28u);
-    chain_two_lines(screen_name(type),l1,l2);
-    if(l2[0]){bold_line(x+38,39,l1,ink);bold_line(x+38,58,l2,ink);}else bold_line(x+38,48,l1,ink);
+    (void)l1;(void)l2;
+    fit_name(x+38,40,screen_name(type),ink,72,1,0);   /* 2026-12-06: no pictogram; the name as big as in the block editor */
 }
 static void two_word(int x,const char *word,uint16_t fill,uint16_t edge,uint16_t ink)
 {round_box(x,3,76,74,4,fill,edge);fit_word(x+38,33,word,ink,72,0);}
