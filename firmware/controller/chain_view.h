@@ -213,12 +213,23 @@ static void fit_name(int cx,int cy,const char *name,uint16_t c,int w,int big,int
 /* Two across (the effect picker): 76 x 74 blocks at x 2 and 82. */
 static const int two_xs[2]={2,82};
 static void two_ring(int x){round_fill(x-2,1,80,78,6,FOCUS);round_fill(x,3,76,74,4,BG);}
-static void two_pedal(int x,unsigned type,unsigned lit,int fit)
+/* The effect picker's names (2026-12-05): one bold font and one size for every effect of every category, heavy like
+ * text_heavy (strokes about 3 px) but 9 px a letter and 1 px apart, so the longest lines (7 letters: CRUSHER,
+ * FLANGER...) fit the 72 px. Letters 15 px tall. */
+static void bold_line(int cx,int y,const char *s,uint16_t c)
 {
-    uint16_t color=effect_color(type),ink=lit?effect_ink(type):INK;
+    int n=(int)length(s),x=cx-(n*10-1)/2;
+    for(;*s;++s,x+=10){unsigned ch=(unsigned char)*s,col,row;if(ch>='a' && ch<='z')ch-=32;if(ch<32 || ch>90)continue;
+        for(col=0;col<5;++col)for(row=0;row<7;++row)if(frost_font[ch-32][col]&(1u<<row)){
+            int x0=(int)col*8/5,x1=((int)col+1)*8/5+1;rect(x+x0,y+(int)row*2,x1-x0,3,c);}}
+}
+static void two_pedal(int x,unsigned type,unsigned lit)
+{
+    uint16_t color=effect_color(type),ink=lit?effect_ink(type):INK;char l1[10],l2[10];
     round_box(x,3,76,74,4,lit?color:BG,color);
     fx_icon_sized(x+38-14,6,type,ink,28u);
-    fit_name(x+38,56,screen_name(type),ink,72,0,fit);
+    chain_two_lines(screen_name(type),l1,l2);
+    if(l2[0]){bold_line(x+38,39,l1,ink);bold_line(x+38,58,l2,ink);}else bold_line(x+38,48,l1,ink);
 }
 static void two_word(int x,const char *word,uint16_t fill,uint16_t edge,uint16_t ink)
 {round_box(x,3,76,74,4,fill,edge);fit_word(x+38,33,word,ink,72,0);}
@@ -264,8 +275,7 @@ static void chain_large(const FrostChainShow *v)
     for(i=0;i<v->count && total<FROST_CHAIN_VIEW_MAX;++i)if(!v->only || (v->only>>v->order[i])&1u){if(v->order[i]==v->selected)pos=total;list[total++]=v->order[i];}
     if(v->only && total==1u){wide_pedal(v->types[list[0]],v->enabled[list[0]],list[0]==v->selected);return;}   /* CTL: one block, full screen */
     if(v->only && total==2u){                                                                                   /* two: half and half */
-        int a=name_fit(screen_name(v->types[list[0]])),b=name_fit(screen_name(v->types[list[1]]));   /* both names in one font */
-        for(i=0;i<2u;++i){if(list[i]==v->selected)two_ring(two_xs[i]);two_pedal(two_xs[i],v->types[list[i]],v->enabled[list[i]],a>b?a:b);}
+        for(i=0;i<2u;++i){if(list[i]==v->selected)two_ring(two_xs[i]);two_pedal(two_xs[i],v->types[list[i]],v->enabled[list[i]]);}
         return;
     }
     first=big_first(pos,total);
