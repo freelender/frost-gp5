@@ -390,16 +390,16 @@ static unsigned pick_row(unsigned kind,unsigned row,char out[24])
 static unsigned list_total(void){return view==NAM_LIST?FROST_FCM_MODELS+1u:FROST_IR_SLOTS+2u;}   /* + BACK */
 static void list_open(unsigned kind,unsigned row){view=kind?IR_LIST:NAM_LIST;list_pos=row;list_notice=0;}
 /* Heavy letters for STOMP: the font at `scale` with every dot one pixel wider and taller, so the strokes are thick. */
-static void text_heavy(int x,int y,const char *str,uint16_t color,int scale)
+static void text_heavy_adv(int x,int y,const char *str,uint16_t color,int scale,int adv)
 {
-    int adv=6*scale+1;
     for(;*str;++str,x+=adv){unsigned c=(unsigned char)*str,col,row;if(c>='a' && c<='z')c-=32;if(c<32 || c>90)continue;
         for(col=0;col<5;++col)for(row=0;row<7;++row)if(frost_font[c-32][col]&(1u<<row))rect(x+(int)col*scale,y+(int)row*scale,scale+1,scale+1,color);}
 }
+static void text_heavy(int x,int y,const char *str,uint16_t color,int scale){text_heavy_adv(x,y,str,color,scale,6*scale+1);}
 static void text_heavy_center(int y,const char *str,uint16_t color,int scale)
 {text_heavy((160-((int)length(str)*(6*scale+1)-1))/2,y,str,color,scale);}
 #include "fx_icons.h"   /* the website's pictograms, 48 x 48, one bit a pixel */
-static void fx_icon(int x,int y,unsigned type,uint16_t color)
+static void __attribute__((unused)) fx_icon(int x,int y,unsigned type,uint16_t color)
 {
     unsigned r,c;if(type>=sizeof frost_fx_icons/sizeof frost_fx_icons[0])return;
     for(r=0;r<FROST_FX_ICON_SIZE;++r)for(c=0;c<FROST_FX_ICON_SIZE;++c)if(frost_fx_icons[type][r*6u+(c>>3)]&(0x80u>>(c&7u)))pixel(x+(int)c,y+(int)r,color);
@@ -497,7 +497,7 @@ static void stretch_fit(int n,int w,int h,int *kx,int *ky)
 }
 /* A name centred in (x, y, w, h) as big as it can be: on one line, or on two split at the most even space when
  * that is bigger. */
-static void card_name(int x,int y,int w,int h,const char *name,uint16_t c)
+static void __attribute__((unused)) card_name(int x,int y,int w,int h,const char *name,uint16_t c)
 {
     char l1[17],l2[17];int m=(int)length(name),k,cut=-1,best=99,kx,ky,kx2=0,ky2=0;
     for(k=0;k<m;++k)if(name[k]==' '){int a=k,b=m-k-1,d=a>b?a-b:b-a;if(d<best){best=d;cut=k;}}
@@ -512,6 +512,27 @@ static void card_name(int x,int y,int w,int h,const char *name,uint16_t c)
         text_stretch(x+(w-((int)length(l1)*(6*kx2+1)-1))/2,top,l1,c,kx2,ky2);
         text_stretch(x+(w-((int)length(l2)*(6*kx2+1)-1))/2,top+lh+3,l2,c,kx2,ky2);
     }else text_stretch(x+(w-(m*(6*kx+1)-1))/2,y+(h-(7*ky+1))/2,name,c,kx,ky);
+}
+/* The big names of the full-screen cards (STOMP, the preset card, the DSP LIMIT and TAP TEMPO screens; 2026-12-06):
+ * one size for all, letters 4 x 4 at normal proportions, centred in (x, y, w, h) on two lines split at the most even
+ * space (one line for a single word). A line too long for that (over six letters) takes the next smaller normal size,
+ * 3 x 3 and so on, never stretched. */
+static void stomp_name(int x,int y,int w,int h,const char *name,uint16_t c)
+{
+    char l1[17],l2[17];int m=(int)length(name),k,cut=-1,best=99,n,adv,lh;
+    for(k=0;k<m;++k)if(name[k]==' '){int a=k,b=m-k-1,d=a>b?a-b:b-a;if(d<best){best=d;cut=k;}}
+    if(cut>0){
+        for(k=0;k<cut && k<16;++k)l1[k]=name[k];l1[k]=0;
+        for(k=0;k<16 && name[cut+1+k];++k)l2[k]=name[cut+1+k];l2[k]=0;
+        n=(int)length(l1)>(int)length(l2)?(int)length(l1):(int)length(l2);
+    }else n=m;
+    for(k=4;k>1 && n*(6*k+1)-1>w;--k);
+    adv=6*k+1;lh=7*k+1;
+    if(cut>0){
+        int top=y+(h-2*lh-3)/2;
+        text_stretch(x+(w-((int)length(l1)*adv-1))/2,top,l1,c,k,k);
+        text_stretch(x+(w-((int)length(l2)*adv-1))/2,top+lh+3,l2,c,k,k);
+    }else text_stretch(x+(w-(m*adv-1))/2,y+(h-lh)/2,name,c,k,k);
 }
 /* One line centred in (x, y, w, h), as big as it fits. */
 static void card_line_fit(int x,int y,int w,int h,const char *str,uint16_t c)
@@ -574,7 +595,7 @@ static void render_stage2b(const char *message)
         {char dsp[16];const char *d;frost_dsp_usage_text(&dsp_usage,dsp);d=dsp[0]=='D' && dsp[3]==' '?dsp+4:dsp;   /* "DSP 42%" -> "42%" */
          text_bold(156-((int)length(d)*7-1),3,d,ink);}
 #endif
-        card_name(4,12,152,66,name,ink);
+        stomp_name(4,12,152,66,name,ink);   /* 2026-12-06: the same 4 x 4 letters as STOMP */
         if(message){rect(0,68,160,12,BG);text(5,71,message,LIST_ALERT);}
     }else if(view==SETLIST_HOME){
         /* LIST (2026-12-05, option 2): the song's name in a band on top in the song's colour, its part big under it
@@ -652,7 +673,7 @@ static void render_stage2b(const char *message)
          if(dsp[0]){int dn=(int)length(dsp);text_bold(80-(dn*7-1)/2,top+h-7,dsp,MUTED);}}
     }else{                                      /* STOMP: read from a distance, so thick, big letters and no hint line */
         char pos[8]="0/0";unsigned on=editor.desired_enabled[selected],empty=editor.types[selected]==FROST_EMPTY;
-        const char *name=screen_name(editor.types[selected]);int n=(int)length(name),scale=n*(6*3+1)-1<=150?3:2,top;
+        const char *name=screen_name(editor.types[selected]);
         uint16_t ink=empty?WIRE:on?effect_ink(editor.types[selected]):INK;
         pos[2]=(char)('0'+FROST_SLOT_COUNT);pos[0]=(char)('1'+editor_position(selected));
         /* 2026-12-05: no dark frame: on, the whole screen is the effect's colour and every letter the same ink; off,
@@ -663,18 +684,7 @@ static void render_stage2b(const char *message)
         }
         if(message){rect(0,0,160,12,BG);text_bold(5,3,message,LIST_ALERT);}
         else {uint16_t hc=empty?INK:ink;text_bold(5,3,pos,hc);text_bold(155-5*7+1,3,"STOMP",hc);}
-        if(empty){top=15+(63-7*scale)/2;text_heavy_center(top,name,ink,scale);}
-        else {   /* its pictogram on the left (every drawing fills the same 44 px area), its name on the right in one or two
-                  * lines, always the same heavy double font (7 letters a line: the screen names have no longer word) */
-            char l1[16],l2[16];int k,cut=-1,best=99,sc=2,area=95,h;
-            for(k=0;name[k];++k)if(name[k]==' '){int d=k-(n-k-1);if(d<0)d=-d;if(d<best){best=d;cut=k;}}
-            if(cut<0){for(k=0;k<15 && name[k];++k)l1[k]=name[k];l1[k]=0;l2[0]=0;}
-            else {for(k=0;k<cut && k<15;++k)l1[k]=name[k];l1[k]=0;for(k=0;k<15 && name[cut+1+k];++k)l2[k]=name[cut+1+k];l2[k]=0;}
-            fx_icon(8,22,editor.types[selected],ink);
-            h=l2[0]?2*7*sc+6:7*sc;top=15+(63-h)/2;
-            text_heavy(60+(area-((int)length(l1)*(6*sc+1)-1))/2,top,l1,ink,sc);
-            if(l2[0])text_heavy(60+(area-((int)length(l2)*(6*sc+1)-1))/2,top+7*sc+6,l2,ink,sc);
-        }
+        stomp_name(4,12,152,66,name,ink);   /* 2026-12-06: every effect (and EMPTY) in the same 4 x 4 letters */
     }
 }
 /* The website's looper on the screen: the mode, the state in large letters, the loop's progress, track and section. */
@@ -697,17 +707,22 @@ static void render_popup(void)
 {
     if(loop_shown()){render_loop();return;}
     const char *title=popup_kind==1?"CHAIN TOO BIG":"DSP LIMIT",*hint="REMOVE AN EFFECT";
-    if(tap_mode){
-        char line[24],*q=line;
+    if(tap_mode){   /* 2026-12-06: full screen like STOMP: yellow, the BPM big, the ms at the top right */
+        char big[12],ms[12],*q=big;const uint16_t y=COLOR(240,212,82);
         unsigned beat=tap_count?tap_beat_now:tap_flash_beat(tap_slot);
-        if(beat){unsigned bpm=(60000u+beat/2u)/beat;q=number(q,bpm);*q++=' ';*q++='B';*q++='P';*q++='M';*q++=' ';*q++=' ';q=number(q,tap_count?tap_period(beat):beat);*q++=' ';*q++='M';*q++='S';*q=0;}
-        else {const char *t="TAP ON THE BEAT";while(*t)*q++=*t++;*q=0;}
-        rect(8,20,144,40,COLOR(240,212,82));rect(10,22,140,36,BG);
-        {const char *title=tap_target_now()?"GLOBAL TAP TEMPO":"TAP TEMPO";text(80-(int)length(title)*3,29,title,COLOR(240,212,82));}text(80-(int)length(line)*3,43,line,INK);return;
+        ms[0]=0;
+        if(beat){unsigned bpm=(60000u+beat/2u)/beat;q=number(q,bpm);*q++=' ';*q++='B';*q++='P';*q++='M';*q=0;
+                 q=number(ms,tap_count?tap_period(beat):beat);*q++=' ';*q++='M';*q++='S';*q=0;}
+        else {const char *t="TAP";while(*t)*q++=*t++;*q=0;q=ms;t="ON THE BEAT";while(*t)*q++=*t++;*q=0;}
+        rect(0,0,160,80,y);
+        text_bold(5,3,tap_target_now()?"GLOBAL TAP":"TAP TEMPO",BG);
+        text_bold(156-((int)length(ms)*7-1),3,ms,BG);
+        stomp_name(4,12,152,66,big,BG);return;
     }
     if(!popup_kind)return;
-    rect(8,20,144,40,FOCUS);rect(10,22,140,36,BG);
-    text(80-(int)length(title)*3,29,title,FOCUS);text(80-(int)length(hint)*3,43,hint,INK);
+    {const uint16_t red=COLOR(255,69,69);   /* 2026-12-06: full screen like STOMP: red, the warning big */
+     rect(0,0,160,80,red);text_bold(5,3,hint,BG);
+     stomp_name(4,12,152,66,title,BG);}
 }
 /* A word in a block-menu control, centred on cx: bold when it fits `room` px, the small font otherwise (cut to fit). */
 static void menu_word(int cx,int y,const char *s,uint16_t c,int room)
@@ -735,6 +750,16 @@ static unsigned chain_only(void)
     for(i=0;i<FROST_SLOT_COUNT;++i)if((ctl_mask>>i)&1u && editor.types[i]!=FROST_EMPTY)m|=1u<<i;
     return m;
 }
+/* The blocks the chain shows (2026-12-06, as the website): every effect, and of the empty slots only the first in
+ * chain order (where the next effect goes), so a chain grows one slot at a time up to nine; the selected block is
+ * always shown. PARA skips the others in CHAIN and STOMP. */
+static unsigned chain_shown(void)
+{
+    unsigned i,m=1u<<selected,empty=0;
+    for(i=0;i<FROST_SLOT_COUNT;++i){unsigned sl=editor.order[i];
+        if(editor.types[sl]!=FROST_EMPTY)m|=1u<<sl;else if(!empty){m|=1u<<sl;empty=1;}}
+    return m;
+}
 static void render(void)
 {
     const FrostControlEffect *e=frost_control_find(editor.types[selected]);
@@ -744,7 +769,9 @@ static void render(void)
     if(view==CHAIN){
         /* no title bar in any size (2026-12-05): the blocks fill the screen; the preset (or the setlist) is the LIST
          * screen, a PARA stop before block 1; an error shows in a strip at the bottom */
-        FrostChainShow v;v.types=editor.types;v.enabled=editor.desired_enabled;v.order=editor.order;v.count=FROST_SLOT_COUNT;
+        FrostChainShow v;uint8_t shown[FROST_SLOT_COUNT];unsigned n=0,m=chain_shown();
+        for(i=0;i<FROST_SLOT_COUNT;++i)if((m>>editor.order[i])&1u)shown[n++]=editor.order[i];
+        v.types=editor.types;v.enabled=editor.desired_enabled;v.order=shown;v.count=n;
         v.selected=selected;v.head=0;v.preset=0;v.dsp=0;v.only=chain_only();
         chain_view_draw(&v,globals.chain_size);
         if(message){rect(0,69,160,11,BG);{unsigned n=length(message);text(80-(int)(n*6u-1u)/2,71,message,LIST_ALERT);}}
@@ -819,7 +846,7 @@ static void render(void)
                 uint16_t ink=on?effect_ink(t):empty?MUTED:INK;
                 if(param_head && view==PARAMETERS){round_fill(1,1,104,78,6,FOCUS);round_fill(3,3,100,74,4,BG);}
                 round_box(5,5,96,70,4,on?color:BG,color);
-                if(empty)fit_word(53,29,"+",ink,88,1);else fit_name(53,40,screen_name(t),ink,88,1,0);
+                if(empty)fit_word(53,29,"+",ink,88,1);else fit_name(53,40,screen_name(t),ink,88,0,0);
                 continue;
             }
             rk=row_kind(e,row,&ip);sel=!param_head && row==parameter;turning=sel && view==VALUE;
@@ -1578,8 +1605,8 @@ void fw_para_turn(int detents)
          * the last block (or back from block 1) shows the LIST screen; turning on from it, the blocks of its home */
         int n=(int)FROST_SLOT_COUNT+1,list=view==PRESET_HOME || view==SETLIST_HOME,pos=list?0:(int)editor_position(selected)+1;
         unsigned only=view==CHAIN || (list && list_base==CHAIN)?chain_only():0u;
-        if(!only)pos=(pos+detents%n+n)%n;
-        else {int step=detents>0?1:-1,k=detents>0?detents:-detents;k%=n;
+        if(!only)only=chain_shown();   /* the hidden empty slots are skipped */
+        {int step=detents>0?1:-1,k=detents>0?detents:-detents;k%=n;
               while(k--){do pos=(pos+step+n)%n;while(pos && !((only>>editor.order[pos-1])&1u));}}
         chain_head=0;
         if(!pos){if(!list){list_base=view;view=list_view();}}

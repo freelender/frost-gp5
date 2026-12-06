@@ -79,15 +79,15 @@ static const char *chain_tag(unsigned type)
 static const char *screen_name(unsigned type)
 {
     static const char *const names[]={
-        "INPUT GAIN","NOISE GATE","3-BAND EQ","CABINET IR","OVER DRIVE","MONO DELAY","MONO CHORUS","MONO FLANGE",
+        "INPUT GAIN","NOISE GATE","3-BAND EQ","CAB IR","OVER DRIVE","MONO DELAY","MONO CHORUS","MONO FLANGE",
         "MONO REVERB","SCREAM MID","BLUE CRUNCH","GOLD HORSE","BRIT BREAK","OBSESS","ORANGE BOX","MOUSE DIST",
         "PLUS DIST","DIGI DELAY","BBD DELAY","SPACE VERB","TUBE SPRING","SCRIPT PHSR","WARM CHORUS","ELEC LADY",
-        "JET FLANGER","PHOTO VIBE","WARBLE VIB","TREMOLO","POLY OCTAVE","SQUASH COMP","BLEND COMP","7-BAND EQ",
-        "NOISE SUPP","NAM CAPTURE","DROP TUNE","ADAPT SUPP","3-BAND COMP","HIGH PASS","LOW PASS","AUTO WAH",
+        "JET FLANGE","PHOTO VIBE","WARBLE VIB","TREM","POLY OCTAVE","SQUASH COMP","BLEND COMP","7-BAND EQ",
+        "NOISE SUPP","NAM","DROP TUNE","ADAPT SUPP","3-BAND COMP","HIGH PASS","LOW PASS","AUTO WAH",
         "TREB RANGER","FOXY PHASER","TAPE ECHO","ROUND FACE","ACOUST SIM","US DELUXE","US DOUBLE","BRIT CHIME",
-        "JAZZ 120","BRIT 800","CALI HIGH","BROWN SOUND","ROTARY SPKR","RING MOD","BIT CRUSHER","HARM TREM",
-        "BIG PI FUZZ","CLEAN BOOST","VOL SWELL","CALI EQ","PING PONG","SUPER LEAD","SUPR YELLOW","MEGA METAL",
-        "SWEDISH SAW","BLAST FUZZ","BASS SIM","CLASSIC WAH"};
+        "JAZZ 120","BRIT 800","CALI HIGH","BROWN SOUND","ROTARY SPKR","RING MOD","BIT CRUSH","HARM TREM",
+        "BIG FUZZ","CLEAN BOOST","VOL SWELL","CALI EQ","PING PONG","SUPER LEAD","SUPR YELLOW","MEGA METAL",
+        "SWEDE SAW","BLAST FUZZ","BASS SIM","FOOT WAH"};
     if(type==FROST_EMPTY)return "EMPTY";
     return type<sizeof names/sizeof names[0]?names[type]:frost_control_find(type)->name;   /* a new effect: list_row cuts it */
 }
@@ -194,19 +194,31 @@ static int fit_word_n(int cx,int y,const char *s,uint16_t c,int w,int big,int fi
     int n=(int)length(s),m=fit>n?fit:n;
     if(big && m*19-1<=w){text_heavy(cx-(n*19-1)/2,y,s,c,3);return 21;}
     if(m*13-1<=w){text_heavy(cx-(n*13-1)/2,y,s,c,2);return 14;}
+    if(m*12-1<=w){text_heavy_adv(cx-(n*12-1)/2,y,s,c,2,12);return 14;}   /* the same heavy letters 1 px closer: six fit 72 px */
     if(m*11-1<=w){text_tag(cx-(n*11-1)/2,y,s,c);return 14;}
     if(m*7-1<=w){text_tall_w(cx,y,s,c,1);return 14;}
     text(cx-(n*6-1)/2,y+3,s,c);return 7;
 }
 static int fit_word(int cx,int y,const char *s,uint16_t c,int w,int big){return fit_word_n(cx,y,s,c,w,big,0);}
 /* The longest line of a name as chain_two_lines splits it. */
-static int name_fit(const char *name)
-{char l1[10],l2[10];unsigned a,b;chain_two_lines(name,l1,l2);a=length(l1);b=length(l2);return (int)(a>b?a:b);}
+/* The effect names' lines (2026-12-06, every name in the heavy font): one line when it fits `w` px heavy, else split
+ * at the space that keeps both lines shortest (no word is over six letters). */
+static void name_lines(const char *name,int w,char l1[10],char l2[10])
+{
+    int m=(int)length(name),k,cut=-1,best=99;
+    for(k=0;k<m;++k)if(name[k]==' '){int a=k,b=m-k-1,x=a>b?a:b;if(x<best){best=x;cut=k;}}
+    if(cut<0){chain_two_lines(name,l1,l2);return;}
+    if(m*12-1<=w){chain_cut(name,l1,9u);l2[0]=0;return;}
+    {int i;for(i=0;i<cut && i<9;++i)l1[i]=name[i];l1[i]=0;}
+    chain_cut(name+cut+1,l2,9u);
+}
+static int name_fit(const char *name,int w)
+{char l1[10],l2[10];unsigned a,b;name_lines(name,w,l1,l2);a=length(l1);b=length(l2);return (int)(a>b?a:b);}
 /* A name on one or two lines, centred on (cx, cy), both lines in one font: the biggest that fits `w` px for `fit`
  * letters (0: this name's longest line; the effect picker passes its category's longest, so all its names match). */
 static void fit_name(int cx,int cy,const char *name,uint16_t c,int w,int big,int fit)
 {
-    char l1[10],l2[10];int m=name_fit(name);chain_two_lines(name,l1,l2);if(fit>m)m=fit;
+    char l1[10],l2[10];int m=name_fit(name,w);name_lines(name,w,l1,l2);if(fit>m)m=fit;
     if(!l2[0]){int h=big && m*19-1<=w?21:m*7-1<=w?14:7;fit_word_n(cx,cy-h/2,l1,c,w,big,m);}
     else {fit_word_n(cx,cy-16,l1,c,w,0,m);fit_word_n(cx,cy+2,l2,c,w,0,m);}
 }
@@ -216,7 +228,7 @@ static void two_ring(int x){round_fill(x-2,1,80,78,6,FOCUS);round_fill(x,3,76,74
 /* The effect picker's names (2026-12-05): one bold font and one size for every effect of every category, heavy like
  * text_heavy (strokes about 3 px) but 9 px a letter and 1 px apart, so the longest lines (7 letters: CRUSHER,
  * FLANGER...) fit the 72 px. Letters 15 px tall. */
-static void bold_line(int cx,int y,const char *s,uint16_t c)
+static void __attribute__((unused)) bold_line(int cx,int y,const char *s,uint16_t c)
 {
     int n=(int)length(s),x=cx-(n*10-1)/2;
     for(;*s;++s,x+=10){unsigned ch=(unsigned char)*s,col,row;if(ch>='a' && ch<='z')ch-=32;if(ch<32 || ch>90)continue;
@@ -227,9 +239,8 @@ static void two_pedal(int x,unsigned type,unsigned lit)
 {
     uint16_t color=effect_color(type),ink=lit?effect_ink(type):INK;char l1[10],l2[10];
     round_box(x,3,76,74,4,lit?color:BG,color);
-    fx_icon_sized(x+38-14,6,type,ink,28u);
-    chain_two_lines(screen_name(type),l1,l2);
-    if(l2[0]){bold_line(x+38,39,l1,ink);bold_line(x+38,58,l2,ink);}else bold_line(x+38,48,l1,ink);
+    (void)l1;(void)l2;
+    fit_name(x+38,40,screen_name(type),ink,72,0,0);   /* 2026-12-06: no pictogram; every name in the heavy font, as in the block editor */
 }
 static void two_word(int x,const char *word,uint16_t fill,uint16_t edge,uint16_t ink)
 {round_box(x,3,76,74,4,fill,edge);fit_word(x+38,33,word,ink,72,0);}
@@ -241,12 +252,12 @@ static void wide_pedal(unsigned type,unsigned lit,unsigned ringed)
     if(ringed){round_fill(0,1,160,78,6,FOCUS);round_fill(2,3,156,74,4,BG);}
     round_box(2,3,156,74,4,lit?color:BG,color);
     fx_icon_sized(8,16,type,ink,48u);
-    fit_name(108,40,screen_name(type),ink,92,1,0);
+    fit_name(108,40,screen_name(type),ink,92,0,0);
 }
 /* A tag stretched to fill (x, y, w, h): every font column and row scaled to the box, each dot grown by about a
  * column and half a row so the strokes are heavy (as text_heavy); letters 2 px apart, at most 16 px wide (EQ or IR
  * do not go fat), centred. */
-static void tag_fill(int x,int y,int w,int h,const char *s,uint16_t c)
+static void __attribute__((unused)) tag_fill(int x,int y,int w,int h,const char *s,uint16_t c)
 {
     int n=(int)length(s),gap=2,lw,tx,ty,i;if(n<1)return;
     gap=3;lw=(w-(n-1)*gap)*5/(6*n);if(lw>13)lw=13;tx=lw/5;ty=h/14;   /* a letter is lw+tx wide */
@@ -255,13 +266,14 @@ static void tag_fill(int x,int y,int w,int h,const char *s,uint16_t c)
         for(col=0;col<5;++col)for(row=0;row<7;++row)if(frost_font[ch-32][col]&(1u<<row)){
             int x0=(int)col*lw/5,x1=((int)col+1)*lw/5+tx,y0=(int)row*h/7,y1=((int)row+1)*h/7+ty;rect(x+x0,y+y0,x1-x0,y1-y0,c);}}
 }
-/* LARGE chain (2026-12-05): each block its tag only, the letters as tall as the block; lit (filled) or an outline. */
+/* LARGE chain: each block its tag only, centred in the heavy font at its normal proportions (2026-12-06: the
+ * stretched letters were too tall); every tag of up to three letters the same size; lit (filled) or an outline. */
 static void tag_pedal(int x,unsigned type,unsigned lit)
 {
     unsigned empty=type==FROST_EMPTY;uint16_t color=empty?WIRE:effect_color(type),ink=lit && !empty?effect_ink(type):empty?MUTED:INK;
     round_box(x,3,50,74,4,lit && !empty?color:BG,color);
     if(empty){text_heavy(x+25-(13-1)/2,33,"+",ink,2);return;}
-    tag_fill(x+3,7,44,66,chain_tag(type),ink);
+    fit_word_n(x+25,33,chain_tag(type),ink,46,0,3);
 }
 /* The window of two over `total` keeping `pos` on the right where it can (on the left at the start). */
 static unsigned two_first(unsigned pos,unsigned total){return total<=2u || pos==0u?0u:pos-1u;}
