@@ -390,12 +390,12 @@ static unsigned pick_row(unsigned kind,unsigned row,char out[24])
 static unsigned list_total(void){return view==NAM_LIST?FROST_FCM_MODELS+1u:FROST_IR_SLOTS+2u;}   /* + BACK */
 static void list_open(unsigned kind,unsigned row){view=kind?IR_LIST:NAM_LIST;list_pos=row;list_notice=0;}
 /* Heavy letters for STOMP: the font at `scale` with every dot one pixel wider and taller, so the strokes are thick. */
-static void text_heavy(int x,int y,const char *str,uint16_t color,int scale)
+static void text_heavy_adv(int x,int y,const char *str,uint16_t color,int scale,int adv)
 {
-    int adv=6*scale+1;
     for(;*str;++str,x+=adv){unsigned c=(unsigned char)*str,col,row;if(c>='a' && c<='z')c-=32;if(c<32 || c>90)continue;
         for(col=0;col<5;++col)for(row=0;row<7;++row)if(frost_font[c-32][col]&(1u<<row))rect(x+(int)col*scale,y+(int)row*scale,scale+1,scale+1,color);}
 }
+static void text_heavy(int x,int y,const char *str,uint16_t color,int scale){text_heavy_adv(x,y,str,color,scale,6*scale+1);}
 static void text_heavy_center(int y,const char *str,uint16_t color,int scale)
 {text_heavy((160-((int)length(str)*(6*scale+1)-1))/2,y,str,color,scale);}
 #include "fx_icons.h"   /* the website's pictograms, 48 x 48, one bit a pixel */
@@ -809,7 +809,7 @@ static void render(void)
                 uint16_t ink=on?effect_ink(t):empty?MUTED:INK;
                 if(param_head && view==PARAMETERS){round_fill(1,1,104,78,6,FOCUS);round_fill(3,3,100,74,4,BG);}
                 round_box(5,5,96,70,4,on?color:BG,color);
-                if(empty)fit_word(53,29,"+",ink,88,1);else fit_name(53,40,screen_name(t),ink,88,1,0);
+                if(empty)fit_word(53,29,"+",ink,88,1);else fit_name(53,40,screen_name(t),ink,88,0,0);
                 continue;
             }
             rk=row_kind(e,row,&ip);sel=!param_head && row==parameter;turning=sel && view==VALUE;
