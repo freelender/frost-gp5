@@ -159,6 +159,9 @@ class SlotEditorTests(unittest.TestCase):
         """Nine slots (2026-12-01, user report): PARA on CHAIN wrapped after block 6, and POSITION
         only offered 1..6."""
         c=self.lib;self.settle();N=L.N
+        for i in range(N):                                   # every slot an effect: an empty slot past the first is hidden
+            if c.ge_type(i)==255:c.ge_type_change(i,0);self.settle()
+        self.assertNotIn(255,[c.ge_type(i) for i in range(N)])
         start=c.ge_selected();pos0=[c.ge_order(i) for i in range(N)].index(start)
         seen=[]
         for _ in range(N+1):c.ge_turn(1);seen.append(c.ge_selected())   # N blocks and the title bar (it keeps the selection)
@@ -170,6 +173,16 @@ class SlotEditorTests(unittest.TestCase):
         c.ge_turn(1);self.assertEqual(c.ge_choice(),0)                                   # then 1
         c.ge_turn(-1);c.ge_press();c.ge_pump(20);self.settle()
         self.assertEqual(c.ge_order(N-1),start)
+    def test_chain_shows_one_empty_slot(self):
+        """2026-12-06 (as the website): of the empty slots the chain shows, and PARA stops on, only the first in
+        chain order; the effects all."""
+        c=self.lib;self.settle();N=L.N
+        order=[c.ge_order(i) for i in range(N)];types=[c.ge_type(i) for i in range(N)]
+        empties=[s for s in order if types[s]==255];self.assertGreater(len(empties),1)
+        want={s for s in order if types[s]!=255}|{empties[0]}
+        seen=set()
+        for _ in range(2*N):c.ge_turn(1);seen.add(c.ge_selected())
+        self.assertEqual(seen,want)
     def test_remove_effect_row_asks_then_empties_only_the_selected_slot(self):
         c=self.lib;self.settle();c.ge_press()                 # PARA menu of slot 1
         n=c.ge_human_count(c.ge_type(1));self.assertEqual(c.ge_row_total(),n+5)   # no TYPE (the effect's block) or PRESETS (home title bar) rows
