@@ -263,12 +263,15 @@ export class Store {
   irRemove(i) { return this.irPut(i, null); }
   // ---- presets ----
   async presets(files) {
-    files = files || await this.scan(); const out = {};
+    files = files || await this.scan(); const out = {}, records = {};
     const G = this.group('pst');
     for (let g = 0; g < G.files; g++) {
       const d = await this.readGroup('pst', g, files); if (!d) continue;
-      for (let s = 0; s < G.slots && g * G.slots + s < PRESETS; s++) { const r = d.subarray(s * G.size, (s + 1) * G.size); if (isPreset(r)) out[g * G.slots + s] = { name: presetName(r) }; }
+      for (let s = 0; s < G.slots && g * G.slots + s < PRESETS; s++) { const r = d.subarray(s * G.size, (s + 1) * G.size); if (isPreset(r)) { out[g * G.slots + s] = { name: presetName(r) }; records[g * G.slots + s] = Uint8Array.from(r); } }
     }
+    // the whole records came in this same read: the preset list draws every chain from them, with no read per preset
+    // (not enumerable: the list's keys stay the slots)
+    Object.defineProperty(out, 'records', { value: records });
     return out;
   }
   presetGet(i) { return this.slot('pst', i); }

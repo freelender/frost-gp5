@@ -4,7 +4,7 @@ import { MidiPedal, PedalFiles, checkRecord, recordLabel } from './pedal.js?v=1.
 import { Store, PRESETS, parsePresetFile, recordCrc, assetName } from './store.js?v=1.14.0';
 import { convertIr, readWav, irWav } from './ir.js?v=1.14.0';
 import { LiveView, loadCatalog, formatValue } from './live.js?v=1.14.0';
-import { effectColor } from './color.js?v=1.14.0';
+import { chainColor } from './color.js?v=1.14.0';
 import { niceName, gearKind } from './gear.js?v=1.14.0';
 import { initFirmware, isBusy } from './firmware.js?v=1.14.0';
 import { SetlistView } from './setlist_view.js?v=1.14.0';
@@ -38,7 +38,7 @@ startSkins();
 startPoster();
 
 // ---------- feedback: status, toasts, banner, dialog ----------
-function status(kind, text) { $('status').dataset.kind = kind; $('status-text').textContent = text; }
+function status(kind, text, ready = false) { const el = $('status'); el.dataset.kind = kind; el.toggleAttribute('data-ready', ready); $('status-text').textContent = text; }   // ready: a pedal with Frost is there, not connected yet
 function showStatus() {
   studioDevice();
   dispatchEvent(new Event('frost:status'));   // pages that follow the connection (the Controller's light picker)
@@ -46,7 +46,7 @@ function showStatus() {
   if (state.mode === 'connecting') return status('busy', 'Connecting…');
   if (state.mode === 'frost') return status('ok', 'Connected · Frost');
   if (state.mode === 'demo') return status('demo', 'Demo · simulated pedal');
-  if (state.detectedFrost) return status('ok', 'Frost detected · ready to connect');
+  if (state.detectedFrost) return status('ok', 'Frost detected · ready to connect', true);
   status($('status').dataset.kind === 'error' ? 'error' : 'off', $('status').dataset.kind === 'error' ? $('status-text').textContent : 'Not connected');
 }
 function toast(text, kind = '') {
@@ -750,7 +750,7 @@ function libChain(i) {
   const blocks = d.order.map(slot => {
     const type = d.types[slot], eff = type === 255 ? null : cat.effects[type] || null, on = !!d.enabled[slot];
     const p = eff?.params?.[0], v = d.values[slot]?.[0];
-    return { type, eff, on, color: eff ? effectColor(cat, eff.category) : null, param: p && v != null ? `${niceName(p.name)} ${formatValue(p, v)}` : '', code: !eff ? '' : type === 3 ? 'CAB' : type === 33 ? 'NAM' : CAT_CODE[eff.category] || '', v };
+    return { type, eff, on, color: eff ? chainColor(cat, eff.category) : null, param: p && v != null ? `${niceName(p.name)} ${formatValue(p, v)}` : '', code: !eff ? '' : type === 3 ? 'CAB' : type === 33 ? 'NAM' : CAT_CODE[eff.category] || '', v };
   });
   const amp = blocks.find(b => b.eff && gearKind(b.type, b.eff) === 'amp'), nam = blocks.find(b => b.type === 33);
   let ampName = amp ? niceName(amp.eff.name) : '';
@@ -770,7 +770,14 @@ async function libRead(i) {
 }
 /** Load preset i from the Library: after the selected row's read, which holds the pedal for a moment. */
 async function libLoad(i) { await lib.reading; return loadPreset(i); }
-function libSeen() { if (lib.seen !== state.presets) { lib.seen = state.presets; lib.recs.clear(); } }
+// a new list of presets (connecting, or read again after any change: save, rename, move, delete, import) brings every
+// record with it (store.js presets): every row's chain is ready at once, and stays until the list is read again
+function libSeen() {
+  if (lib.seen === state.presets) return;
+  lib.seen = state.presets; lib.recs.clear();
+  const raw = state.presets?.records, stored = state.mode !== 'demo';
+  if (raw) for (const [k, r] of Object.entries(raw)) if (state.presets[k]) { try { lib.recs.set(+k, libHuman(readPresetRecord(r, { floats: stored }), stored)); } catch { /* read it when chosen */ } }
+}
 function libSwapCache(a, b) { const x = lib.recs.get(a), y = lib.recs.get(b); lib.recs.delete(a); lib.recs.delete(b); if (y) lib.recs.set(a, y); if (x) lib.recs.set(b, x); }
 const libShown = () => {
   const q = ($('preset-search').value || '').trim().toLowerCase(), out = [];

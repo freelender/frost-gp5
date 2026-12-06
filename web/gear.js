@@ -3,7 +3,7 @@
 // engine/control_catalog.h). The skin's CSS variables (rig.css, [data-skin]) only restyle what carries no category
 // (knobs, the empty slot, cables). Pure functions: they return SVG text.
 
-import { isColor, colorLayout, colorPedal, colorEmpty, colorShape } from './color.js?v=1.14.0';
+import { isColor, isPoster, colorLayout, colorPedal, colorEmpty, colorShape } from './color.js?v=1.14.0';
 const CAB = 3, NAM = 33, AMP_CATEGORY = 7;
 /** What a block looks like: 'pedal', 'amp', 'capture', 'cab' or 'empty'. */
 export const gearKind = (type, eff) => !eff ? 'empty' : type === CAB ? 'cab' : type === NAM ? 'capture' : eff.category === AMP_CATEGORY ? 'amp' : 'pedal';
@@ -152,7 +152,7 @@ export function niceName(name) {
   if (!name || !isColor()) return name;
   return String(name).replace(/[A-Za-z0-9&+.']+/g, w => KEEP_UP.has(w) || /\d/.test(w) || w !== w.toUpperCase() ? w : w[0] + w.slice(1).toLowerCase());
 }
-export const gearShape = (kind, size) => (isColor() ? colorShape(kind === 'empty' ? 'XS' : size) : PEDAL_SHAPE);
+export const gearShape = (kind, size) => (isColor() ? colorShape(kind === 'empty' ? (isPoster() ? 'S' : 'XS') : size) : PEDAL_SHAPE);
 
 /** The drawing of one block: a stompbox in every skin, the amp, the NAM capture and the cabinet too. */
 export function gearSvg(type, eff, color, on, opts) {

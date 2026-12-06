@@ -17,7 +17,8 @@
  * ink-mid on panel 9.6:1; white on steel 5.7:1, on euc 5.0:1, on terra 7.1:1; link on panel 7.3:1; ochre-d on panel 8.4:1;
  * the charcoal print on the amber pedal #D29A35 7.0:1 (it was white, 2.9:1).
  * Capitals, one per role: preset names in capitals (the pedal's screen), UI in Title Case, the print on a pedal in lowercase. */
-[data-gear="color"][data-palette="dark"] {
+/* Skin · Poster Dark (data-tone="dark") takes these panels too; color-poster.css then sets its own sheet, board and pedals */
+[data-gear="color"]:is([data-palette="dark"], [data-tone="dark"]) {
   color-scheme: dark;
   --c-bg: #181A1F; --c-panel: #1F2228; --c-panel2: #262A33; --c-panel3: #1B1E24; --c-floor: #161616;
   --c-line: #2E333D; --c-line2: #3E4452; --c-line3: #566074;

@@ -156,7 +156,7 @@ export function colorPedal(eff, color, on, bare, lay) {
   const S = lay.size === 'S', box = wide ? ['boxw', 115.22] : S ? ['boxs', 64.22] : ['box', 82.27];   // the pictures: 9.53 px per mm, the body 8.08 mm in
   // the enclosure without its side jacks: the picture is clipped to the body (0..W mm), the jacks stick out past it
   const by = T - 0.94;
-  let art = `<svg x="0" y="${by.toFixed(2)}" width="${W}" height="119.2" viewBox="0 ${by.toFixed(2)} ${W} 119.2" style="overflow:hidden">${img(boxPic(`${box[0]}-${cat}`), -8.08, by, box[1], 119.2)}</svg>`;
+  let art = `<svg x="0" y="${by.toFixed(2)}" width="${W}" height="119.2" viewBox="0 ${by.toFixed(2)} ${W} 119.2" style="overflow:hidden">${img(boxPic(`${box[0]}-${cat}`), -8.08, by, box[1], 119.2, eff.shade ? ` style="filter:brightness(${eff.shade})"` : '')}</svg>`;
   const xs = F.slider ? sliderXs(lay.sliders.length, W) : [];
   if (F.slider) art += eqSlots(xs, F.slider);
   const K = eff.short === 'IR' ? COLOR_CAB.map(c => ({ x: c.x * W / 100, y: c.y * W / 100 + c.k * W / 200, k: c.k * W / 100, up: true })) : F.knobs;
@@ -179,13 +179,20 @@ export function colorPedal(eff, color, on, bare, lay) {
     if (F.display && lay.model) art += `<svg x="${F.display.x}" y="${F.display.y}" width="${F.display.w}" height="${F.display.h}">${modelSvg(eff.params[0].initial, '', F.display.w, F.display.h)}</svg>`;
     else if (F.display) art += `<svg x="${F.display.x}" y="${F.display.y}" width="${F.display.w}" height="${F.display.h}" viewBox="0 0 44 15.8">${displaySvg(eff.params[lay.display].initial, eff.params[lay.display])}</svg>`;
   }
-  const ic = !lay.model && ICONS[eff.short], I = F.icon;   // the NAM capture's screen takes the pictogram's place
+  const ic = !lay.model && (eff.icon || ICONS[eff.short]), I = F.icon;   // the NAM capture's screen takes the pictogram's place
   if (ic) art += `<svg x="${(I.x - I.k / 2).toFixed(2)}" y="${(I.y - I.k / 2).toFixed(2)}" width="${I.k}" height="${I.k}" viewBox="0 0 48 48" fill="none" stroke="${INK}" color="${INK}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${ic}</svg>`;
   const L = F.led, led = lit => `<g class="led-${lit ? 'lit' : 'dark'}">${lit ? `<circle cx="${L.x}" cy="${L.y}" r="3.4" fill="#ff2a1f" opacity=".22"/><circle cx="${L.x}" cy="${L.y}" r="1.9" fill="#ff2a1f" opacity=".6"/><circle cx="${L.x}" cy="${L.y}" r="1.05" fill="#ff5a4d"/><circle cx="${L.x - .3}" cy="${L.y - .3}" r=".35" fill="#ffd2cc"/>` : `<circle cx="${L.x}" cy="${L.y}" r="1.1" fill="#0b0b0d"/><circle cx="${L.x}" cy="${L.y + .25}" r="1.1" fill="none" stroke="#fff" stroke-opacity=".18" stroke-width=".25"/>`}</g>`;
   art += bare ? led(true) + led(false) : led(on);
   return `<svg viewBox="0 0 ${W} ${CTALL.toFixed(2)}" class="colorpedal" aria-hidden="true" focusable="false">${art}${title(eff.name, F.title)}</svg>`;
 }
-export const colorEmpty = () => `<svg viewBox="0 0 ${CSIZES.XS} ${CTALL}" aria-hidden="true" focusable="false"><rect x="1.5" y="${CTOP + 1}" width="${CSIZES.XS - 3}" height="${CBODY - 2}" rx="5" fill="${dark() ? '#262A33' : '#DCE0DE'}" stroke="${dark() ? '#3E4452' : '#9EA6A2'}" stroke-width=".7" stroke-dasharray="3 2.4"/><text x="${CSIZES.XS / 2}" y="${CTOP + 64}" text-anchor="middle" class="gear-font" font-size="15" fill="${dark() ? '#3E4452' : '#9EA6A2'}">+</text></svg>`;
+/** Skin · Poster (data-palette="poster"): a free place is a plain grey pedal, one knob that does nothing, its footswitch, "empty slot" on it. */
+export const isPoster = () => typeof document !== 'undefined' && document.documentElement?.dataset?.palette === 'poster';
+// its pictogram: the empty set, a circle crossed by a slash (48 x 48, like color_icons.js)
+// painted as the amp (obsidian), a shade blacker
+const BLANK = { category: 7, shade: .55, name: 'empty slot', short: '', params: [{ name: 'Emptiness', min: 0, max: 1, initial: 0.5 }],
+  icon: '<circle cx="24" cy="24" r="13"/><path d="M11 38L37 10"/>' };
+const BLANK_LAY = { knobs: [0], toggles: [], rest: [], sliders: [], size: 'S', display: -1 };
+export const colorEmpty = () => isPoster() ? colorPedal(BLANK, '', false, false, BLANK_LAY) : `<svg viewBox="0 0 ${CSIZES.XS} ${CTALL}" aria-hidden="true" focusable="false"><rect x="1.5" y="${CTOP + 1}" width="${CSIZES.XS - 3}" height="${CBODY - 2}" rx="5" fill="${dark() ? '#262A33' : '#DCE0DE'}" stroke="${dark() ? '#3E4452' : '#9EA6A2'}" stroke-width=".7" stroke-dasharray="3 2.4"/><text x="${CSIZES.XS / 2}" y="${CTOP + 64}" text-anchor="middle" class="gear-font" font-size="15" fill="${dark() ? '#3E4452' : '#9EA6A2'}">+</text></svg>`;
 
 // ---- what the board (live.js) uses besides the drawings ---------------------------------------------------------------
 /** The working toggle switch (css turns it over for "down"). */
@@ -256,3 +263,8 @@ export function modelSvg(num, name, w, h) {
 export const cabSpots = () => ({ knobs: COLOR_CAB, pick: COLOR_PICK, w: CSIZES.N });
 /** An effect category's colour on the page (chain squares, dots, accents): the paint of the Color skins, else the catalog's. */
 export const effectColor = (catalog, cat) => (isColor() && paint()[cat] ? paint()[cat] : catalog.colors[cat]);
+/** The tiles of the GP-5's own screen, one per category (sampled from its chain view: OVERDRIVE gold, DISTORTION orange,
+ *  DELAY cyan, REVERB violet, MODULATION pink, DYNAMICS blue, UTILITY / CAB steel, AMP / NAM red, PITCH lime): the Poster
+ *  skins' chain squares in the preset list. */
+export const SCREEN_COLORS = ['#FFAE18', '#FF6929', '#18D6C5', '#9C79FF', '#F65DCD', '#398DFF', '#ACB6CD', '#FF4441', '#BDDE29'];
+export const chainColor = (catalog, cat) => (isPoster() && SCREEN_COLORS[cat] ? SCREEN_COLORS[cat] : effectColor(catalog, cat));
