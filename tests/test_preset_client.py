@@ -73,8 +73,8 @@ class PresetClientTests(unittest.TestCase):
             self.assertEqual([c.ge_actual_type(i) for i in range(6)],before);self.assertEqual(c.ge_actual_revision(),rev)
             self.assertEqual(c.ge_error(),5);self.assertEqual(c.ge_message(),b'DSP LIMIT')
             self.draw();self.assertEqual(c.ge_popup(),2)
-            border=c.ge_pixel(20*160+8);inside=c.ge_pixel(23*160+11)
-            self.assertNotEqual(border,inside)                 # framed box over the screen
+            corner=c.ge_pixel(0);edge=c.ge_pixel(40*160+1);far=c.ge_pixel(79*160+159)
+            self.assertEqual(corner,edge);self.assertEqual(corner,far)   # 2026-12-06: the warning fills the screen
             self.draw(2000);self.assertEqual(c.ge_popup(),2)   # still up after 2 s
             self.draw(700);self.assertEqual(c.ge_popup(),0)    # gone after ~2.5 s
             c.ge_load_budget(50000)                             # profile 1 cannot fit
