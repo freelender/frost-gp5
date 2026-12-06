@@ -3,7 +3,7 @@
 // editor does the work, so the pedal screen, SAVE and the DSP stay in sync.
 // effects.json is generated from the firmware catalog (tools/export_effects.py).
 import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, switchY, sliderCells, sliderGeom, eqLabel, PANEL, isNam, namCells } from './gear.js?v=1.14.0';
-import { isColor, isPoster, effectColor, colorFace, colorKnobHtml, toggleHtml, displaySvg, modelSvg, SCREEN, sliderXs, switchText, cabSpots, knobLabel } from './color.js?v=1.14.0';
+import { isColor, isPoster, effectColor, colorFace, colorKnobHtml, toggleHtml, displaySvg, modelSvg, SCREEN, sliderXs, switchText, cabSpots, knobLabel, leverName, LEVER, LEVER_NUT } from './color.js?v=1.14.0';
 import { keepName } from './i18n.js?v=1.14.0';
 import { loadFavorites, saveFavorites, toggleFavorite, sortFavoritesFirst } from './favorites.js?v=1.14.0';
 /** "SQUASH on" (Color skins: "Squash on"; short codes such as NR or DST stay as they are). */
@@ -311,7 +311,7 @@ export class LiveView extends EventTarget {
     kit.style.setProperty('--w', F.W); kit.style.setProperty('--swt', F.swText);
     const place = (f, x, y, k) => { f.style.setProperty('--x', (x * u).toFixed(3)); f.style.setProperty('--y', (y * u).toFixed(3)); if (k) f.style.setProperty('--k', (k * u).toFixed(3)); const inp = f.querySelector?.('input,select'), sw = f.querySelector?.('.pswitch'); if (inp) inp.disabled = !editable; if (sw) sw.disabled = !editable; kit.append(f); };
     lay.knobs.forEach((pi, j) => {
-      const p = eff.params[pi], c = F.knobs[j], f = this.field(s, pi, p, values[pi] ?? p.initial, true), lab = f.querySelector?.('.knoblabel'), kn = f.querySelector?.('.knob');
+      const p = eff.params[pi], c = F.knobs[j], f = this.field(s, pi, p.labels ? { ...p, knob: true } : p, values[pi] ?? p.initial, true), lab = f.querySelector?.('.knoblabel'), kn = f.querySelector?.('.knob');
       if (lab) lab.textContent = knobLabel(p);
       if (kn) kn.innerHTML = colorKnobHtml();
       if (c.up !== undefined) f.classList.add(c.up ? 'label-up' : 'label-down');
@@ -337,6 +337,35 @@ export class LiveView extends EventTarget {
       if (sw) sw.innerHTML = toggleHtml();
       if (lab) lab.textContent = up;
       f.append(el('span', 'swdown', down)); place(f, c.x, c.y - (F.swH || 14) / 2);
+    });
+    // a lever (color.js LEVER, colorFace levers): the bat points at the choice, the choices listed beside it; a press on a
+    // choice picks it, a press on the bat moves to the next one (round). Value, keyboard and 'sync' stay on a <select>.
+    (lay.selectors || []).forEach((pi, j) => {
+      const p = eff.params[pi], L = F.levers[j], n = p.labels.length, cq = mm => `${(mm * u).toFixed(3)}cqw`, id = `m-${s}-${pi}`;
+      const f = el('div', 'field leverfield'), inp = el('select', 'togglevalue'), name = el('label', 'levername', leverName(p)), bat = el('button', 'lever');
+      p.labels.forEach((l, k) => inp.add(new Option(l, p.min + k)));
+      inp.id = id; inp.value = values[pi] ?? p.initial; inp.dataset.p = pi; inp.disabled = !editable; name.htmlFor = id;
+      f.style.left = cq(L.x); f.style.top = cq(L.y); f.style.width = cq(L.w); f.style.height = cq(L.h);
+      name.style.fontSize = cq(LEVER.name); name.style.top = cq(L.name.y - L.y - LEVER.name * .8);
+      const b = LEVER.bat, bh = b * LEVER_NUT.h;
+      bat.type = 'button'; bat.innerHTML = toggleHtml(); bat.disabled = !editable; bat.tabIndex = -1;
+      Object.assign(bat.style, { left: cq(L.piv.x - L.x - b * LEVER_NUT.x), top: cq(L.piv.y - L.y - bh * LEVER_NUT.y), width: cq(b), height: cq(bh), transformOrigin: `${LEVER_NUT.x * 100}% ${LEVER_NUT.y * 100}%` });
+      const opts = p.labels.map((l, k) => {
+        const o = el('button', 'leveropt', l), O = L.opts[k];
+        o.type = 'button'; o.tabIndex = -1; o.disabled = !editable; o.style.fontSize = cq(LEVER.opt); o.style.left = cq(O.x - L.x); o.style.top = cq(O.y - L.y - LEVER.opt * .6);
+        o.onclick = e => { e.stopPropagation(); set(k); };
+        return o;
+      });
+      const show = () => {
+        const v = Math.round(Number(inp.value) - p.min), t = `${p.name}: ${p.labels[v] ?? ''}`;
+        bat.style.transform = `rotate(${(L.opts[v] || L.opts[0]).a.toFixed(1)}deg)`; bat.title = t; bat.setAttribute('aria-label', t);
+        opts.forEach((o, k) => o.setAttribute('aria-pressed', String(k === v)));
+      };
+      const set = k => { if (inp.disabled) return; inp.value = p.min + k; show(); this.queue(s, pi, Number(inp.value)); };
+      bat.onclick = e => { e.stopPropagation(); set((Math.round(Number(inp.value) - p.min) + 1) % n); };
+      inp.addEventListener('change', () => { show(); this.queue(s, pi, Number(inp.value)); });
+      inp.addEventListener('sync', show);
+      f.append(name, inp, bat, ...opts); show(); kit.append(f);
     });
     return kit;
   }
@@ -475,7 +504,11 @@ export class LiveView extends EventTarget {
     this.strip.textContent = ''; this.cabFace = {};   // the IR selectors of the board drawn now register again
     // Skin · Poster shows one free place only (the first): another appears as pedals fill the board, up to the ninth block
     const spare = isPoster() ? c.order.filter(s => !catalog.effects[c.types[s]]).slice(1) : [];
-    c.order.forEach((s, pos) => {
+    // and that free place is always the last one on the board, wherever a pedal was removed (an empty block passes the
+    // sound through, so its place in the chain changes nothing); the pedals keep their order and their chain numbers
+    const shown = isPoster() ? [...c.order.filter(s => catalog.effects[c.types[s]]), ...c.order.filter(s => !catalog.effects[c.types[s]])] : c.order;
+    shown.forEach(s => {
+      const pos = c.order.indexOf(s);
       const type = c.types[s], eff = catalog.effects[type], empty = !eff, on = !!c.enabled[s], kind = gearKind(type, eff);
       // A group, not a button: it holds the switch, the model name and the knobs, which are buttons and inputs themselves.
       const b = el('div', 'block' + (empty ? ' empty' : on ? '' : ' off') + (s === this.selected ? ' active' : ''));
@@ -1023,7 +1056,7 @@ export class LiveView extends EventTarget {
       inp.addEventListener('sync', show); show();
       row.append(el('span', 'togglelabel', p.labels[1]), tog, el('span', 'togglelabel', p.labels[0]), inp, label); return row;
     }
-    if (p.labels) {
+    if (p.labels && !p.knob) {   // p.knob: a stepped choice turned on a knob (color.js stepped)
       const row = el('div', 'field choicefield'), inp = el('select'), wrap = el('div', 'choicepill');
       p.labels.forEach((l, k) => inp.add(new Option(l, p.min + k)));
       inp.id = id; inp.value = v; inp.dataset.p = i;

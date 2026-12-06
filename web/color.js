@@ -26,17 +26,50 @@ const displayParam = eff => {
   const unit = eff.category === 2 ? /^MS/i : /^HZ/i;
   return (eff.params || []).findIndex(p => !p.labels && unit.test(p.unit || ''));
 };
+/** A choice of short names (the vowels A E I O U): a knob with its names printed around it instead of the dots. */
+export const stepped = p => !!p?.labels && p.labels.length > 2 && p.labels.every(l => String(l).length <= 2);
+const onOff = p => /^off$/i.test(p.labels[0]) && /^on$/i.test(p.labels[1]);
 export function colorLayout(eff, graphicEq) {
   const params = eff?.params || [];
   if (graphicEq) return { knobs: [], toggles: [], rest: [], sliders: params.map((p, i) => i), size: 'W', display: -1 };
   if (eff?.short === 'IR') return { knobs: [0, 1, 2], toggles: [], rest: [], sliders: [], size: 'N', display: -1 };
-  const knobs = [], toggles = [], rest = [], display = displayParam(eff);
+  const knobs = [], toggles = [], rest = [], selectors = [], display = displayParam(eff);
+  // a pedal with a screen has room for three switches in a row (the delay: HOLD, TAIL, FOOT)
+  const maxSw = display >= 0 ? 3 : 2;
   params.forEach((p, i) => {
     if (eff.short === 'NAM' && i === 0) return;   // the model: live.js modelField, in the "more" popover
-    (!p.labels ? (knobs.length < 8 ? knobs : rest) : p.labels.length === 2 && toggles.length < 2 ? toggles : rest).push(i);
+    // a choice that is not a two-way switch (or a third two-way one) is a lever on the pedal (LEVER), up to three of them
+    (!p.labels || stepped(p) ? (knobs.length < 8 ? knobs : rest) : p.labels.length === 2 && toggles.length < maxSw ? toggles : selectors.length < 3 ? selectors : rest).push(i);
   });
+  // three switches: those that print only their name (OFF / ON) first, the one with its two positions printed at the right
+  if (toggles.length === 3) toggles.sort((a, b) => onOff(params[a]) === onOff(params[b]) ? a - b : onOff(params[a]) ? -1 : 1);
+  const choices = selectors.map(i => ({ name: leverName(params[i]), labels: params[i].labels }));
   // the NAM capture: its model is picked on a wide screen at the top of the pedal (live.js colorKit), not in the popover
-  return { knobs, toggles, rest, sliders: [], size: display >= 0 ? 'N' : knobs.length > 4 ? 'W' : knobs.length === 1 && toggles.length <= 1 ? 'S' : 'N', display, model: eff?.short === 'NAM' };
+  return { knobs, toggles, rest, selectors, choices, sliders: [], size: display >= 0 ? (choices.length > 1 || knobs.length > 6 ? 'W' : 'N') : knobs.length > 4 ? 'W' : knobs.length === 1 && toggles.length <= 1 ? 'S' : 'N', display, model: eff?.short === 'NAM' };
+}
+/** A lever (a multi-way choice on the pedal): the toggle's photo turned towards the choice, the choices listed beside it.
+ *  mm: name / option text sizes, the bat's width, its pivot and the options' x from the block's left, the name's height. */
+/** A lever's printed name: FOOT is what the footswitch does. */
+export const leverName = p => (p.name === 'FOOT' ? 'Footswitch' : knobLabel(p));
+export const LEVER = { name: 2.9, opt: 2.25, bat: 7.6, piv: 3.8, ox: 9, top: 4.6 };
+const leverGap = n => (n === 2 ? 6 : n === 3 ? 4.2 : 3.2);
+const textW = (s, size) => String(s).length * size * .64;
+/** The levers' places on the left of the pedal (mm): left to right, a new row when the next one would reach the pictogram.
+ *  `col`: a wide pedal with a screen and several levers has them in a column down its left side, from the screen's top. */
+function leverSpots(lay, W, T, d, low, col) {
+  const C = lay.choices || [];
+  if (!C.length) return [];
+  const S = lay.size === 'S', x0 = 4.6, maxX = col ? 0 : S ? W - 4 : W / 2 - 8.5;
+  let x = x0, y = col ? T + SCREEN.y : S ? T + 36 : d ? T + (low ? 64.5 : lay.toggles.length === 1 ? 42 : 58.5) : lay.size === 'W' ? 60.5 : T + 56.5, rowH = 0;
+  return C.map(c => {
+    const n = c.labels.length, g = leverGap(n), w = Math.max(textW(c.name, LEVER.name), LEVER.ox + Math.max(...c.labels.map(l => textW(l, LEVER.opt)))), h = LEVER.top + (n - 1) * g + 2.4;
+    if (x > x0 && x + w > maxX) { x = x0; y += rowH + (col ? 6 : 2.5); rowH = 0; }
+    const top = y + LEVER.top + 1.2, piv = { x: x + LEVER.piv, y: top + (n - 1) * g / 2 };
+    const opts = c.labels.map((l, i) => ({ x: x + LEVER.ox, y: top + i * g, a: Math.atan2(LEVER.ox - LEVER.piv, -(i * g - (n - 1) * g / 2)) * 180 / Math.PI }));
+    const spot = { x, y, w, h, name: { x, y: y + LEVER.name * .8 }, piv, opts };
+    x += w + 3; rowH = Math.max(rowH, h);
+    return spot;
+  });
 }
 /** Knob boxes are 1.044 times the skirt (the picture's margin). `up`: the label above the knob, else below it. */
 const KB = 1.044, RING = 0.72, DOT_RING = 0.63, KS = 0.81, DS = 0.9;   // KS: the knob drawn 81 % of its room, DS: its ring of dots 90 %, on the same centre (color-kit.css .knob scale = KS)
@@ -65,8 +98,12 @@ export function colorFace(lay) {
   // the controls start 4 mm lower than the edge allows, so the names above the top knobs keep a margin
   const W = CSIZES[lay.size], n = lay.knobs.length, d = lay.display >= 0 || !!lay.model, T = CTOP + 4, at = (x, y, k, up) => ({ x, y: T + y, k: k * KB, up });
   let knobs;
-  const xs = m => (m === 1 ? [.5] : m === 2 ? [.3, .7] : m === 3 ? [.2, .5, .8] : [.14, .38, .62, .86]).map(f => f * W);
   const low = d && n > 3;   // a display and two rows of knobs: the LED and the switches go lower
+  // the levers on the left, beside the pictogram (the small pedal: under its knob, the LED moves to the right); a wide
+  // pedal with a screen keeps its left side for a column of levers, its screen and knobs share the rest (L..W)
+  const col = lay.size === 'W' && d && !lay.model && (lay.choices?.length || 0) > 1, levers = leverSpots(lay, W, T, d, low, col), sLed = lay.size === 'S' && levers.length;
+  const L = col ? Math.max(...levers.map(v => v.x + v.w)) + 3 : 0, cx = (L + W) / 2;
+  const xs = m => (m === 1 ? [.5] : m === 2 ? [.3, .7] : m === 3 ? [.2, .5, .8] : [.14, .38, .62, .86]).map(f => L + f * (W - L));
   if (lay.model) {   // under the screen, three columns: the top row ends with the switch(es), every name above its knob
     const top = Math.max(0, 3 - lay.toggles.length), c3 = xs(3);
     knobs = lay.knobs.map((_, i) => (i < top ? at(c3[i], NAM_ROW[0], 13, true) : at(c3[(i - top) % 3], NAM_ROW[1], 13, false)));
@@ -81,13 +118,17 @@ export function colorFace(lay) {
   else { const per = Math.ceil(n / 2), k = per > 3 ? 12.5 : 14; knobs = Array.from({ length: n }, (_, i) => { const r = i < per ? 0 : 1, c = r ? i - per : i, m = r ? n - per : per; return at(W * (r ? .14 + .72 * (c + .5) / m : .14 + .72 * (c + .5) / m), r ? 37.5 : 15, k, !r); }); }
   // switches: between the lower knobs (three knobs, one switch), else beside the LED or under it, clear of the knob names
   const t = lay.toggles.length, row = (xs, y) => xs.slice(0, t).map(x => ({ x, y: T + y }));
-  const sw = lay.model ? xs(3).slice(3 - t).map(x => ({ x, y: T + NAM_ROW[0] - NAM_SW })) : d ? row([W * .2, W * .8], low ? 73 : 51.5) : n === 3 && t === 1 ? row([W / 2], 36) : n >= 3 ? row(t === 1 ? [W * .8] : [W * .2, W * .8], lay.size === 'W' ? 64 : 62) : row(t === 1 ? [lay.size === 'S' ? W * .25 : W * .8] : [W * .2, W * .8], 51.5);
+  const sw = lay.model ? xs(3).slice(3 - t).map(x => ({ x, y: T + NAM_ROW[0] - NAM_SW })) : d ? row(t === 3 ? [W * .2, W * .5, W * .8] : [W * .2, W * .8], low ? 73 : 51.5) : n === 3 && t === 1 ? row([W / 2], 36) : n >= 3 ? row(t === 1 ? [W * .8] : [W * .2, W * .8], lay.size === 'W' ? 64 : 62) : row(t === 1 ? [lay.size === 'S' ? W * .25 : W * .8] : [W * .2, W * .8], 51.5);
+  // a screen, one switch and levers: the switch goes right, the levers have the left side
+  if (t === 1 && d && !lay.model && !low && levers.length) sw[0] = { x: W * .8, y: sw[0].y };
+  // one switch under two rows of knobs: on the left, on the pictogram's line (the levers' side)
+  if (t === 1 && !d && !lay.model && n > 3 && !lay.choices?.length) sw[0] = { x: W * .25, y: CTOP + 71 };
   // a knob in the middle of the lower row takes the LED's place: the LED goes lower; every pictogram sits on one line (71 mm), over the footswitch
   const wideOn = lay.size === 'W' && !d, mid = !wideOn && !low && knobs.some(k => Math.abs(k.x - W / 2) < 8 && !k.up);
-  return { W, swH: 10, knobs, switches: sw, slider: lay.sliders.length ? (wideOn ? { top: 10.5, h: 42, w: 8 } : { top: T + 9, h: 34, w: 6.4 }) : null, display: d ? (lay.model ? { x: SCREEN.x, y: T + SCREEN.y, w: W - 2 * SCREEN.x, h: SCREEN.h } : { x: W / 2 - 13, y: T + SCREEN.y, w: 26, h: SCREEN.h }) : null,
+  return { W, swH: 10, knobs, switches: sw, levers, slider: lay.sliders.length ? (wideOn ? { top: 10.5, h: 42, w: 8 } : { top: T + 9, h: 34, w: 6.4 }) : null, display: d ? (lay.model ? { x: SCREEN.x, y: T + SCREEN.y, w: W - 2 * SCREEN.x, h: SCREEN.h } : { x: cx - 13, y: T + SCREEN.y, w: 26, h: SCREEN.h }) : null,
     // the LED: between the knobs when there is room, else beside the footswitch (wide pedals, and pedals full of knobs);
     // under a screen with two rows of knobs the pictogram sits a little lower
-    led: wideOn || low || mid ? { x: W / 2 + 14, y: CTOP + 90.6 } : { x: W / 2 + 0.2, y: T + 51.5 }, icon: { x: W / 2, y: CTOP + (low ? 74 : 71), k: 15 }, feet: [{ x: wideOn ? W / 2 : W / 2 + 0.2, y: CTOP + 90.6, k: 17 }], title: { x: 4.6, y: CTOP + 109.2, w: lay.size === 'S' ? W - 12 : W / 2 - 13, full: W - 12 } };
+    led: wideOn || low || mid || t === 3 ? { x: W / 2 + 14, y: CTOP + 90.6 } : sLed ? { x: W - 9, y: T + 51.5 } : { x: W / 2 + 0.2, y: T + 51.5 }, icon: { x: W / 2, y: CTOP + (low ? 74 : 71), k: 15 }, feet: [{ x: wideOn ? W / 2 : W / 2 + 0.2, y: CTOP + 90.6, k: 17 }], title: { x: 4.6, y: CTOP + 109.2, w: lay.size === 'S' ? W - 12 : W / 2 - 13, full: W - 12 } };
 }
 /** The cabinet's controls (live.js cabKit), in 1/100 of its width: three knobs and the IR selector. */
 const CK = 13 * KB / 66 * 100, CKY = (CTOP + 4 + 29.5 - 13 * KB / 2) / 66 * 100;   // the knob row of every pedal with a screen
@@ -132,6 +173,16 @@ function title(name, T) {
 }
 /** The ring of 11 dots around a knob: [x, y] points. */
 export const ringDots = c => Array.from({ length: 11 }, (_, i) => { const a = (-135 + 27 * i) * Math.PI / 180, r = c.k * DS / KB * DOT_RING; return [c.x + r * Math.sin(a), c.y - r * Math.cos(a)]; });
+/** The bat of a lever: the toggle's photo, its nut on the pivot (the nut's centre is at 50 % / 62 % of the picture). */
+export const LEVER_NUT = { x: .5, y: .62, h: 240 / 216 };
+const leverArt = (L, v, labels) => {
+  const b = LEVER.bat, h = b * LEVER_NUT.h, o = L.opts[v] || L.opts[0], P = L.piv;
+  return img(pic('toggle'), P.x - b * LEVER_NUT.x, P.y - h * LEVER_NUT.y, b, h, ` transform="rotate(${o.a.toFixed(1)} ${P.x.toFixed(2)} ${P.y.toFixed(2)})"`) +
+    labels.map((l, i) => `<text x="${L.opts[i].x.toFixed(2)}" y="${(L.opts[i].y + LEVER.opt * .36).toFixed(2)}" class="gear-font" font-size="${LEVER.opt}" font-weight="${i === v ? 800 : 500}" fill="${INK}" fill-opacity="${i === v ? 1 : .6}">${esc(l)}</text>`).join('');
+};
+/** A stepped knob's names around it, where its dots would be: the first at the knob's lowest stop, the last at its highest. */
+const stepNames = (c, labels) => labels.map((l, i) => { const a = (-135 + 270 * i / (labels.length - 1)) * Math.PI / 180, r = c.k * DS / KB * DOT_RING + .5;
+  return `<text x="${(c.x + r * Math.sin(a)).toFixed(2)}" y="${(c.y - r * Math.cos(a) + .75).toFixed(2)}" text-anchor="middle" class="gear-font" font-size="2.1" font-weight="800" fill="${INK}">${esc(l)}</text>`; }).join('');
 const dots = c => ringDots(c).map(([x, y]) => `<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r=".65" fill="${INK}" fill-opacity=".92"/>`).join('');
 /** The EQ sliders, cut from a photo (tools/make_eq_slider.py): the cap and the slot, in mm. The slot runs half a cap past
  *  the cap's travel at each end; its rounded ends are kept and its middle stretched. `label`: the band's name under the slot. */
@@ -160,7 +211,7 @@ export function colorPedal(eff, color, on, bare, lay) {
   const xs = F.slider ? sliderXs(lay.sliders.length, W) : [];
   if (F.slider) art += eqSlots(xs, F.slider);
   const K = eff.short === 'IR' ? COLOR_CAB.map(c => ({ x: c.x * W / 100, y: c.y * W / 100 + c.k * W / 200, k: c.k * W / 100, up: true })) : F.knobs;
-  art += K.map(c => dots(c)).join('');
+  art += K.map((c, j) => { const p = eff.short === 'IR' ? null : eff.params[lay.knobs[j]]; return stepped(p) ? stepNames(c, p.labels) : dots(c); }).join('');
   // the cabinet: its IR selector (live.js cabKit, COLOR_PICK: the top at 52 % of the width, 13 % tall) sits on the black screen
   const cabScreen = { x: SCREEN.cab, y: CTOP + 4 + SCREEN.y, w: W - 2 * SCREEN.cab, h: SCREEN.h };   // the cabinet's IR screen (live.js cabKit lays the list over it)
   if (eff.short === 'IR') art += wideDisplay(cabScreen) + (bare ? '' : `<svg x="${cabScreen.x}" y="${cabScreen.y}" width="${cabScreen.w}" height="${cabScreen.h}">${modelSvg(0, 'Built in', cabScreen.w, cabScreen.h)}</svg>`);
@@ -170,6 +221,10 @@ export function colorPedal(eff, color, on, bare, lay) {
       const p = eff.params[lay.knobs[j]], a = -135 + 270 * ((p.initial - p.min) / ((p.max - p.min) || 1)), k = c.k * KS, x = c.x - k / 2, y = c.y - k / 2, px = x + CAP.x * k, py = y + CAP.y * k;
       return img(pic('knob-shadow'), c.x - k, c.y - k, 2 * k, 2 * k) + img(pic('knob-base'), x, y, k, k) + img(pic('knob-turn'), px - k / 2, py - k / 2, k, k, ` transform="rotate(${a.toFixed(1)} ${px.toFixed(2)} ${py.toFixed(2)})"`) +
         text(c.x, c.up ? c.y - c.k / KB * RING - 1.5 : c.y + c.k / KB * RING + 3.9, 3.3, knobLabel(p));
+    }).join('');
+    art += F.levers.map((L, j) => {
+      const p = eff.params[lay.selectors[j]], v = Math.round(p.initial - p.min);
+      return text(L.name.x, L.name.y, LEVER.name, leverName(p), 'start') + leverArt(L, v, p.labels);
     }).join('');
     art += F.switches.map((c, j) => { const [a, b] = switchText(eff.params[lay.toggles[j]]); return img(pic('toggle'), c.x - 4.5, c.y - 5, 9, 10) + text(c.x, c.y - 6.2, 2.9, a) + text(c.x, c.y + 8.8, 2.9, b); }).join('');
     if (F.slider) art += lay.sliders.map((pi, j) => {

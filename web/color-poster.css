@@ -232,7 +232,7 @@ html[data-palette="poster"] #view-live .editor-heading .posterarrow:hover { back
 html[data-palette="poster"] #view-live .editor-heading .posterarrow:focus-visible { outline: 2px solid var(--pp-ink); outline-offset: 2px; }
 /* on the editor the arrows above replace the preset selector */
 html[data-palette="poster"]:has(#view-live:not([hidden])) .studiopreset { display: none; }
-html[data-palette="poster"] #view-live .editor-heading .stname { color: var(--pp-ink); font-weight: 800; text-transform: lowercase; overflow: visible; }
+html[data-palette="poster"] #view-live .editor-heading .stname { color: var(--pp-ink); font-weight: 800; text-transform: lowercase; overflow: clip visible; text-overflow: ellipsis; }
 html[data-palette="poster"] #view-live .editor-heading .stname::first-letter { text-transform: uppercase; }
 html[data-palette="poster"] #view-live .editor-heading .stname::after { content: "®"; font-size: .3em; font-weight: 700; vertical-align: top; position: relative; top: .15em; margin-left: .06em; letter-spacing: 0; }
 html[data-palette="poster"] #view-live .editor-heading .presetstate, html[data-palette="poster"] #view-live .editor-heading .comparebanner { grid-column: 2 / span 2; grid-row: 1; align-self: start; justify-self: end; margin-top: 4px; color: var(--pp-ink2); font-weight: 600; }

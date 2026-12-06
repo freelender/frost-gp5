@@ -142,4 +142,19 @@ export function startPoster() {
     num.before(step);
     step.append(arrow('prev', 'Previous preset'), num, arrow('next', 'Next preset'));
   }
+  // a long preset name: the headline gets smaller to fit its column, down to 60 % of its size; past that it is cut with
+  // "…" (color-poster.css) instead of running over the buttons beside it
+  const name = title?.querySelector('.stname');
+  if (name && !name.dataset.fit) {
+    name.dataset.fit = '1';
+    const fit = () => {
+      name.style.fontSize = '';
+      if (document.documentElement.dataset.palette !== 'poster') return;   // the other skins keep their own title
+      const room = name.clientWidth, need = name.scrollWidth;
+      if (room && need > room) name.style.fontSize = `${Math.max(0.6, room / need).toFixed(3)}em`;
+    };
+    new MutationObserver(fit).observe(name, { childList: true, characterData: true, subtree: true });
+    if (typeof ResizeObserver === 'function') new ResizeObserver(() => requestAnimationFrame(fit)).observe(title);   // next frame: no resize loop
+    fit();
+  }
 }
