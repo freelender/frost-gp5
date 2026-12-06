@@ -19,7 +19,13 @@ const KEEP = new Set(['BBD', 'NAM', 'IR', 'EQ', 'OD', 'US', 'FCM', 'DB', 'MS', '
 export const knobLabel = p => String(p.name).toLowerCase().replace(/(^|[\s.-])([a-z])/g, (m, a, b) => a + b.toUpperCase()).replace(/\b(\w+)\b/g, w => (KEEP.has(w.toUpperCase()) ? w.toUpperCase() : w)).slice(0, 10);
 
 // ---- what goes where ----------------------------------------------------------------------------------------------
-const displayParam = eff => (eff?.category === 2 ? (eff.params || []).findIndex(p => p.name === 'TIME' && /MS/i.test(p.unit || '')) : -1);
+// The control a tap tempo sets (firmware slot_editor.h tap_param): a delay's first ms control, a modulation's first Hz control,
+// not the ring modulator's pitch. Every pedal with one shows it on a screen.
+const displayParam = eff => {
+  if (!eff || (eff.category !== 2 && eff.category !== 4) || eff.short === 'RING') return -1;
+  const unit = eff.category === 2 ? /^MS/i : /^HZ/i;
+  return (eff.params || []).findIndex(p => !p.labels && unit.test(p.unit || ''));
+};
 export function colorLayout(eff, graphicEq) {
   const params = eff?.params || [];
   if (graphicEq) return { knobs: [], toggles: [], rest: [], sliders: params.map((p, i) => i), size: 'W', display: -1 };
@@ -33,7 +39,8 @@ export function colorLayout(eff, graphicEq) {
   return { knobs, toggles, rest, sliders: [], size: display >= 0 ? 'N' : knobs.length > 4 ? 'W' : knobs.length === 1 && toggles.length <= 1 ? 'S' : 'N', display, model: eff?.short === 'NAM' };
 }
 /** Knob boxes are 1.044 times the skirt (the picture's margin). `up`: the label above the knob, else below it. */
-const KB = 1.044, RING = 0.72;
+const KB = 1.044, RING = 0.72, DOT_RING = 0.63, KS = 0.81, DS = 0.9;   // KS: the knob drawn 81 % of its room, DS: its ring of dots 90 %, on the same centre (color-kit.css .knob scale = KS)
+// RING: the room a knob takes in the layout; DOT_RING: where its ring of dots is drawn, close to the skirt
 /** The wide pedals (99 mm) have no LED between the rows: two rows of knobs over the whole upper area (names 5.5 to 55.5 mm), as big
  * as the width of the row and the height allow (the ring of dots, radius 0.72 of the skirt, of one knob never reaches the next). */
 export function wideKnobs(n, W) {
@@ -77,7 +84,7 @@ export function colorFace(lay) {
   const sw = lay.model ? xs(3).slice(3 - t).map(x => ({ x, y: T + NAM_ROW[0] - NAM_SW })) : d ? row([W * .2, W * .8], low ? 73 : 51.5) : n === 3 && t === 1 ? row([W / 2], 36) : n >= 3 ? row(t === 1 ? [W * .8] : [W * .2, W * .8], lay.size === 'W' ? 64 : 62) : row(t === 1 ? [lay.size === 'S' ? W * .25 : W * .8] : [W * .2, W * .8], 51.5);
   // a knob in the middle of the lower row takes the LED's place: the LED goes lower; every pictogram sits on one line (71 mm), over the footswitch
   const wideOn = lay.size === 'W' && !d, mid = !wideOn && !low && knobs.some(k => Math.abs(k.x - W / 2) < 8 && !k.up);
-  return { W, swH: 10, knobs, switches: sw, slider: lay.sliders.length ? (wideOn ? { top: 9, h: 42, w: 8 } : { top: T + 9, h: 34, w: 6.4 }) : null, display: d ? (lay.model ? { x: SCREEN.x, y: T + SCREEN.y, w: W - 2 * SCREEN.x, h: SCREEN.h } : { x: W / 2 - 13, y: T + SCREEN.y, w: 26, h: SCREEN.h }) : null,
+  return { W, swH: 10, knobs, switches: sw, slider: lay.sliders.length ? (wideOn ? { top: 10.5, h: 42, w: 8 } : { top: T + 9, h: 34, w: 6.4 }) : null, display: d ? (lay.model ? { x: SCREEN.x, y: T + SCREEN.y, w: W - 2 * SCREEN.x, h: SCREEN.h } : { x: W / 2 - 13, y: T + SCREEN.y, w: 26, h: SCREEN.h }) : null,
     // the LED: between the knobs when there is room, else beside the footswitch (wide pedals, and pedals full of knobs);
     // under a screen with two rows of knobs the pictogram sits a little lower
     led: wideOn || low || mid ? { x: W / 2 + 14, y: CTOP + 90.6 } : { x: W / 2 + 0.2, y: T + 51.5 }, icon: { x: W / 2, y: CTOP + (low ? 74 : 71), k: 15 }, feet: [{ x: wideOn ? W / 2 : W / 2 + 0.2, y: CTOP + 90.6, k: 17 }], title: { x: 4.6, y: CTOP + 109.2, w: lay.size === 'S' ? W - 12 : W / 2 - 13, full: W - 12 } };
@@ -102,7 +109,7 @@ export const PAINT_LIGHT = ['#D9A74A', '#9C4F4A', '#4E8076', '#6B6E9C', '#D47A6A
 export const PAINT_DARK = ['#D29A35', '#A8463D', '#2F8778', '#6063AA', '#C9644F', '#3F6F96', '#7C8893', '#1B1D21', '#86983A'];
 export const paint = () => (dark() ? PAINT_DARK : PAINT_LIGHT);
 export const PAINT = PAINT_LIGHT;
-export const inkOf = cat => (cat === 0 ? (dark() ? '#181A1F' : '#1E2224') : '#fff');
+export const inkOf = () => '#fff';   // white ink on every paint (the ochre had dark charcoal until 2026-12-05: cat 0 -> dark() ? '#181A1F' : '#1E2224')
 let INK = '#fff';   // the ink of the pedal being drawn (colorPedal sets it)
 const text = (x, y, size, s, anchor = 'middle', weight = 700) => `<text x="${x.toFixed(2)}" y="${y.toFixed(2)}" text-anchor="${anchor}" class="gear-font" font-size="${size}" font-weight="${weight}" fill="${INK}">${esc(s)}</text>`;
 function title(name, T) {
@@ -124,8 +131,20 @@ function title(name, T) {
   return L.map((l, i, a) => text(T.x, T.y - (a.length - 1 - i) * lh, fs.toFixed(2), l, 'start', 800)).join('');
 }
 /** The ring of 11 dots around a knob: [x, y] points. */
-export const ringDots = c => Array.from({ length: 11 }, (_, i) => { const a = (-135 + 27 * i) * Math.PI / 180, r = c.k / KB * RING; return [c.x + r * Math.sin(a), c.y - r * Math.cos(a)]; });
-const dots = c => ringDots(c).map(([x, y]) => `<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r=".36" fill="${INK}" fill-opacity=".92"/>`).join('');
+export const ringDots = c => Array.from({ length: 11 }, (_, i) => { const a = (-135 + 27 * i) * Math.PI / 180, r = c.k * DS / KB * DOT_RING; return [c.x + r * Math.sin(a), c.y - r * Math.cos(a)]; });
+const dots = c => ringDots(c).map(([x, y]) => `<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r=".65" fill="${INK}" fill-opacity=".92"/>`).join('');
+/** The EQ sliders, cut from a photo (tools/make_eq_slider.py): the cap and the slot, in mm. The slot runs half a cap past
+ *  the cap's travel at each end; its rounded ends are kept and its middle stretched. `label`: the band's name under the slot. */
+export const EQ = { cap: { w: 4.97, h: 12.2 }, slot: { w: 3.39, past: 4 }, label: 8.6 };
+function eqSlots(xs, S) {
+  const src = pic('eq-slot'), PW = 90, PH = 804, cap = 40, w = EQ.slot.w, e = cap * w / PW, y0 = S.top - EQ.slot.past, h = S.h + 2 * EQ.slot.past;
+  const part = (x, y, ph, vy, vh) => `<svg x="${(x - w / 2).toFixed(2)}" y="${y.toFixed(2)}" width="${w}" height="${ph.toFixed(2)}" viewBox="0 ${vy} ${PW} ${vh}" preserveAspectRatio="none"><image href="${src}" width="${PW}" height="${PH}"/></svg>`;
+  const slot = x => part(x, y0, e, 0, cap) + part(x, y0 + e, h - 2 * e, cap, PH - 2 * cap) + part(x, y0 + h - e, e, PH - cap, cap);
+  // the printed scale between the slots: nine dashes over the cap's travel, in the ink of the pedal
+  const ticks = xs.slice(1).map((x, j) => { const mx = (x + xs[j]) / 2, d = (x - xs[j]) * .22;
+    return Array.from({ length: 9 }, (_, i) => { const y = (S.top + S.h * i / 8).toFixed(2); return `<line x1="${(mx - d).toFixed(2)}" x2="${(mx + d).toFixed(2)}" y1="${y}" y2="${y}"/>`; }).join(''); }).join('');
+  return `<g stroke="${INK}" stroke-opacity=".75" stroke-width=".34" stroke-linecap="round">${ticks}</g>` + xs.map(slot).join('');
+}
 /** The delay display's picture (375 x 135 px) made wider: its rounded ends kept, its middle stretched. D in mm. */
 function wideDisplay(D) {
   const src = pic('display'), PW = 375, PH = 135, cap = 46, e = cap * D.h / PH, mid = D.w - 2 * e;
@@ -135,7 +154,11 @@ function wideDisplay(D) {
 export function colorPedal(eff, color, on, bare, lay) {
   const F = colorFace(lay), W = F.W, cat = Math.max(0, Math.min(8, eff.category | 0)); INK = inkOf(cat); const wide = lay.size === 'W', T = CTOP;
   const S = lay.size === 'S', box = wide ? ['boxw', 115.22] : S ? ['boxs', 64.22] : ['box', 82.27];   // the pictures: 9.53 px per mm, the body 8.08 mm in
-  let art = img(boxPic(`${box[0]}-${cat}`), -8.08, T - 0.94, box[1], 119.2);
+  // the enclosure without its side jacks: the picture is clipped to the body (0..W mm), the jacks stick out past it
+  const by = T - 0.94;
+  let art = `<svg x="0" y="${by.toFixed(2)}" width="${W}" height="119.2" viewBox="0 ${by.toFixed(2)} ${W} 119.2" style="overflow:hidden">${img(boxPic(`${box[0]}-${cat}`), -8.08, by, box[1], 119.2)}</svg>`;
+  const xs = F.slider ? sliderXs(lay.sliders.length, W) : [];
+  if (F.slider) art += eqSlots(xs, F.slider);
   const K = eff.short === 'IR' ? COLOR_CAB.map(c => ({ x: c.x * W / 100, y: c.y * W / 100 + c.k * W / 200, k: c.k * W / 100, up: true })) : F.knobs;
   art += K.map(c => dots(c)).join('');
   // the cabinet: its IR selector (live.js cabKit, COLOR_PICK: the top at 52 % of the width, 13 % tall) sits on the black screen
@@ -144,17 +167,17 @@ export function colorPedal(eff, color, on, bare, lay) {
   if (F.display) art += lay.model ? wideDisplay(F.display) : img(pic('display'), F.display.x, F.display.y, F.display.w, F.display.h);
   if (!bare) {
     art += K.map((c, j) => {
-      const p = eff.params[lay.knobs[j]], a = -135 + 270 * ((p.initial - p.min) / ((p.max - p.min) || 1)), x = c.x - c.k / 2, y = c.y - c.k / 2, px = x + CAP.x * c.k, py = y + CAP.y * c.k;
-      return img(pic('knob-shadow'), c.x - c.k, c.y - c.k, 2 * c.k, 2 * c.k) + img(pic('knob-base'), x, y, c.k, c.k) + img(pic('knob-turn'), px - c.k / 2, py - c.k / 2, c.k, c.k, ` transform="rotate(${a.toFixed(1)} ${px.toFixed(2)} ${py.toFixed(2)})"`) +
+      const p = eff.params[lay.knobs[j]], a = -135 + 270 * ((p.initial - p.min) / ((p.max - p.min) || 1)), k = c.k * KS, x = c.x - k / 2, y = c.y - k / 2, px = x + CAP.x * k, py = y + CAP.y * k;
+      return img(pic('knob-shadow'), c.x - k, c.y - k, 2 * k, 2 * k) + img(pic('knob-base'), x, y, k, k) + img(pic('knob-turn'), px - k / 2, py - k / 2, k, k, ` transform="rotate(${a.toFixed(1)} ${px.toFixed(2)} ${py.toFixed(2)})"`) +
         text(c.x, c.up ? c.y - c.k / KB * RING - 1.5 : c.y + c.k / KB * RING + 3.9, 3.3, knobLabel(p));
     }).join('');
     art += F.switches.map((c, j) => { const [a, b] = switchText(eff.params[lay.toggles[j]]); return img(pic('toggle'), c.x - 4.5, c.y - 5, 9, 10) + text(c.x, c.y - 6.2, 2.9, a) + text(c.x, c.y + 8.8, 2.9, b); }).join('');
     if (F.slider) art += lay.sliders.map((pi, j) => {
-      const p = eff.params[pi], x = 6 + (W - 12) * (j + .5) / lay.sliders.length, y = F.slider.top + F.slider.h * (1 - (p.initial - p.min) / ((p.max - p.min) || 1));
-      return `<rect x="${x - .8}" y="${F.slider.top}" width="1.6" height="${F.slider.h}" rx=".8" fill="#0007"/><rect x="${x - F.slider.w / 2}" y="${y - 2.2}" width="${F.slider.w}" height="4.4" rx=".8" fill="#e9eaec"/>` + text(x, F.slider.top + F.slider.h + 5, 2.9, knobLabel(p));
+      const p = eff.params[pi], x = xs[j], y = F.slider.top + F.slider.h * (1 - (p.initial - p.min) / ((p.max - p.min) || 1));
+      return img(pic('eq-cap'), x - EQ.cap.w / 2, y - EQ.cap.h / 2, EQ.cap.w, EQ.cap.h) + text(x, F.slider.top + F.slider.h + EQ.label, 2.9, knobLabel(p));
     }).join('');
     if (F.display && lay.model) art += `<svg x="${F.display.x}" y="${F.display.y}" width="${F.display.w}" height="${F.display.h}">${modelSvg(eff.params[0].initial, '', F.display.w, F.display.h)}</svg>`;
-    else if (F.display) art += `<svg x="${F.display.x}" y="${F.display.y}" width="${F.display.w}" height="${F.display.h}" viewBox="0 0 44 15.8">${displaySvg(eff.params[lay.display].initial)}</svg>`;
+    else if (F.display) art += `<svg x="${F.display.x}" y="${F.display.y}" width="${F.display.w}" height="${F.display.h}" viewBox="0 0 44 15.8">${displaySvg(eff.params[lay.display].initial, eff.params[lay.display])}</svg>`;
   }
   const ic = !lay.model && ICONS[eff.short], I = F.icon;   // the NAM capture's screen takes the pictogram's place
   if (ic) art += `<svg x="${(I.x - I.k / 2).toFixed(2)}" y="${(I.y - I.k / 2).toFixed(2)}" width="${I.k}" height="${I.k}" viewBox="0 0 48 48" fill="none" stroke="${INK}" color="${INK}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${ic}</svg>`;
@@ -174,11 +197,24 @@ export const sliderXs = (n, W) => Array.from({ length: n }, (_, j) => 8 + (W - 1
 // Seven-segment digits for the delay display (a b c d e f g), in a 6 x 10 cell.
 const SEG = { 0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgedc', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg', '-': 'g' };
 const SEGPATH = { a: 'M1 .6H5', b: 'M5.4 1V4.6', c: 'M5.4 5.4V9', d: 'M1 9.4H5', e: 'M.6 5.4V9', f: 'M.6 1V4.6', g: 'M1 5H5' };
-/** The text of the display ("650 ms"): dot-matrix digits like the NAM capture's screen, lit dots over dim ones, "MS" small. */
-export function displaySvg(text) {
-  const s = String(text).replace(/[^0-9-]/g, '').slice(-4).padStart(4, ' '), P = 1.3, y = (15.8 - 7 * P) / 2, p = .7;
-  return '<svg viewBox="0 0 44 15.8" aria-hidden="true" focusable="false">' + [...s].map((ch, i) => dotCell(ch, 5 + i * 7.1, y, P, 1)).join('') +
-    dotCell('M', 34, y + 7 * P - 7 * p, p, 1) + dotCell('S', 34 + 4, y + 7 * P - 7 * p, p, 1) + '</svg>';
+/** The tempo control's value as the screen prints it: "650" ms, or "0.80" / "12.0" Hz (the raw value over the control's scale). */
+export function displayText(raw, p) {
+  const v = Number(raw) / (p?.scale || 1);
+  return /^HZ/i.test(p?.unit || '') ? (v < 10 ? v.toFixed(2) : v.toFixed(1)) : String(Math.round(v));
+}
+/** The display of a tap tempo pedal ("650 MS", "0.80 HZ"): dot-matrix digits like the NAM capture's screen, lit dots over dim ones,
+ *  a narrow cell for the decimal point, the unit small. `raw` is the control's own value, `p` the control (delays: ms, scale 1). */
+export function displaySvg(raw, p) {
+  const t = p ? displayText(raw, p) : String(raw).replace(/[^0-9-]/g, ''), hz = /^HZ/i.test(p?.unit || ''), P = 1.3, y = (15.8 - 7 * P) / 2, sp = .7;
+  const cells = [...t.replace(/[^0-9.-]/g, '')].slice(-5), DIG = 7.1, DOT = 2.4, R = 5 + 4 * DIG;   // right edge of the digits
+  while (cells.filter(c => c !== '.').length < 4) cells.unshift(' ');
+  let x = R - cells.reduce((w, c) => w + (c === '.' ? DOT : DIG), 0), out = '';
+  for (const c of cells) {
+    if (c === '.') { out += `<ellipse cx="${(x + DOT / 2 - .3).toFixed(2)}" cy="${(y + 6.5 * P).toFixed(2)}" rx="${(P * .46).toFixed(2)}" ry="${(P * .46).toFixed(2)}" fill="#eaf6ff"/>`; x += DOT; }
+    else { out += dotCell(c, x, y, P, 1); x += DIG; }
+  }
+  const [u1, u2] = hz ? ['H', 'Z'] : ['M', 'S'];
+  return '<svg viewBox="0 0 44 15.8" aria-hidden="true" focusable="false">' + out + dotCell(u1, 34, y + 7 * P - 7 * sp, sp, 1) + dotCell(u2, 34 + 4, y + 7 * P - 7 * sp, sp, 1) + '</svg>';
 }
 // Dot-matrix letters (5 x 7) for the NAM and cabinet screens: each row's five dots as bits, the left one the highest.
 const DOTS = { A: [14, 17, 17, 31, 17, 17, 17], B: [30, 17, 17, 30, 17, 17, 30], C: [14, 17, 16, 16, 16, 17, 14], D: [30, 17, 17, 17, 17, 17, 30],

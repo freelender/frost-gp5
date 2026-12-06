@@ -5,7 +5,7 @@
  *
  * Tokens
  *   surfaces   --c-bg #181A1F (page) < --c-panel3 #1B1E24 (wells, inputs) < --c-panel #1F2228 (cards, stage) < --c-panel2 #262A33 (raised)
- *   board      --c-floor #2A2E36: the pedalboard's own floor, lighter than the stage it sits in, so the pedals stand on something
+ *   board      --c-floor #161616: the pedalboard's own floor, near black and darker than the stage, so the painted pedals stand out
  *   lines      --c-line #2E333D, --c-line2 #3E4452, --c-line3 #566074 (hover / strong)
  *   text       --c-ink #E2E6ED (primary), --c-ink-mid #C3CAD6 (labels on controls), --c-ink2 #9AA3B2 (secondary). Three, by name.
  *   accent     --c-steel #3B6998 (buttons, the active tab) / --c-steel-d #2F5683 (pressed), --c-focus #5C8CC4, --c-link #8FB2DE
@@ -19,7 +19,7 @@
  * Capitals, one per role: preset names in capitals (the pedal's screen), UI in Title Case, the print on a pedal in lowercase. */
 [data-gear="color"][data-palette="dark"] {
   color-scheme: dark;
-  --c-bg: #181A1F; --c-panel: #1F2228; --c-panel2: #262A33; --c-panel3: #1B1E24; --c-floor: #2A2E36;
+  --c-bg: #181A1F; --c-panel: #1F2228; --c-panel2: #262A33; --c-panel3: #1B1E24; --c-floor: #161616;
   --c-line: #2E333D; --c-line2: #3E4452; --c-line3: #566074;
   --c-ink: #E2E6ED; --c-ink-mid: #C3CAD6; --c-ink2: #9AA3B2;
   --c-steel: #3B6998; --c-steel-d: #2F5683; --c-focus: #5C8CC4; --c-link: #8FB2DE;
@@ -207,9 +207,9 @@
 
   /* ---- the board (color.css): its own floor, lighter than the stage around it; black shadows ---- */
   & .rig .signal, & .rig .signal.board { background: var(--c-floor); border-color: var(--c-line2); box-shadow: inset 0 1px 0 #ffffff0f, inset 0 0 40px #00000040; }
-  & .rig .block { --cast: drop-shadow(0 2px 2px #00000080) drop-shadow(0 12px 10px #00000073) drop-shadow(0 24px 22px #0000005c); }
+  & .rig .block { --cast: drop-shadow(0 1px 1px #000000cc) drop-shadow(0 4px 5px #00000099); --shade: #000; --shade-a: 1; }   /* color-kit.css draws the wide cast shadow (.block::before) */
   /* the amber pedal keeps the light skin's charcoal print (color.js inkOf) */
-  & #view-live .rig .block[data-cat="0"] .colorkit :is(.knoblabel, .swdown, .pedalswitch .knoblabel, .sliderfield .eqlabel) { color: var(--c-bg); }
+/* & #view-live .rig .block[data-cat="0"] .colorkit :is(.knoblabel, .swdown, .pedalswitch .knoblabel, .sliderfield .eqlabel) { color: var(--c-bg); }  (off: white ink on the ochre too) */
   /* under the pedals: chips darker than the floor, so they read as labels on it */
   & .rig .block .block-model, & #view-live .rig .block .block-model { background: var(--c-panel); color: var(--c-ink); box-shadow: 0 0 0 1px var(--c-line2), 0 2px 6px #00000066; }
   & .rig .block-model:hover:not(:disabled) { background: var(--c-panel2); }

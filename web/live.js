@@ -186,7 +186,7 @@ export class LiveView extends EventTarget {
     const W = row.clientWidth - padX - ends - 6, H = row.clientHeight - padT - padB, minU = 196;
     let U = minU, gapPx = 18;
     for (let i = 0; i < 3; i++) {   // the gap follows the pedal size, and the size follows the room left after the gaps
-      gapPx = Math.max(14, Math.min(26, Math.round(0.07 * U))) + (isColor() ? Math.round(0.035 * U) : 0);   // room for the jacks on the sides
+      gapPx = isColor() ? Math.max(28, Math.round(0.14 * U)) : Math.max(14, Math.min(26, Math.round(0.07 * U)));   // the Color pedals stand apart, no jacks between them
       U = Math.max(minU, Math.min(H / tallest, (W - gapPx * (n + 1)) / sum, 380));
     }
     row.style.setProperty('--gap', `${gapPx}px`); strip.style.setProperty('--gap', `${gapPx}px`);
@@ -303,8 +303,8 @@ export class LiveView extends EventTarget {
       if (kn) kn.innerHTML = colorKnobHtml();
       if (c.up !== undefined) f.classList.add(c.up ? 'label-up' : 'label-down');
       place(f, c.x, c.y - c.k / 2, c.k);
-      if (pi === lay.display && F.display) {   // the delay time on the pedal's display follows the knob's own read-out
-        const box = el('div', 'colordisplay'), inp = f.querySelector?.('input'), out = f.querySelector?.('output'), show = () => { box.innerHTML = displaySvg(inp?.value ?? p.initial); };
+      if (pi === lay.display && F.display) {   // the tap tempo control (delay time, modulation rate) on the pedal's display follows its knob
+        const box = el('div', 'colordisplay'), inp = f.querySelector?.('input'), out = f.querySelector?.('output'), show = () => { box.innerHTML = displaySvg(inp?.value ?? p.initial, p); };
         show();
         if (out && typeof MutationObserver === 'function') new MutationObserver(show).observe(out, { childList: true, characterData: true, subtree: true });
         const D = F.display; box.style.left = `${D.x * u}cqw`; box.style.top = `${D.y * u}cqw`; box.style.width = `${D.w * u}cqw`; box.style.height = `${D.h * u}cqw`; kit.append(box);
