@@ -254,7 +254,8 @@ function disconnect() {
 function lost() {
   if (state.mode !== 'frost' || state.op === 'firmware') return;
   const wasBusy = state.op; disconnect(); status('error', 'Pedal disconnected'); showStatus();
-  notice(wasBusy ? `The pedal stopped answering during "${wasBusy}". The transfer did not finish: reconnect and try again.` : 'The pedal stopped answering (unplugged or switched off). Connect it again to continue.');
+  // the status pill already says the pedal is disconnected: a red notice only when a transfer was cut short
+  if (wasBusy) notice(`The pedal stopped answering during "${wasBusy}". The transfer did not finish: reconnect and try again.`);
 }
 async function demo(open = true) {
   if (state.op || isBusy()) return;
