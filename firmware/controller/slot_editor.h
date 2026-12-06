@@ -763,13 +763,11 @@ static void render(void)
         /* the category's effects as pedals, two across (2026-12-05: bigger names): pictogram and name, the chosen one
          * ringed; BACK at the end */
         unsigned count=picker_count(pick_category),total=count+1u,first=two_first(pick_model,total),k;
-        int fit=0;   /* every name of the category in one font: the one its longest line fits (2026-12-05) */
-        for(k=0;k<count;++k){int f=name_fit(screen_name(picker_type(pick_category,k)));if(f>fit)fit=f;}
         for(k=0;k<2u && first+k<total;++k){
             unsigned at=first+k;int x=two_xs[k];
             if(at==pick_model)two_ring(x);
             if(at==count)two_word(x,"BACK",BG,WIRE,INK);
-            else {unsigned t=picker_type(pick_category,at);two_pedal(x,t,1u,fit);
+            else {unsigned t=picker_type(pick_category,at);two_pedal(x,t,1u);
                   if(t==editor.types[selected])round_fill(x+67,6,5,5,2,effect_ink(t));}   /* the block's current effect: a dot in the corner */
         }
         if(message){rect(0,0,160,11,BG);text(80-(int)(length(message)*6u-1u)/2,2,message,LIST_ALERT);}
