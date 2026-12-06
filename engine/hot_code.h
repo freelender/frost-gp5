@@ -137,9 +137,14 @@
 #if defined(FROST_OVERLAYS) && defined(FROST_LARGE_CODE) && defined(__arm__) && defined(GP5_FIRMWARE)
 #define FROST_XCODE __attribute__((section(".frost_xcode")))
 #define FROST_XDATA __attribute__((section(".frost_xdata")))   /* 32i: read-only tables beside it */
+/* Like FROST_XCODE, but linked after everything else in dsp-data flash: new
+ * cold code there moves no existing function (XFLASH placement is
+ * cache-sensitive, memory note 2026-12-02). */
+#define FROST_XCODE_TAIL __attribute__((section(".frost_xcode_tail")))
 #else
 #define FROST_XCODE FROST_LARGE_ONLY
 #define FROST_XDATA
+#define FROST_XCODE_TAIL FROST_LARGE_ONLY
 #endif
 /* Keep shared helpers out of line to bound DSP flash; no arithmetic change. */
 #if defined(FROST_REVERB_INT16) && defined(__arm__) && defined(GP5_FIRMWARE)

@@ -7,7 +7,10 @@
  * difference the record is sent (BEGIN, WRITE x5, COMMIT) or the stale one
  * cleared. One request per serialized editor pass; an unanswered request is
  * resent byte-for-byte (same token); after FCM_RETRIES the attempt is dropped
- * and retried later. No allocation, no IO here. */
+ * and retried later. A record the DSP refuses as unusable (COMMIT ->
+ * BAD_VALUE, fcm_wire.h) is remembered by (MODEL, CRC) and not resent until
+ * the file or the MODEL changes: the AMP block plays its current copy or the
+ * built-in model meanwhile. No allocation, no IO here. */
 #include "editor_client.h"
 #include "preset_store.h"
 #define FCM_CHECK_MS 200u
@@ -17,12 +20,13 @@ enum { FCM_IDLE, FCM_STATUS_SENT, FCM_BEGIN_SENT, FCM_WRITE_SENT, FCM_COMMIT_SEN
 typedef struct {
     unsigned state,awaiting,known,retries,failures;
     uint32_t held_index,held_crc,index,crc,record,next,count,next_check;
+    uint32_t rejected_index,rejected_crc;   /* last record the DSP refused (BAD_VALUE) */
     uint8_t saved[FROST_FCM_REQUEST_BYTES+4u*FROST_FCM_CHUNK_WORDS];unsigned saved_len;
 } FrostFcmClient;
 static void fcm_client_init(FrostFcmClient *c,uint32_t now)
 {
     c->state=c->awaiting=c->known=c->retries=c->failures=c->saved_len=0;
-    c->held_index=UINT32_MAX;c->held_crc=c->index=c->crc=c->record=c->next=c->count=0;c->next_check=now;
+    c->held_index=c->rejected_index=UINT32_MAX;c->rejected_crc=0;c->held_crc=c->index=c->crc=c->record=c->next=c->count=0;c->next_check=now;
 }
 /* First AMP block in route order; 6 = none. */
 static unsigned fcm_client_slot(const FrostEditor *e)
@@ -60,7 +64,8 @@ static unsigned fcm_client_next(FrostFcmClient *c,FrostEditor *e,uint8_t *p,uint
     record=store_amp_record((unsigned)index,&crc);
     c->index=(uint32_t)index;c->crc=record?crc:0;c->record=record;
     if(!c->known){c->state=FCM_STATUS_SENT;return fcm_client_frame(c,e,FROST_FCM_STATUS,0,0,p);}
-    if(record && !(c->held_index==c->index && c->held_crc==crc)){
+    if(record && !(c->held_index==c->index && c->held_crc==crc) &&
+       !(c->rejected_index==c->index && c->rejected_crc==crc)){
         c->next=0;c->state=FCM_BEGIN_SENT;return fcm_client_frame(c,e,FROST_FCM_BEGIN,0,0,p);
     }
     if(!record && c->held_index==c->index){c->state=FCM_CLEAR_SENT;return fcm_client_frame(c,e,FROST_FCM_CLEAR,0,0,p);}
@@ -75,7 +80,10 @@ static int fcm_client_reply(FrostFcmClient *c,FrostEditor *e,const uint8_t *p,un
        frost_wire_get32(p+4)!=FROST_FCM_VERSION || frost_wire_get32(p+8)!=frost_wire_get32(c->saved+8))return 0;   /* resend */
     status=frost_wire_get32(p+12);c->saved_len=0;
     c->held_index=frost_wire_get32(p+16);c->held_crc=frost_wire_get32(p+20);c->known=1;
-    if(status!=FROST_SLOT_APPLIED && status!=FROST_SLOT_REPLAYED){fcm_client_drop(c,now);return 0;}
+    if(status!=FROST_SLOT_APPLIED && status!=FROST_SLOT_REPLAYED){
+        if(op==FCM_COMMIT_SENT && status==FROST_SLOT_BAD_VALUE){c->rejected_index=c->index;c->rejected_crc=c->crc;}
+        fcm_client_drop(c,now);return 0;
+    }
     if(op==FCM_BEGIN_SENT || op==FCM_WRITE_SENT){
         if(op==FCM_WRITE_SENT)c->next+=c->count;
         if(c->next<FROST_FCM_RECORD_WORDS){

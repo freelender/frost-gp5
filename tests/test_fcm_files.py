@@ -104,6 +104,18 @@ class FcmFilesTests(unittest.TestCase):
         c.ge_queue(3,0,2);self.sync()
         self.assertEqual(c.ge_fcm_ws(3,2),0);self.assertEqual(c.ge_dsp_rx(1),1)  # bad record never sent; default plays
         self.assertEqual(self.lib.ge_fcm_label(2),b'02 DEFAULT');self.assertGreaterEqual(s,0)
+    def test_refused_model_is_not_resent_until_the_file_changes(self):
+        c=self.lib;bad=dict(model(gain=2.0));bad['Kp']=[-0.5,4.0]                # CRC fine, values unusable
+        self.pedal.add(4,B.pack_record('BAD',bad),say=lambda *_:None)
+        self.amp_route(4);self.sync()
+        self.assertEqual(c.ge_dsp_rx(0),0);self.assertEqual(c.ge_fcm_ws(3,2),0)   # refused: default plays
+        for _ in range(8):                                                         # well past FCM_BACKOFF_MS
+            calls=c.ge_calls();self.sync()
+            self.assertEqual(c.ge_calls()-calls,4)                                 # idle editor polling only: no resend
+        self.assertEqual(c.ge_fcm_client(4),0);self.assertEqual(c.ge_dsp_rx(0),0)  # no failed attempts piling up
+        good=B.pack_record('GOOD',model(gain=2.0));self.pedal.add(4,good,say=lambda *_:None);self.sync()
+        self.assertEqual([c.ge_dsp_rx(i) for i in range(3)],[2,4,struct.unpack_from('<I',good,396)[0]])
+        self.assertEqual(c.ge_fcm_ws(3,2),1)
     def test_no_amp_block_means_no_traffic(self):
         c=self.lib;self.pedal.add(0,B.pack_record('A',model()),say=lambda *_:None);self.settle()
         calls=c.ge_calls()

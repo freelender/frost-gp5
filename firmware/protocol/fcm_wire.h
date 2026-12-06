@@ -21,8 +21,13 @@
  *
  * STATUS: report only. BEGIN(index,crc): start a record (the held one stays
  * playing in the AMP block's own copy until COMMIT). WRITE(offset,count,data):
- * the next words in order. COMMIT(index,crc): all words in, CRC/structure
- * valid -> held = this record, epoch+1. CLEAR: drop the held record (epoch+1).
+ * the next words in order. COMMIT(index,crc): all words in, CRC and model
+ * values valid -> held = this record, epoch+1. A wrong CRC replies
+ * BAD_CHECKSUM; a record whose values the kernel cannot run (more than four
+ * sections, non-finite value, unstable filter section, negative saturation
+ * shape, envelope rate outside 0..1: frost_fcm_model_valid) replies
+ * BAD_VALUE. Either way nothing is held and the AMP block keeps its current
+ * copy or the built-in model. CLEAR: drop the held record (epoch+1).
  * Repeating the last op is harmless (WRITE of an already received offset is
  * acknowledged, COMMIT of the held record is APPLIED). */
 #define FROST_FCM_COMMAND 0x7f48u

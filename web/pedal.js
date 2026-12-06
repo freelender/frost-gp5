@@ -75,6 +75,28 @@ export const recordLabel = r => { let e = 0; while (e < 16 && r[e]) e++; return 
 export function checkRecord(r) {
   if (!(r instanceof Uint8Array) || r.length !== FILES.RECORD) throw new Error('an AMP model file is exactly 400 bytes');
   if (crc32(r.subarray(0, 396)) !== u32(r, 396)) throw new Error('AMP model checksum mismatch');
+  if (!modelUsable(r)) throw new Error('AMP model values are unusable (unstable filter or invalid number): convert the capture again');
+}
+
+/* The DSP's COMMIT rules (effects/fcm/fcm_transfer.c frost_fcm_model_valid),
+ * on float32 values as the DSP sees them: at most 4 sections per cascade,
+ * every value finite, each used section's poles inside the unit circle,
+ * Ap An Kp Kn >= 0, envelope rate 0..1. The converter's output always passes. */
+function modelUsable(r) {
+  const v = new DataView(r.buffer, r.byteOffset, r.length), f = o => v.getFloat32(o, true);
+  for (let o = 28; o < 316; o += 4) if (!Number.isFinite(f(o))) return false;
+  for (let o = 316; o < 396; o += 4) if (!Number.isFinite(f(o))) return false;
+  for (let c = 0; c < 3; c++) {
+    const used = v.getUint32(16 + 4 * c, true);
+    if (used > 4) return false;
+    for (let k = 0; k < used; k++) {
+      const q = 28 + 80 * c + 20 * k, a1 = f(q + 12), a2 = f(q + 16), one = Math.fround(1 + a2);
+      if (!(a2 < 1 && a2 > -1 && a1 < one && -a1 < one)) return false;
+    }
+  }
+  for (let o = 272; o < 304; o += 4) if (!(f(o) >= 0)) return false;   // Ap An Kp Kn
+  const envA = f(304);
+  return envA >= 0 && envA <= 1;
 }
 
 export class PedalFiles {
