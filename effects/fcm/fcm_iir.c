@@ -12,11 +12,19 @@
 #endif
 #if FCMI_EXP_EXACT
 #include <math.h>
-static inline float fcmi_exp(float z){return expf(z);}
+static inline float fcmi_expm1(float z){return expm1f(z);}
 #else
-/* exp(z), z <= 0, as (1+z/1024)^1024 (ten squarings, stock family). */
-static inline float fcmi_exp(float z)
-{float t;if(z<-1023.0f)return 0.0f;t=1.0f+z*(1.0f/1024.0f);t*=t;t*=t;t*=t;t*=t;t*=t;t*=t;t*=t;t*=t;t*=t;t*=t;return t;}
+/* Preserve the existing binomial curve (1+z/1024)^1024-1. Near zero,
+ * adding z/1024 to 1 and subtracting 1 after squaring erased weak signals.
+ * Five binomial terms avoid both cancellations; no new model format or
+ * transcendental. Larger signals retain the original ten-squaring curve. */
+static inline float fcmi_expm1(float z)
+{
+    float t;
+    if(z>=-0.125f)return z*(1.0f+z*(0.49951171875f+z*(0.16617870330810547f+z*(0.041422962909564376f+z*0.008252230892139778f))));
+    if(z<-1023.0f)return -1.0f;
+    t=1.0f+z*(1.0f/1024.0f);t*=t;t*=t;t*=t;t*=t;t*=t;t*=t;t*=t;t*=t;t*=t;t*=t;return t-1.0f;
+}
 #endif
 /* In-place biquad cascade over n samples; per section the coefficients and
  * the two states stay in registers for the whole block. */
@@ -53,17 +61,19 @@ FCMI_FN void fcmi_set_lite(FcmiState *s,unsigned lite)
  * 2x zero-stuffing gain cancels the 1/2 of that split. Same filter, same result up to
  * float rounding; a received model with a non-symmetric filter keeps the direct form.
  * s->lite (NAM QUALITY LITE): the saturation at 1x, no anti-alias filters. */
-#define FCMI_SAT(a,Ap,An,Kp,Kn) ((a)>0.0f?(Ap)*(1.0f-fcmi_exp(-(Kp)*(a))):(An)*(fcmi_exp((Kn)*(a))-1.0f))
+#define FCMI_SAT(a,Ap,An,Kp,Kn) ((a)>0.0f?-(Ap)*fcmi_expm1(-(Kp)*(a)):(An)*fcmi_expm1((Kn)*(a)))
 FCMI_FN static void fcmi_stage(FcmiState *s,unsigned i,float *u,unsigned n)
 {
     const FcmiModel *m=s->m;const float Ap=m->Ap[i],An=m->An[i],Kp=m->Kp[i],Kn=m->Kn[i],*h=m->aa;
-    float *uh=s->uh[i],*uc=uh+9,*vh=s->vh[i],*vc=vh+19;unsigned f,j;
+    unsigned f,j;
+    if(s->lite){for(f=0;f<n;++f)u[f]=FCMI_SAT(u[f],Ap,An,Kp,Kn);return;}
+    float *uh=s->uh[i],*uc=uh+9,*vh=s->vh[i],*vc=vh+19;
     /* 9-slot work: the taps live in locals for the whole block (the loops
      * reloaded them every sample). */
     const float e0=h[0],e1=h[2],e2=h[4],e3=h[6],e4=h[8],e5=h[10],e6=h[12],e7=h[14],e8=h[16],e9=h[18];
     const float o0=h[1],o1=h[3],o2=h[5],o3=h[7],o4=h[9],o5=h[11],o6=h[13],o7=h[15],o8=h[17],o9=h[19];
-    if(s->lite){for(f=0;f<n;++f)u[f]=FCMI_SAT(u[f],Ap,An,Kp,Kn);return;}
-    if(o0==e9 && o1==e8 && o2==e7 && o3==e6 && o4==e5 && o5==e4 && o6==e3 && o7==e2 && o8==e1 && o9==e0){
+    const unsigned symmetric=o0==e9 && o1==e8 && o2==e7 && o3==e6 && o4==e5 && o5==e4 && o6==e3 && o7==e2 && o8==e1 && o9==e0;
+    if(symmetric){
         const float c0=e0+e9,c1=e1+e8,c2=e2+e7,c3=e3+e6,c4=e4+e5,d0=e0-e9,d1=e1-e8,d2=e2-e7,d3=e3-e6,d4=e4-e5;
         for(f=0;f<n;++f)uc[f]=u[f];
         for(f=0;f<n;++f){
@@ -83,9 +93,10 @@ FCMI_FN static void fcmi_stage(FcmiState *s,unsigned i,float *u,unsigned n)
             vc[2u*f]=FCMI_SAT(a0,Ap,An,Kp,Kn);vc[2u*f+1u]=FCMI_SAT(a1,Ap,An,Kp,Kn);
         }
     }
-    for(f=0;f<n;++f){const float *q=vc+2u*f;float a=0.0f;
+    if(symmetric)for(f=0;f<n;++f){const float *q=vc+2u*f;float a=0.0f;
         a+=e0*(q[0]+q[-19]);a+=o0*(q[-1]+q[-18]);a+=e1*(q[-2]+q[-17]);a+=o1*(q[-3]+q[-16]);a+=e2*(q[-4]+q[-15]);
         a+=o2*(q[-5]+q[-14]);a+=e3*(q[-6]+q[-13]);a+=o3*(q[-7]+q[-12]);a+=e4*(q[-8]+q[-11]);a+=o4*(q[-9]+q[-10]);u[f]=a;}
+    else for(f=0;f<n;++f){const float *q=vc+2u*f;float a=0.0f;for(j=0;j<FCMI_AA;++j)a+=h[j]*q[-(int)j];u[f]=a;}
     for(j=0;j<9u;++j)uh[j]=uh[n+j];
     for(j=0;j<19u;++j)vh[j]=vh[2u*n+j];
 }

@@ -155,6 +155,11 @@ fold-back at high gain. Their upper treble is slightly softer; the clean
 heads retain their existing downsampling filter. Amp models remain compact
 approximations, and high-gain aliasing is reduced rather than eliminated.
 
+SL-100 and the NAM-labelled FCM block preserve very quiet signals through
+their clipping stages. This does not change the capture format or make an FCM
+approximation identical to its source NAM. QUALITY LITE still omits the 2X
+anti-alias filters; compare both settings when choosing a live chain.
+
 ## Pitch
 
 | Label | Sound / function | Controls | Inspired by |

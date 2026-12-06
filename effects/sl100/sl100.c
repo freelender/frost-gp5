@@ -62,6 +62,7 @@ FROST_HOT FROST_NOINLINE FROST_OVL(sl100) FROST_AMP_CLIP_OPT void frost_sl100_bl
     float gain=p[1]*.01f,b=p[2]*.01f,m=p[3]*.01f,t=p[4]*.01f,master=p[6]*.02f;
     float drive=.2f+v->drive*gain*gain,low=.2f+2.4f*b*b,mid=v->mids*(.12f+2.0f*m*m),high=.2f+2.4f*t*t;
     float inv_den=1.0f/(.7f+.25f*b+.2f*t),inv_power=1.0f/(.2f+v->power),base=(.2f+master*master)*v->power;
+    float lt=(low-high)*inv_den,mt=(mid-high)*inv_den,ht=high*inv_den;
     float aa=ch==2u?SL_AA_LD:SL_AA_CLN,in=v->in,inter=v->inter,stage=v->stage,bias=v->bias,sag=v->sag;
     float lowc=v->lowc,highc=v->highc,pres=v->pres*2.0f*(p[5]*.01f),depth=v->depth,tight=2.0f*v->in,brt=1.6f-1.4f*gain;
     float b2=bias*bias,K=27.0f+9.0f*b2,nb=bias*(27.0f+b2),out_gain=v->trim*master*frost_level(p[7]);
@@ -84,8 +85,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(sl100) FROST_AMP_CLIP_OPT void frost_sl100_bl
         }
         zl+=lowc*(u-zl);lu=zl;ru=u-lu;zm+=highc*(ru-zm);mu=zm;
         zl+=lowc*(w-zl);lv=zl;rv=w-lv;zm+=highc*(rv-zm);mv=zm;
-        u=(lu*low+mu*mid+(ru-mu)*high)*inv_den;
-        w=(lv*low+mv*mid+(rv-mv)*high)*inv_den;
+        u=u*ht+lu*lt+mu*mt;
+        w=w*ht+lv*lt+mv*mt;
         c=base/(1.0f+sag*env);u*=c;w*=c;
         frost_amp_clip2(&u,&w);u*=inv_power;w*=inv_power;
         zp+=SL_PRES*(u-zp);u+=(u-zp)*pres;bs+=SL_BASS*(u-bs);u+=depth*bs;a0+=aa*(u-a0);a1+=aa*(a0-a1);y=a1;

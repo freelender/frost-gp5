@@ -15,5 +15,12 @@ Model records carry their own coefficients and integrity checks. No private
 generated model bank belongs in this directory. The built-in fallback and
 synthetic test models are distinct from a user's converted capture.
 
+The runtime preserves weak signals in the saturation curve without subtracting
+nearly equal floats. Larger-signal shaping, record layout, quality choices and
+oversampling rate remain unchanged. Symmetric anti-alias taps use the folded
+kernel; non-symmetric records use the full FIR for both interpolation and
+reduction. Numerical reference and partition checks live in
+`tests/test_dsp_precision.py`; sound and pedal timing need separate validation.
+
 For user workflows see [User Guide](../../docs/User%20Guide.md). For building
 and code organization see [Build Firmware](../../docs/Build%20Firmware.md).

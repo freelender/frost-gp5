@@ -129,7 +129,12 @@ static inline __attribute__((always_inline)) float frost_germanium_clip_aa(float
     float p=z[0],d=x-p,a=x<0.0f?-x:x;z[0]=x;
     if((x>=0.0f)==(p>=0.0f)){
         float b=p<0.0f?-p:p,q=1.0f/(2.0f+a+b),t=(a-b)*q;
-        if(t<=0.33333333f && t>=-0.33333333f){float y=1.0f-2.0f*frost_aa_atanh_s(t*t)*q;return x>=0.0f?y:-y;}
+        if(t<=0.33333333f && t>=-0.33333333f){
+            /* Factor the small terms instead of subtracting values near
+             * one on quiet note tails: (a+b - 2*(S(t^2)-1))/(2+a+b). */
+            float t2=t*t,y=(a+b-t2*(0.66666667f+t2*(0.4f+t2*0.28571429f)))*q;
+            return x>=0.0f?y:-y;
+        }
     }
     (void)d;(void)a;return FROST_AA_GERMANIUM_SLOW(x,p);
 }

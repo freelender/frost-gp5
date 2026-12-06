@@ -17,15 +17,17 @@ FROST_FINLINE FROST_AMP_CLIP_OPT void frost_amp_clip2(float *u,float *v)
     if(y>3.0f){ny=1.0f;dy=1.0f;}else if(y< -3.0f){ny=-1.0f;dy=1.0f;}else{float y2=y*y;ny=y*(27.0f+y2);dy=27.0f+9.0f*y2;}
     r=1.0f/(dx*dy);*u=nx*dy*r;*v=ny*dx*r;
 }
-/* The same pair for the biased triode stages, returning clip(x)-clip(bias)
- * as (n*K-nb*d)/(d*K) with K, nb the bias's denominator and numerator: it
- * is exactly 0 when x equals the bias, so silence stays exactly silent. */
+/* Factor the original input out of clip(x+b)-clip(b), preserving weak
+ * signals below float's resolution around the bias. K and nb describe the
+ * fixed bias; their ratios can be hoisted out of the caller's sample loop. */
 FROST_FINLINE FROST_AMP_CLIP_OPT void frost_amp_clip2b(float *u,float *v,float bias,float K,float nb)
 {
-    float x=*u+bias,y=*v+bias,nx,dx,ny,dy,r;
-    if(x>3.0f){nx=1.0f;dx=1.0f;}else if(x< -3.0f){nx=-1.0f;dx=1.0f;}else{float x2=x*x;nx=x*(27.0f+x2);dx=27.0f+9.0f*x2;}
-    if(y>3.0f){ny=1.0f;dy=1.0f;}else if(y< -3.0f){ny=-1.0f;dy=1.0f;}else{float y2=y*y;ny=y*(27.0f+y2);dy=27.0f+9.0f*y2;}
-    nx=nx*K-nb*dx;ny=ny*K-nb*dy;dx*=K;dy*=K;
+    float in=*u,x=in+bias,nx,dx,ny,dy,r,skew=216.0f*bias/K,zero=nb/K;
+    if(x>3.0f){nx=1.0f-zero;dx=1.0f;}else if(x< -3.0f){nx=-1.0f-zero;dx=1.0f;}
+    else{float x2=x*x;nx=in*(27.0f+x2-skew*(x+bias));dx=27.0f+9.0f*x2;}
+    in=*v;x=in+bias;
+    if(x>3.0f){ny=1.0f-zero;dy=1.0f;}else if(x< -3.0f){ny=-1.0f-zero;dy=1.0f;}
+    else{float x2=x*x;ny=in*(27.0f+x2-skew*(x+bias));dy=27.0f+9.0f*x2;}
     r=1.0f/(dx*dy);*u=nx*dy*r;*v=ny*dx*r;
 }
 #endif

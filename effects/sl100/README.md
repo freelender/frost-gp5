@@ -16,3 +16,9 @@ original scalar arithmetic is retained as an independent test reference;
 differences are bounded at float-rounding level. State size, filter stages,
 oversampling and parameter IDs are unchanged. Pedal load costs remain at their
 previous values until the optimized image is measured on hardware.
+
+Biased clipping factors out the original input to preserve quiet note tails;
+the tone network combines its fixed gains once per block. These changes retain
+the original clipping curve, channel voices, filter topology and state size.
+Independent double-precision curve checks cover very small inputs as well as
+the saturation rails (`tests/test_dsp_precision.py`).
