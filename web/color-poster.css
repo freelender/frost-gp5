@@ -62,7 +62,18 @@ html[data-palette="poster"] #view-live .editor-heading {
   margin: 0 28px; padding: 18px 0 0; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-rows: auto auto auto; column-gap: 14px; row-gap: 0; align-items: end;
 }
 html[data-palette="poster"] #view-live .editor-heading .studiotitle { grid-column: 1; grid-row: 1; display: flex; align-items: flex-start; gap: 18px; font-family: var(--pp-head); font-size: clamp(54px, 10.5vh, 150px); line-height: .9; letter-spacing: -.055em; padding-bottom: 14px; }
-html[data-palette="poster"] #view-live .editor-heading .stnum { order: 2; font-size: .2em; line-height: 1; letter-spacing: 0; font-weight: 700; color: var(--pp-ink); padding: .25em .5em; margin-top: .4em; border-radius: 999px; box-shadow: 0 0 0 2px var(--pp-ink); }
+html[data-palette="poster"] #view-live .editor-heading .posterstep { order: 2; display: flex; align-items: center; gap: .04em; margin-top: .08em; font-size: .2em; letter-spacing: 0; }
+html[data-palette="poster"] #view-live .editor-heading .stnum { font-size: 1em; line-height: 1; font-weight: 700; color: var(--pp-ink); padding: .25em .5em; border-radius: 999px; box-shadow: 0 0 0 2px var(--pp-ink); }
+.posterstep { display: contents; }
+.posterarrow { display: none; }
+html[data-palette="poster"] #view-live .editor-heading .posterarrow { display: grid; place-items: center; width: 1.7em; height: 1.7em; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--pp-ink); cursor: pointer; }
+html[data-palette="poster"] #view-live .editor-heading .posterarrow::before { content: ""; border-style: solid; border-color: transparent; border-width: .45em .7em; }
+html[data-palette="poster"] #view-live .editor-heading .posterarrow.prev::before { border-right-color: currentColor; margin-left: -.7em; }
+html[data-palette="poster"] #view-live .editor-heading .posterarrow.next::before { border-left-color: currentColor; margin-right: -.7em; }
+html[data-palette="poster"] #view-live .editor-heading .posterarrow:hover { background: var(--pp-cream2); }
+html[data-palette="poster"] #view-live .editor-heading .posterarrow:focus-visible { outline: 2px solid var(--pp-ink); outline-offset: 2px; }
+/* on the editor the arrows above replace the preset selector */
+html[data-palette="poster"]:has(#view-live:not([hidden])) .studiopreset { display: none; }
 html[data-palette="poster"] #view-live .editor-heading .stname { color: var(--pp-ink); font-weight: 800; text-transform: lowercase; overflow: visible; }
 html[data-palette="poster"] #view-live .editor-heading .stname::first-letter { text-transform: uppercase; }
 html[data-palette="poster"] #view-live .editor-heading .stname::after { content: "®"; font-size: .3em; font-weight: 700; vertical-align: top; position: relative; top: .15em; margin-left: .06em; letter-spacing: 0; }
@@ -80,17 +91,21 @@ html[data-palette="poster"] .savesplit .btn:hover:not(:disabled) { background: #
 html[data-palette="poster"] .savesplit .btn:disabled { background: var(--pp-cream2); color: #0E0E0E66; }
 html[data-palette="poster"] .savesplit #save-as-toggle { border-left-color: #ffffff33; }
 
-/* the line-up: the chain's pedals in columns of two, between a thin rule and a heavy one */
-.posterchain { display: none; }
-html[data-palette="poster"] #view-live .editor-heading .posterchain {
-  display: grid; grid-column: 1 / -1; grid-row: 2; grid-template-rows: repeat(2, auto); grid-auto-flow: column; grid-auto-columns: max-content; column-gap: clamp(28px, 4vw, 72px);
-  margin: 0; padding: 12px 0 14px; list-style: none; border-top: 3px solid var(--pp-ink); border-bottom: 11px solid var(--pp-ink);
-  font: 700 clamp(17px, 2.9vh, 30px)/1.08 var(--pp-head); letter-spacing: -.025em; color: var(--pp-ink);
+/* the line-up: the pages of the app in columns of two (poster.js), between a thin rule and a heavy one */
+.posternav { display: none; }
+html[data-palette="poster"] #view-live .editor-heading .posternav {
+  display: grid; grid-column: 1 / -1; grid-row: 2; grid-template-rows: repeat(2, auto); grid-auto-flow: column; grid-auto-columns: max-content; column-gap: clamp(28px, 4.5vw, 84px);
+  margin: 0; padding: 12px 0 14px; border-top: 3px solid var(--pp-ink); border-bottom: 11px solid var(--pp-ink);
+  font: 700 clamp(17px, 2.9vh, 30px)/1.08 var(--pp-head); letter-spacing: -.025em;
 }
-html[data-palette="poster"] #view-live .editor-heading .posterchain:empty::before { content: "No pedals in the chain"; color: var(--pp-ink2); }
-html[data-palette="poster"] #view-live .editor-heading .posterchain li { white-space: nowrap; }
+html[data-palette="poster"] #view-live .editor-heading .posternav a { color: var(--pp-ink); text-decoration: none; white-space: nowrap; width: max-content; background: linear-gradient(currentColor, currentColor) 0 100% / 0 3px no-repeat; transition: background-size .15s; }
+html[data-palette="poster"] #view-live .editor-heading .posternav a:hover, html[data-palette="poster"] #view-live .editor-heading .posternav a.active { background-size: 100% 3px; }
+html[data-palette="poster"] #view-live .editor-heading .posternav a:focus-visible { outline: 2px solid var(--pp-ink); outline-offset: 3px; }
 
-/* ---- the pages (the tab bar) and the legal line: the foot of the poster ---- */
+/* ---- the foot of the poster: the line-up replaces the tab bar on the Editor; elsewhere the tab bar stays, in ink ---- */
+html[data-palette="poster"]:has(#view-live:not([hidden])) .sidebar { display: none; }
+html[data-palette="poster"]:has(#view-live:not([hidden])) .main { padding-bottom: 30px; }
+html[data-palette="poster"]:has(#view-live:not([hidden])) .footer .legal { bottom: 0; }
 html[data-palette="poster"] .sidebar { background: var(--pp-cream); box-shadow: none; border-top: 0; }
 html[data-palette="poster"] .nav a, html[data-palette="poster"] #nav a { color: var(--pp-ink); }
 html[data-palette="poster"] .nav a:hover:not(.active) { background: var(--pp-cream2); color: var(--pp-ink); }
@@ -100,5 +115,22 @@ html[data-palette="poster"] .utilitynav { border-left-color: var(--pp-line); }
 html[data-palette="poster"] .sidebarfoot .donate { background: none; color: var(--pp-ink); box-shadow: 0 0 0 1.5px var(--pp-ink); }
 html[data-palette="poster"] .sidebarfoot .donate:hover { background: var(--pp-ink); color: var(--pp-cream); }
 html[data-palette="poster"] .version { background: none; color: var(--pp-ink2); box-shadow: 0 0 0 1px var(--pp-line); }
+
+/* ---- search, the pedal's status, skin and language: on the Editor they float in the board's top right corner,
+   white glass on the dark board; the Connect button only shows while there is no connection ---- */
+html[data-palette="poster"] .topright :is(#connect, #install-start) { display: none; }
+html[data-palette="poster"] .topright:has(.status:is([data-kind="off"], [data-kind="error"])) #connect { display: inline-flex; }
+html[data-palette="poster"]:has(#view-live:not([hidden]) > #live-panel:not([hidden])) .topright { position: fixed; top: 14px; right: 18px; z-index: 30; margin: 0; }
+html[data-palette="poster"]:has(#view-live:not([hidden]) > #live-panel:not([hidden])) .topright :is(.studiosearch, .status, .skinpick, .lang, #connect) {
+  color: #fff; background: #ffffff12; box-shadow: 0 0 0 1px #ffffff3d; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+}
+html[data-palette="poster"]:has(#view-live:not([hidden]) > #live-panel:not([hidden])) .topright :is(.status b, .lang select, .skinpick) { color: #fff; }
+html[data-palette="poster"]:has(#view-live:not([hidden]) > #live-panel:not([hidden])) .topright .status #status-text { color: #ffffffb3; }
+html[data-palette="poster"]:has(#view-live:not([hidden]) > #live-panel:not([hidden])) .topright :is(.studiosearch, .skinpick, .lang, #connect):hover { background: #ffffff2e; color: #fff; }
+html[data-palette="poster"]:has(#view-live:not([hidden]) > #live-panel:not([hidden])) .topright .lang:hover select { color: #fff; }
+html[data-palette="poster"] .skinpick option, html[data-palette="poster"] .lang option { color: #0E0E0E; background: #fff; }
+/* the board's own line in its top left corner stays clear of them */
+html[data-palette="poster"] .rig .rigbar { padding-right: 520px; }
+
 html[data-palette="poster"] .footer .legal { background: var(--pp-cream); color: var(--pp-ink); text-align: left; padding: 6px 28px; font-weight: 600; }
 html[data-palette="poster"] .footer { color: var(--pp-ink2); }
