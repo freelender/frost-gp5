@@ -513,6 +513,20 @@ static void card_name(int x,int y,int w,int h,const char *name,uint16_t c)
         text_stretch(x+(w-((int)length(l2)*(6*kx2+1)-1))/2,top+lh+3,l2,c,kx2,ky2);
     }else text_stretch(x+(w-(m*(6*kx+1)-1))/2,y+(h-(7*ky+1))/2,name,c,kx,ky);
 }
+/* STOMP's name (2026-12-06): one size for every effect, letters 4 x 4 (normal proportions, the size most names get),
+ * centred in (x, y, w, h); two lines split at the most even space, one line for a single word (six letters fit). */
+static void stomp_name(int x,int y,int w,int h,const char *name,uint16_t c)
+{
+    char l1[17],l2[17];int m=(int)length(name),k,cut=-1,best=99,adv=6*4+1,lh=7*4+1;
+    for(k=0;k<m;++k)if(name[k]==' '){int a=k,b=m-k-1,d=a>b?a-b:b-a;if(d<best){best=d;cut=k;}}
+    if(cut>0){
+        int top=y+(h-2*lh-3)/2;
+        for(k=0;k<cut && k<16;++k)l1[k]=name[k];l1[k]=0;
+        for(k=0;k<16 && name[cut+1+k];++k)l2[k]=name[cut+1+k];l2[k]=0;
+        text_stretch(x+(w-((int)length(l1)*adv-1))/2,top,l1,c,4,4);
+        text_stretch(x+(w-((int)length(l2)*adv-1))/2,top+lh+3,l2,c,4,4);
+    }else text_stretch(x+(w-(m*adv-1))/2,y+(h-lh)/2,name,c,4,4);
+}
 /* One line centred in (x, y, w, h), as big as it fits. */
 static void card_line_fit(int x,int y,int w,int h,const char *str,uint16_t c)
 {int kx,ky,m=(int)length(str);stretch_fit(m,w,h,&kx,&ky);text_stretch(x+(w-(m*(6*kx+1)-1))/2,y+(h-(7*ky+1))/2,str,c,kx,ky);}
@@ -652,7 +666,7 @@ static void render_stage2b(const char *message)
          if(dsp[0]){int dn=(int)length(dsp);text_bold(80-(dn*7-1)/2,top+h-7,dsp,MUTED);}}
     }else{                                      /* STOMP: read from a distance, so thick, big letters and no hint line */
         char pos[8]="0/0";unsigned on=editor.desired_enabled[selected],empty=editor.types[selected]==FROST_EMPTY;
-        const char *name=screen_name(editor.types[selected]);int n=(int)length(name),scale=n*(6*3+1)-1<=150?3:2,top;
+        const char *name=screen_name(editor.types[selected]);
         uint16_t ink=empty?WIRE:on?effect_ink(editor.types[selected]):INK;
         pos[2]=(char)('0'+FROST_SLOT_COUNT);pos[0]=(char)('1'+editor_position(selected));
         /* 2026-12-05: no dark frame: on, the whole screen is the effect's colour and every letter the same ink; off,
@@ -663,8 +677,7 @@ static void render_stage2b(const char *message)
         }
         if(message){rect(0,0,160,12,BG);text_bold(5,3,message,LIST_ALERT);}
         else {uint16_t hc=empty?INK:ink;text_bold(5,3,pos,hc);text_bold(155-5*7+1,3,"STOMP",hc);}
-        if(empty){top=15+(63-7*scale)/2;text_heavy_center(top,name,ink,scale);}
-        else card_name(4,12,152,66,name,ink);   /* 2026-12-06: no pictogram; the name as big as it fits, like the preset screen */
+        stomp_name(4,12,152,66,name,ink);   /* 2026-12-06: every effect (and EMPTY) in the same 4 x 4 letters */
     }
 }
 /* The website's looper on the screen: the mode, the state in large letters, the loop's progress, track and section. */
