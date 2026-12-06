@@ -655,11 +655,14 @@ static void render_stage2b(const char *message)
         const char *name=screen_name(editor.types[selected]);int n=(int)length(name),scale=n*(6*3+1)-1<=150?3:2,top;
         uint16_t ink=empty?WIRE:on?effect_ink(editor.types[selected]):INK;
         pos[2]=(char)('0'+FROST_SLOT_COUNT);pos[0]=(char)('1'+editor_position(selected));
-        if(message)text_bold(5,3,message,LIST_ALERT);else {text_bold(5,3,pos,INK);text_bold(155-5*7+1,3,"STOMP",INK);}
+        /* 2026-12-05: no dark frame: on, the whole screen is the effect's colour and every letter the same ink; off,
+         * dark with the colour as a frame at the screen's edge */
         if(!empty){
             uint16_t color=effect_color(editor.types[selected]);
-            if(on)round_fill(3,15,154,63,5,color);else round_box(3,15,154,63,5,BG,color);
+            if(on)rect(0,0,160,80,color);else round_box(0,0,160,80,5,BG,color);
         }
+        if(message){rect(0,0,160,12,BG);text_bold(5,3,message,LIST_ALERT);}
+        else {uint16_t hc=empty?INK:ink;text_bold(5,3,pos,hc);text_bold(155-5*7+1,3,"STOMP",hc);}
         if(empty){top=15+(63-7*scale)/2;text_heavy_center(top,name,ink,scale);}
         else {   /* its pictogram on the left (every drawing fills the same 44 px area), its name on the right in one or two
                   * lines, always the same heavy double font (7 letters a line: the screen names have no longer word) */
@@ -748,7 +751,7 @@ static void render(void)
     }else if(view==TYPE_CATEGORY){
         /* the categories three across like the LARGE home chain: the chosen one ringed in the middle with its
          * neighbours either side (the list wraps), each a block in its colour with its short name; BACK at the end */
-        static const char *const pick_tags[FROST_CATEGORIES]={"OV","DST","DLY","REV","MOD","EQ","CAB","AMP","PIT"};
+        static const char *const pick_tags[FROST_CATEGORIES]={"OD","DST","DLY","REV","MOD","EQ","CAB","AMP","PIT"};
         unsigned n=FROST_CATEGORIES+1u,k;
         for(k=0;k<3u;++k){
             unsigned c=(pick_category+n+k-1u)%n,back=c==FROST_CATEGORIES;int x=big_xs[k];
@@ -760,11 +763,13 @@ static void render(void)
         /* the category's effects as pedals, two across (2026-12-05: bigger names): pictogram and name, the chosen one
          * ringed; BACK at the end */
         unsigned count=picker_count(pick_category),total=count+1u,first=two_first(pick_model,total),k;
+        int fit=0;   /* every name of the category in one font: the one its longest line fits (2026-12-05) */
+        for(k=0;k<count;++k){int f=name_fit(screen_name(picker_type(pick_category,k)));if(f>fit)fit=f;}
         for(k=0;k<2u && first+k<total;++k){
             unsigned at=first+k;int x=two_xs[k];
             if(at==pick_model)two_ring(x);
             if(at==count)two_word(x,"BACK",BG,WIRE,INK);
-            else {unsigned t=picker_type(pick_category,at);two_pedal(x,t,1u);
+            else {unsigned t=picker_type(pick_category,at);two_pedal(x,t,1u,fit);
                   if(t==editor.types[selected])round_fill(x+67,6,5,5,2,effect_ink(t));}   /* the block's current effect: a dot in the corner */
         }
         if(message){rect(0,0,160,11,BG);text(80-(int)(length(message)*6u-1u)/2,2,message,LIST_ALERT);}
@@ -816,7 +821,7 @@ static void render(void)
                 uint16_t ink=on?effect_ink(t):empty?MUTED:INK;
                 if(param_head && view==PARAMETERS){round_fill(1,1,104,78,6,FOCUS);round_fill(3,3,100,74,4,BG);}
                 round_box(5,5,96,70,4,on?color:BG,color);
-                if(empty)fit_word(53,29,"+",ink,88,1);else fit_name(53,40,screen_name(t),ink,88,1);
+                if(empty)fit_word(53,29,"+",ink,88,1);else fit_name(53,40,screen_name(t),ink,88,1,0);
                 continue;
             }
             rk=row_kind(e,row,&ip);sel=!param_head && row==parameter;turning=sel && view==VALUE;
@@ -1559,6 +1564,7 @@ void fw_para_push(void)
     }
     ++generation;
 }
+static uint32_t knob_ms;static int knob_dir,knob_run;   /* how fast PARA turns a value (acceleration) */
 void fw_para_turn(int detents)
 {
     const FrostControlEffect *e=frost_control_find(editor.types[selected]);
@@ -1600,7 +1606,15 @@ void fw_para_turn(int detents)
     else if(editor_editable(&editor)){
         unsigned pk=0,kind=row_kind(e,parameter,&pk);
         if(kind==ROW_PARAM){
-            const Parameter *p=&e->p[pk];int64_t value=(int64_t)editor_integer(&editor,selected,pk)+(int64_t)detents*p->step;
+            const Parameter *p=&e->p[pk];int64_t cur=editor_integer(&editor,selected,pk),value=cur+(int64_t)detents*p->step;
+            /* turned fast (the third turn report or later, each under 90 ms after the one before, same way), a knob with at
+             * least 50 steps moves ten steps a detent, landing on round tens: 0 to 100 in about ten detents
+             * (2026-12-05). Slow turns still move one step. */
+            {uint32_t now=gp5_ms();int dir=detents>0?1:-1,k=detents>0?detents:-detents;
+             knob_run=now-knob_ms<90u && dir==knob_dir?knob_run+1:1;knob_ms=now;knob_dir=dir;
+             if(knob_run>=3 && (p->maximum-p->minimum)/p->step>=50){
+                 int64_t q=10*(int64_t)p->step,f=cur>=0?cur/q:-((-cur+q-1)/q);   /* f: cur rounded down to tens */
+                 value=dir>0?(f+k)*q:((f*q==cur?f:f+1)-k)*q;}}
             if(value<p->minimum)value=p->minimum;if(value>p->maximum)value=p->maximum;
             if(editor_queue_parameter(&editor,selected,pk,(int)value))changed=1;
         }else if(kind==ROW_TYPE){

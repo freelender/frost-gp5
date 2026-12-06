@@ -45,7 +45,7 @@ block, then through each block in sequence.
 - A **filled** block is on.
 - An **outlined** block is off (bypassed).
 - A **blue frame** shows the selected block.
-- The tag on a block tells you its function. For example, **OV** is an overdrive and **DLY** is a delay.
+- The tag on a block tells you its function. For example, **OD** is an overdrive and **DLY** is a delay.
 
 Turn PARA to select a block. Push PARA to open the block menu (refer to [section 5](#5-the-block-menu)).
 
@@ -55,7 +55,7 @@ The chain has three sizes. **MEDIUM** is the default.
 <td align="center"><img src="../assets/docs/screen-chain-small.png" alt="SIGNAL CHAIN SMALL" width="330"><br><sub>SMALL: all nine blocks</sub></td>
 <td align="center"><img src="../assets/docs/screen-chain-medium.png" alt="SIGNAL CHAIN MEDIUM" width="330"><br><sub>MEDIUM: six blocks on each page</sub></td>
 </tr><tr>
-<td align="center"><img src="../assets/docs/screen-chain-large.png" alt="SIGNAL CHAIN LARGE" width="330"><br><sub>LARGE: three pedals with their pictures and names</sub></td>
+<td align="center"><img src="../assets/docs/screen-chain-large.png" alt="SIGNAL CHAIN LARGE" width="330"><br><sub>LARGE: three blocks, each tag as tall as the block</sub></td>
 <td></td>
 </tr></table>
 
@@ -147,7 +147,8 @@ With **SETLIST**, the pedal starts on the song card. With **PRESETS**, the pedal
 <p align="center"><img src="../assets/docs/screen-stomp.png" alt="STOMP" width="330"><br><sub>STOMP: the selected block, large</sub></p>
 
 STOMP shows one block at a time, large. You can read it from a distance. The top line shows the position of the
-block (for example **2/9**).
+block (for example **2/9**). When the block is on, the full screen shows the color of the block. When the block is
+off, the screen is dark and the color of the block is a frame at the edge.
 
 - Turn PARA to select a block.
 - Push the footswitch to switch the selected block on or off. In STOMP, the footswitch always switches the selected
@@ -177,7 +178,8 @@ Each parameter shows its name at the top, a knob or a switch, and its value at t
 
 1. Turn PARA to select the parameter.
 2. Push PARA. The value changes to blue.
-3. Turn PARA to change the value. You hear the change immediately.
+3. Turn PARA to change the value. You hear the change immediately. Turn slowly to change the value by one step. Turn
+   quickly to change the value by ten steps (for example, 0 to 100 in approximately ten clicks).
 4. Push PARA to stop the edit.
 
 <table><tr>
@@ -296,7 +298,7 @@ The colour of a block tells you its category. The same colours are on the websit
 
 | Category | Example tags | Colour |
 |---|---|---|
-| Overdrive | OV, BST | Yellow |
+| Overdrive | OD, BST | Yellow |
 | Distortion | DST, FUZ | Orange |
 | Amp | AMP, NAM | Red |
 | Delay | DLY | Turquoise |

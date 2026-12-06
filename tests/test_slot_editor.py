@@ -286,6 +286,16 @@ class SlotEditorTests(unittest.TestCase):
         c.ge_dsp_reset();self.settle()
         self.assertEqual(c.ge_value_raw(0,0),1000);self.assertEqual(c.ge_actual_revision(),1)
         self.assertEqual(c.ge_mutations(),1) # old uncertain write is never replayed into the new boot
+    def test_fast_para_turns_move_a_value_in_tens(self):
+        # slow turns: one step each; from the third quick turn the same way, ten steps a detent on round tens
+        c=self.lib;self.settle();c.ge_press();c.ge_press()
+        for want in (51,52):c.ge_turn(1);self.assertEqual(c.ge_value(1,0),want)
+        c.ge_turn(1);self.assertEqual(c.ge_value(1,0),60)
+        c.ge_turn(2);self.assertEqual(c.ge_value(1,0),80)
+        c.ge_advance(200);c.ge_turn(1);self.assertEqual(c.ge_value(1,0),81)   # a pause: back to single steps
+        c.ge_advance(200);c.ge_turn(-1);c.ge_turn(-1);self.assertEqual(c.ge_value(1,0),79)
+        c.ge_turn(-1);self.assertEqual(c.ge_value(1,0),70)
+        c.ge_turn(-9);self.assertEqual(c.ge_value(1,0),0)                     # held at the minimum
     def test_overdrive_picker_parameters_and_selected_bypass(self):
         c=self.lib;self.settle();self.select(4)
         self.pick(0,6);self.settle() # OVERDRIVE category: generic DRIVE after the five models and YELLOW
