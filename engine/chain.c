@@ -405,23 +405,50 @@ FROST_XCODE void frost_side_follow(const FrostInstance *s,float w0,unsigned coun
     for(n=0;n<count;++n){w0+=step;frost_side[n]*=w0;}
 }
 unsigned frost_chain_commit_alone;
-/* Runs only during the silent transition; keep cold work outside audio RAM. */
-FROST_XCODE FROST_NOINLINE static int frost_chain_silent_block(FrostChain *s,float *output,unsigned count,const FrostAmpStage *amp)
+/* Incremental route commit (B3). An adapter may defer the expensive part of its
+ * commit hook (firmware/dsp/firmware.h: the overlay copy) and finish it in
+ * bounded steps over the following silent commit blocks. Defaults: no deferral. */
+#ifndef FROST_ROUTE_COMMIT_STEP
+#define FROST_ROUTE_COMMIT_STEP(budget) 0u
+#define FROST_ROUTE_COMMIT_DEFER(on) ((void)0)
+#define FROST_OVL_COPY_BLOCK 0u
+#endif
+/* The silent transition blocks (QUIET, COMMIT). The first COMMIT block commits
+ * the route with the hook's heavy work deferred (fade_position 1 marks it
+ * done); later COMMIT blocks each run one bounded step. The fade-in (or WARM)
+ * starts in the block that finishes the last step, as before when nothing is
+ * deferred. Output stays silent and no slot runs meanwhile. External linkage,
+ * dsp-data flash tail (no existing address moves). */
+int frost_chain_silent_step(FrostChain *s,float *output,unsigned count,const FrostAmpStage *amp);
+FROST_XCODE_TAIL FROST_NOINLINE int frost_chain_silent_step(FrostChain *s,float *output,unsigned count,const FrostAmpStage *amp)
 {
     unsigned n;
+    for(n=0;n<count;++n)output[n]=0.0f;
     if(s->transition==FROST_ROUTE_QUIET){
-        for(n=0;n<count;++n)output[n]=0.0f;
         s->fade_position+=count;
         /* A disconnected controller cannot leave the pedal muted forever. */
         if(s->fade_position>=44100u){s->fade_position=0;s->transition=FROST_ROUTE_IN;}
         return 1;
     }
-    if(s->transition==FROST_ROUTE_COMMIT){   /* the silent commit-only block */
-        for(n=0;n<count;++n)output[n]=0.0f;
-        frost_chain_commit_route(s,amp);s->fade_position=0;s->transition=s->recall_token?FROST_ROUTE_WARM:FROST_ROUTE_IN;
-        return 1;
+    if(s->transition==FROST_ROUTE_COMMIT){   /* the silent commit-only blocks */
+        if(!s->fade_position){
+            FROST_ROUTE_COMMIT_DEFER(1u);frost_chain_commit_route(s,amp);FROST_ROUTE_COMMIT_DEFER(0u);
+            s->fade_position=1u;
+            if(FROST_ROUTE_COMMIT_STEP(0u))return 1;
+        }else if(FROST_ROUTE_COMMIT_STEP(FROST_OVL_COPY_BLOCK))return 1;
+        s->fade_position=0;s->transition=s->recall_token?FROST_ROUTE_WARM:FROST_ROUTE_IN;
     }
     return 1;
+}
+/* Runs only during the silent transition; keep cold work outside audio RAM. */
+FROST_XCODE FROST_NOINLINE static int frost_chain_silent_block(FrostChain *s,float *output,unsigned count,const FrostAmpStage *amp)
+{
+    int r=frost_chain_silent_step(s,output,count,amp);
+#if defined(__arm__) && defined(GP5_FIRMWARE)
+    /* Keeps this function at its beta.1 size: later dsp-data flash code must not move. */
+    __asm__ volatile(".rept 55\n\tnop\n\t.endr");
+#endif
+    return r;
 }
 FROST_HOT FROST_CORE FROST_AUDIO_RAM int frost_chain_process_guarded(FrostChain *s,const float *input,float *output,unsigned count,const FrostAmpStage *amp)
 {

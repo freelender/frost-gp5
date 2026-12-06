@@ -17,6 +17,15 @@
 void frost_ovl_load(const void *chain);
 int frost_ovl_fits(const unsigned *types);
 #define FROST_ROUTE_COMMIT_HOOK(s) frost_ovl_load(s)
+/* Incremental route commit (B3): the silent commit block plans the overlay pool
+ * and leaves its copy to the following silent commit blocks, at most
+ * FROST_OVL_COPY_BLOCK bytes each (engine/chain.c frost_chain_silent_step).
+ * Boot and every other commit copy at once. */
+#define FROST_OVL_COPY_BLOCK 2048u
+unsigned frost_ovl_copy_step(unsigned budget);
+extern unsigned frost_ovl_defer;
+#define FROST_ROUTE_COMMIT_DEFER(on) (frost_ovl_defer=(on))
+#define FROST_ROUTE_COMMIT_STEP(budget) frost_ovl_copy_step(budget)
 #define FROST_ROUTE_ADMIT(types) frost_ovl_fits(types)   /* 32h: refuse chains the pool cannot hold */
 #endif
 #ifdef FROST_IR_LINK
@@ -250,6 +259,44 @@ FROST_XCODE void frost_ovl_map_blocks(void)
     }
     frost_ts_block_kernel=frost_ovl_block[FROST_TS];frost_dd3_block_kernel=frost_ovl_block[FROST_DD3];   /* keeps the VARS placeholders */
 }
+/* Copy state of the pool frost_ovl_load planned (it decides the module set,
+ * the pool offsets and every kernel pointer; only the bytes are copied here).
+ * Zeroed at start-up, after every existing LARGE object, so nothing moves. */
+typedef struct {uint32_t active,module,offset;uint8_t *pos;} FrostOvlCopy;
+static FrostOvlCopy frost_ovl_copy FROST_RAM_TAIL;
+unsigned frost_ovl_defer FROST_RAM_TAIL;   /* 1: frost_ovl_load leaves the copy to the steps */
+/* Copies at most `budget` bytes (rounded down to words) of the planned modules,
+ * in the loader's order and with its offsets and overflow rule. Returns 1 while
+ * bytes remain; budget 0 only reports. Word copies: the old single memcpy read
+ * dsp-data flash byte by byte inside one audio block (31y5 route-change spike). */
+FROST_XCODE_TAIL __attribute__((noinline)) unsigned frost_ovl_copy_step(unsigned budget)
+{
+    FrostOvlCopy *c=&frost_ovl_copy;const uint8_t *end=(const uint8_t *)frost_ovl_pool+FROST_OVL_POOL;
+    const unsigned modules=sizeof frost_ovl_modules/sizeof frost_ovl_modules[0];
+    while(c->active && c->module<modules){
+        const FrostOvlModule *o=&frost_ovl_modules[c->module];unsigned n=(unsigned)(o->end-o->start),k;
+        if(!((~frost_ovl_loaded_inv>>c->module)&1u) || n>(unsigned)(end-c->pos)){++c->module;c->offset=0;continue;}
+        {const uint8_t *src=(const uint8_t *)o->start+c->offset;uint8_t *dst=c->pos+c->offset;
+         unsigned words=(n-c->offset)/4u;
+         if(words>budget/4u)words=budget/4u;
+         for(k=0;k<words;++k){uint32_t w;__builtin_memcpy(&w,src+4u*k,4u);__builtin_memcpy(dst+4u*k,&w,4u);}
+         c->offset+=4u*words;budget-=4u*words;
+         if(n-c->offset<4u && budget>=4u)while(c->offset<n){c->pos[c->offset]=o->start[c->offset];++c->offset;}}
+        if(c->offset<n)return 1;
+        c->pos+=(n+7u)&~7u;++c->module;c->offset=0;
+    }
+    if(c->active){c->active=0;__asm__ volatile("dsb\nisb" ::: "memory");}
+    return 0;
+}
+/* Starts the copy of the pool frost_ovl_load just planned: all of it now,
+ * unless a silent route commit defers it to frost_ovl_copy_step. */
+void frost_ovl_copy_start(void);
+FROST_XCODE_TAIL __attribute__((noinline)) void frost_ovl_copy_start(void)
+{
+    FrostOvlCopy *c=&frost_ovl_copy;
+    c->active=1;c->module=0;c->offset=0;c->pos=(uint8_t *)frost_ovl_pool;
+    if(!frost_ovl_defer)(void)frost_ovl_copy_step(UINT32_MAX);
+}
 FROST_COLD void frost_ovl_load(const void *chain)
 {
     const FrostChain *c=(const FrostChain *)chain;uint8_t *pos=(uint8_t *)frost_ovl_pool,*end=pos+FROST_OVL_POOL;unsigned i,m;uint64_t want=0;
@@ -268,7 +315,6 @@ FROST_COLD void frost_ovl_load(const void *chain)
         for(i=0;i<FROST_SLOTS;++i)if(frost_ovl_type(c->slots[i].type)==o->type)used=1;
         if(!used)continue;
         if(n>(unsigned)(end-pos)){++frost_ovl_overflows;continue;}
-        __builtin_memcpy(pos,o->start,n);
         frost_ovl_kernel[o->type]=(FrostOvlKernel)(uintptr_t)(pos+((uintptr_t)o->entry-(uintptr_t)o->start));
         if(o->type==FROST_DELUXE)for(i=FROST_TWIN;i<=FROST_5150;++i)frost_ovl_kernel[i]=frost_ovl_kernel[o->type];
         if(o->type==FROST_DELUXE)frost_amphead_block_kernel=(FrostBlockFn)(uintptr_t)(pos+((uintptr_t)frost_amphead_block-(uintptr_t)o->start));
@@ -278,11 +324,13 @@ FROST_COLD void frost_ovl_load(const void *chain)
     }
     frost_ovl_loaded_bytes=(uint32_t)(pos-(uint8_t *)frost_ovl_pool);
     frost_ovl_map_blocks();
+    frost_ovl_copy_start();   /* the module bytes: now, or over the next silent commit blocks */
 #if defined(__arm__) && defined(GP5_FIRMWARE)
     /* Keeps this function at its old 0x1c8 bytes: 56 bytes less moved every later DSP-flash
      * function (SPACE, fades, init) and the whole chain measured ~19k cycles slower on the
-     * pedal (2026-12-02 sweep). Runs once per route change. */
-    __asm__ volatile(".rept 28\n\tnop\n\t.endr");
+     * pedal (2026-12-02 sweep). Runs once per route change. 28 NOPs until the copy moved to
+     * frost_ovl_copy_start (2026-12-06). */
+    __asm__ volatile(".rept 4\n\tnop\n\t.endr");
 #endif
     __asm__ volatile("dsb\nisb" ::: "memory");
 }

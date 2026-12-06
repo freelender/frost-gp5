@@ -144,6 +144,47 @@ class IrLinkTests(unittest.TestCase):
         k=pend[0]+1
         self.assertEqual(seen[k],(2,0.0))        # commit-only block: silent, then fade-in
         self.assertEqual(c.ln_type(1),1);c.ln_commit_alone(0)
+class DeferredCommitTests(unittest.TestCase):
+    """Incremental route commit (B3): the first silent commit block commits the
+    route with the hook's heavy work deferred; each later commit block runs one
+    bounded step; the fade-in starts in the block that finishes the last step."""
+    setup=IrLinkTests.setup
+    run_blocks=IrLinkTests.run_blocks
+    @classmethod
+    def setUpClass(cls):
+        c=cls.c=ct.CDLL(str(build(ROOT/('build/ir_link_deferred'+('.dll' if os.name=='nt' else '.so')),ROOT/'tests/ir_link_host.c',
+            includes=[ROOT/'tests/stubs'],flags=['-DLN_DEFERRED_COMMIT=1'])))
+        c.ln_level.restype=ct.c_float;c.ln_scale.restype=ct.c_float
+    def route_change(self,steps):
+        c=self.setup();c.ln_commit_alone(1);x=tone(64*60)
+        self.run_blocks(x[:64*10]);c.ln_commit_steps(steps)
+        types=(ct.c_uint*L.N)(*L.slots(3,1,255,255,255,255));self.assertEqual(c.ln_route(types),1)
+        seen=[]
+        for b in range(10,60):
+            o=F64();self.assertEqual(c.ln_block(F64(*x[64*b:64*b+64]),o),1);seen.append((c.ln_transition(),max(abs(v) for v in o)))
+        c.ln_commit_alone(0);return c,seen
+    def check(self,steps):
+        c,seen=self.route_change(steps)
+        first=next(i for i,(tr,_) in enumerate(seen) if tr==3)   # FROST_ROUTE_COMMIT after the last fade-out block
+        commit=[i for i,(tr,_) in enumerate(seen) if tr==3]
+        self.assertEqual(commit,list(range(first,first+1+steps)))  # one commit block, then one block per step
+        for i in commit[1:]:self.assertEqual(seen[i][1],0.0)       # silent while steps remain
+        k=commit[-1]+1
+        self.assertEqual(seen[k],(2,0.0))                          # the last step's block is silent, then fade-in
+        self.assertEqual(seen[k+1][0],2);self.assertGreater(seen[k+1][1],0.0)
+        self.assertEqual(seen[k+2][0],0);self.assertGreater(seen[k+3][1],0.05)
+        self.assertEqual(c.ln_type(1),1)
+        self.assertEqual((c.ln_commit_stat(0),c.ln_commit_stat(1),c.ln_commit_stat(3)),(1,1,0))  # hook once, deferred; defer cleared
+        self.assertEqual(c.ln_commit_stat(2),1+steps)
+        self.assertEqual([c.ln_commit_stat(4+i) for i in range(1+steps)],[0]+[2048]*steps)
+    def test_pending_steps_hold_the_commit_phase_then_fade_in(self):
+        self.check(3)
+    def test_no_pending_work_finishes_in_the_commit_block(self):
+        self.check(0)
+    def test_route_change_waits_for_the_steps(self):
+        c,seen=self.route_change(5)
+        self.assertEqual(sum(1 for tr,_ in seen if tr==3),6)
+        self.assertEqual(c.ln_route((ct.c_uint*L.N)(*L.slots(3,255,255,255,255,255))),1)   # idle again: accepted
 class RequiredRemoteTests(unittest.TestCase):
     setup=IrLinkTests.setup
     run_blocks=IrLinkTests.run_blocks
