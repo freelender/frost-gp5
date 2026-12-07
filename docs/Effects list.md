@@ -63,7 +63,6 @@ adds. The very top octave (above about 8 kHz) is a touch softer.
 | BBD | Bucket Brigade Delay | RATE, ECHO, INTENS, TAIL | Boss DM-2 |
 | TAPE | Tape Echo | TIME, REPEAT, MIX, WOW, AGE, DRIVE, TAIL | — |
 | PING | Ping Pong Delay: stereo, echoes alternate left and right (WIDTH sets the spread); plays as a mono delay with OUTPUT MODE MONO or when an amp, drive, cab, pitch or dynamics block follows it | TIME, F.BACK, E.LEVEL, WIDTH, TAIL | — |
-| SHIMMER | Shimmer Delay: each repeat climbs an octave and blurs into a pad (SHIMMER sets how much octave, SMEAR how much blur, TONE how bright); no heavier on the DSP than TAPE | TIME, REPEAT, MIX, SHIMMER, TONE, SMEAR, TAIL | — |
 
 **TAIL** (DIGI, BBD, TAPE, PING, SHIMMER, SPACE, SPRING; OFF by default): with TAIL ON the
 echoes or reverb ring out when you switch the effect off; with TAIL OFF it
@@ -87,6 +86,7 @@ DSP LIMIT.
 | REVERB | Mono Reverb | DECAY, TONE, MIX | — |
 | SPACE | Space Reverb 5 Modes | E.LEVEL, TONE, TIME, MODE, TAIL | Boss RV-6 |
 | SPRING | Tube Spring Reverb | DWELL, MIX, TONE, TAIL | Fender 6G15 reverb unit |
+| SHIMMER | Shimmer Reverb: a dense reverb whose tail climbs an octave each time round and blooms into a high pad (SHIMMER sets how much octave, 0 = a plain reverb); uses the delay memory, so it cannot share a chain with a delay; no heavier on the DSP than TAPE, under a third of SPACE in SHIMMER mode | DECAY, SHIMMER, MIX, TONE, SIZE, TAIL | — |
 
 ## Modulation
 

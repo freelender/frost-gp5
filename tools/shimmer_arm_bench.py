@@ -15,7 +15,7 @@ sys.path.insert(0,str(ROOT/'tools'))
 import pitch_arm_bench as pab
 
 SETTINGS=[('TAPE default',0,(350.,40.,30.,35.,40.,30.,0.)),('TAPE long, full',0,(800.,100.,100.,100.,100.,100.,0.)),
-          ('SHIMMER default',1,(380.,60.,35.,70.,50.,60.,0.)),('SHIMMER long, full',1,(750.,100.,100.,100.,100.,100.,0.))]
+          ('SHIMMER default',1,(60.,50.,35.,50.,80.,0.)),('SHIMMER full',1,(100.,100.,100.,100.,100.,0.))]
 def compile_tree(tc,out):
     out.mkdir(parents=True,exist_ok=True);(out/'bench.ld').write_text(pab.LD)
     bench=pab.wsl_path(ROOT/'tools/shimmer_arm_bench.c');inc=pab.wsl_path(ROOT)

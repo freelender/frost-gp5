@@ -25,7 +25,7 @@ enum { FROST_GAIN, FROST_GATE, FROST_EQ, FROST_IR, FROST_OVERDRIVE, FROST_DELAY,
        FROST_SD1,FROST_MT2,FROST_HM2,FROST_FZ2,   /* effects/drives2 */
        FROST_BASS,      /* effects/bass: one octave down for a bass line */
        FROST_WAH,       /* effects/wah: foot-controlled wah (expression pedal) */
-       FROST_SHIMMER,   /* effects/shimmer: octave-up echoes smeared into a pad (delay ring) */
+       FROST_SHIMMER,   /* effects/shimmer: shimmer reverb, the tail climbs an octave (delay ring) */
        FROST_EFFECTS,
        FROST_EMPTY = 255, FROST_PARAMETERS = 8 };
 /* Original layout: nine types with at most three parameters. Version-1 preset

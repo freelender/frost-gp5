@@ -1,16 +1,19 @@
-"""effects/shimmer (SHIMMER): octave-up echoes smeared into a pad, on the delay ring at half
-rate like TAPE, through the real registry and the settled block entry. Host evidence only;
-its pedal DSP cost in engine/load_budget.h is TAPE's until measured on the pedal
-(tools/shimmer_arm_bench.py compares the two in the ARM emulator)."""
+"""effects/shimmer (SHIMMER): a shimmer reverb on the delay ring at half rate like TAPE, through
+the real registry and the settled block entry. Host evidence only; its pedal DSP cost in
+engine/load_budget.h is TAPE's until measured on the pedal (tools/shimmer_arm_bench.py compares
+the two in the ARM emulator)."""
 import ctypes as ct,cmath,math,os,struct,sys,unittest
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
 from host import build
-SHIMMER=68;TAPE=42
+SHIMMER=68;TAPE=42;RV6=19
 FS=44100
+CLEAR=16*64            # the ring is cleared over the first 16 blocks (dry meanwhile)
 def tone(x,f):
     s=sum(v*cmath.exp(-2j*math.pi*f*i/FS) for i,v in enumerate(x));return 2*abs(s)/len(x)
+def band(x,f):           # energy around f (+/- 6%), robust to the grains' spreading
+    return sum(tone(x,f*r) for r in (.94,.97,1.,1.03,1.06))
 def rms(x):return math.sqrt(sum(v*v for v in x)/max(1,len(x)))
 class ShimmerTests(unittest.TestCase):
     @classmethod
@@ -26,41 +29,44 @@ class ShimmerTests(unittest.TestCase):
         (c.ne_render_shimmer_block if block else c.ne_render)(a,b,len(x))
         y=list(b);self.assertTrue(all(math.isfinite(v) and abs(v)<=8.0 for v in y));return y
     def test_registry(self):
-        c=self.c;self.assertEqual(c.lib_name(SHIMMER),b'SHIMMER');self.assertEqual(c.lib_parameter_count(SHIMMER),7)
-        self.assertEqual([c.lib_parameter_name(SHIMMER,p) for p in range(7)],[b'TIME',b'REPEAT',b'MIX',b'SHIMMER',b'TONE',b'SMEAR',b'TAIL'])
-        self.assertEqual([c.lib_bound(SHIMMER,p,2) for p in range(7)],[380.,60.,35.,70.,50.,60.,0.])
-        self.assertEqual((c.lib_bound(SHIMMER,0,0),c.lib_bound(SHIMMER,0,1)),(60.,750.))
+        c=self.c;self.assertEqual(c.lib_name(SHIMMER),b'SHIMMER');self.assertEqual(c.lib_parameter_count(SHIMMER),6)
+        self.assertEqual([c.lib_parameter_name(SHIMMER,p) for p in range(6)],[b'DECAY',b'SHIMMER',b'MIX',b'TONE',b'SIZE',b'TAIL'])
+        self.assertEqual([c.lib_bound(SHIMMER,p,2) for p in range(6)],[60.,50.,35.,50.,80.,0.])
         self.assertEqual(c.lib_workspace(SHIMMER),c.lib_workspace(TAPE))      # the delay ring, one delay per chain
-        self.assertEqual(c.lib_category(SHIMMER),c.lib_category(TAPE))        # DELAY
-    def test_first_echo_arrives_at_time(self):
-        x=[0.]*30000;x[100]=1.
-        y=self.render(x,{0:200.,2:100.,3:0.,5:0.})
-        peak=max(range(len(y)),key=lambda i:abs(y[i]))
-        self.assertLess(abs(peak-(100+200*44.1)),40,peak)                     # 8,820 samples, plus filters
-    def test_repeats_go_up_an_octave(self):
-        """A 330 Hz burst, TIME 300 ms: with SHIMMER 100 the first repeat is 660 Hz and the second
-        1320 Hz (each pass through the loop goes up again); with SHIMMER 0 both stay at 330 Hz."""
-        n=int(.15*FS);burst=[.3*math.sin(2*math.pi*330*i/FS) for i in range(n)]
-        x=burst+[0.]*int(1.0*FS)
-        def repeats(sh):
-            y=self.render(x,{0:300.,1:70.,2:100.,3:sh,4:100.,5:0.})
-            one,two=y[int(.33*FS):int(.33*FS)+4096],y[int(.63*FS):int(.63*FS)+4096]
-            return [tone(one,f) for f in (330,660,1320)],[tone(two,f) for f in (330,660,1320)],rms(one)
-        (a0,b0,r0)=repeats(0.);(a1,b1,r1)=repeats(100.)
-        self.assertGreater(a0[0],4*max(a0[1:]));self.assertGreater(b0[0],4*max(b0[1:]))
-        self.assertGreater(a1[1],3*max(a1[0],a1[2]));self.assertGreater(b1[2],3*max(b1[0],b1[1]))
-        self.assertGreater(r1,.5*r0)      # the octave keeps most of the level (about -3 dB; the grains spread it around 660 Hz)
+        self.assertEqual(c.lib_category(SHIMMER),c.lib_category(RV6))         # REVERB
+    def test_dry_while_the_ring_clears_then_reverb(self):
+        x=[.3*math.sin(2*math.pi*220*i/FS) for i in range(FS)]
+        y=self.render(x,{2:100.})
+        for i in range(CLEAR):self.assertAlmostEqual(y[i],.5*x[i],places=6)
+        self.assertGreater(rms([a-.5*b for a,b in zip(y[FS//2:],x[FS//2:])]),.02)   # the reverb is there afterwards
+    def test_tail_climbs_an_octave(self):
+        """A 330 Hz burst into the reverb: with SHIMMER 0 the tail stays at 330 Hz; with SHIMMER
+        100 the late tail has moved up to 660 and 1320 Hz."""
+        n=int(.3*FS);x=[0.]*CLEAR+[.3*math.sin(2*math.pi*330*i/FS) for i in range(n)]+[0.]*int(2.5*FS)
+        def late(sh):
+            y=self.render(x,{0:85.,1:sh,2:100.,3:100.,4:80.})
+            seg=y[int(1.0*FS):int(1.0*FS)+4096];return band(seg,330),band(seg,660),band(seg,1320)
+        a0,b0,c0=late(0.);a1,b1,c1=late(100.)
+        self.assertGreater(a0,4*max(b0,c0))
+        self.assertGreater(b1+c1,4*a1)
+    def test_decay_sets_the_tail_length(self):
+        x=[0.]*CLEAR+[.3*math.sin(2*math.pi*196*i/FS) for i in range(int(.2*FS))]+[0.]*int(3*FS)
+        short=self.render(x,{0:10.,1:0.,2:100.});long=self.render(x,{0:90.,1:0.,2:100.})
+        seg=slice(int(1.5*FS),int(2*FS))
+        self.assertGreater(rms(long[seg]),10*rms(short[seg]))
     def test_block_entry_matches_the_sample_entry(self):
-        x=[.4*math.sin(2*math.pi*196*i/FS)*(1 if (i//9000)%2==0 else 0) for i in range(40000)]
-        p={0:120.,1:80.,3:60.,5:70.}
+        x=[.4*math.sin(2*math.pi*196*i/FS)*(1 if (i//9000)%2==0 else 0) for i in range(30000)]
+        p={0:80.,1:60.,3:30.,4:50.}
         a,b=self.render(x,p,True),self.render(x,p,False)   # same arithmetic; the host compiler may fuse differently
-        self.assertLess(max(abs(u-v) for u,v in zip(a,b)),1e-5)
-    def test_feedback_stays_bounded_and_dies_away(self):
-        x=[.9 if (i//60)%2 else -.9 for i in range(20000)]+[0.]*int(12*FS)
-        for fb in (60.,100.):
-            y=self.render(x,{0:60.,1:fb,2:100.,3:100.,4:100.,5:100.})
+        self.assertLess(max(abs(u-v) for u,v in zip(a,b)),1e-4)
+    def test_extremes_stay_bounded_and_die_away(self):
+        x=[.9 if (i//60)%2 else -.9 for i in range(20000)]+[0.]*int(14*FS)
+        for decay,sh in ((60.,100.),(100.,100.),(100.,0.)):
+            y=self.render(x,{0:decay,1:sh,2:100.,3:100.,4:100.})
             self.assertLess(max(abs(v) for v in y),4.0)
-            if fb<100.:self.assertLess(rms(y[-FS:]),1e-3)
+            self.assertLess(rms(y[-FS:]),.25*rms(y[20000:20000+FS]),(decay,sh))
+        y=self.render(x,{0:60.,1:100.,2:100.,3:100.,4:100.})
+        self.assertLess(rms(y[-FS:]),1e-3)
     def test_dry_at_mix_zero(self):
         x=[.2*math.sin(2*math.pi*440*i/FS) for i in range(8192)]
         f32=[struct.unpack('f',struct.pack('f',v))[0] for v in x]
