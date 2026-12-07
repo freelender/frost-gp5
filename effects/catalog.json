@@ -451,6 +451,13 @@
       "folder": "effects/shimmer",
       "status": "implemented",
       "physical": "not qualified"
+    },
+    {
+      "id": "brownface",
+      "type_id": 69,
+      "folder": "effects/brownface",
+      "status": "implemented",
+      "physical": "not qualified"
     }
   ]
 }

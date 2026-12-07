@@ -29,6 +29,7 @@
 #include "../effects/bass/bass.h"
 #include "../effects/wah/wah.h"
 #include "../effects/shimmer/shimmer.h"
+#include "../effects/brownface/brownface.h"
 #include "stereo.h"
 #include "../effects/foxx/foxx.h"
 #include "../effects/tape/tape.h"
@@ -93,6 +94,7 @@ typedef union {
     FrostBass bass;       /* effects/bass */
     FrostWah wah;         /* effects/wah */
     FrostShimmer shimmer; /* effects/shimmer (ring in the delay workspace) */
+    FrostBrownface brownface; /* effects/brownface */
 
 } FrostEffectState;
 typedef struct {
