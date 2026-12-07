@@ -25,7 +25,7 @@ html[data-palette="poster"][data-tone="dark"][data-gear] {
   & .savesplit .btn:hover:not(:disabled) { background: #fffaf0; }
   & .savesplit .btn:disabled { background: var(--pp-cream2); color: #ECE6D666; }
   & .savesplit #save-as-toggle { border-left-color: #0000002e; }
-  & #view-live .rig .block :is(.block-model, .block-trash, .block-more.side) { background: var(--pp-cream); color: var(--pp-ink); box-shadow: 0 0 0 1px #ECE6D62e; }
+  & #view-live .rig .block :is(.block-model, .block-tagsw, .block-trash, .block-more.side) { background: var(--pp-cream); color: var(--pp-ink); box-shadow: 0 0 0 1px #ECE6D62e; }
   & #view-live .rig .block :is(.block-model, .block-more.side):hover:not(:disabled) { background: var(--pp-cream2); }
   & #view-live .rig .block .block-trash:hover:not(:disabled) { background: #B3402A; color: #fff; }
   & #view-live .rig .block .block-model .block-caret { color: var(--pp-ink2); }
@@ -200,16 +200,40 @@ html[data-palette="poster"] #view-live .rig .block.empty .led-dark { display: in
 /* under each pedal: its model tag, cream like the sheet, as wide as the pedal less the bin beside it (and ⋯ when the pedal
    has more controls); a margin between one pedal's tags and the next; no state line under them */
 html[data-palette="poster"] #view-live .rig .block .block-foot { display: none; }
-html[data-palette="poster"] #view-live .rig .block :is(.block-model, .block-trash, .block-more.side) {
+html[data-palette="poster"] #view-live .rig .block :is(.block-model, .block-tagsw, .block-trash, .block-more.side) {
   position: absolute; top: calc(100% + 14px); height: 28px; margin: 0; border: 0; border-radius: 14px; transform: none;
   background: var(--pp-cream); color: var(--pp-ink); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
 }
-html[data-palette="poster"] #view-live .rig .block .block-model { left: 0; right: auto; width: calc(100% - 34px); min-width: 0; max-width: none; justify-content: flex-start; padding: 0 10px 0 12px; font-size: 12px; font-weight: 600; }
-html[data-palette="poster"] #view-live .rig .block.has-more .block-model { width: calc(100% - 68px); }
+html[data-palette="poster"] #view-live .rig .block .block-model { left: var(--tagx); right: auto; width: calc(var(--tagw) - 74px); min-width: 0; max-width: none; justify-content: flex-start; padding: 0 10px 0 12px; font-size: 12px; font-weight: 600; }
+html[data-palette="poster"] #view-live .rig .block.has-more .block-model { width: calc(var(--tagw) - 106px); }
+/* the row of tags is at least 104 px wide, centred under a narrow pedal (the small ones) */
+html[data-palette="poster"] #view-live .rig .block { --tagw: max(100%, 104px); --tagx: min(0px, (100% - 104px) / 2); }
+/* the tag: the family's name, its code when the name does not fit (live.js adds .short) */
+html[data-palette="poster"] #view-live .rig .block .block-model .block-fam { overflow: hidden; white-space: nowrap; font-weight: 800; letter-spacing: .02em; text-transform: uppercase; }
+html[data-palette="poster"] #view-live .rig .block .block-model .famshort, html[data-palette="poster"] #view-live .rig .block .block-model.short .famlong { display: none; }
+html[data-palette="poster"] #view-live .rig .block .block-model.short .famshort { display: inline; }
+html[data-palette="poster"] #view-live .rig .block .block-model.short { justify-content: center; padding: 0 4px; }
+html[data-palette="poster"] #view-live .rig .block .block-model.short .block-dot { display: none; }
+/* the on / off switch between the tag and the bin: a small slide switch in a cream pill, ink when on */
+html[data-palette="poster"] #view-live .rig .block .block-tagsw { right: calc(var(--tagx) + 32px); width: 38px; padding: 0; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px; }
+html[data-palette="poster"] #view-live .rig .block .block-tagsw .tagswtrack { position: relative; width: 26px; height: 14px; border-radius: 7px; box-sizing: border-box; border: 1.5px solid var(--pp-ink); background: var(--pp-ink); transition: background .15s; }
+html[data-palette="poster"] #view-live .rig .block .block-tagsw .tagswtrack::after { content: ""; position: absolute; top: 50%; left: calc(100% - 10px); width: 8px; height: 8px; border-radius: 50%; background: var(--pp-cream); translate: 0 -50%; transition: left .15s, background .15s; }
+html[data-palette="poster"] #view-live .rig .block .block-tagsw[aria-checked="false"] .tagswtrack { background: none; }
+html[data-palette="poster"] #view-live .rig .block .block-tagsw[aria-checked="false"] .tagswtrack::after { left: 1px; background: var(--pp-ink); }
+/* where there is room (live.js .tagctrl): the switch says CTRL beside it */
+html[data-palette="poster"] #view-live .rig .block .block-tagsw .tagswlabel { display: none; font: 800 11px/1 var(--pp-head); letter-spacing: .04em; }
+html[data-palette="poster"] #view-live .rig .block.tagctrl .block-tagsw { width: 68px; }
+html[data-palette="poster"] #view-live .rig .block.tagctrl .block-tagsw .tagswlabel { display: inline; }
+html[data-palette="poster"] #view-live .rig .block.tagctrl .block-model { width: calc(var(--tagw) - 104px); }
+html[data-palette="poster"] #view-live .rig .block.tagctrl.has-more .block-model { width: calc(var(--tagw) - 136px); }
+html[data-palette="poster"] #view-live .rig .block.tagctrl .block-more.side { right: calc(var(--tagx) + 104px); }
+html[data-palette="poster"] #view-live .rig .block .block-tagsw:hover:not(:disabled) { background: var(--pp-cream2); }
+html[data-palette="poster"] #view-live .rig .block .block-tagsw:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+html[data-palette="poster"] #view-live .rig .block .block-tagsw:disabled { opacity: .5; cursor: default; }
 html[data-palette="poster"] #view-live .rig .block .block-model .block-caret { margin-left: auto; color: var(--pp-ink2); }
 html[data-palette="poster"] #view-live .rig .block :is(.block-trash, .block-more.side) { display: grid; place-items: center; width: 28px; padding: 0; cursor: pointer; font: 700 14px/1 var(--pp-head); }
-html[data-palette="poster"] #view-live .rig .block .block-trash { right: 0; }
-html[data-palette="poster"] #view-live .rig .block .block-more.side { right: 34px; }
+html[data-palette="poster"] #view-live .rig .block .block-trash { right: var(--tagx); }
+html[data-palette="poster"] #view-live .rig .block .block-more.side { right: calc(var(--tagx) + 74px); }
 html[data-palette="poster"] #view-live .rig .block :is(.block-model, .block-trash, .block-more.side):hover:not(:disabled) { background: var(--pp-cream2); color: var(--pp-ink); }
 html[data-palette="poster"] #view-live .rig .block .block-trash:hover:not(:disabled) { background: #B3402A; color: #fff; }
 html[data-palette="poster"] #view-live .rig .block :is(.block-trash, .block-more.side):focus-visible { outline: 2px solid #fff; outline-offset: 2px; }

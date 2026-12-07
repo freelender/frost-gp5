@@ -129,6 +129,8 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
  * ui: { state(text), edited(), refused(text), lost(), limit(kind), changed(chain) }
  * limit(1 | 2): the pedal refused a chain (CHAIN TOO BIG / DSP LIMIT), as its popup.
  */
+/** A pedal family's code, for a tag too narrow for its name (catalog.categories order). */
+const FAMILY_CODE = ['DRV', 'DST', 'DLY', 'RVB', 'MOD', 'DYN', 'UTL', 'AMP', 'PIT'];
 export class LiveView extends EventTarget {
   constructor(strip, inspector, ui) {
     super();
@@ -544,7 +546,21 @@ export class LiveView extends EventTarget {
           bin.title = `Remove ${niceName(eff.name)}`; bin.setAttribute('aria-label', `Remove ${eff.name}`);
           bin.innerHTML = '<svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 5.5h13M8 5.5V3.8h4v1.7M5.2 5.5l.9 11h7.8l.9-11M8.4 8.5v5.5M11.6 8.5v5.5"/></svg>';
           bin.onclick = e => { e.stopPropagation(); this.removeBlock(c, s, eff); };
-          b.append(bin);
+          // the tag names the pedal's family (DELAY), or its code (DLY) when the name does not fit; it still opens the effects
+          const fam = String(catalog.categories?.[eff.category] || '').split(' /')[0], code = FAMILY_CODE[eff.category] || fam.slice(0, 3);
+          model.replaceChildren(el('span', 'block-dot'), el('span', 'block-fam famlong', fam), el('span', 'block-fam famshort', code));
+          model.title = `${niceName(eff.name)} (${fam.toLowerCase()}) - change the effect (M)`; model.setAttribute('aria-label', `${eff.name}, ${fam.toLowerCase()}: choose another effect`);
+          // where there is room the switch says CTRL too; the family's whole name comes first, then CTRL, then the code
+          const long = model.querySelector('.famlong'), over = () => long.scrollWidth > long.clientWidth + 1;
+          const fit = () => { b.classList.add('tagctrl'); model.classList.remove('short'); if (over()) { b.classList.remove('tagctrl'); if (over()) model.classList.add('short'); } };
+          requestAnimationFrame(fit);
+          if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(model);
+          // then a switch that turns the pedal on or off (the footswitch drawn on it does the same), then the bin
+          const tsw = el('button', 'block-tagsw'); tsw.type = 'button'; tsw.setAttribute('role', 'switch'); tsw.setAttribute('aria-checked', on);
+          tsw.setAttribute('aria-label', `${eff.name} on`); tsw.title = 'Switch this pedal on or off (Space)'; tsw.disabled = !c.editable;
+          tsw.append(el('span', 'tagswlabel', 'CTRL'), el('span', 'tagswtrack'));
+          tsw.onclick = e => { e.stopPropagation(); sw.click(); };
+          b.append(tsw, bin);
           if (isColor() && (pedalLayout(eff).rest || []).length) { more.classList.add('side'); b.append(more); b.classList.add('has-more'); }
         }
         if (!isColor()) {   // gear.js pedalSvg: the footswitch at (50, 153) of a 100 x 175 pedal, 1 unit = 1cqw
@@ -664,6 +680,7 @@ export class LiveView extends EventTarget {
     if (b) {
       b.classList.toggle('off', !on);
       b.querySelector('.block-sw')?.setAttribute('aria-checked', on);
+      b.querySelector('.block-tagsw')?.setAttribute('aria-checked', on);
       const t = b.querySelector('.block-state-text'); if (t && eff) t.textContent = stateText(eff, on);
       if (eff) b.setAttribute('aria-label', `Block ${this.chainState.order.indexOf(s) + 1}: ${eff.name}, ${on ? 'on' : 'off'}`);
     }

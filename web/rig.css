@@ -833,6 +833,17 @@ button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
 #view-presets .libsearch:focus-within { border-color: var(--focus); }
 #view-presets .libbar { display: flex; align-items: center; gap: 6px 14px; padding: 6px 14px; border-top: 1px solid var(--stroke); border-bottom: 1px solid var(--stroke); font-size: 13px; flex-wrap: wrap; }
 #view-presets .libbar[hidden] { display: none; }
+/* a new order made by dragging rows (app.js lib.pending): the bar to send or drop it, where a row lands, the rows that moved */
+#view-presets .liborder { gap: 6px 12px; }
+#view-presets .liborder .liborderhint { margin-right: auto; opacity: .7; }
+#view-presets .liborder .btn { padding: 6px 14px; min-height: 0; }
+#view-presets .libtable tr.librow[draggable="true"]:not(.isempty) { cursor: grab; }
+#view-presets .libtable tr.librow.dragging { opacity: .4; } #view-presets .libtable tr.librow { user-select: none; }
+.libdragtag { position: fixed; top: -100px; left: 0; padding: 6px 12px; border-radius: 999px; background: #0E0E0E; color: #fff; font: 700 13px/1 var(--head, system-ui); text-transform: uppercase; }
+#view-presets .libtable tr.librow.dropbefore td { box-shadow: inset 0 3px 0 currentColor; }
+#view-presets .libtable tr.librow.dropafter td { box-shadow: inset 0 -3px 0 currentColor; }
+#view-presets .libtable tr.librow.moved .c-slot { font-weight: 800; }
+#view-presets .libtable .libfrom { display: block; font-size: 10px; font-weight: 500; opacity: .65; white-space: nowrap; }
 #view-presets .libact { border: 0; background: transparent; color: var(--txt); font: 600 13px var(--head); padding: 6px 8px; border-radius: 8px; cursor: pointer; }
 #view-presets .libact:hover:not(:disabled) { background: #ffffff14; }
 #view-presets .libact:disabled { opacity: .45; cursor: not-allowed; }

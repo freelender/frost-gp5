@@ -312,6 +312,27 @@ export class Store {
     await this.writeGroup('pst', ga, da, undefined, seq(ga));
     if (gb !== ga) await this.writeGroup('pst', gb, db, undefined, seq(gb));
   }
+  /** Put the presets in a new order: order[slot] = the slot its preset comes from (a permutation of 0..59). One scan and
+   *  one read per group file, then one write per group that changes. Every group is kept as it was read: if a write fails,
+   *  the groups already written are put back, so no preset is lost or doubled. */
+  async presetReorder(order, say = () => {}) {
+    if (!Array.isArray(order) || order.length !== PRESETS || new Set(order).size !== PRESETS || order.some(o => !(o >= 0 && o < PRESETS))) throw new Error('invalid preset order');
+    const G = this.group('pst'), files = await this.scan(), name = g => G.prefix + g;
+    const old = [], seq = [];
+    for (let g = 0; g < G.files; g++) { old.push(Uint8Array.from((await this.readGroup('pst', g, files)) || new Uint8Array(G.slots * G.size))); seq.push(this.newest(files, G.firm, name(g))?.seq ?? null); }
+    const at = (d, i) => d[Math.floor(i / G.slots)].subarray((i % G.slots) * G.size, (i % G.slots + 1) * G.size);
+    const next = old.map(d => Uint8Array.from(d));
+    for (let i = 0; i < PRESETS; i++) { const r = at(old, order[i]), to = at(next, i); to.fill(0); if (isPreset(r)) to.set(r); }
+    const changed = next.map((d, g) => d.some((b, k) => b !== old[g][k]));
+    const done = [];
+    try {
+      for (let g = 0; g < G.files; g++) if (changed[g]) { say(`writing presets ${g * G.slots + 1}-${Math.min(PRESETS, (g + 1) * G.slots)}`); await this.writeGroup('pst', g, next[g], undefined, seq[g]); done.push(g); }
+    } catch (e) {
+      for (const g of done) { try { await this.writeGroup('pst', g, old[g]); } catch { /* the backup is the way back */ } }
+      throw e;
+    }
+    return changed.filter(Boolean).length;
+  }
   // ---- backup / restore (all group files) ----
   async backup() {
     await this.migrate(); const files = await this.scan(), out = [];

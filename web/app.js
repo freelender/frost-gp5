@@ -8,6 +8,7 @@ import { chainColor } from './color.js?v=1.14.0';
 import { niceName, gearKind } from './gear.js?v=1.14.0';
 import { initFirmware, isBusy } from './firmware.js?v=1.14.0';
 import { SetlistView } from './setlist_view.js?v=1.14.0';
+import { SetlistStore } from './setlist.js?v=1.14.0';
 import { simulatedPedal } from './sim.js?v=1.14.0';
 import { DemoStore, readPresetRecord } from './demo_store.js?v=1.14.0';
 import { storedValuesToHuman } from './stored_units.js?v=1.14.0';
@@ -737,7 +738,10 @@ document.addEventListener('pointerdown', e => { if (!pick.el.hidden && !$('prese
 $('preset-prev').onclick = () => { const i = presetStep(-1); if (i != null) loadPreset(i); };
 $('preset-next').onclick = () => { const i = presetStep(1); if (i != null) loadPreset(i); };
 /* ---------- Presets: the Library (table of all slots, detail of the selected one) ---------- */
-const lib = { sel: null, checked: new Set(), filter: 'all', recs: new Map(), seen: null, token: 0, catalog: null, reading: null };
+const lib = { sel: null, anchor: null, checked: new Set(), filter: 'all', recs: new Map(), seen: null, token: 0, catalog: null, reading: null, pending: null };
+// A new order being made by dragging the rows (lib.pending[position] = the slot whose preset goes there): the list shows it
+// at once, the pedal gets it only on "Send to pedal" (sendOrder), "Discard" drops it.
+const srcAt = k => (lib.pending ? lib.pending[k] : k);
 loadCatalog().then(c => { lib.catalog = c; renderPresets(); }).catch(() => {});
 const CAT_CODE = ['DRV', 'DST', 'DLY', 'RVB', 'MOD', 'DYN', 'UTL', 'AMP', 'PIT'];
 const SVG = {
@@ -775,17 +779,17 @@ async function libLoad(i) { await lib.reading; return loadPreset(i); }
 // record with it (store.js presets): every row's chain is ready at once, and stays until the list is read again
 function libSeen() {
   if (lib.seen === state.presets) return;
-  lib.seen = state.presets; lib.recs.clear();
+  lib.seen = state.presets; lib.recs.clear(); lib.pending = null;   // a list read again: an order not sent is dropped
   const raw = state.presets?.records, stored = state.mode !== 'demo';
   if (raw) for (const [k, r] of Object.entries(raw)) if (state.presets[k]) { try { lib.recs.set(+k, libHuman(readPresetRecord(r, { floats: stored }), stored)); } catch { /* read it when chosen */ } }
 }
 function libSwapCache(a, b) { const x = lib.recs.get(a), y = lib.recs.get(b); lib.recs.delete(a); lib.recs.delete(b); if (y) lib.recs.set(a, y); if (x) lib.recs.set(b, x); }
 const libShown = () => {
   const q = ($('preset-search').value || '').trim().toLowerCase(), out = [];
-  for (let i = 0; i < PRESETS; i++) {
-    const p = state.presets[i];
+  for (let k = 0; k < PRESETS; k++) {
+    const i = srcAt(k), p = state.presets[i];
     if (lib.filter === 'used' && !p || lib.filter === 'empty' && p) continue;
-    if (q) { const amp = (libChain(i)?.amp || '').toLowerCase(); if (!p || !((p.name || '').toLowerCase().includes(q) || amp.includes(q) || pad2(i + 1).includes(q) || String(i + 1) === q)) continue; }
+    if (q) { const amp = (libChain(i)?.amp || '').toLowerCase(); if (!p || !((p.name || '').toLowerCase().includes(q) || amp.includes(q) || pad2(k + 1).includes(q) || String(k + 1) === q)) continue; }
     out.push(i);
   }
   return out;
@@ -800,7 +804,10 @@ function libChainEl(i) {
   return box;
 }
 function libRow(i) {
-  const p = state.presets[i], tr = hx('tr', 'librow' + (p ? '' : ' isempty')); tr.dataset.i = i; tr.tabIndex = 0; tr.setAttribute('aria-label', `Preset ${pad2(i + 1)} ${p ? p.name : 'empty'}`);
+  const at = lib.pending ? lib.pending.indexOf(i) : i;   // where the preset is in the new order (its slot, when there is none)
+  const p = state.presets[i], tr = hx('tr', 'librow' + (p ? '' : ' isempty') + (at !== i && p ? ' moved' : '')); tr.dataset.i = i; tr.dataset.at = at; tr.tabIndex = 0;
+  tr.setAttribute('aria-label', `Preset ${pad2(at + 1)} ${p ? p.name : 'empty'}${at !== i && p ? `, moved from ${pad2(i + 1)}` : ''}`);
+  if (libCanDrag()) { tr.draggable = true; tr.title = p ? 'Drag to change the order (Alt+↑ / Alt+↓)' : ''; }
   const ck = hx('td', 'c-check'), lab = hx('label', 'libcheck'), inp = hx('input'); inp.type = 'checkbox'; inp.setAttribute('aria-label', `Select preset ${pad2(i + 1)}`); inp.tabIndex = -1;
   lab.append(inp, hx('i')); ck.append(lab);
   const nm = keepName(hx('td', 'c-name', p ? p.name || '(no name)' : 'Empty'), !!p?.name);
@@ -808,7 +815,9 @@ function libRow(i) {
   if (a) amp.append(hx('i', 'ampdot'), hx('span', 'ampname', a));
   if (i === state.current && p) amp.append(hx('span', 'libactive', 'Active'));
   const ch = hx('td', 'c-chain'); ch.append(libChainEl(i));
-  tr.append(ck, hx('td', 'c-slot', pad2(i + 1)), nm, ch, amp);
+  const slot = hx('td', 'c-slot', pad2(at + 1));
+  if (at !== i && p) slot.append(hx('small', 'libfrom', `was ${pad2(i + 1)}`));
+  tr.append(ck, slot, nm, ch, amp);
   return tr;
 }
 function libPaintSel() {
@@ -822,7 +831,8 @@ function libPaintSel() {
   $('lib-bar').hidden = !n; $('lib-selcount').textContent = `${n} selected`;
   $('lib-move').hidden = n !== 1;
   $('lib-all').checked = n > 0 && shown.every(i => lib.checked.has(i)); $('lib-all').indeterminate = n > 0 && !$('lib-all').checked;
-  for (const id of ['lib-export', 'lib-move', 'lib-clear']) $(id).disabled = !!state.op || !state.store;
+  for (const id of ['lib-export', 'lib-move', 'lib-clear']) $(id).disabled = !!state.op || !state.store || !!lib.pending;
+  libOrderBar();
   $('lib-export').hidden = $('lib-clear').hidden = ![...lib.checked].some(i => state.presets[i]);
 }
 async function exportPresets(idx) {
@@ -862,6 +872,13 @@ async function duplicateTo(i) {
 }
 async function openInEditor(i) { if (i === state.current || await libLoad(i)) go('live'); }
 function libDetail() {
+  libDetailBuild();
+  if (!lib.pending) return;   // a new order not sent: the slots it shows are not the pedal's yet, so nothing else is done to them
+  const box = $('lib-detail');
+  for (const b of box.querySelectorAll('button')) b.disabled = true;
+  box.querySelector('.libdsub')?.after(hx('p', 'libnone', 'Send the new order to the pedal (or discard it) to use these buttons.'));
+}
+function libDetailBuild() {
   const box = $('lib-detail'), i = lib.sel; box.textContent = '';
   const p = i != null ? state.presets[i] : null;
   if (!state.store) { box.append(hx('p', 'libnone', offlineText())); return; }
@@ -869,7 +886,8 @@ function libDetail() {
   const head = hx('div', 'libdhead');
   head.append(keepName(hx('h2', 'libdname', p ? p.name || '(no name)' : 'Empty slot'), !!p?.name));
   if (p) { const pen = hx('button', 'libicon'); pen.type = 'button'; pen.innerHTML = SVG.pencil; pen.title = 'Rename'; pen.setAttribute('aria-label', `Rename preset ${pad2(i + 1)}`); pen.disabled = !!state.op; pen.onclick = () => renameAt(i); head.append(pen); }
-  box.append(head, hx('div', 'libdsub', `Slot ${i + 1} on GP-5${p ? (i === state.current ? ' · playing now' : '') : ' · empty'}`));
+  const at = lib.pending ? lib.pending.indexOf(i) : i;
+  box.append(head, hx('div', 'libdsub', at !== i ? `Slot ${i + 1} on GP-5 · goes to ${at + 1}` : `Slot ${i + 1} on GP-5${p ? (i === state.current ? ' · playing now' : '') : ' · empty'}`));
   const acts = hx('div', 'libacts');
   if (!p) {
     box.append(hx('p', 'libnone', 'Nothing is stored in this slot. Import a preset file here, or save a sound to it from the Editor.'));
@@ -905,20 +923,117 @@ $('preset-search').oninput = () => renderPresets();
 for (const b of document.querySelectorAll('.libseg button')) b.onclick = () => { lib.filter = b.dataset.f; renderPresets(); };
 {
   const tb = $('preset-list'), toggle = i => { if (lib.checked.has(i)) lib.checked.delete(i); else lib.checked.add(i); };
+  // Shift+click: every row from the last one pressed to this one is checked; Ctrl / Cmd+click: this row is checked or not
+  const range = (a, b) => { const rows = [...tb.querySelectorAll('tr[data-i]')].map(r => Number(r.dataset.i)), x = rows.indexOf(a), y = rows.indexOf(b); return x < 0 || y < 0 ? [b] : rows.slice(Math.min(x, y), Math.max(x, y) + 1); };
   tb.onclick = e => {
     const tr = e.target.closest?.('tr[data-i]'); if (!tr) return; const i = Number(tr.dataset.i);
-    if (e.target.closest('.libcheck')) toggle(i);
-    libSelect(i); libPaintSel();
+    if (e.shiftKey && lib.anchor != null) { if (!e.ctrlKey && !e.metaKey) lib.checked.clear(); for (const k of range(lib.anchor, i)) lib.checked.add(k); libSelect(i); libPaintSel(); return; }
+    if (e.ctrlKey || e.metaKey || e.target.closest('.libcheck')) toggle(i);
+    lib.anchor = i; libSelect(i); libPaintSel();
   };
+  tb.addEventListener('mousedown', e => { if (e.shiftKey && e.target.closest?.('tr[data-i]')) e.preventDefault(); });   // no text selection on Shift+click
   tb.ondblclick = e => { const tr = e.target.closest?.('tr[data-i]'); if (!tr || e.target.closest('.libcheck')) return; const i = Number(tr.dataset.i); if (state.presets[i]) libLoad(i); };
   tb.onkeydown = e => {
     const tr = e.target.closest?.('tr[data-i]'); if (!tr) return; const i = Number(tr.dataset.i), rows = [...tb.children], at = rows.indexOf(tr);
     if (e.key === 'Enter') { e.preventDefault(); if (state.presets[i]) libLoad(i); }
     else if (e.key === ' ') { e.preventDefault(); toggle(i); libSelect(i); libPaintSel(); }
-    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const n = rows[at + (e.key === 'ArrowDown' ? 1 : -1)]; if (n) { n.focus(); libSelect(Number(n.dataset.i)); } }
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault(); const n = rows[at + (e.key === 'ArrowDown' ? 1 : -1)]; if (!n) return;
+      if (e.shiftKey) { lib.anchor ??= i; lib.checked.add(i); lib.checked.add(Number(n.dataset.i)); }   // Shift+↑ / ↓ checks as it goes
+      else lib.anchor = Number(n.dataset.i);
+      n.focus(); libSelect(Number(n.dataset.i)); libPaintSel();
+    }
     else if (e.key === 'F2' && state.presets[i]) { e.preventDefault(); renameAt(i); }
     else if (e.key === 'Delete' && state.presets[i] && !state.op) { e.preventDefault(); clearPresets(lib.checked.size ? [...lib.checked] : [i]); }
   };
+}
+// ---- the order: drag a row onto another place (or Alt+↑ / Alt+↓), then "Send to pedal" ----
+function libCanDrag() { return !!state.store && !state.op && lib.filter === 'all' && !($('preset-search').value || '').trim(); }
+/** Move the preset at position a to position b in the new order (the ones between shift by one). */
+/** The positions that move with the row at position k: every checked row when k is one of them, else k alone. */
+function libGroup(k) {
+  const order = lib.pending || [...Array(PRESETS).keys()];
+  return lib.checked.has(order[k]) && lib.checked.size > 1 ? order.map((o, p) => (lib.checked.has(o) ? p : -1)).filter(p => p >= 0) : [k];
+}
+/** Move the presets at positions `from` (in their order) to just before position d of the list as it is now (d = 60: the
+ *  end); the others close up and keep their order. */
+function libMoveRows(from, d) {
+  const order = lib.pending ? [...lib.pending] : [...Array(PRESETS).keys()], set = new Set(from);
+  const moving = from.map(p => order[p]), rest = order.filter((_, p) => !set.has(p));
+  const at = Math.max(0, Math.min(rest.length, order.slice(0, Math.max(0, d)).filter((_, p) => !set.has(p)).length));
+  rest.splice(at, 0, ...moving);
+  if (rest.join() === order.join()) return;
+  lib.pending = rest.every((o, k) => o === k) ? null : rest;
+  renderPresets();
+  $('preset-list').querySelector(`tr[data-i="${moving[0]}"]`)?.focus();
+}
+function libOrderBar() {
+  const bar = $('lib-order'), P = lib.pending;
+  bar.hidden = !P; if (!P) return;
+  const moved = P.filter((o, k) => o !== k && state.presets[o]).length;
+  $('lib-order-text').textContent = moved === 1 ? '1 preset changes place' : `${moved} presets change place`;
+  $('lib-order-sub').textContent = state.mode === 'demo' ? 'Not in the demo yet.' : 'Not on the pedal yet.';
+  $('lib-order-send').textContent = state.mode === 'demo' ? 'Apply' : 'Send to pedal';
+  $('lib-order-send').disabled = $('lib-order-discard').disabled = !!state.op || !state.store;
+}
+$('lib-order-discard').onclick = () => { lib.pending = null; renderPresets(); };
+$('lib-order-send').onclick = () => sendOrder();
+async function sendOrder() {
+  const order = lib.pending, s = state.store; if (!order || !s) return;
+  const demo = state.mode === 'demo', moved = order.filter((o, k) => o !== k && state.presets[o]).length, at = [];
+  order.forEach((o, k) => { at[o] = k; });
+  if (!(await ask(demo ? 'Apply the new order?' : 'Send the new order to the pedal?', `${moved} preset${moved === 1 ? '' : 's'} change${moved === 1 ? 's' : ''} place${demo ? ' in the demo.' : ' on the GP-5. Song parts in the setlist follow their presets to the new numbers. A backup first is a good idea: a failed write is undone, but a backup is the sure way back.'}`, demo ? 'Apply' : 'Send to pedal'))) return;
+  let songs = 0;
+  const ok = await exclusive('Reordering presets', async () => {
+    await s.presetReorder(order);
+    if (demo) return;
+    // the setlists play preset numbers: each part keeps playing its preset at its new number
+    try {
+      const sl = new SetlistStore(s), data = await sl.read();
+      for (const song of data.songs) for (const part of song.parts) if (at[part.preset] !== part.preset) { part.preset = at[part.preset]; songs++; }
+      if (songs) await sl.write(data);
+    } catch (e) { if (songs) throw new Error(`the presets moved, but the setlist could not follow: ${e.message || e}`); }
+  }, refreshPresets);
+  if (!ok) return;
+  if (lib.sel != null) lib.sel = at[lib.sel];
+  lib.checked.clear(); lib.pending = null; renderPresets();
+  toast(`New order ${demo ? 'applied' : 'sent to the pedal'}${songs ? `; ${songs} song part${songs === 1 ? '' : 's'} renumbered` : ''}.`, 'ok');
+}
+{
+  const tb = $('preset-list'), posOf = tr => Number(tr.dataset.at);
+  let from = null;
+  const clear = () => tb.querySelectorAll('.dropbefore, .dropafter').forEach(r => r.classList.remove('dropbefore', 'dropafter'));
+  tb.addEventListener('dragstart', e => {
+    const tr = e.target.closest?.('tr[data-i]'); if (!tr || !libCanDrag()) { e.preventDefault(); return; }
+    from = libGroup(posOf(tr));
+    for (const p of from) tb.querySelector(`tr[data-at="${p}"]`)?.classList.add('dragging');
+    e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', from.join());
+    if (from.length > 1) {   // what is dragged: "3 presets" under the pointer
+      const tag = hx('div', 'libdragtag', `${from.length} presets`); document.body.append(tag);
+      e.dataTransfer.setDragImage(tag, -12, -8); setTimeout(() => tag.remove());
+    }
+  });
+  tb.addEventListener('dragover', e => {
+    const tr = e.target.closest?.('tr[data-i]'); if (from == null || !tr) return;
+    e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+    const r = tr.getBoundingClientRect(), after = e.clientY > r.top + r.height / 2;
+    clear(); tr.classList.add(after ? 'dropafter' : 'dropbefore');
+  });
+  tb.addEventListener('drop', e => {
+    const tr = e.target.closest?.('tr[data-i]'); if (from == null || !tr) return;
+    e.preventDefault();
+    const r = tr.getBoundingClientRect(), after = e.clientY > r.top + r.height / 2, a = from;
+    from = null; clear();
+    libMoveRows(a, posOf(tr) + (after ? 1 : 0));
+  });
+  tb.addEventListener('dragend', () => { from = null; clear(); tb.querySelectorAll('.dragging').forEach(r => r.classList.remove('dragging')); });
+  tb.addEventListener('keydown', e => {
+    if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || !libCanDrag()) return;
+    const tr = e.target.closest?.('tr[data-i]'); if (!tr) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    const g = libGroup(posOf(tr)), first = g[0], last = g[g.length - 1];
+    if (e.key === 'ArrowUp' ? first > 0 : last < PRESETS - 1) libMoveRows(g, e.key === 'ArrowUp' ? first - 1 : last + 2);
+  }, true);
 }
 $('lib-all').onchange = () => { const on = $('lib-all').checked; for (const i of libShown()) { if (on) lib.checked.add(i); else lib.checked.delete(i); } libPaintSel(); };
 $('lib-export').onclick = () => exportPresets([...lib.checked].filter(i => state.presets[i]).sort((a, b) => a - b));

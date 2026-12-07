@@ -266,6 +266,11 @@
             <button type="button" class="libact" id="lib-move">Move to…</button>
             <button type="button" class="libact danger" id="lib-clear">Clear…</button>
           </div>
+          <div id="lib-order" class="libbar liborder" hidden role="status">
+            <b id="lib-order-text">New order</b><span id="lib-order-sub" class="liborderhint">Not on the pedal yet.</span>
+            <button type="button" class="libact" id="lib-order-discard">Discard</button>
+            <button type="button" class="btn primary" id="lib-order-send">Send to pedal</button>
+          </div>
           <div class="libscroll">
             <table class="libtable"><thead><tr><th class="c-check"></th><th class="c-slot">Slot</th><th class="c-name">Name</th><th class="c-chain">Chain</th><th class="c-amp">Amp</th></tr></thead><tbody id="preset-list"></tbody></table>
           </div>
