@@ -23,7 +23,7 @@ static const char *const frost_labels_vb2[]={"LATCH","UNLATCH"};
 static const char *const frost_labels_pickup[]={"SINGLE","HUMBKR"};
 static const char *const frost_labels_ns2[]={"REDUCE","MUTE"};
 static const char *const frost_labels_rotary[]={"SLOW","FAST"};
-static const char *const frost_labels_fcm_quality[]={"2X","LITE"};
+static const char *const frost_labels_fcm_quality[]={"ENHANCED","STANDARD"};   /* 0 = 2x oversampled, 1 = 1x with ADAA (was 2X, LITE) */
 static const char *const frost_labels_drop[]={"1/2 STEP","1 STEP","3/2 STEP","2 STEP","5/2 STEP","3 STEP"};
 #define FROST_KNOB(X,label,initial) X(label,"",0,100,1,initial,1,0u,0)
 #define FROST_SWITCH(X,label,hi,initial,names) X(label,"",0,hi,1,initial,1,FROST_PARAM_STEPPED,names)

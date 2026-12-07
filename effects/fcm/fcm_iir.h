@@ -25,11 +25,13 @@ typedef struct {
     float uh[FCMI_STAGES][FCMI_AA/2u-1u+FCMI_BLOCK];        /* upsampler history (input rate) */
     float vh[FCMI_STAGES][FCMI_AA-1u+2u*FCMI_BLOCK];        /* decimator history (2x rate) */
     float env;
-    unsigned lite;                                          /* 1: saturation at 1x (NAM QUALITY LITE) */
+    float adaa_x[FCMI_STAGES],adaa_F[FCMI_STAGES],adaa_v[FCMI_STAGES];   /* LITE: last stage input, its antiderivative and curve value */
+    unsigned lite;                                          /* 1: saturation at 1x with ADAA (NAM QUALITY LITE) */
 } FcmiState;
 void fcmi_reset(FcmiState *s,const FcmiModel *m);
 void fcmi_process(FcmiState *s,const float *x,float *y,unsigned n);
-/* QUALITY: 0 = 2x oversampled, 1 = LITE (1x, no anti-alias filters, about half the cost).
+/* QUALITY: 0 = ENHANCED (2x oversampled), 1 = STANDARD (1x with antiderivative anti-aliasing,
+ * about half the cost; called LITE in the code and before 2026-12-07).
  * Going back to 2x clears the oversampling histories (no stale samples replayed). */
 void fcmi_set_lite(FcmiState *s,unsigned lite);
 #endif

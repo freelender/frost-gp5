@@ -119,12 +119,12 @@ class PresetClientTests(unittest.TestCase):
         self.assertEqual(est_modes(old),195000);self.assertLessEqual(est_modes(old),budget)
         old[-1]=dict(type=19,params={'MODE':1});self.assertEqual(est_modes(old),184100);self.assertLessEqual(est_modes(old),budget)  # HALL
         old[-1]=dict(type=19,params={'MODE':0});self.assertLessEqual(est_modes(old),budget)                                          # ROOM
-        # 9-slot work: NAM QUALITY. 2X keeps the table's 78,000; LITE (1x saturation) measured 39,700.
+        # 9-slot work: NAM QUALITY. ENHANCED keeps the table's 78,000; STANDARD (1x ADAA) measured 40,600.
         nam=[dict(type=33,params={}),dict(type=3,params={})]
-        self.assertEqual(est_modes(nam),est([33,3]));nam[0]=dict(type=33,params={'QUALITY':1});self.assertEqual(est_modes(nam),est([33,3])-38300)
+        self.assertEqual(est_modes(nam),est([33,3]));nam[0]=dict(type=33,params={'QUALITY':1});self.assertEqual(est_modes(nam),est([33,3])-37400)
         # the agreed live chain: gate, boost, TS, EQ, NAM, IR, chorus, delay, SPACE HALL
         live=[dict(type=t,params={}) for t in (32,57,9,31,33,3,22,17,19)]
-        two=est_modes(live);live[4]=dict(type=33,params={'QUALITY':1});self.assertEqual(est_modes(live),two-38300)
+        two=est_modes(live);live[4]=dict(type=33,params={'QUALITY':1});self.assertEqual(est_modes(live),two-37400)
         # The measured live chain (generic GATE/EQ/CHORUS, B4 pedal 2026-12-01): NAM LITE quiet total
         # 218.8k with 0/12 IR-link breaks is admitted; NAM 2X (254.7k, 12/12 breaks) is refused.
         live=[dict(type=t,params={}) for t in (1,57,9,2,33,3,6,17,19)]
@@ -165,7 +165,7 @@ class PresetClientTests(unittest.TestCase):
             for slot,t in enumerate((57,33,3,17,19)):self.assertEqual(c.ge_type_change(slot,t),1);self.settle()
             self.assertEqual(c.ge_value(1,6),0)                 # new NAM block: 2X
             self.assertEqual(c.ge_queue(1,6,1),1);self.settle();self.assertEqual(c.ge_value(1,6),1)
-            c.ge_load_budget(c.ge_load_chain()-38300+5000)     # LITE fits, 2X does not
+            c.ge_load_budget(c.ge_load_chain()-37400+5000)     # LITE fits, 2X does not
             self.assertEqual(c.ge_queue(1,6,0),1);self.settle()
             self.assertEqual(c.ge_error(),5);self.assertEqual(c.ge_message(),b'DSP LIMIT');self.assertEqual(c.ge_value(1,6),1)
             c.ge_load_budget(10**9);self.assertEqual(c.ge_queue(1,6,0),1);self.settle();self.assertEqual(c.ge_value(1,6),0)
@@ -179,7 +179,7 @@ class PresetClientTests(unittest.TestCase):
             c.ge_load_budget(10**9)
             for slot,t in enumerate((57,3,17,19)):self.assertEqual(c.ge_type_change(slot,t),1);self.settle()
             chain=c.ge_load_chain()
-            c.ge_load_budget(chain+42000)                       # NAM 2X (78,000) does not fit, LITE (39,700) does
+            c.ge_load_budget(chain+55000)                       # NAM ENHANCED (78,000) does not fit, STANDARD (40,600) does
             self.assertEqual(c.ge_type_change(4,33),1);self.settle()
             self.assertEqual(c.ge_error(),0);self.assertEqual(c.ge_type(4),33)
             self.assertEqual(c.ge_actual_value(4,6),1.0);self.assertEqual(c.ge_value(4,6),1)   # DSP and controller: LITE

@@ -19,3 +19,12 @@ API void dp_fcm(const float *h,const float *x,float *y,unsigned n,unsigned chunk
     for(i=0;i<20;++i)m.aa[i]=h[i];fcmi_reset(&s,&m);
     for(i=0;i<n;i+=chunk){unsigned k=n-i<chunk?n-i:chunk;fcmi_process(&s,x+i,y+i,k);}
 }
+/* QUALITY LITE: the same two stages at 1x with antiderivative anti-aliasing. */
+API void dp_fcm_lite(const float *x,float *y,unsigned n,unsigned chunk)
+{
+    FcmiModel m={0};FcmiState s;unsigned i;
+    m.gain=1.0f;m.Ap[0]=.8f;m.An[0]=.6f;m.Kp[0]=3.0f;m.Kn[0]=2.1f;
+    m.Ap[1]=.7f;m.An[1]=.9f;m.Kp[1]=1.2f;m.Kn[1]=1.3f;
+    fcmi_reset(&s,&m);fcmi_set_lite(&s,1u);
+    for(i=0;i<n;i+=chunk){unsigned k=n-i<chunk?n-i:chunk;fcmi_process(&s,x+i,y+i,k);}
+}

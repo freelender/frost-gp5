@@ -225,12 +225,12 @@ costs measured for each effect while playing guitar. A chain estimated above
 about 83% of the DSP is refused with **DSP LIMIT**, so it does not overload,
 crackle or mute. The rest is kept for the work around the effects and for
 knob edits: on a fuller chain, turning a knob could make the cabinet IR drop out. The heaviest effects are OCTAVE (about 52% on its own), NAM
-capture (about 28% at 2X), the UK-800, CALI and BROWN heads (about 29%) and the
+capture (about 28% at ENHANCED), the UK-800, CALI and BROWN heads (about 29%) and the
 reverbs (REVERB 25%, SPRING 24%). SPACE depends on its MODE: ROOM and HALL
 about 15%, PLATE 19%, MOD 25% and SHIMMER 33%. Changing SPACE to a costlier
 MODE on a full chain is refused with DSP LIMIT and the old mode keeps
-playing. NAM's QUALITY works the same way: LITE costs about 14%, and
-switching back to 2X on a full chain is refused. Both refusals appear as a popup for about 2.5 seconds.
+playing. NAM's QUALITY works the same way: STANDARD costs about 15%, and
+switching back to ENHANCED on a full chain is refused. Both refusals appear as a popup for about 2.5 seconds.
 
 ### Delay and reverb tails
 
@@ -351,14 +351,17 @@ The block labelled **NAM** uses Frost FCM capture models. Frost converts
 supported NAM A2 captures into approximations; it does not run native NAM.
 BASS, MIDDLE and TREBLE adjust the model output by -12 to +12 dB, with
 0 dB neutral. They are saved per preset and do not change the capture file.
-**QUALITY** chooses how the capture is computed. **2X** (default) runs the
-model's saturation at twice the sample rate with anti-alias filters. **LITE**
-runs it at the normal rate without those filters: it costs about half the
-DSP, so a long chain with NAM fits more easily. High notes played with a lot
-of gain can sound slightly harsher in LITE; most playing sounds the same.
+**QUALITY** chooses how the capture is computed. **ENHANCED** (default) runs
+the model's saturation at twice the sample rate with anti-alias filters.
+**STANDARD** runs it at the normal rate with antiderivative anti-aliasing: it
+costs about half the DSP, so a long chain with NAM fits more easily. In offline
+tone tests STANDARD folds back less digital harshness than ENHANCED at high
+gain; its top octave is slightly softer (about 2 dB at 8 kHz). Compare both by
+ear on your capture. (Earlier firmware called these 2X and LITE; saved presets
+keep their setting.)
 Switching QUALITY makes a short click, so set it before the gig rather than
-while playing. Switching back to 2X on a full chain is refused with DSP LIMIT.
-A NAM block added to a chain with no room for 2X starts in LITE.
+while playing. Switching back to ENHANCED on a full chain is refused with DSP
+LIMIT. A NAM block added to a chain with no room for ENHANCED starts in STANDARD.
 
 ### Wah with an expression pedal
 

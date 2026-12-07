@@ -6,11 +6,13 @@ not the new RAM cache. No device access or physical timing is involved.
 import os
 from pathlib import Path
 import random
+import re
 import struct
 import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+POOL = int(re.search(r"#define FROST_OVL_POOL (\d+)u", (Path(__file__).resolve().parents[1] / "firmware/dsp/firmware.h").read_text(encoding="utf-8")).group(1))
 
 
 @unittest.skipUnless(os.environ.get("FROST_ADMISSION_ELF"), "set FROST_ADMISSION_ELF")
@@ -60,11 +62,11 @@ class OverlayAdmissionTest(unittest.TestCase):
         for kind, start, end, _ in rows:
             size = (end - start + 7) & ~7
             for total, route in list(subsets.items()):
-                if len(route) < 9 and total + size <= 10056:
+                if len(route) < 9 and total + size <= POOL + 8:
                     old = subsets.get(total + size)
                     if old is None or len(old) > len(route) + 1:
                         subsets[total + size] = route + [kind]
-        for total in (10040, 10048, 10056):
+        for total in (POOL - 8, POOL, POOL + 8):
             self.assertIn(total, subsets)
             routes.append(subsets[total] + [255] * (9 - len(subsets[total])))
         flash_tables = [symbols[name] for name in ("frost_ovl_modules", "frost_load_cost",
@@ -81,7 +83,7 @@ class OverlayAdmissionTest(unittest.TestCase):
             uc.mem_write(scratch, struct.pack("<9I", *route))
             result = target.call("frost_ovl_fits", scratch)
             self.assertTrue(result["returned"], result)
-            self.assertEqual(result["r0"], int(need(route) <= 10048), route)
+            self.assertEqual(result["r0"], int(need(route) <= POOL), route)
             if baseline:
                 baseline.uc.mem_write(scratch, struct.pack("<9I", *route))
                 old = baseline.call("frost_ovl_fits", scratch)
@@ -94,7 +96,7 @@ class OverlayAdmissionTest(unittest.TestCase):
                   for _ in range(1000)]
         costs = struct.unpack("<" + "I" * len(sizes), bytes(uc.mem_read(symbols["frost_load_cost"]["address"], 4 * len(sizes))))
         rv6 = (40800, 42300, 53200, 68300, 91800)
-        fcm = (78000, 39700)
+        fcm = (78000, 40600)
         for route, modes in cases:
             expected = 19000 + sum(rv6[m] if t == 19 and m < 5 else fcm[m] if t == 33 and m < 2 else costs[t]
                                    for t, m in zip(route, modes) if t < len(sizes))

@@ -149,8 +149,14 @@ static FrostReverbWorkspace frost_reverb_workspace;
 #endif
 static FrostSlotProtocol slot_protocol;
 #ifdef GP5_LARGE
-/* Nine slots: pending preset and quick-request buffer live in LARGE; VARS is full. */
+/* Nine slots: pending preset and quick-request buffer live in LARGE; VARS is full.
+ * Linked after every other LARGE object (2026-12-07): the overlay pool grew into its
+ * old place, so the delay, reverb and chain state keep their addresses. */
+#if defined(FROST_OVERLAYS) && defined(FROST_LARGE_CODE) && defined(__arm__) && defined(GP5_FIRMWARE)
+static FrostPresetTransfer preset_transfer FROST_RAM_TAIL_APPEND;   /* LARGE tail, zeroed at start-up */
+#else
 static FrostPresetTransfer preset_transfer GP5_LARGE;
+#endif
 #else
 static FrostPresetTransfer preset_transfer;
 #endif
@@ -173,8 +179,8 @@ static float frost_ir_fft_spectrum[FROST_IR_FFT_PARTS][FROST_IR_FFT_SIZE];
  * (frost_ovl_fits, the loader's own size arithmetic; FROST_SLOT_CHAIN_FULL
  * otherwise). Before the first load every entry is NULL and overlay types
  * pass their input; a module that still does not fit counts an overflow. */
-#define FROST_OVL_POOL 10048u  /* half-rate SPACE wrapper in LARGE: -64 (2026-12-01). nine slots: +2256 from the 750 ms delay ring (was 7856). 32l: was 8960; 256 bytes to frost_ovl_kernel; beta.10: 768 to the tail code (LARGE); drives2: 16 and BASS-era: 64 to frost_ovl_kernel (room for 16 more effects) */
-static uint32_t frost_ovl_pool[FROST_OVL_POOL/4u] GP5_LARGE;
+#define FROST_OVL_POOL 10496u  /* NAM STANDARD antiderivative anti-aliasing and the fused NAM cascades: +448 (>= the NAM overlay's growth) so every chain that fit still fits; 10496 = 0xA4<<6 is a Thumb immediate like 10048, so the compare keeps its size and LARGE code does not move. The array is 32 bytes longer (unused): with preset_transfer moved to the LARGE tail, every LARGE object after the pool keeps its earlier address; a shift of +576 or +1024 there made route adds late on the pedal (2026-12-07). half-rate SPACE wrapper in LARGE: -64 (2026-12-01). nine slots: +2256 from the 750 ms delay ring (was 7856). 32l: was 8960; 256 bytes to frost_ovl_kernel; beta.10: 768 to the tail code (LARGE); drives2: 16 and BASS-era: 64 to frost_ovl_kernel (room for 16 more effects) */
+static uint32_t frost_ovl_pool[(FROST_OVL_POOL+32u)/4u] GP5_LARGE;   /* + 32 unused: see FROST_OVL_POOL */
 #define FROST_OVL_MODULES(M) \
     M(ts,FROST_TS,frost_ts_sample) \
     M(bd2,FROST_BD2,frost_bd2_sample) \
@@ -231,7 +237,15 @@ typedef char FrostOverlayMaskBound[(sizeof frost_ovl_modules/sizeof frost_ovl_mo
 /* Boot-cached planner metadata. Defined after existing tail objects so their
  * addresses stay stable. Index zero denotes a resident/non-overlay type. */
 #define FROST_OVL_MODULE_COUNT (sizeof frost_ovl_modules/sizeof frost_ovl_modules[0])
-typedef struct {FrostOvlModule modules[FROST_OVL_MODULE_COUNT];uint8_t index[FROST_EFFECTS];unsigned first;} FrostOvlPlanCache;
+/* placed/copy_mask/at (2026-12-07, copy only what a route change needs): modules keep
+ * their pool offsets across route changes, so a change copies only modules not already in
+ * the pool. The XFLASH traffic of a full re-copy left every retained effect slow in the
+ * first audible block (pedal: +88k on a BD2 add). Kept in this struct: a new object would
+ * add a linker input section and reorder the LARGE veneers. */
+typedef struct {FrostOvlModule modules[FROST_OVL_MODULE_COUNT];uint8_t index[FROST_EFFECTS];unsigned first;
+    uint64_t placed,copy_mask;              /* modules intact in the pool; modules the current copy writes */
+    uint16_t at[FROST_OVL_MODULE_COUNT];    /* pool offset of each placed module */
+} FrostOvlPlanCache;
 extern FrostOvlPlanCache frost_ovl_plan_cache;
 void frost_ovl_plan_load(const void *chain);
 void frost_ovl_plan_init(void);
@@ -314,7 +328,9 @@ FROST_XCODE_TAIL FROST_COLD __attribute__((noinline)) unsigned frost_ovl_copy_st
     }
     while(c->active && c->module<modules){
         const FrostOvlModule *o=&frost_ovl_modules[c->module];unsigned n=(unsigned)(o->end-o->start);
-        if(!((~frost_ovl_loaded_inv>>c->module)&1u) || n>(unsigned)(end-c->pos)){++c->module;c->offset=0;continue;}
+        if(!((frost_ovl_plan_cache.copy_mask>>c->module)&1u)){++c->module;c->offset=0;continue;}
+        c->pos=(uint8_t *)frost_ovl_pool+frost_ovl_plan_cache.at[c->module];
+        if(n>(unsigned)(end-c->pos)){++c->module;c->offset=0;continue;}   /* never: the planner placed it */
         {const uint8_t *src=(const uint8_t *)o->start+c->offset;uint8_t *dst=c->pos+c->offset;
          unsigned words=(n-c->offset)/4u;
          if(words>budget/4u)words=budget/4u;
@@ -323,7 +339,7 @@ FROST_XCODE_TAIL FROST_COLD __attribute__((noinline)) unsigned frost_ovl_copy_st
          c->offset+=4u*words;budget-=4u*words;
          if(n-c->offset<4u && budget>=4u)while(c->offset<n){c->pos[c->offset]=o->start[c->offset];++c->offset;}}
         if(c->offset<n)return 1;
-        c->pos+=(n+7u)&~7u;++c->module;c->offset=0;
+        ++c->module;c->offset=0;
     }
     if(c->active){c->active=0;__asm__ volatile("dsb\nisb" ::: "memory");}
     return 0;

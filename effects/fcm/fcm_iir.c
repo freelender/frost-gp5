@@ -27,13 +27,25 @@ static inline float fcmi_expm1(float z)
 }
 #endif
 /* In-place biquad cascade over n samples; per section the coefficients and
- * the two states stay in registers for the whole block. */
-FCMI_FN static void fcmi_cascade(const FcmiBiquad *q,float (*z)[2],unsigned sections,float *x,unsigned n)
+ * the two states stay in registers for the whole block. Sections run in pairs
+ * (one load and store per sample for two sections) and the last pass applies
+ * `gain` on the way out; each section's arithmetic is unchanged, so the result is
+ * bit-identical to one pass per section followed by a separate gain loop. */
+FCMI_FN static void fcmi_cascade(const FcmiBiquad *q,float (*z)[2],unsigned sections,float *x,unsigned n,float gain)
 {
-    unsigned k,f;
-    for(k=0;k<sections;++k){
+    unsigned k=0,f;
+    if(!sections){for(f=0;f<n;++f)x[f]*=gain;return;}
+    for(;k+1u<sections;k+=2u){
         const float b0=q[k].b0,b1=q[k].b1,b2=q[k].b2,a1=q[k].a1,a2=q[k].a2;float z1=z[k][0],z2=z[k][1];
-        for(f=0;f<n;++f){const float v=x[f],y=b0*v+z1;z1=b1*v-a1*y+z2;z2=b2*v-a2*y;x[f]=y;}
+        const float c0=q[k+1u].b0,c1=q[k+1u].b1,c2=q[k+1u].b2,d1=q[k+1u].a1,d2=q[k+1u].a2;float w1=z[k+1u][0],w2=z[k+1u][1];
+        const float g=k+2u==sections?gain:1.0f;   /* x 1 is exact */
+        for(f=0;f<n;++f){
+            const float v=x[f],y=b0*v+z1,u=c0*y+w1;z1=b1*v-a1*y+z2;z2=b2*v-a2*y;w1=c1*y-d1*u+w2;w2=c2*y-d2*u;x[f]=u*g;}
+        z[k][0]=z1;z[k][1]=z2;z[k+1u][0]=w1;z[k+1u][1]=w2;
+    }
+    if(k<sections){
+        const float b0=q[k].b0,b1=q[k].b1,b2=q[k].b2,a1=q[k].a1,a2=q[k].a2;float z1=z[k][0],z2=z[k][1];
+        for(f=0;f<n;++f){const float v=x[f],y=b0*v+z1;z1=b1*v-a1*y+z2;z2=b2*v-a2*y;x[f]=y*gain;}
         z[k][0]=z1;z[k][1]=z2;
     }
 }
@@ -48,11 +60,17 @@ FCMI_FN static void fcmi_clear_os(FcmiState *s)
 FCMI_FN void fcmi_reset(FcmiState *s,const FcmiModel *m)
 {
     unsigned i;s->m=m;s->env=0.0f;s->lite=0u;
+    for(i=0;i<FCMI_STAGES;++i)s->adaa_x[i]=s->adaa_F[i]=s->adaa_v[i]=0.0f;
     for(i=0;i<FCMI_MAX_SOS;++i){s->zpre[i][0]=s->zpre[i][1]=s->zmid[i][0]=s->zmid[i][1]=s->zpost[i][0]=s->zpost[i][1]=0.0f;}
     fcmi_clear_os(s);
 }
 FCMI_FN void fcmi_set_lite(FcmiState *s,unsigned lite)
-{ lite=lite!=0u;if(lite==s->lite)return;if(!lite)fcmi_clear_os(s);s->lite=lite; }
+{
+    unsigned i;lite=lite!=0u;if(lite==s->lite)return;
+    if(!lite)fcmi_clear_os(s);
+    else for(i=0;i<FCMI_STAGES;++i)s->adaa_x[i]=s->adaa_F[i]=s->adaa_v[i]=0.0f;   /* no stale LITE history either */
+    s->lite=lite;
+}
 /* 2x oversampled asymmetric exponential saturation, polyphase 20-tap
  * anti-alias filter (phase p uses taps p, p+2, ...), symmetric decimator.
  * 2026-12-01: the converter's anti-alias filter is symmetric (firwin(20, 0.45)), so the odd
@@ -60,13 +78,61 @@ FCMI_FN void fcmi_set_lite(FcmiState *s,unsigned lite)
  * difference of the two phases with 5 multiplies each, a0 = S + D, a1 = S - D, and the
  * 2x zero-stuffing gain cancels the 1/2 of that split. Same filter, same result up to
  * float rounding; a received model with a non-symmetric filter keeps the direct form.
- * s->lite (NAM QUALITY LITE): the saturation at 1x, no anti-alias filters. */
+ * s->lite (NAM QUALITY LITE): the saturation at 1x with first-order antiderivative
+ * anti-aliasing (ADAA, 2026-12-07): each sample is the curve's mean between the
+ * previous and the current input, (F(a1)-F(a0))/(a1-a0), with F the exact
+ * antiderivative of the curve and F(0)=0:
+ *   a>0: F = Ap/Kp g(-Kp a)   a<=0: F = An/Kn g(Kn a)   g(z) = expm1(z)-z, z <= 0.
+ * Steps smaller than FCMI_ADAA_STEP use the mean of the curve at both ends
+ * (trapezoid; differs from the exact mean by under f''*step^2/12). LITE evaluates
+ * the exponential accurately (fcmi_exp_neg): the 1024-power form above has
+ * rounding noise of ~1e-5 that the division by the step would amplify. The two
+ * forms differ by at most ~2e-4 at the output of a stage. Offline, default
+ * model (local-build/fcm-lite-adaa-20261207): non-harmonic residual 15-25 dB below
+ * the old 1x LITE and 7-19 dB below 2X at 1-8 kHz; about -0.5 dB at 4 kHz and -2 dB
+ * at 8 kHz on the fundamental, about one sample of delay.
+ * Cost: one exponential or series per sample gives the
+ * antiderivative and the curve value together; the side (sign) is a table
+ * row picked from the sign bit, so a sample takes one data-dependent branch plus
+ * the step test. */
 #define FCMI_SAT(a,Ap,An,Kp,Kn) ((a)>0.0f?-(Ap)*fcmi_expm1(-(Kp)*(a)):(An)*fcmi_expm1((Kn)*(a)))
+#define FCMI_ADAA_STEP 1e-3f
+/* e^z for z <= 0 to about 1 ulp: z = k ln2 + r, |r| <= ln2/2, degree-6 polynomial,
+ * 2^k from the exponent bits. No library call. */
+static inline __attribute__((always_inline)) float fcmi_exp_neg(float z)
+{
+    union { float f; uint32_t u; } b;float r;int k;
+    if(z<-87.0f)return 0.0f;
+    k=(int)(z*1.44269504f-0.5f);r=(z-(float)k*0.693145752f)-(float)k*1.42860677e-6f;
+    b.u=(uint32_t)(k+127)<<23;
+    return b.f*(1.0f+r*(1.0f+r*(0.5f+r*(0.16666667f+r*(0.041666668f+r*(0.008333334f+r*0.0013888889f))))));
+}
+/* One copy for both stages (noinline keeps the overlay module small). env: the
+ * envelope (NULL when off); each input is u - k env, as the separate pass did. */
+FCMI_FN __attribute__((noinline)) static void fcmi_lite_stage(FcmiState *s,unsigned i,float *u,unsigned n,const float *env,float k)
+{
+    const FcmiModel *m=s->m;const float Ap=m->Ap[i],An=m->An[i],Kp=m->Kp[i],Kn=m->Kn[i];
+    const float cp=Kp!=0.0f?Ap/Kp:0.0f,cn=Kn!=0.0f?An/Kn:0.0f;   /* K = 0: flat curve, F = 0 */
+    /* per side {K', c, A'}: z = K' a <= 0, F = c g(z), curve = A' expm1(z); [1] for a > 0 */
+    const float side[2][3]={{Kn,cn,An},{-Kp,cp,-Ap}};
+    float a0=s->adaa_x[i],F0=s->adaa_F[i],v0=s->adaa_v[i];unsigned f;
+    for(f=0;f<n;++f){
+        union { float f; int32_t i; } b;const float *q;
+        const float a1=env?u[f]-k*env[f]:u[f],d=a1-a0;float z,g,e,F1,v1;
+        b.f=a1;q=side[b.i>0];                 /* a1 > 0 (bits; no float compare) */
+        z=q[0]*a1;
+        if(z>=-0.125f){g=z*z*(0.5f+z*(0.16666667f+z*(0.041666668f+z*(0.008333334f+z*0.0013888889f))));e=g+z;}
+        else{e=fcmi_exp_neg(z)-1.0f;g=e-z;}
+        F1=q[1]*g;v1=q[2]*e;
+        u[f]=__builtin_fabsf(d)>FCMI_ADAA_STEP?(F1-F0)/d:0.5f*(v0+v1);
+        a0=a1;F0=F1;v0=v1;
+    }
+    s->adaa_x[i]=a0;s->adaa_F[i]=F0;s->adaa_v[i]=v0;
+}
 FCMI_FN static void fcmi_stage(FcmiState *s,unsigned i,float *u,unsigned n)
 {
     const FcmiModel *m=s->m;const float Ap=m->Ap[i],An=m->An[i],Kp=m->Kp[i],Kn=m->Kn[i],*h=m->aa;
     unsigned f,j;
-    if(s->lite){for(f=0;f<n;++f)u[f]=FCMI_SAT(u[f],Ap,An,Kp,Kn);return;}
     float *uh=s->uh[i],*uc=uh+9,*vh=s->vh[i],*vc=vh+19;
     /* 9-slot work: the taps live in locals for the whole block (the loops
      * reloaded them every sample). */
@@ -85,11 +151,11 @@ FCMI_FN static void fcmi_stage(FcmiState *s,unsigned i,float *u,unsigned n)
         }
     }else{
         for(f=0;f<n;++f)uc[f]=2.0f*u[f];
+        /* No converted model takes this path (the converter's filter is symmetric):
+         * a rolled loop with the same accumulation order keeps the module small. */
         for(f=0;f<n;++f){
             const float *q=uc+f;float a0=0.0f,a1=0.0f,v;
-            v=q[0];a0+=e0*v;a1+=o0*v;v=q[-1];a0+=e1*v;a1+=o1*v;v=q[-2];a0+=e2*v;a1+=o2*v;v=q[-3];a0+=e3*v;a1+=o3*v;
-            v=q[-4];a0+=e4*v;a1+=o4*v;v=q[-5];a0+=e5*v;a1+=o5*v;v=q[-6];a0+=e6*v;a1+=o6*v;v=q[-7];a0+=e7*v;a1+=o7*v;
-            v=q[-8];a0+=e8*v;a1+=o8*v;v=q[-9];a0+=e9*v;a1+=o9*v;
+            for(j=0;j<FCMI_AA/2u;++j){v=q[-(int)j];a0+=h[2u*j]*v;a1+=h[2u*j+1u]*v;}
             vc[2u*f]=FCMI_SAT(a0,Ap,An,Kp,Kn);vc[2u*f+1u]=FCMI_SAT(a1,Ap,An,Kp,Kn);
         }
     }
@@ -103,14 +169,14 @@ FCMI_FN static void fcmi_stage(FcmiState *s,unsigned i,float *u,unsigned n)
 FCMI_FN void fcmi_process(FcmiState *s,const float *x,float *y,unsigned n)
 {
     const FcmiModel *m=s->m;float e[FCMI_BLOCK];unsigned i,f;
-    for(f=0;f<n;++f)y[f]=x[f];
-    fcmi_cascade(m->pre,s->zpre,m->n_pre,y,n);
-    for(f=0;f<n;++f)y[f]*=m->gain;
+    if(x!=y)for(f=0;f<n;++f)y[f]=x[f];                    /* the effect calls it in place */
+    fcmi_cascade(m->pre,s->zpre,m->n_pre,y,n,m->gain);
     if(m->env_a!=0.0f){float v=s->env;for(f=0;f<n;++f){v+=m->env_a*((y[f]<0.0f?-y[f]:y[f])-v);e[f]=v;}s->env=v;}
     for(i=0;i<FCMI_STAGES;++i){
-        if(m->env_a!=0.0f)for(f=0;f<n;++f)y[f]-=m->env_k[i]*e[f];
-        fcmi_stage(s,i,y,n);
-        if(i==0)fcmi_cascade(m->mid,s->zmid,m->n_mid,y,n);
+        if(s->lite){fcmi_lite_stage(s,i,y,n,m->env_a!=0.0f?e:0,m->env_k[i]);}
+        else{if(m->env_a!=0.0f)for(f=0;f<n;++f)y[f]-=m->env_k[i]*e[f];
+            fcmi_stage(s,i,y,n);}
+        if(i==0)fcmi_cascade(m->mid,s->zmid,m->n_mid,y,n,1.0f);
     }
-    fcmi_cascade(m->post,s->zpost,m->n_post,y,n);
+    fcmi_cascade(m->post,s->zpost,m->n_post,y,n,1.0f);
 }
