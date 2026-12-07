@@ -119,7 +119,7 @@ Tap tempo is **off** by default: the footswitch then works as described above.
 Turn it on in GLOBAL SETTINGS → TAP TEMPO → **TAP TEMPO**. That menu also holds
 TAP NOTE, TAP TARGET and TEMPO LIGHT (see [section 8](#8-global-settings-and-tuner)).
 
-Tempo effects are the delays (DIGI, BBD, DELAY, TAPE) and the modulation
+Tempo effects are the delays (DIGI, BBD, DELAY, TAPE, PING, SHIMMER) and the modulation
 effects with a rate in Hz (for example TREM, H-TREM, VIBE, WARM, PHASE). With
 one of them selected on the Chain or Stomp screen:
 
@@ -237,7 +237,7 @@ switching back to 2X on a full chain is refused. Both refusals appear as a popup
 
 ### Delay and reverb tails
 
-DIGI, BBD, TAPE, PING, SPACE and SPRING have a **TAIL** setting (OFF by default):
+DIGI, BBD, TAPE, PING, SHIMMER, SPACE and SPRING have a **TAIL** setting (OFF by default):
 
 - **TAIL OFF:** switching the effect off fades it out within a few
   milliseconds. While it is off it uses no DSP, and when you switch it on
@@ -248,6 +248,18 @@ DIGI, BBD, TAPE, PING, SPACE and SPRING have a **TAIL** setting (OFF by default)
 
 TAIL is saved with the preset. The generic DELAY and REVERB behave as TAIL OFF.
 On a preset change, tails are cut and the output fades through a silent gap.
+
+### Shimmer
+
+**SHIMMER** (DELAY) is an echo whose repeats climb an octave each time round
+and blur into a shimmering pad, the sound of ambient guitar. **TIME** (60 to
+750 ms) is the time between repeats, **REPEAT** how long it keeps going,
+**MIX** the level of the effect. **SHIMMER** sets how much of each repeat goes
+up an octave (0 = a plain echo), **SMEAR** how much the repeats blur into each
+other, and **TONE** how bright they stay (lower keeps the rising octaves soft).
+It uses the same delay memory as the other delays, so it cannot share a chain
+with DIGI, BBD, DELAY, TAPE or PING, and it costs no more DSP than TAPE. For a
+bigger wash, follow it with SPACE or SPRING.
 
 ### Stereo and the ping-pong delay
 
