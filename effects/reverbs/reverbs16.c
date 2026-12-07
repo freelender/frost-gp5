@@ -1,5 +1,6 @@
 /* Compact alternate backend. Original legacy helpers/callers remain intact. */
 #include "reverbs16.h"
+#include <stddef.h>
 #include <stdint.h>
 #include "../common/frost_dsp.h"
 #include "../../engine/hot_code.h"
@@ -348,6 +349,16 @@ FROST_HOT FROST_LARGE_ONLY FROST_NOFMA FROST_CORE FROST_NOINLINE FROST_COLD void
     }
     m->z[24]=ph?1.0f:0.0f;m->z[25]=x1;m->z[26]=x2;m->z[27]=h1;m->z[28]=h2;m->z[29]=h3;
 }
+#if defined(__arm__) && defined(GP5_FIRMWARE) && defined(FROST_OVERLAYS) && defined(FROST_LARGE_CODE)
+#define FROST_RV6_BATCH_CLEAR 1
+/* The fresh-block setup stays inside this LARGE-resident body. Calls into
+ * flash code (model clear, memcpy, memset, a clear helper) each cost about
+ * 3.4k extra cycles on the pedal after TS/KLON/BD2 route changes. The empty
+ * asm keeps GCC from turning these short loops back into library calls. */
+#define R16_RV6_KEEP_LOOP() __asm__("")
+#else
+#define R16_RV6_KEEP_LOOP() ((void)0)
+#endif
 FROST_HOT FROST_LARGE_ONLY FROST_NOFMA FROST_CORE FROST_NOINLINE FROST_COLD void frost_16_rv6_block(FrostReverbModel16 *s,const float *x,float *out,unsigned count,const float *p)
 {
     FrostReverb16 *w=s->ws;FrostReverbModelState *m=&w->model;
@@ -356,7 +367,17 @@ FROST_HOT FROST_LARGE_ONLY FROST_NOFMA FROST_CORE FROST_NOINLINE FROST_COLD void
     float a,z[24u],ap_gain,hp250,hp60,lvl,mod,tone,fs;   /* 32b: z[23] SHIMMER octave low-pass */
     if(!count)return;
     if(mode>=FROST_RV6_MODES)mode=FROST_RV6_HALL;
-    if(mode!=m->mode){r16_model_clear(m);m->mode=mode;m->z[8]=-1.0f;fresh=1;}
+    if(mode!=m->mode){
+#ifdef FROST_RV6_BATCH_CLEAR
+        /* r16_model_clear plus the fresh error[] clear in one word loop: the
+         * model (mode is rewritten below) is directly followed by error[]. */
+        _Static_assert(offsetof(FrostReverbModelState,position)==0 && offsetof(FrostReverb16,error)==offsetof(FrostReverb16,model)+sizeof(FrostReverbModelState),"RV6 model/error layout");
+        {typedef uint32_t __attribute__((may_alias)) w32;w32 *q=(w32 *)(void *)m,*e=(w32 *)(void *)(w->error+12);
+         do{*q++=0;R16_RV6_KEEP_LOOP();}while(q!=e);}
+#else
+        r16_model_clear(m);
+#endif
+        m->mode=mode;m->z[8]=-1.0f;fresh=1;}
     c=&rv6_modes16[mode];half=!c->pitch;
     fdn=half?rv6_half16[mode].fdn:c->fdn;apl=half?rv6_half16[mode].ap:c->ap;fs=half?22050.0f:44100.0f;
     if(p[2]!=m->z[8]){float rt=c->rt_min*frost_exp2(c->rt_log2*p[2]*0.01f)*(half?rv6_half16[mode].rt:1.0f);m->z[8]=p[2];
@@ -369,12 +390,32 @@ FROST_HOT FROST_LARGE_ONLY FROST_NOFMA FROST_CORE FROST_NOINLINE FROST_COLD void
     offs[8]=off;len[8]=c->pitch;
     /* off+pitch == frost_16_rv6_mode_samples(mode): the whole mode partition (half-rate lines use
      * the start of each full-length line's area). */
-    /* 31y5: the fresh clear writes 2 samples per store (was one per store in
-     * the first block of a new mode: a long block). Same zeros. */
+    /* Clear exactly the active partition, two int16 samples per word. The
+     * target clears four words per iteration inline; the host retains the original loop. */
     if(fresh){typedef uint32_t __attribute__((may_alias)) w32;w32 *q=(w32 *)(void *)w->samples;unsigned nw=(off+len[8])>>1;
-        for(i=0;i<nw;++i)q[i]=0;if((off+len[8])&1u)w->samples[off+len[8]-1u]=0;for(i=0;i<12;++i)w->error[i]=0.0f;}
+#ifdef FROST_RV6_BATCH_CLEAR
+        register uint32_t *clear_p __asm__("r0")=q;
+        register unsigned clear_n __asm__("r1")=nw;
+        /* Self-contained: saves and restores r0-r5 itself and uses no FPU
+         * registers, so only r12, flags and memory are clobbered. */
+        __asm__ volatile("push {r0-r5}\n\t"
+                         "movs r2,#0\n\tmovs r3,#0\n\tmovs r4,#0\n\tmovs r5,#0\n\t"
+                         "lsrs r12,r1,#2\n\tbeq 2f\n\t"
+                         "1: stmia r0!,{r2-r5}\n\tsubs r12,r12,#1\n\tbne 1b\n\t"
+                         "2: ands r1,r1,#3\n\tbeq 4f\n\t"
+                         "3: str r2,[r0],#4\n\tsubs r1,r1,#1\n\tbne 3b\n\t"
+                         "4: pop {r0-r5}"
+                         : : "r"(clear_p),"r"(clear_n) : "r12","cc","memory");
+#else
+        for(i=0;i<nw;++i)q[i]=0;
+#endif
+        if((off+len[8])&1u)w->samples[off+len[8]-1u]=0;
+#ifndef FROST_RV6_BATCH_CLEAR
+        for(i=0;i<12;++i)w->error[i]=0.0f;
+#endif
+    }
     for(i=0;i<9;++i)pos[i]=m->position[i];
-    for(i=0;i<24u;++i)z[i]=m->z[i];
+    for(i=0;i<24u;++i){z[i]=m->z[i];R16_RV6_KEEP_LOOP();}
     ap_gain=c->ap_gain;hp250=frost_onepole(250.0f);hp60=frost_onepole(60.0f);lvl=1.4f*p[0]*0.01f;mod=c->mod;
     /* 32f: every mode runs the steady body (MOD's chorused taps included). */
     if(half)for(i=0;i<count;i+=64u)r16_rv6_half(m,w->samples,offs,len,4u+nap,pos,z,w->error,a,ap_gain,lvl,x+i,out+i,count-i<64u?count-i:64u,0.5f*mod);
@@ -382,7 +423,7 @@ FROST_HOT FROST_LARGE_ONLY FROST_NOFMA FROST_CORE FROST_NOINLINE FROST_COLD void
                    c->pitch?m:0,hp250,0.25f+0.2f*p[2]*0.01f,frost_onepole(R16_SHIMMER_LP),mod,
                    frost_onepole(180.0f),frost_onepole(300.0f),1.0f);
     for(i=0;i<9;++i)m->position[i]=pos[i];
-    for(i=0;i<24u;++i)m->z[i]=z[i];
+    for(i=0;i<24u;++i){m->z[i]=z[i];R16_RV6_KEEP_LOOP();}
 }
 FROST_HOT FROST_LARGE_ONLY FROST_NOFMA FROST_CORE float frost_16_rv6_sample(FrostReverbModel16 *s,float x,const float *p)
 {float y;frost_16_rv6_block(s,&x,&y,1u,p);return y;}

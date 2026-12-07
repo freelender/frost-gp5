@@ -17,7 +17,20 @@
 void frost_ovl_load(const void *chain);
 int frost_ovl_fits(const unsigned *types);
 #define FROST_ROUTE_COMMIT_HOOK(s) frost_ovl_load(s)
+/* Incremental route commit (B3): the silent commit block plans the overlay pool
+ * and leaves its copy to the following silent commit blocks, at most
+ * FROST_OVL_COPY_BLOCK bytes each (engine/chain.c frost_chain_silent_step).
+ * Boot and every other commit copy at once. */
+#define FROST_OVL_COPY_BLOCK 2048u
+unsigned frost_ovl_copy_step(unsigned budget);
+extern unsigned frost_ovl_defer;
+#define FROST_ROUTE_COMMIT_DEFER(on) (frost_ovl_defer=(on))
+#define FROST_ROUTE_COMMIT_STEP(budget) frost_ovl_copy_step(budget)
 #define FROST_ROUTE_ADMIT(types) frost_ovl_fits(types)   /* 32h: refuse chains the pool cannot hold */
+/* Route writes admit through the LARGE helper directly (route_large.c); the
+ * pinned flash entry stays for the preset path and the flash originals. */
+int frost_ovl_fits_cached(const unsigned *types);
+#define FROST_ROUTE_ADMIT_LARGE(types) frost_ovl_fits_cached(types)
 #endif
 #ifdef FROST_IR_LINK
 #define FROST_IRL_REQUIRE_REMOTE 1       /* playable chains budget for controller IR */
@@ -57,6 +70,7 @@ FROST_NOINLINE void frost_tuner_run(const float *dry,float *wet)
 #include "flash_probe.h"
 #endif
 #include "firmware/protocol/slots.c"
+#include "firmware/protocol/route_large.c"
 #include "firmware/protocol/preset_transfer.c"
 #include "firmware/protocol/quick_preset.c"
 #include "firmware/protocol/preset_read.c"
@@ -210,10 +224,18 @@ typedef char frost_side_block_matches[(GP5_BLOCK==FROST_SIDE_BLOCK)?1:-1];
 FROST_OVL_MODULES(FROST_OVL_EXTERN)
 typedef struct {unsigned type;const char *start,*end;const void *entry;} FrostOvlModule;
 #define FROST_OVL_ROW(id,type,fn) {type,__ovl_##id##_start,__ovl_##id##_end,(const void *)fn},
-/* Read only on a route/preset change (frost_ovl_fits, frost_ovl_load): in dsp-data
- * flash like the load-cost table, since DSP code flash has no room left. */
+/* Read at boot to cache admission sizes, and on overlay loads. Kept in
+ * dsp-data flash at its original address; DSP code flash has no room left. */
 static const FrostOvlModule frost_ovl_modules[] FROST_XDATA={FROST_OVL_MODULES(FROST_OVL_ROW)};
 typedef char FrostOverlayMaskBound[(sizeof frost_ovl_modules/sizeof frost_ovl_modules[0]<=64)?1:-1];
+/* Boot-cached planner metadata. Defined after existing tail objects so their
+ * addresses stay stable. Index zero denotes a resident/non-overlay type. */
+#define FROST_OVL_MODULE_COUNT (sizeof frost_ovl_modules/sizeof frost_ovl_modules[0])
+typedef struct {FrostOvlModule modules[FROST_OVL_MODULE_COUNT];uint8_t index[FROST_EFFECTS];unsigned first;} FrostOvlPlanCache;
+extern FrostOvlPlanCache frost_ovl_plan_cache;
+void frost_ovl_plan_load(const void *chain);
+void frost_ovl_plan_init(void);
+void frost_ovl_plan_copy_start(void);
 uint32_t frost_ovl_overflows,frost_ovl_loaded_bytes;
 uint64_t frost_ovl_loaded_inv; /* inverted 64-bit set; 33 distinct modules */
 /* All seven amp-head types share one relocatable kernel. Local state carries
@@ -222,15 +244,31 @@ static inline unsigned frost_ovl_type(unsigned t)
 {return t>=FROST_DELUXE && t<=FROST_5150?FROST_DELUXE:t;}
 FROST_LARGE_ONLY float frost_ovl_call(void *state,float x,const float *p,unsigned type)
 {FrostOvlKernel k=frost_ovl_kernel[type];return k?k(state,x,p):x;}
-/* 32h: bytes the loader would use for these six slot types (same rounding). */
+/* Admission reads RAM only: the immutable module sizes are cached at boot.
+ * Keep the original entry point in place; its tail helper does the work. */
+static uint16_t frost_ovl_bytes[FROST_EFFECTS] FROST_RAM_TAIL;
+FROST_LARGE_ONLY FROST_NOINLINE int frost_ovl_fits_cached(const unsigned *types)
+{
+    unsigned i,need=0;uint32_t seen[(FROST_EFFECTS+31u)/32u]={0};
+    for(i=0;i<FROST_SLOTS;++i){
+        unsigned t=frost_ovl_type(types[i]);uint32_t bit;
+        if(t>=FROST_EFFECTS)continue;
+        bit=UINT32_C(1)<<(t&31u);
+        if(!(seen[t>>5]&bit)){seen[t>>5]|=bit;need+=frost_ovl_bytes[t];}
+    }
+    return need<=FROST_OVL_POOL;
+}
 FROST_COLD int frost_ovl_fits(const unsigned *types)
 {
-    unsigned i,m,need=0;
-    for(m=0;m<sizeof frost_ovl_modules/sizeof frost_ovl_modules[0];++m)
-        for(i=0;i<FROST_SLOTS;++i)if(frost_ovl_type(types[i])==frost_ovl_modules[m].type){
-            need+=((unsigned)(frost_ovl_modules[m].end-frost_ovl_modules[m].start)+7u)&~7u;break;
-        }
-    return need<=FROST_OVL_POOL;
+#if defined(__arm__) && defined(GP5_FIRMWARE)
+    int (*fits)(const unsigned *);
+    __asm__("movw %0, #:lower16:frost_ovl_fits_cached\n\tmovt %0, #:upper16:frost_ovl_fits_cached" : "=r"(fits));
+    /* Preserve beta.1's 0x54-byte entry point at 0x7db0. */
+    __asm__ volatile(".rept 37\n\tnop\n\t.endr");
+    return fits(types);
+#else
+    return frost_ovl_fits_cached(types);
+#endif
 }
 /* 9-slot work: block entries of overlay types. A block entry lives in the same module as
  * the type's sample entry, so its loaded copy is at the loaded sample entry plus the
@@ -250,41 +288,72 @@ FROST_XCODE void frost_ovl_map_blocks(void)
     }
     frost_ts_block_kernel=frost_ovl_block[FROST_TS];frost_dd3_block_kernel=frost_ovl_block[FROST_DD3];   /* keeps the VARS placeholders */
 }
-FROST_COLD void frost_ovl_load(const void *chain)
+/* Copy state of the pool frost_ovl_load planned (it decides the module set,
+ * the pool offsets and every kernel pointer; only the bytes are copied here).
+ * Zeroed at start-up, after every existing LARGE object, so nothing moves. */
+typedef struct {uint32_t active,module,offset;uint8_t *pos;} FrostOvlCopy;
+static FrostOvlCopy frost_ovl_copy FROST_RAM_TAIL;
+unsigned frost_ovl_defer FROST_RAM_TAIL;   /* 1: frost_ovl_load leaves the copy to the steps */
+/* Copies at most `budget` bytes (rounded down to words) of the planned modules,
+ * in the loader's order and with its offsets and overflow rule. Returns 1 while
+ * bytes remain; budget 0 only reports. Word copies: the old single memcpy read
+ * dsp-data flash byte by byte inside one audio block (31y5 route-change spike). */
+FROST_XCODE_TAIL FROST_COLD __attribute__((noinline)) unsigned frost_ovl_copy_step(unsigned budget)
 {
-    const FrostChain *c=(const FrostChain *)chain;uint8_t *pos=(uint8_t *)frost_ovl_pool,*end=pos+FROST_OVL_POOL;unsigned i,m;uint64_t want=0;
-    /* 31y5: copying modules from dsp-data flash in the commit block is the
-     * suspected cause of the >200% spike on every route change. The pool
-     * layout depends only on the set of used modules, so an unchanged set
-     * (e.g. adding a reverb) keeps the resident copies untouched. */
-    for(m=0;m<sizeof frost_ovl_modules/sizeof frost_ovl_modules[0];++m)
-        for(i=0;i<FROST_SLOTS;++i)if(frost_ovl_type(c->slots[i].type)==frost_ovl_modules[m].type)want|=UINT64_C(1)<<m;
-    if(~frost_ovl_loaded_inv==want)return;
-    frost_ovl_loaded_inv=~want;
-    for(i=0;i<FROST_EFFECTS;++i)frost_ovl_kernel[i]=0;
-    frost_fcm_block_kernel=0;frost_amphead_block_kernel=0;frost_sl100_block_kernel=0;
-    for(m=0;m<sizeof frost_ovl_modules/sizeof frost_ovl_modules[0];++m){
-        const FrostOvlModule *o=&frost_ovl_modules[m];unsigned used=0,n=(unsigned)(o->end-o->start);
-        for(i=0;i<FROST_SLOTS;++i)if(frost_ovl_type(c->slots[i].type)==o->type)used=1;
-        if(!used)continue;
-        if(n>(unsigned)(end-pos)){++frost_ovl_overflows;continue;}
-        __builtin_memcpy(pos,o->start,n);
-        frost_ovl_kernel[o->type]=(FrostOvlKernel)(uintptr_t)(pos+((uintptr_t)o->entry-(uintptr_t)o->start));
-        if(o->type==FROST_DELUXE)for(i=FROST_TWIN;i<=FROST_5150;++i)frost_ovl_kernel[i]=frost_ovl_kernel[o->type];
-        if(o->type==FROST_DELUXE)frost_amphead_block_kernel=(FrostBlockFn)(uintptr_t)(pos+((uintptr_t)frost_amphead_block-(uintptr_t)o->start));
-        if(o->type==FROST_FCM)frost_fcm_block_kernel=(FrostFcmBlockFn)(uintptr_t)(pos+((uintptr_t)frost_fcm_block-(uintptr_t)o->start));
-        if(o->type==FROST_SL100)frost_sl100_block_kernel=(FrostBlockFn)(uintptr_t)(pos+((uintptr_t)frost_sl100_block-(uintptr_t)o->start));
-        pos+=(n+7u)&~7u;
-    }
-    frost_ovl_loaded_bytes=(uint32_t)(pos-(uint8_t *)frost_ovl_pool);
-    frost_ovl_map_blocks();
+    FrostOvlCopy *c=&frost_ovl_copy;const uint8_t *end=(const uint8_t *)frost_ovl_pool+FROST_OVL_POOL;
+    const unsigned modules=sizeof frost_ovl_modules/sizeof frost_ovl_modules[0];
 #if defined(__arm__) && defined(GP5_FIRMWARE)
-    /* Keeps this function at its old 0x1c8 bytes: 56 bytes less moved every later DSP-flash
-     * function (SPACE, fades, init) and the whole chain measured ~19k cycles slower on the
-     * pedal (2026-12-02 sweep). Runs once per route change. */
-    __asm__ volatile(".rept 28\n\tnop\n\t.endr");
+    __asm__ volatile("b 1f\n\t.rept 2\n\tnop\n\t.endr\n1:");
 #endif
-    __asm__ volatile("dsb\nisb" ::: "memory");
+    /* copy_start and partial copies leave the cursor on a nonempty fitting
+     * module, or at the end. Reporting needs no descriptor access. */
+    if(!budget){
+        if(c->active && c->module<modules)return 1u;
+        if(c->active){c->active=0;__asm__ volatile("dsb\nisb" ::: "memory");}
+        return 0u;
+    }
+    while(c->active && c->module<modules){
+        const FrostOvlModule *o=&frost_ovl_modules[c->module];unsigned n=(unsigned)(o->end-o->start);
+        if(!((~frost_ovl_loaded_inv>>c->module)&1u) || n>(unsigned)(end-c->pos)){++c->module;c->offset=0;continue;}
+        {const uint8_t *src=(const uint8_t *)o->start+c->offset;uint8_t *dst=c->pos+c->offset;
+         unsigned words=(n-c->offset)/4u;
+         if(words>budget/4u)words=budget/4u;
+         if(words){const uint8_t *stop=src+4u*words;
+             do{uint32_t w;__builtin_memcpy(&w,src,4u);__builtin_memcpy(dst,&w,4u);src+=4u;dst+=4u;}while(src!=stop);}
+         c->offset+=4u*words;budget-=4u*words;
+         if(n-c->offset<4u && budget>=4u)while(c->offset<n){c->pos[c->offset]=o->start[c->offset];++c->offset;}}
+        if(c->offset<n)return 1;
+        c->pos+=(n+7u)&~7u;++c->module;c->offset=0;
+    }
+    if(c->active){c->active=0;__asm__ volatile("dsb\nisb" ::: "memory");}
+    return 0;
+}
+/* Starts the copy of the pool frost_ovl_load just planned: all of it now,
+ * unless a silent route commit defers it to frost_ovl_copy_step. */
+void frost_ovl_copy_start(void);
+FROST_XCODE_TAIL __attribute__((noinline)) void frost_ovl_copy_start(void)
+{
+#if defined(__arm__) && defined(GP5_FIRMWARE)
+    void (*start)(void);
+    __asm__("movw %0, #:lower16:frost_ovl_plan_copy_start\n\tmovt %0, #:upper16:frost_ovl_plan_copy_start" : "=r"(start));
+    /* Retain the 0x38-byte entry and skip its padding. */
+    __asm__ volatile("b 1f\n\t.rept 22\n\tnop\n\t.endr\n1:");
+    start();
+#else
+    frost_ovl_plan_copy_start();
+#endif
+}
+FROST_COLD FROST_NOINLINE void frost_ovl_load(const void *chain)
+{
+#if defined(__arm__) && defined(GP5_FIRMWARE)
+    void (*load)(const void *);
+    __asm__("movw %0, #:lower16:frost_ovl_plan_load\n\tmovt %0, #:upper16:frost_ovl_plan_load" : "=r"(load));
+    /* Retain beta.1's 0x1c8 bytes at 0x8c18 without executing the padding. */
+    __asm__ volatile("b 1f\n\t.rept 222\n\tnop\n\t.endr\n1:");
+    load(chain);
+#else
+    frost_ovl_plan_load(chain);
+#endif
 }
 #endif
 #ifdef FROST_LINE_TEST
@@ -331,6 +400,22 @@ FROST_DSP_RAM static void frost_bypass_blend(const float *dry,float *wet)
     for(i=0;i<GP5_BLOCK;++i){mix+=step;wet[i]+=mix*(dry[i]-wet[i]);}
     frost_bypass_mix=target;
 }
+#ifdef FROST_OVERLAYS
+/* Called by fw_init before admission is exposed. Reinitialization also
+ * rebuilds the table; no lazy initialization in the command/audio path. */
+FROST_XCODE_TAIL FROST_NOINLINE void frost_ovl_init(void)
+{
+#if defined(__arm__) && defined(GP5_FIRMWARE)
+    void (*init)(void);
+    __asm__("movw %0, #:lower16:frost_ovl_plan_init\n\tmovt %0, #:upper16:frost_ovl_plan_init" : "=r"(init));
+    /* Retain the cheap-admission 0xa4-byte tail entry. */
+    __asm__ volatile("b 1f\n\t.rept 76\n\tnop\n\t.endr\n1:");
+    init();
+#else
+    frost_ovl_plan_init();
+#endif
+}
+#endif
 FROST_COLD static void fw_init(void)
 {
     frost_bypass_mix=0.0f;frost_global_eq_init();
@@ -383,11 +468,22 @@ FROST_COLD static void fw_init(void)
     frost_slots_init(&slot_protocol);
     frost_preset_transfer_init(&preset_transfer);
 #ifdef FROST_OVERLAYS
-    frost_ovl_loaded_inv=0;   /* init always (re)copies */
+#if defined(__arm__) && defined(GP5_FIRMWARE)
+    {void (*init)(void);
+     __asm__("movw %0, #:lower16:frost_ovl_init\n\tmovt %0, #:upper16:frost_ovl_init" : "=r"(init));
+     init();}
+    /* Preserve fw_init's beta.1 size (0x25c) and every following symbol. */
+    __asm__ volatile(".rept 2\n\tnop\n\t.endr");
+#else
+    frost_ovl_init();
+#endif
     frost_ovl_load(&frost_chain);
 #endif
 }
 #include "recall_gate.h"
+#ifdef FROST_LINE_TEST
+#include "fault_recovery.h"
+#endif
 FROST_HOT FROST_CORE __attribute__((noinline)) FROST_AUDIO_RAM static void fw_process(const int32_t *in,int32_t *left,int32_t *right)
 {
     float dry[GP5_BLOCK],wet[GP5_BLOCK],side[GP5_BLOCK],g=frost_in_gain;unsigned i;
@@ -402,9 +498,10 @@ FROST_HOT FROST_CORE __attribute__((noinline)) FROST_AUDIO_RAM static void fw_pr
         (void)input;dry[i]=(float)((int)((sample_number++)&255u)-128)*0.001f;
 #endif
     }
-    /* Existing cumulative fault counter is the boot-lifetime latch. The guarded
-     * core returns independently of saturation. Commands/cycle reset cannot
-     * resume audio after a numeric fault; only normal initialization clears it. */
+    /* Nonzero fault counter = silent. The guarded core returns independently of
+     * saturation. Line-test builds resume after a numeric fault unless faults
+     * repeat or the output never opened (fault_recovery.h); other builds stay
+     * silent until initialization. */
 #ifdef FROST_IR_LINK
     /* Before the shed/latch decision: a shed block must skip ALL processing
      * (31y2/31y4 had this inside the else and kept processing shed blocks). */
@@ -414,7 +511,19 @@ FROST_HOT FROST_CORE __attribute__((noinline)) FROST_AUDIO_RAM static void fw_pr
 #ifdef FROST_LINE_TEST
     if(!frost_line_route_ok())frost_line_latch(&line_output,FROST_LINE_ROUTE);
     if(frost_line_late(&line_output,GP5_LATE_BLOCKS,frost_chain.transition!=FROST_ROUTE_IDLE) || line_output.flags)
-        {for(i=0;i<GP5_BLOCK;++i)wet[i]=0.0f;}   /* shed one block after a late, or latched */
+        {   /* shed one block after a late, or latched (fault_recovery.h) */
+#if defined(__arm__) && defined(GP5_FIRMWARE)
+            /* Address in movw/movt, call through a register: no linker veneer
+             * and no literal-pool word, so this branch keeps the 12 bytes of the
+             * old zeroing loop and every later LARGE/dsp-data address (and the
+             * hot rest of this function) stays where beta.1 had it. */
+            void (*shed)(float *);
+            __asm__("movw %0, #:lower16:frost_line_shed\n\tmovt %0, #:upper16:frost_line_shed" : "=r"(shed));
+            shed(wet);
+#else
+            frost_line_shed(wet);
+#endif
+        }
     else
 #endif
     if(frost_tuner.active)frost_tuner_run(dry,wet);
@@ -509,6 +618,23 @@ FROST_CTL_RAM static void frost_slot_command_ram(const uint8_t *p,uint32_t n)
     send_frame(reply,bytes);
 }
 #endif
+/* Route writes (0x7f42): the main loop sends them here directly, like slot
+ * edits, instead of through handle() and the flash dispatcher. Parsing,
+ * admission, staging and the reply run from LARGE copies (route_large.c); on
+ * the pedal the flash path cost 84-112k cycles between audio blocks (F2 probe,
+ * 2026-12-07) and made removals late. fw_command keeps the flash originals so
+ * DSP code flash keeps its layout (moving them shifted per-block IR-link code
+ * and cost ~11k cycles per block, F3a 2026-12-07). */
+void frost_route_write_large(const uint8_t *p,uint32_t n);
+FROST_LARGE_ONLY FROST_NOINLINE void frost_route_write_large(const uint8_t *p,uint32_t n)
+{
+    uint8_t reply[FROST_ROUTE_WRITE_REPLY_BYTES];uint32_t status;
+    frost_route_command_large(&slot_protocol,&frost_chain,p,n,reply);
+    status=frost_wire_get32(reply+12);
+    if(status==FROST_SLOT_ACCEPTED || status==FROST_SLOT_APPLIED)++commands;
+    else if(status!=FROST_SLOT_REPLAYED)++rejected;
+    gp5_reply(reply,sizeof(reply));
+}
 static int fw_command(uint32_t cmd,const uint8_t *p,uint32_t n)
 {
     unsigned i,b;
@@ -789,3 +915,7 @@ static int fw_command(uint32_t cmd,const uint8_t *p,uint32_t n)
 }
 /* Library kernels last: keeps the original hot path/command layout. */
 #include "engine/bundle_library.c"
+
+#ifdef FROST_OVERLAYS
+#include "overlay_plan.h"
+#endif

@@ -36,4 +36,7 @@ extern FrostFcmBlockFn frost_fcm_block_kernel;
 uint32_t frost_fcm_crc32(const void *data,unsigned bytes);
 void frost_fcm_rx_init(void);
 void frost_fcm_command(const uint8_t *request,unsigned bytes,uint8_t *reply);
+/* 1 if the kernel can run this model: finite values, stable filter sections,
+ * non-negative saturation shape, envelope rate 0..1. Checked at COMMIT. */
+int frost_fcm_model_valid(const FcmiModel *model);
 #endif

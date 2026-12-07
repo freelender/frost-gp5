@@ -243,6 +243,12 @@ confirmation. Presets reference numbers: replacing or
 removing a model affects every preset using that number. A missing model
 uses the default rather than restoring the deleted capture.
 
+The page and the pedal both check a model's values before using it. An `.fcm`
+whose filter or saturation values are unusable (for example a damaged or
+hand-edited file) is refused with "AMP model values are unusable"; convert the
+capture again. If such a file is already stored, that MODEL plays the default
+model instead.
+
 ### Cabinet IRs
 
 <p align="center"><img src="../assets/docs/website-cabinet-library.webp" alt="NAMs and IRs library with Cabinet IRs selected, named cabinet slots, Add cabinet and Rename actions" width="760"><br><sub>Cabinet IRs uses the same search, import and management layout (documentation demo)</sub></p>

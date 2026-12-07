@@ -4,6 +4,7 @@
 #define FROST_HOST_REFERENCE
 #include "../engine/bundle.c"
 #include "../firmware/protocol/slots.c"
+#include "../firmware/protocol/route_large.c"
 #include "../firmware/protocol/preset_transfer.c"
 #include "../firmware/protocol/preset_read.c"
 #include <string.h>
@@ -219,6 +220,14 @@ API const uint8_t *lib_upload(unsigned c,const uint8_t *request,unsigned n)
 API const uint8_t *lib_download(unsigned c,const uint8_t *request,unsigned n)
 {frost_preset_read_command(&fx[c].protocol,&fx[c].chain,request,n,fx[c].reply);return fx[c].reply;}
 API unsigned lib_revision(unsigned c){return fx[c].protocol.revision;}
+/* Route write 0x7f42 through the flash original (large=0) or the LARGE copy. */
+API const uint8_t *lib_route_write(unsigned c,unsigned large,const uint8_t *request,unsigned n)
+{(large?frost_route_command_large:frost_route_command)(&fx[c].protocol,&fx[c].chain,request,n,fx[c].reply);return fx[c].reply;}
+/* Chain route state for comparisons: pending/current types and order, pre_count, transition, fade. */
+API unsigned lib_route_state(unsigned c,unsigned which,unsigned i)
+{const FrostChain *s=&fx[c].chain;const FrostSlotProtocol *p=&fx[c].protocol;
+ return which==0?s->slots[i].type:which==1?s->order[i]:which==2?s->pending_types[i]:which==3?s->pending_order[i]:which==4?s->pre_count:which==5?s->pending_pre_count:
+ which==6?s->transition:which==7?s->fade_position:which==8?s->pending_policy_value:which==9?s->pending_policy_slot:which==10?s->pending_preset_active:which==11?p->revision:which==12?p->cached:p->last_write[i];}
 API int lib_pending_valid(unsigned c){return preset_valid(&fx[c].chain,&fx[c].chain.pending_preset);}
 API float lib_pending_parameter(unsigned c,unsigned slot,unsigned p){return fx[c].chain.pending_preset.parameters[slot][p];}
 API unsigned lib_pending_field(unsigned c,unsigned which,unsigned i)

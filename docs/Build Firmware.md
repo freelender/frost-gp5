@@ -280,6 +280,10 @@ and playback staging buffers preserve the early IR exchange timing; USB
 recording gains one block (64 samples) of buffering. Bypassed IRs (including
 custom IR uploads), silent route-commit blocks and empty chains start their zero-stream exchange
 before chain processing, leaving the controller its usual processing window.
+When a route change needs different overlay modules, the first silent commit
+block commits the route and the following silent blocks copy the modules from
+dsp-data flash, at most 2 KB each (a full 10 KB pool adds five blocks, about
+7 ms of silence), instead of one late block.
 Coefficient mirroring pauses while the receive/validation/expansion stages use
 the coefficient area as scratch, then resumes with the validated cabinet.
 Quick recall negotiates a pre-fade handshake with the DSP. The controller

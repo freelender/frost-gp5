@@ -648,6 +648,7 @@ not a firmware image.
 | Quiet or distorted sound | Check input/output gain, amp/IR levels, physical volume and downstream input level |
 | High-gain amps sound thin with single coils, or cleans break up with humbuckers | Match your pickups with INPUT GAIN (section 4, "Single coils and humbuckers") |
 | Overload or repeated cuts | Select a lighter preset; report the exact chain and reproduction steps |
+| Sound drops out briefly, then fades back in | The audio processor caught an invalid signal, reset the effects and resumed after about 50 ms. If it happens three times within two seconds, the output stays silent until you restart the pedal. Report the chain and steps |
 | CHAIN TOO BIG | The chosen effects do not fit together; replace one of the larger effects (see section 3) |
 | DSP LIMIT | The chain would overload the audio processor; replace a heavy effect (see section 3) |
 | The computer sees no GP-5 audio device | The release includes USB audio. Check the installed version, USB data cable and computer audio-device settings |

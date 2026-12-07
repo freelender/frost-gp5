@@ -408,11 +408,12 @@ FROST_IR_FFT_CODE FROST_CORE void frost_ir_fft_block(FrostIR *s,const float *inp
 /* 32c cabinet LOW CUT / HIGH CUT: two Butterworth (Q 0.707) state-variable
  * filters, trapezoidal (stable while the cutoff moves block to block).
  * state[0] marks initialized state; [1..2] high-pass, [3..4] low-pass.
- * Called once per 64-sample block, so it runs from dsp-data flash. */
+ * Called once per 64-sample block; runs from LARGE so its cost does not
+ * depend on the dsp-data flash layout. */
 #define FROST_IR_CUT_MARK 0x49524354u   /* "IRCT" */
 static inline float frost_ir_cut_g(float hz)
 {float x=hz*(0.5f/FROST_FS);return frost_sin01(x)/frost_sin01(x+0.25f);}   /* tan(pi f/fs) */
-FROST_XCODE FROST_NOINLINE FROST_NOFMA const float *frost_ir_cut_block(float *state,float low,float high,const float *in,float *out)
+FROST_LARGE_ONLY FROST_NOINLINE FROST_NOFMA const float *frost_ir_cut_block(float *state,float low,float high,const float *in,float *out)
 {
     union { float f; uint32_t u; } mark;unsigned n,lo=low>=20.0f,hi=high>=1000.0f && high<20000.0f;
     float gl=0.0f,al=0.0f,gh=0.0f,ah=0.0f;const float k=1.41421356f;

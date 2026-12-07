@@ -12,7 +12,10 @@ enum { FROST_ROUTE_IDLE, FROST_ROUTE_OUT, FROST_ROUTE_IN, FROST_ROUTE_COMMIT, FR
  * fade-out does not commit inside the same block; the next block is silent,
  * runs no slot, only commits (cold flash code: resets, overlays), then the
  * fade-in starts. Pedal: the commit block reached 586k cycles (213%) after a
- * route change. Default 0 keeps the original semantics. */
+ * route change. Default 0 keeps the original semantics. 2026-12-06 (B3): the
+ * adapter may defer its commit hook's heavy part (the overlay copy) to bounded
+ * steps; the transition then stays in FROST_ROUTE_COMMIT, silent, one step per
+ * block, until the last step (engine/chain.c frost_chain_silent_step). */
 extern unsigned frost_chain_commit_alone;
 /* Optional caller-owned amp boundary. These callbacks must be bounded,
  * nonblocking and allocation-free. NULL means no amp, not a NAM substitute.

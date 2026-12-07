@@ -4,10 +4,13 @@ record transfer (BEGIN/WRITE/COMMIT/CLEAR, CRC, replay, order), default
 fallback, model selection, block/per-sample identity and chunk invariance.
 Not a listening or timing qualification."""
 import ctypes as ct
+import json
 import math
 import os
 from pathlib import Path
+import shutil
 import struct
+import subprocess
 import sys
 import unittest
 import zlib
@@ -30,6 +33,44 @@ def model(gain=1.0,drive=4.0,tilt=0.0):
     ident=[1.0,0.0,0.0,0.0,0.0];lp=[0.2+tilt,0.2,0.0,-0.6,0.0]
     return dict(pre=[ident],mid=[ident],post=[lp],gain=gain,Ap=[0.8,0.8],An=[0.7,0.7],Kp=[drive,drive],Kn=[drive,drive],
                 env_a=0.01,env_k=[0.1,0.0],aa=sinc_aa())
+def patched(record,*changes):
+    """record with (offset, struct format, value) changes and a fresh CRC."""
+    b=bytearray(record)
+    for o,f,v in changes:struct.pack_into(f,b,o,v)
+    b[396:]=struct.pack('<I',zlib.crc32(bytes(b[:396]))&0xffffffff);return bytes(b)
+# Record offsets (fcm_iir.h FcmiModel after the 16-byte name): counts 16/20/24;
+# biquads b0 b1 b2 a1 a2 at 28 + 80*cascade + 20*section; gain 268; Ap 272;
+# An 280; Kp 288; Kn 296; env_a 304; env_k 308; aa 316.
+def sos(cascade,section,field):return 28+80*cascade+20*section+4*field
+NAN,INF=float('nan'),float('inf')
+def crafted():
+    """(name, record, usable) around the DSP's COMMIT value rules."""
+    good=B.pack_record('V',model())   # pre/mid 1 section, post 1 section
+    post_a1,post_a2=sos(2,0,3),sos(2,0,4)
+    return [
+        ('converter-like model',good,True),
+        ('pole radius 0.999',patched(good,(post_a1,'<f',0.0),(post_a2,'<f',0.998)),True),
+        ('envelope rate 0 and 1',patched(good,(304,'<f',1.0)),True),
+        ('zero saturation shape',patched(good,(272,'<f',0.0),(288,'<f',0.0)),True),
+        ('unstable unused section',patched(good,(sos(2,3,4),'<f',1.5)),True),
+        ('a2 = 1 (pole on the circle)',patched(good,(post_a2,'<f',1.0)),False),
+        ('a2 = -1',patched(good,(post_a2,'<f',-1.0)),False),
+        ('real pole outside (a1 = 1.6, a2 = 0.5)',patched(good,(post_a1,'<f',1.6),(post_a2,'<f',0.5)),False),
+        ('real pole outside (a1 = -1.6, a2 = 0.5)',patched(good,(post_a1,'<f',-1.6),(post_a2,'<f',0.5)),False),
+        ('NaN pole',patched(good,(post_a1,'<f',NAN)),False),
+        ('NaN in an unused section',patched(good,(sos(0,3,0),'<f',NAN)),False),
+        ('infinite gain',patched(good,(268,'<f',INF)),False),
+        ('NaN anti-alias tap',patched(good,(316+4*19,'<f',NAN)),False),
+        ('NaN envelope gain',patched(good,(312,'<f',NAN)),False),
+        ('negative Kp',patched(good,(288,'<f',-0.5)),False),
+        ('negative An',patched(good,(284,'<f',-0.1)),False),
+        ('negative Kn',patched(good,(300,'<f',-1.0)),False),
+        ('NaN Ap',patched(good,(276,'<f',NAN)),False),
+        ('envelope rate above 1',patched(good,(304,'<f',1.5)),False),
+        ('negative envelope rate',patched(good,(304,'<f',-0.01)),False),
+        ('five post sections',patched(good,(24,'<I',5)),False),
+        ('huge pre count',patched(good,(16,'<I',0xffffffff)),False),
+    ]
 def words(record):return struct.unpack('<100I',record)
 def crc_of(record):return struct.unpack_from('<I',record,396)[0]
 class FcmTests(unittest.TestCase):
@@ -107,14 +148,32 @@ class FcmTests(unittest.TestCase):
         for o in range(0,100,20):self.cmd(F.WRITE,1,crc,o,bad[o:o+20])
         r=self.cmd(F.COMMIT,1,crc);self.assertEqual((r['status'],r['held_index'],r['state']),(BAD_CHECKSUM,0xffffffff,0))
         # an impossible section count is refused even with a matching CRC
-        nb=bytearray(rec);struct.pack_into('<I',nb,16,7);nb[396:]=struct.pack('<I',zlib.crc32(bytes(nb[:396]))&0xffffffff)
-        self.assertEqual(self.send(1,bytes(nb))['status'],BAD_CHECKSUM)
+        self.assertEqual(self.send(1,patched(rec,(16,'<I',7)))['status'],BAD_VALUE)
         q=F.request(999,F.STATUS)
         self.assertEqual(self.cmd(0,raw=q[:-4])['status'],BAD_FRAME)
         self.assertEqual(self.cmd(0,raw=q[:4]+struct.pack('<I',2)+q[8:])['status'],BAD_VERSION)
         self.assertEqual(self.cmd(0,raw=q[:8]+struct.pack('<I',0)+q[12:])['status'],BAD_REQUEST_ID)
         self.assertEqual(self.cmd(7)['status'],BAD_OPERATION)
         self.assertEqual(self.cmd(F.BEGIN,1,crc,0,(1,))['status'],BAD_FRAME)          # data on a non-WRITE op
+    def test_commit_refuses_unusable_model_values(self):
+        for name,rec,usable in crafted():
+            with self.subTest(name):
+                self.c.fcm_rx_reset();r=self.send(7,rec)
+                if usable:self.assertEqual((r['status'],r['held_index']),(APPLIED,7))
+                else:self.assertEqual((r['status'],r['held_index'],r['state']),(BAD_VALUE,0xffffffff,0))
+    def test_refused_model_keeps_the_playing_copy(self):
+        good=B.pack_record('A',model(drive=12.0));self.send(5,good)
+        self.fresh();self.run_(self.x(256),[5,0,50]);self.assertEqual(self.c.fcm_from_rx(),1)
+        bad=patched(good,(288,'<f',-2.0))
+        self.assertEqual(self.send(5,bad)['status'],BAD_VALUE)
+        y=self.run_(self.x(),[5,0,50]);self.assertEqual(self.c.fcm_from_rx(),1)   # old copy, no reload
+        self.assertTrue(all(math.isfinite(v) for v in y))
+        self.fresh();self.run_(self.x(64),[5,0,50]);self.assertEqual(self.c.fcm_from_rx(),0)  # reload: built-in
+    @unittest.skipUnless(shutil.which('node'),'Node.js needed')
+    def test_browser_check_matches_the_dsp(self):
+        cases=crafted();src=chr(10).join(rec.hex() for _,rec,_ in cases)
+        out=subprocess.run(['node',str(ROOT/'tests/js/fcm_record_check.mjs')],input=src,cwd=ROOT,check=True,capture_output=True,text=True)
+        self.assertEqual(json.loads(out.stdout),[u for _,_,u in cases])
     def test_block_per_sample_and_chunk_identity(self):
         self.send(0,B.pack_record('A',model(drive=12.0)))
         self.fresh();a=self.run_(self.x(),[0,3,60],chunk=64)

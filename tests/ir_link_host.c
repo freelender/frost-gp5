@@ -7,6 +7,22 @@
 #define FROST_IR_LINK 1
 #define FROST_IRL_HOST 1
 #define FROST_IRL_CAPTURE 1   /* the first-bad-frame capture (diagnostic builds) */
+#ifdef LN_DEFERRED_COMMIT
+/* Incremental route commit (engine/chain.c frost_chain_silent_step): a commit
+ * hook that, when deferred, leaves ln_steps_set bounded steps pending, like the
+ * firmware's overlay copy. Records the deferral and every step's budget. */
+static unsigned ln_steps_set,ln_steps_left,ln_defer,ln_hook_calls,ln_hook_deferred,ln_step_calls,ln_step_budget[16];
+static unsigned ln_hook_step(unsigned budget)
+{
+    if(ln_step_calls<16u)ln_step_budget[ln_step_calls]=budget;
+    ++ln_step_calls;if(budget && ln_steps_left)--ln_steps_left;
+    return ln_steps_left!=0u;
+}
+#define FROST_ROUTE_COMMIT_HOOK(s) ((void)(s),++ln_hook_calls,ln_hook_deferred+=ln_defer,ln_steps_left=ln_defer?ln_steps_set:0u)
+#define FROST_ROUTE_COMMIT_DEFER(on) (ln_defer=(on))
+#define FROST_ROUTE_COMMIT_STEP(budget) ln_hook_step(budget)
+#define FROST_OVL_COPY_BLOCK 2048u
+#endif
 #include "../engine/bundle.c"
 #include <string.h>
 #if defined(_WIN32)
@@ -170,6 +186,11 @@ API unsigned ln_finish_busy(void)
     return frost_irl_host_finishes-before;
 }
 API void ln_commit_alone(unsigned on){frost_chain_commit_alone=on;}
+#ifdef LN_DEFERRED_COMMIT
+API void ln_commit_steps(unsigned n){ln_steps_set=n;ln_hook_calls=ln_hook_deferred=ln_step_calls=0;}
+API unsigned ln_commit_stat(unsigned i)   /* 0 hook calls, 1 deferred hook calls, 2 step calls, 3 defer now, 4+k step k budget */
+{return i==0?ln_hook_calls:i==1?ln_hook_deferred:i==2?ln_step_calls:i==3?ln_defer:i-4u<16u?ln_step_budget[i-4u]:0u;}
+#endif
 API int ln_route(const unsigned *types){unsigned order[FROST_SLOT_COUNT],t[FROST_SLOT_COUNT],i;for(i=0;i<FROST_SLOT_COUNT;++i){order[i]=i;t[i]=i<6u?types[i]:255u;}return frost_chain_request_route(&frost_chain,t,order,6);}
 API unsigned ln_type(unsigned i){return frost_chain.slots[i].type;}
 API unsigned ln_remote(void){return frost_ir_remote;}

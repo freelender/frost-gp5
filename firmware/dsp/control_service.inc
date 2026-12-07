@@ -77,6 +77,8 @@
                         if(cmd==FROST_SLOT_COMMAND || (cmd==FROST_QUICK_COMMAND && (frame==16u || frame==20u))){
                             log_frame(cmd,buf+8,frame-8);frost_slot_command_ram(buf+4,frame-4);
                         }
+                        /* Route writes: LARGE path, not the flash dispatcher (firmware.h). */
+                        else if(cmd==FROST_ROUTE_WRITE_COMMAND){log_frame(cmd,buf+8,frame-8);frost_route_write_large(buf+4,frame-4);}
                         else handle(buf+4,frame-4);
                         frost_rx_consume(&frost_link_rx,buf);
                         frost_svc=frost_service_note(&frost_service,cmd,frost_svc,REG(0xE0001004u));

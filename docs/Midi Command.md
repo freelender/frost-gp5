@@ -384,7 +384,7 @@ CC 90 global bypass crossfades the processed output to the dry input. It keeps
 the current effect states and IR transport running; turning it off restores
 the processed sound. Input gain, global output EQ, master output controls and safety mutes still
 apply. It is software bypass, consumes the chain's normal DSP budget, and does
-not recover a DSP overload or numeric fault. Global bypass is volatile and
+not recover a DSP overload or numeric fault (the pedal resumes after a single numeric fault by itself; see the User Guide troubleshooting table). Global bypass is volatile and
 remains active across patch changes until turned off or the pedal restarts.
 
 ## Preset recall, busy operations and saving
