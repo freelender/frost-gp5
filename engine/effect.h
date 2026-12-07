@@ -28,6 +28,7 @@
 #include "../effects/drives2/drives2.h"
 #include "../effects/bass/bass.h"
 #include "../effects/wah/wah.h"
+#include "../effects/brownface/brownface.h"
 #include "stereo.h"
 #include "../effects/foxx/foxx.h"
 #include "../effects/tape/tape.h"
@@ -91,6 +92,7 @@ typedef union {
     FrostDrive2 drive2;   /* effects/drives2 (SD-1, MT-2, HM-2, FZ-2 styles) */
     FrostBass bass;       /* effects/bass */
     FrostWah wah;         /* effects/wah */
+    FrostBrownface brownface; /* effects/brownface */
 
 } FrostEffectState;
 typedef struct {

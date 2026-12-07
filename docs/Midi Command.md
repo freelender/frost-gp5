@@ -578,6 +578,7 @@ For example, COMP+ **2 LEVEL** means use the **Control 2** column.
 | WARBLE | **1 RATE** (0.1–10 hz); **2 DEPTH** (0–100); **3 RISE** (150–5000 ms); **4 MODE** (LATCH / UNLATCH) |
 | TREM | **1 RATE** (0.3–12 hz); **2 WAVE** (0–100); **3 DEPTH** (0–100) |
 | H-TREM | **1 RATE** (0.3–12 hz); **2 DEPTH** (0–100); **3 LEVEL** (0–100) |
+| BRTREM | **1 RATE** (0.2–12 hz); **2 DEPTH** (0–100); **3 FREQ** (250–2000 hz); **4 SHAPE** (0–100); **5 MODE** (HARM / STD) |
 | ROTARY | **1 SPEED** (SLOW / FAST); **2 DEPTH** (0–100); **3 BALANCE** (0–100); **4 LEVEL** (0–100) |
 | RING | **1 FREQ** (20–2000 hz); **2 MIX** (0–100) |
 | CHORUS | **1 RATE** (0.05–5 hz); **2 DEPTH** (0–100); **3 MIX** (0–100) |

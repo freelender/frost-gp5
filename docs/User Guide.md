@@ -120,7 +120,7 @@ Turn it on in GLOBAL SETTINGS → TAP TEMPO → **TAP TEMPO**. That menu also ho
 TAP NOTE, TAP TARGET and TEMPO LIGHT (see [section 8](#8-global-settings-and-tuner)).
 
 Tempo effects are the delays (DIGI, BBD, DELAY, TAPE) and the modulation
-effects with a rate in Hz (for example TREM, H-TREM, VIBE, WARM, PHASE). With
+effects with a rate in Hz (for example TREM, H-TREM, BRTREM, VIBE, WARM, PHASE). With
 one of them selected on the Chain or Stomp screen:
 
 - **Tap** the footswitch on the beat. The first tap opens the **TAP TEMPO**
@@ -248,6 +248,19 @@ DIGI, BBD, TAPE, PING, SPACE and SPRING have a **TAIL** setting (OFF by default)
 
 TAIL is saved with the preset. The generic DELAY and REVERB behave as TAIL OFF.
 On a preset change, tails are cut and the output fades through a silent gap.
+
+### Brownface tremolo
+
+**BRTREM** (MODULATION, "BROWN TREM" on the pedal screen) is a harmonic
+tremolo in the style of the early Fender Brownface amps. A crossover splits
+the guitar into lows and highs at **FREQ** (250 to 2000 Hz, 700 by default) and
+the LFO swings the two in opposite phase, so the tone seems to roll around
+instead of just getting louder and quieter. **RATE** is 0.2 to 12 Hz, **DEPTH**
+how far the bands swing, and **SHAPE** the LFO wave (0 triangle, 50 sine, 100
+soft square). **MODE** STD turns it into a plain volume tremolo. There is no
+LEVEL knob: the level is compensated as DEPTH rises. At DEPTH 0 the tone is
+essentially unchanged (a slight lift around FREQ). It is a separate effect
+from H-TREM, which keeps its own sound and controls. It is mono, like every Frost block.
 
 ### Stereo and the ping-pong delay
 
