@@ -34,16 +34,19 @@ static void handle(const uint8_t *p,unsigned n){(void)p;(void)n;++dispatches;}
  * fw_command case after logging; in this model both count as one dispatch. */
 #include "firmware/protocol/slot_wire.h"
 #include "firmware/protocol/quick_preset_wire.h"
-static unsigned slot_fast;
+#include "firmware/protocol/sync_wire.h"
+static unsigned slot_fast,route_fast;
 static void log_frame(uint32_t c,const uint8_t *a,uint32_t n){(void)c;(void)a;(void)n;}
 static void frost_slot_command_ram(const uint8_t *p,unsigned n){++slot_fast;handle(p,n);}
+/* F3: route writes go to the LARGE copy of the same fw_command case. */
+static void frost_route_write_large(const uint8_t *p,unsigned n){++route_fast;handle(p,n);}
 API void cs_init(void){
     memset(stats,0,sizeof stats);memset(buf,0,sizeof buf);memset(report_payload,0,24);
     frost_rx_init(&frost_link_rx);frost_tx_init(&frost_link_tx);frost_service_init(&frost_service);
     frost_load_init(&frost_load);memset(&frost_timing,0,sizeof frost_timing);
     frost_timing.last_end=100000;frost_service.epoch=1;
     frost_service_wait_epoch=frost_service_waits=frost_service_deferred=frost_service_forced=0;
-    clock_now=100000;tick=delay=read_have=read_pos=tx_block=dispatches=reports=slot_fast=0;
+    clock_now=100000;tick=delay=read_have=read_pos=tx_block=dispatches=reports=slot_fast=route_fast=0;
 }
 API void cs_feed(const uint8_t *p,unsigned n){while(n--)frost_rx_push(&frost_link_rx,buf,*p++,clock_now);}
 API void cs_fifo(const uint8_t *p,unsigned n){if(n>31)n=31;memcpy(fifo,p,n);read_have=n;read_pos=0;}
@@ -63,7 +66,7 @@ API unsigned cs_value(unsigned i){
     case 7:return frost_link_tx.control_flags;case 8:return frost_link_rx.bad_crc;
     case 9:return frost_link_rx.accepted;case 10:return frost_link_tx.dropped;
     case 11:return sizeof(FrostLinkTx);case 12:return slot_fast;
-    case 13:return frost_service_deferred;case 14:return frost_service_forced;default:return 0;
+    case 13:return frost_service_deferred;case 14:return frost_service_forced;case 15:return route_fast;default:return 0;
     }
 }
 API unsigned cs_report(unsigned i){return i<24?report_payload[i]:0;}

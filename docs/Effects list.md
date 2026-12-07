@@ -81,6 +81,9 @@ and TONE the brightness. The modes cost different amounts of DSP (ROOM and HALL
 least, SHIMMER most), so a heavy chain may refuse a costlier mode with
 DSP LIMIT.
 
+A MODE change or chain reconfiguration restarts SPACE's reverb history,
+including with TAIL ON.
+
 | Label | Sound / function | Controls | Inspired by |
 |---|---|---|---|
 | REVERB | Mono Reverb | DECAY, TONE, MIX | — |

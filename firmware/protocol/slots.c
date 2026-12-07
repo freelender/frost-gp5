@@ -13,7 +13,7 @@
 /* beta.10: SPACE MODE (and NAM QUALITY, 9-slot work) of each slot for the load
  * estimate (route changes keep the slot's current value; a new block starts at
  * its default). */
-FROST_XCODE static void frost_slots_modes(const FrostChain *chain,const unsigned *types,unsigned *modes)
+FROST_LARGE_ONLY static void frost_slots_modes(const FrostChain *chain,const unsigned *types,unsigned *modes)
 {
     unsigned i,k;
     for(i=0;i<FROST_SLOTS;++i){k=frost_load_mode_param(types[i]);

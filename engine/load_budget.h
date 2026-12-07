@@ -23,8 +23,9 @@
  * (each effect alone on the pedal with the slot-load meter, while playing). */
 #include "engine/metadata.h"
 #include "engine/hot_code.h"
-/* Table and estimate live in dsp-data flash (FROST_XDATA/FROST_XCODE): DSP
- * code flash has no room, and they run only on a route/preset request.
+/* Tables and estimator keep their original dsp-data flash placement. Overlay
+ * firmware copies the tables to RAM at boot for route/preset admission; DSP
+ * code flash has no room.
  * Include from exactly one translation unit (firmware/protocol/slots.c). */
 /* Base: whole-block cost with every slot empty. 9-slot step 5 (2026-11-30):
  * measured 18,583 max / 15,473 mean on the pedal (load meter, idle, no
@@ -143,13 +144,27 @@ static const uint32_t frost_load_fcm_quality[2] FROST_XDATA={78000,39700};
 /* The parameter whose value changes a block's cost: SPACE MODE (3), NAM QUALITY (6). */
 static inline unsigned frost_load_mode_param(unsigned type)
 { return type==FROST_RV6?3u:type==FROST_FCM?6u:FROST_LOAD_MODE_UNKNOWN; }
+/* The overlay firmware fills these once in fw_init. Keep the original flash
+ * tables and estimator placement intact; only the command-path reads move. */
+#if defined(FROST_OVERLAYS) && defined(__arm__) && defined(GP5_FIRMWARE)
+static uint32_t frost_load_cost_ram[FROST_EFFECTS] FROST_RAM_TAIL;
+static uint32_t frost_load_rv6_ram[5] FROST_RAM_TAIL;
+static uint32_t frost_load_fcm_ram[2] FROST_RAM_TAIL;
+#endif
 /* Cost of type at mode (FROST_LOAD_MODE_UNKNOWN or out of range = the table's default). In
- * dsp-data flash like the estimate: an outlined copy in DSP code flash shifted the boot layout. */
-FROST_XCODE static inline uint32_t frost_load_mode_cost(unsigned type,unsigned mode)
-{ return type==FROST_RV6 && mode<5u?frost_load_rv6_mode[mode]:type==FROST_FCM && mode<2u?frost_load_fcm_quality[mode]:frost_load_cost[type]; }
+ * the estimator's section (LARGE, with the route-write path): outlining in DSP
+ * code flash shifted the boot layout. */
+FROST_LARGE_ONLY static inline uint32_t frost_load_mode_cost(unsigned type,unsigned mode)
+{
+#if defined(FROST_OVERLAYS) && defined(__arm__) && defined(GP5_FIRMWARE)
+    return type==FROST_RV6 && mode<5u?frost_load_rv6_ram[mode]:type==FROST_FCM && mode<2u?frost_load_fcm_ram[mode]:frost_load_cost_ram[type];
+#else
+    return type==FROST_RV6 && mode<5u?frost_load_rv6_mode[mode]:type==FROST_FCM && mode<2u?frost_load_fcm_quality[mode]:frost_load_cost[type];
+#endif
+}
 /* modes[i]: SPACE MODE / NAM QUALITY of slot i (FROST_LOAD_MODE_UNKNOWN = the default cost); may be NULL. */
 uint32_t frost_load_estimate_modes(const unsigned *types,const unsigned *modes);
-FROST_XCODE uint32_t frost_load_estimate_modes(const unsigned *types,const unsigned *modes)
+FROST_LARGE_ONLY uint32_t frost_load_estimate_modes(const unsigned *types,const unsigned *modes)
 {
     unsigned i;uint32_t sum=FROST_LOAD_BASE_CYCLES;
     for(i=0;i<FROST_SLOTS;++i)if(types[i]<FROST_EFFECTS)

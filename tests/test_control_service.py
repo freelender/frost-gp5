@@ -55,6 +55,12 @@ class ControlServiceTests(unittest.TestCase):
             for _ in range(12):self.step()
             self.assertEqual(self.c.cs_value(0),1,(cmd,length))
             self.assertEqual(self.c.cs_value(12),fast,(cmd,length))
+    def test_route_writes_use_the_large_route_path(self):
+        for cmd,length,route in ((0x7f42,36,1),(0x7f41,12,0),(0x7f40,36,0),(0x7f30,12,0)):
+            self.c.cs_init();self.feed(frame(struct.pack('<HH',cmd,length)+bytes(length-4)))
+            for _ in range(12):self.step()
+            self.assertEqual(self.c.cs_value(0),1,(cmd,length))
+            self.assertEqual(self.c.cs_value(15),route,(cmd,length))
 
     def test_small_crc_and_dispatch_use_distinct_audio_epochs(self):
         self.feed(frame(b'\x40\x7f\x24\0'+bytes(32)))
