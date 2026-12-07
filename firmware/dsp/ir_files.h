@@ -27,7 +27,8 @@ FROST_COLD void frost_ir_file_builtin(unsigned slot)
     }
     ir->taps=taps;ir->position=0;++frost_ir_generation;frost_ir_rx.state=FROST_IR_PREPARING;frost_ir_rx.next=0;
 }
-FROST_COLD void frost_ir_file_command(const uint8_t *p,unsigned n,uint8_t *reply)
+/* Rare (IR uploads): runs from dsp-data flash, keeping DSP main flash free for the library tables. */
+FROST_XCODE FROST_COLD void frost_ir_file_command(const uint8_t *p,unsigned n,uint8_t *reply)
 {
     uint32_t status=FROST_SLOT_BAD_FRAME,token=n>=12?frost_wire_get32(p+8):0;
     unsigned i,op=0,slot=FROST_SLOT_COUNT,count=0,off=0;uint32_t crc=0;
