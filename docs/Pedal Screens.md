@@ -86,7 +86,7 @@ The preset card shows:
 - The DSP load at the top right.
 - The preset name, as large as possible.
 
-The colour of the card is the colour of the first effect in the chain that is on.
+The card is always light (the paper colour of the Flat Lite skin), with black text.
 
 | Control | Action |
 |---|---|
