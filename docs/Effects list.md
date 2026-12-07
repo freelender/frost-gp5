@@ -160,8 +160,10 @@ approximations, and high-gain aliasing is reduced rather than eliminated.
 
 SL-100 and the NAM-labelled FCM block preserve very quiet signals through
 their clipping stages. This does not change the capture format or make an FCM
-approximation identical to its source NAM. QUALITY LITE still omits the 2X
-anti-alias filters; compare both settings when choosing a live chain.
+approximation identical to its source NAM. QUALITY STANDARD runs the saturation
+at the normal rate with antiderivative anti-aliasing instead of ENHANCED's 2x
+oversampling filters; its very top octave is slightly softer. Compare both
+settings by ear.
 
 ## Pitch
 

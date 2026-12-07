@@ -85,4 +85,11 @@ FCMI_FN void frost_fcm_block(void *state,const float *x,float *y,unsigned n,cons
 FROST_HOT FROST_NOINLINE FROST_OVL(fcm) FROST_FCM_OPT
 float frost_fcm_sample(FrostFcm *s,float x,const float *p)
 {float y;frost_fcm_block(s,&x,&y,1u,p,0);return y;}
+#if defined(FROST_OVERLAYS) && defined(__arm__) && defined(GP5_FIRMWARE)
+/* Layout gap (2026-12-07): STANDARD's ADAA code and the fused cascades made this
+ * module larger; the gap after its end (.ovl_gap.fcm: not part of the module, not
+ * copied into the pool) makes the shift of every later dsp-data module a multiple
+ * of 512 bytes, so their alignment is the same as before: module +416, gap 96 (build). */
+__attribute__((section(".ovl_gap.fcm"),used,noinline,naked)) void frost_fcm_layout_gap(void){ __asm__ volatile(".space 96"); }   /* never called */
+#endif
 #include "../../engine/overlay_far_off.h"

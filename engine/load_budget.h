@@ -138,8 +138,18 @@ static const uint32_t frost_load_rv6_mode[5] FROST_XDATA={40800,42300,53200,6830
  * without the 20-tap anti-alias filters. Pedal 2026-12-01 (stage-b3, load meter,
  * NAM alone in slot 1, two runs each): process max empty 19,284, 2X 93,676, LITE
  * 57,103, so NAM adds 74,392 (2X) and 37,819 (LITE). LITE = 78,000 x 37,819/74,392,
- * rounded up. In the full target chain NAM 2X added ~90k (overloaded run). */
-static const uint32_t frost_load_fcm_quality[2] FROST_XDATA={78000,39700};
+ * rounded up. In the full target chain NAM 2X added ~90k (overloaded run).
+ * 2026-12-07: LITE is now STANDARD (1x with antiderivative anti-aliasing) and 2X
+ * ENHANCED. Pedal, same method (fcm-lite-adaa-20261207, silent input, two runs):
+ * NAM adds ENHANCED 76,669/76,666 and STANDARD 50,616/50,425 (old LITE on the
+ * previous image 37,571/37,590). STANDARD = 78,000 x 50,616/76,669, rounded up.
+ * Same day, cheaper STANDARD loop (one exponential per sample): ENHANCED 76,677/76,685,
+ * STANDARD 43,069/43,074 (silent). Then the fused NAM cascades and the envelope inside
+ * the STANDARD loop: ENHANCED 73,273/73,343, STANDARD 38,115/38,115 (silent).
+ * STANDARD = 78,000 x 38,115/73,308, rounded up; ENHANCED keeps 78,000.
+ * Unlike old LITE, STANDARD costs more when playing than silent (emulator model: about
+ * +17% for the NAM block), so this entry is a silent measurement like the others. */
+static const uint32_t frost_load_fcm_quality[2] FROST_XDATA={78000,40600};
 #define FROST_LOAD_MODE_UNKNOWN 255u
 /* The parameter whose value changes a block's cost: SPACE MODE (3), NAM QUALITY (6). */
 static inline unsigned frost_load_mode_param(unsigned type)
