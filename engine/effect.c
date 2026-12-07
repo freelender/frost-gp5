@@ -535,10 +535,10 @@ static inline __attribute__((always_inline)) float ir_cut_value(const FrostInsta
     const float current=s->current[p],target=s->target[p];
     return effect_smooth(current,target)==current?target:current;
 }
-/* Keep this control resolution out of the resident fallback mixer. Its
- * placement affects following DSP-flash code and physical chain timing. */
+/* Keep this control resolution out of the resident fallback mixer; it runs
+ * every block, so it lives in LARGE beside frost_ir_cut_block. */
 const float *frost_ir_cut_current(FrostInstance *s,const float *in,float *out);
-FROST_XCODE FROST_NOINLINE const float *frost_ir_cut_current(FrostInstance *s,const float *in,float *out)
+FROST_LARGE_ONLY FROST_NOINLINE const float *frost_ir_cut_current(FrostInstance *s,const float *in,float *out)
 {
     return frost_ir_cut_block(s->state.ir_cut.cut,ir_cut_value(s,1),ir_cut_value(s,2),in,out);
 }

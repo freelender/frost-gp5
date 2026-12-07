@@ -54,15 +54,17 @@ float (*volatile frost_far_log2)(float)=frost_ovl_log2;
 float (*volatile frost_far_sin01)(float)=frost_ovl_sin01;
 float (*volatile frost_far_allpass_coef)(float)=frost_ovl_allpass_coef;
 #endif
-/* 32d: ADAA tails (rare large jumps or mixed regions): F differences, from
- * flash; the always-inline helpers handle the common cases themselves. */
-FROST_XCODE FROST_NOINLINE FROST_COLD float frost_soft_clip_aa_slow(float x,float p)
+/* 32d: ADAA tails (rare large jumps or mixed regions): F differences; the
+ * always-inline helpers handle the common cases themselves. TS and KLON call
+ * these on most driven blocks, so they run from LARGE: in dsp-data flash their
+ * cost followed the link layout and caused late blocks on route adds. */
+FROST_LARGE_ONLY FROST_NOINLINE FROST_COLD float frost_soft_clip_aa_slow(float x,float p)
 {
     float d=x-p;
     if(d>1e-2f || d< -1e-2f)return (frost_soft_clip_af(x)-frost_soft_clip_af(p))/d;
     return frost_soft_clip(0.5f*(x+p));
 }
-FROST_XCODE FROST_NOINLINE FROST_COLD float frost_germanium_clip_aa_slow(float x,float p)
+FROST_LARGE_ONLY FROST_NOINLINE FROST_COLD float frost_germanium_clip_aa_slow(float x,float p)
 {
     float d=x-p,a=x<0.0f?-x:x;
     if(d>1e-3f*(1.0f+a) || d< -1e-3f*(1.0f+a))return (frost_germanium_clip_af(x)-frost_germanium_clip_af(p))/d;
