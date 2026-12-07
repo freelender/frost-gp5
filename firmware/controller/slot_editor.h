@@ -578,12 +578,10 @@ static void render_stage2b(const char *message)
         list_row(0,"CANCEL",INK,!settings_confirm,0);
         list_row(1,factory?(factory_stage?"ERASE ALL":"YES"):"RESET",INK,settings_confirm,0);
     }else if(view==PRESET_HOME){
-        /* LIST (design V2): the preset as a colour card in the colour of the chain's first effect that is on: its
-         * number (and "*" when edited) small at the top left, the DSP load small at the top right, the name centred
-         * as big as it fits under them */
-        char num[4]="--",name[17];unsigned n,k,lead=FROST_EMPTY;uint16_t card=FOCUS,ink=BG;
-        for(k=0;k<FROST_SLOT_COUNT;++k){unsigned sl=editor.order[k];if(editor.types[sl]!=FROST_EMPTY && editor.desired_enabled[sl]){lead=editor.types[sl];break;}}
-        if(lead!=FROST_EMPTY){card=effect_color(lead);ink=effect_ink(lead);}
+        /* LIST (design V2): the preset as a card, its number (and "*" when edited) small at the top left, the DSP load
+         * small at the top right, the name centred as big as it fits under them. 2026-12-06: always light, the website's
+         * Flat Lite paper (#ECE6D6) with its black ink (#0E0E0E), no longer the first effect's colour. */
+        char num[4]="--",name[17];unsigned n;const uint16_t card=COLOR(0xEC,0xE6,0xD6),ink=COLOR(0x0E,0x0E,0x0E);
         round_fill(0,0,160,80,6,card);
         if(current_preset<FROST_PRESETS && store_preset(current_preset)){
             num[0]=(char)('0'+(current_preset+1)/10);num[1]=(char)('0'+(current_preset+1)%10);store_preset_name(current_preset,name);
