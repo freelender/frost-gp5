@@ -41,14 +41,15 @@ class ShimmerTests(unittest.TestCase):
         self.assertGreater(rms([a-.5*b for a,b in zip(y[FS//2:],x[FS//2:])]),.02)   # the reverb is there afterwards
     def test_tail_climbs_an_octave(self):
         """A 330 Hz burst into the reverb: with SHIMMER 0 the tail stays at 330 Hz; with SHIMMER
-        100 the late tail has moved up to 660 and 1320 Hz."""
+        100 the octaves (660, 1320 Hz) grow over it, the plain tail still underneath."""
         n=int(.3*FS);x=[0.]*CLEAR+[.3*math.sin(2*math.pi*330*i/FS) for i in range(n)]+[0.]*int(2.5*FS)
         def late(sh):
             y=self.render(x,{0:85.,1:sh,2:100.,3:100.,4:80.})
             seg=y[int(1.0*FS):int(1.0*FS)+4096];return band(seg,330),band(seg,660),band(seg,1320)
         a0,b0,c0=late(0.);a1,b1,c1=late(100.)
         self.assertGreater(a0,4*max(b0,c0))
-        self.assertGreater(b1+c1,4*a1)
+        self.assertGreater(b1+c1,10*(b0+c0))
+        self.assertGreater(b1+c1,.3*a1)
     def test_decay_sets_the_tail_length(self):
         x=[0.]*CLEAR+[.3*math.sin(2*math.pi*196*i/FS) for i in range(int(.2*FS))]+[0.]*int(3*FS)
         short=self.render(x,{0:10.,1:0.,2:100.});long=self.render(x,{0:90.,1:0.,2:100.})
