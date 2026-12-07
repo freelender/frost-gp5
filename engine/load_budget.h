@@ -125,7 +125,12 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA={
       * TAPE. Not yet measured on the pedal. ARM emulator (tools/shimmer_arm_bench.py, 2026-12-07): block
       * maximum 7,113 instructions against TAPE's 8,256 (0.862), at any setting; costed at TAPE's measured
       * 28,200 until the slot-load meter says otherwise. */
-     28200
+     28200,
+     /* 69 BRTREM (effects/brownface): block entry, one TPT SVF and one LFO per sample. EMULATOR ESTIMATE, not yet
+      * measured on the pedal: ARM emulator (tools/brownface_arm_bench.py, 2026-12-07) block maximum 3,844
+      * instructions (HARM, SHAPE 100, the costliest; 2,948 at defaults, 2,066 STD) against H-TREM's 5,896
+      * (ratio 0.652), so H-TREM's measured 18,700 x 0.652 = 12,192, rounded up. Replace with the slot-load meter. */
+     12200
 };
 typedef char FrostLoadCostTable[(sizeof frost_load_cost/sizeof frost_load_cost[0]==FROST_EFFECTS)?1:-1];
 /* SPACE (RV-6) by MODE 0..4, measured while playing (2026-11-24): 61,400 63,500
