@@ -20,7 +20,7 @@ manage models and cabinets, and organize songs for performance.
 <table><tr>
 <td align="center"><img src="assets/docs/screen-chain-medium.png" alt="Chain view" width="260"><br><sub>Chain view, input to output</sub></td>
 <td align="center"><img src="assets/docs/screen-stomp.png" alt="Stomp view" width="260"><br><sub>Stomp: one block, large</sub></td>
-<td align="center"><img src="assets/docs/screen-list-song.png" alt="Setlist song card" width="260"><br><sub>Setlist: songs and parts on stage</sub></td>
+<td align="center"><img src="assets/docs/screen-list-song.png" alt="Setlist song card" width="260"><br><sub>Setlist: songs and parts</sub></td>
 </tr></table>
 
 Frost is preview firmware for the Valeton GP-5. The installed version is shown
