@@ -526,24 +526,28 @@ static void __attribute__((unused)) card_name(int x,int y,int w,int h,const char
 /* The big names of the full-screen cards (STOMP, the preset card, the DSP LIMIT and TAP TEMPO screens; 2026-12-06):
  * one size for all, letters 4 x 4 at normal proportions, centred in (x, y, w, h) on two lines split at the most even
  * space (one line for a single word). A line too long for that (over six letters) takes the next smaller normal size,
- * 3 x 3 and so on, never stretched. */
-static void stomp_name(int x,int y,int w,int h,const char *name,uint16_t c)
+ * 3 x 3 and so on, never stretched. mark=1 ends the name with a '*' of the same size (STOMP: the effect has its own
+ * footswitch mode, 2026-12-08); it counts as one more letter of the last line. */
+static void stomp_name_mark(int x,int y,int w,int h,const char *name,uint16_t c,int mark)
 {
-    char l1[17],l2[17];int m=(int)length(name),k,cut=-1,best=99,n,adv,lh;
+    char l1[17],l2[18];int m=(int)length(name),k,cut=-1,best=99,n,adv,lh,n2;
     for(k=0;k<m;++k)if(name[k]==' '){int a=k,b=m-k-1,d=a>b?a-b:b-a;if(d<best){best=d;cut=k;}}
     if(cut>0){
         for(k=0;k<cut && k<16;++k)l1[k]=name[k];l1[k]=0;
         for(k=0;k<16 && name[cut+1+k];++k)l2[k]=name[cut+1+k];l2[k]=0;
-        n=(int)length(l1)>(int)length(l2)?(int)length(l1):(int)length(l2);
-    }else n=m;
+    }else{for(k=0;k<16 && name[k];++k)l2[k]=name[k];l2[k]=0;}
+    if(mark){n2=(int)length(l2);l2[n2]='*';l2[n2+1]=0;}
+    n2=(int)length(l2);
+    n=cut>0 && (int)length(l1)>n2?(int)length(l1):n2;
     for(k=4;k>1 && n*(6*k+1)-1>w;--k);
     adv=6*k+1;lh=7*k+1;
     if(cut>0){
         int top=y+(h-2*lh-3)/2;
         text_stretch(x+(w-((int)length(l1)*adv-1))/2,top,l1,c,k,k);
-        text_stretch(x+(w-((int)length(l2)*adv-1))/2,top+lh+3,l2,c,k,k);
-    }else text_stretch(x+(w-(m*adv-1))/2,y+(h-lh)/2,name,c,k,k);
+        text_stretch(x+(w-(n2*adv-1))/2,top+lh+3,l2,c,k,k);
+    }else text_stretch(x+(w-(n2*adv-1))/2,y+(h-lh)/2,l2,c,k,k);
 }
+static void stomp_name(int x,int y,int w,int h,const char *name,uint16_t c){stomp_name_mark(x,y,w,h,name,c,0);}
 /* One line centred in (x, y, w, h), as big as it fits. */
 static void card_line_fit(int x,int y,int w,int h,const char *str,uint16_t c)
 {int kx,ky,m=(int)length(str);stretch_fit(m,w,h,&kx,&ky);text_stretch(x+(w-(m*(6*kx+1)-1))/2,y+(h-(7*ky+1))/2,str,c,kx,ky);}
@@ -692,7 +696,7 @@ static void render_stage2b(const char *message)
         }
         if(message){rect(0,0,160,12,BG);text_bold(5,3,message,LIST_ALERT);}
         else {uint16_t hc=empty?INK:ink;text_bold(5,3,pos,hc);text_bold(155-5*7+1,3,"STOMP",hc);}
-        stomp_name(4,12,152,66,name,ink);   /* 2026-12-06: every effect (and EMPTY) in the same 4 x 4 letters */
+        stomp_name_mark(4,12,152,66,name,ink,!empty && foot_mode()!=0u);   /* 2026-12-06: every effect (and EMPTY) in the same 4 x 4 letters; '*': own footswitch mode */
     }
 }
 /* The website's looper on the screen: the mode, the state in large letters, the loop's progress, track and section. */
