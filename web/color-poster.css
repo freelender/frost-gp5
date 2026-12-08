@@ -898,3 +898,14 @@ html[data-palette="poster"][data-gear] .main > .container > #view-live:not([hidd
 html[data-palette="poster"] .fx-filter .fx-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; flex: none; }
 /* effect cards: the name always keeps room for two lines, so every pedal in the grid is the same height */
 html[data-palette="poster"] .fx-dialog .fx-info strong { line-height: 1.15; min-height: 2.3em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; align-content: start; }
+/* messages: on the board, right-aligned just above the sheet (poster.js --pp-toast-bottom), over the line-up */
+html[data-palette="poster"] .toasts { bottom: var(--pp-toast-bottom, calc(var(--pp-foot, 0px) + 20px)); z-index: 40; }
+/* 00 New preset, first in the preset list, set off from the presets */
+html[data-palette="poster"] #preset-pick-list .picknew { border-bottom: 1px solid currentColor; }
+
+/* ---- the effects library's cards: no category under the name (the chips above say it), room between the pedal and its
+   name, a light shadow under the pedal instead of the dark band ---- */
+html[data-palette="poster"] .fx-dialog .fx-info small { display: none; }
+html[data-palette="poster"] .fx-dialog .fx-card { gap: 12px; padding-bottom: 10px; }
+html[data-palette="poster"] .fx-dialog .fx-mini { box-shadow: none; }
+html[data-palette="poster"] .fx-dialog .fx-mini svg { filter: drop-shadow(0 2px 3px #0000002e); }

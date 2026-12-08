@@ -10,7 +10,7 @@ import { initFirmware, isBusy } from './firmware.js?v=1.14.0';
 import { SetlistView } from './setlist_view.js?v=1.14.0';
 import { SetlistStore } from './setlist.js?v=1.14.0';
 import { simulatedPedal } from './sim.js?v=1.14.0';
-import { DemoStore, readPresetRecord } from './demo_store.js?v=1.14.0';
+import { DemoStore, readPresetRecord, buildPresetRecord } from './demo_store.js?v=1.14.0';
 import { storedValuesToHuman } from './stored_units.js?v=1.14.0';
 import { libraryRoute, fileKind, matchingSlots, useLibraryFile } from './model_library.js?v=1.14.0';
 import { startI18n, keepName, translate } from './i18n.js?v=1.14.0';
@@ -167,17 +167,18 @@ function renderDirty() {
 /** Undo, Redo, Compare and the save buttons: what each can do right now. */
 function renderEditTools() {
   const op = state.op || isBusy(), idle = live.attached && !op, cmp = !!state.compare, cur = state.current;
-  const saved = cur != null && cur < PRESETS && !!state.presets[cur], store = !!state.store;
+  const fresh = state.fresh ? freeSlot() : undefined;   // 00 New preset: Save goes to the first free slot, never over the preset that was playing
+  const saved = state.fresh ? fresh !== undefined : cur != null && cur < PRESETS && !!state.presets[cur], store = !!state.store;
   $('undo-edit').disabled = !idle || cmp || !live.canUndo;
   $('redo-edit').disabled = !idle || cmp || !live.canRedo;
   $('compare-saved').setAttribute('aria-pressed', cmp);
-  $('compare-saved').disabled = !idle || !store || !(cmp || (state.dirty && saved));
+  $('compare-saved').disabled = !idle || !store || !!state.fresh || !(cmp || (state.dirty && saved));
   $('save-preset').disabled = !idle || !store || cmp || !saved || !!state.partial;
-  $('save-preset').textContent = saved ? `Save to slot ${pad2(cur + 1)}` : 'Save to slot';
+  $('save-preset').textContent = saved ? `Save to slot ${pad2((state.fresh ? fresh : cur) + 1)}` : 'Save to slot';
   $('save-as-go').disabled = !idle || !store || cmp;
   $('save-as-toggle').disabled = !store || cmp;
   if (cmp || !store || op) saveAsOpen(false);
-  $('save-why').textContent = !store || !live.attached ? '' : op ? `Waiting for "${state.op || 'firmware'}" to finish.` : cmp ? '' : state.partial ? 'Quick save is off until you reload the preset or edit again.' : !saved ? 'No saved preset is playing. Use Save as…' : '';
+  $('save-why').textContent = !store || !live.attached ? '' : op ? `Waiting for "${state.op || 'firmware'}" to finish.` : cmp ? '' : state.fresh && fresh === undefined ? 'All 60 slots are taken: use Save as to choose which one to replace.' : state.partial ? 'Quick save is off until you reload the preset or edit again.' : !saved ? 'No saved preset is playing. Use Save as…' : '';
 }
 function setLivePanel() {
   const on = live.attached;
@@ -760,7 +761,7 @@ async function loadPreset(i) {
     dropCompare();   // another preset ends a comparison: the edits it kept are gone
     clearPartial();
     try { await live.live.loadPreset(i); } finally { await live.ackRefusals(); }   // its own error says why; no second popup
-    state.dirty = false; renderDirty();
+    state.dirty = false; state.fresh = false; renderDirty();
     const c = await live.live.chain(); if (c) await live.renderOwned(c);
   }, refreshCurrent);
   if (ok) toast(`Preset ${pad2(i + 1)} loaded.`, 'ok');
@@ -770,7 +771,7 @@ async function loadPreset(i) {
 async function pedalCurrent() { try { return (await live.live?.presetStatus())?.current ?? null; } catch { return null; } }
 /** The pedal moved to another preset (footswitch) while the page still showed the old one: nothing here belongs to it any more. */
 function pedalSwitched(now) {
-  dropCompare(); state.dirty = false; clearPartial(); live.clearHistory?.(); renderDirty(); updateButtons();
+  dropCompare(); state.dirty = false; state.fresh = false; clearPartial(); live.clearHistory?.(); renderDirty(); updateButtons();
   toast(`The pedal switched to ${now != null ? 'preset ' + pad2(now + 1) : 'another preset'}. Your edits to the previous preset are no longer shown here, and nothing was written.`, 'bad');
 }
 /** A comparison or restore that did not fully reach the pedal: a persistent warning, and no quick save until a reload or a new edit. */
@@ -875,6 +876,12 @@ function renderPresetNav() {
   nav.hidden = !on; if (!on) { renderDirty(); studioTitle(); return; }
   const known = cur != null && cur < PRESETS;
   keepName($('preset-nav-name'), !!(known && p?.name));
+  if (state.fresh) {   // 00 New preset, until it is saved or another preset is loaded
+    $('preset-nav-num').hidden = false; $('preset-nav-num').textContent = '00'; $('preset-nav-name').textContent = 'NEW PRESET';
+    $('preset-prev').disabled = $('preset-next').disabled = !Object.keys(state.presets).length || !!state.op; $('preset-nav-open').disabled = !!state.op;
+    if (!pick.el.hidden) { if (state.op) pickOpen(false); else pickRender(); }
+    renderDirty(); studioTitle(); return;
+  }
   $('preset-nav-num').hidden = !known; $('preset-nav-num').textContent = known ? pad2(cur + 1) : '';
   $('preset-nav-name').textContent = known ? (p ? p.name || '(no name)' : 'empty') : 'No preset';
   const none = !Object.keys(state.presets).length || !!state.op;
@@ -888,9 +895,17 @@ const pick = { el: $('preset-pick'), list: $('preset-pick-list'), search: $('pre
 function pickRender() {
   const q = pick.search.value.trim().toLowerCase(), all = Array.from({length: PRESETS}, (_, i) => i);
   pick.rows = all.filter(i => !q || (state.presets[i] ? state.presets[i].name || '' : `Empty ${translate('Empty') || ''}`).toLowerCase().includes(q) || pad2(i + 1).includes(q) || String(i + 1) === q);
+  if (!q || 'new preset'.includes(q) || '00'.startsWith(q)) pick.rows.unshift(-1);   // first: 00 New preset, an empty chain
   if (!pick.rows.includes(pick.rows[pick.active])) pick.active = Math.max(0, pick.rows.indexOf(state.current));
   pick.list.textContent = '';
   pick.rows.forEach((i, k) => {
+    if (i < 0) {   // 00 New preset: every block emptied, to build a sound from nothing (saved like any edit)
+      const li = document.createElement('li'); li.role = 'option'; li.id = 'pick-new'; li.className = 'picknew' + (k === pick.active ? ' active' : '');
+      const n = document.createElement('span'); n.className = 'picknum'; n.textContent = '00';
+      const t = document.createElement('span'); t.className = 'pickname'; t.textContent = 'New preset';
+      const m = document.createElement('span'); m.className = 'pickmark'; m.textContent = 'empty';
+      li.append(n, t, m); li.onclick = () => pickChoose(-1); pick.list.appendChild(li); return;
+    }
     const li = document.createElement('li'); li.role = 'option'; li.id = `pick-${i}`; li.dataset.i = i;
     const preset = state.presets[i];
     li.className = (i === state.current ? 'current' : '') + (k === pick.active ? ' active' : '') + (!preset ? ' vacant' : '');
@@ -904,9 +919,9 @@ function pickRender() {
     li.onclick = () => pickChoose(i);
     pick.list.appendChild(li);
   });
-  if (!pick.rows.length) { const li = document.createElement('li'); li.className = 'pickempty'; li.textContent = all.length ? 'No preset matches.' : 'No presets saved yet.'; pick.list.appendChild(li); }
-  $('preset-pick-count').textContent = `${pick.rows.length} of ${all.length} slots${q ? ' match' : ''} · select to load or save`;
-  const a = pick.rows[pick.active]; pick.search.setAttribute('aria-activedescendant', a != null ? `pick-${a}` : '');
+  if (!pick.rows.some(i => i >= 0)) { const li = document.createElement('li'); li.className = 'pickempty'; li.textContent = all.length ? 'No preset matches.' : 'No presets saved yet.'; pick.list.appendChild(li); }
+  $('preset-pick-count').textContent = `${pick.rows.filter(i => i >= 0).length} of ${all.length} slots${q ? ' match' : ''} · select to load or save`;
+  const a = pick.rows[pick.active]; pick.search.setAttribute('aria-activedescendant', a == null ? '' : a < 0 ? 'pick-new' : `pick-${a}`);
   pick.list.querySelector('.active')?.scrollIntoView({ block: 'nearest' });
 }
 function pickOpen(on) {
@@ -915,6 +930,7 @@ function pickOpen(on) {
   if (on) { pick.search.value = ''; pick.active = -1; pickRender(); pick.search.focus(); }
 }
 function pickChoose(i) {
+  if (i < 0) { pickOpen(false); $('preset-nav-open').focus(); newPreset(); return; }   // 00 New preset
   if (!state.presets[i]) {
     if ($('save-as-toggle').disabled) return;
     pickOpen(false); saveAsOpen(true);
@@ -922,6 +938,39 @@ function pickChoose(i) {
     $('save-name').focus(); $('save-name').select(); return;
   }
   pickOpen(false); $('preset-nav-open').focus(); if (i !== state.current) loadPreset(i);
+}
+const freeSlot = () => [...Array(PRESETS).keys()].find(k => !state.presets[k]);
+/** The empty preset New preset loads: the last slot holding a preset named EMPTY with no block in it (the website wrote it). */
+function emptyTemplate() {
+  const raw = state.presets?.records;
+  for (let k = PRESETS - 1; k >= 0; k--) {
+    if (state.presets[k]?.name !== 'EMPTY') continue;
+    if (!raw?.[k]) return k;   // the demo keeps no records here: the name is enough
+    try { if (readPresetRecord(raw[k]).types.every(t => t === 255)) return k; } catch { /* not a preset */ }
+  }
+  return undefined;
+}
+/** 00 New preset: load the empty preset (written once to the last free slot, named EMPTY, when there is none yet), so
+ *  the whole chain empties in one recall. Save then puts the new sound in the first free slot, never over EMPTY. */
+async function newPreset() {
+  if (state.dirty && !await ask('Start a new preset?', 'The chain is emptied. Unsaved live edits will be lost.', 'Start new')) return false;
+  let at = emptyTemplate();
+  if (at === undefined) {
+    const free = [...Array(PRESETS).keys()].reverse().find(k => !state.presets[k]);
+    if (free === undefined) { notice('Every preset slot is taken, so there is no room for the empty preset. Delete a preset on the Presets page and try again.'); return false; }
+    const n = state.store.slots || 6;
+    const rec = buildPresetRecord('EMPTY', { types: Array(n).fill(255), enabled: Array(n).fill(0), values: Array.from({ length: n }, () => []), order: [...Array(n).keys()], cabs: Array(n).fill(0) });
+    if (!await exclusive('Writing the empty preset', () => state.store.presetPut(free, rec), refreshPresets)) return false;
+    at = free;
+  }
+  const ok = await exclusive('New preset', async () => {
+    dropCompare(); clearPartial();
+    try { await live.live.loadPreset(at); } finally { await live.ackRefusals(); }
+    live.clearHistory?.(); state.dirty = false; state.fresh = true; renderDirty();
+    const c = await live.live.chain(); if (c) await live.renderOwned(c);
+  }, refreshCurrent);
+  if (ok) { state.fresh = true; renderPresetNav(); updateButtons(); const f = freeSlot(); toast(f === undefined ? 'New preset: the chain is empty. Every slot is taken: use Save as to choose which one to replace.' : `New preset: the chain is empty. Save puts it in slot ${pad2(f + 1)}, the first free one.`, 'ok'); }
+  return ok;
 }
 $('preset-nav-open').onclick = () => pickOpen(pick.el.hidden);
 pick.search.oninput = () => { pick.active = 0; pickRender(); };
@@ -1299,7 +1348,12 @@ async function savePresetTo(i, name, confirm = true, verify = false) {
   return ok && !aborted;
 }
 /** Save to slot NN: the current preset goes back to its own slot, under its own name. */
-$('save-preset').onclick = () => {
+$('save-preset').onclick = async () => {
+  if (state.fresh) {   // a new preset: the first free slot (nothing there to replace), named NEW PRESET
+    const f = freeSlot(); if ($('save-preset').disabled || f === undefined) return;
+    if (await savePresetTo(f, 'NEW PRESET', false)) { state.fresh = false; state.current = f; renderPresetNav(); updateButtons(); }
+    return;
+  }
   const i = state.current;
   if ($('save-preset').disabled || state.partial || i == null || !state.presets[i]) return;
   const name = (state.presets[i].name || `PRESET ${pad2(i + 1)}`).slice(0, 16);

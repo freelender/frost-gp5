@@ -3,7 +3,7 @@
 // enclosure in the category's colour, always the same knob, white labels, a small red LED, a pictogram in the middle
 // (color_icons.js) and the name at the bottom left. live.js lays the working controls over them (colorKit, cabKit).
 // Units are millimetres: an enclosure is 48, 66 or 99 mm wide and 117.5 mm tall.
-import { ICONS } from './color_icons.js?v=1.14.0';
+import { ICONS } from './color_icons.js?v=1.14.0-3';
 
 const V = '1.14.0', dark = () => typeof document !== 'undefined' && document.documentElement?.dataset?.palette === 'dark';   // Skin · Color Dark
 // IMGV: the pictures' own version (bump it when an enclosure or knob is repainted, so a browser that cached the old ones fetches them again)
@@ -46,7 +46,11 @@ export function colorLayout(eff, graphicEq) {
   if (toggles.length === 3) toggles.sort((a, b) => onOff(params[a]) === onOff(params[b]) ? a - b : onOff(params[a]) ? -1 : 1);
   const choices = selectors.map(i => ({ name: leverName(params[i]), labels: params[i].labels }));
   // the NAM capture: its model is picked on a wide screen at the top of the pedal (live.js colorKit), not in the popover
-  return { knobs, toggles, rest, selectors, choices, sliders: [], size: display >= 0 ? (choices.length > 1 || knobs.length > 6 ? 'W' : 'N') : knobs.length > 4 ? 'W' : knobs.length === 1 && toggles.length <= 1 ? 'S' : 'N', display, model: eff?.short === 'NAM' };
+  // five or six knobs and no screen (CALIEQ, SHIMMER, MEGA, TAPESAT): the narrow box, the knobs in the delays' grid
+  // (three over three, as on TAPE) at the top of the pedal, where the screen would be; up to two switches under them
+  // (SHIMMER: TAIL and QUALITY STD / HQ)
+  const stack = display < 0 && eff?.short !== 'NAM' && eff?.category !== 7 && (knobs.length === 5 || knobs.length === 6) && toggles.length <= 2 && !choices.length;
+  return { knobs, toggles, rest, selectors, choices, sliders: [], size: display >= 0 ? (choices.length > 1 || knobs.length > 6 ? 'W' : 'N') : stack ? 'N' : knobs.length > 4 ? 'W' : knobs.length === 1 && toggles.length <= 1 ? 'S' : 'N', display, model: eff?.short === 'NAM', stack };
 }
 /** A lever (a multi-way choice on the pedal): the toggle's photo turned towards the choice, the choices listed beside it.
  *  mm: name / option text sizes, the bat's width, its pivot and the options' x from the block's left, the name's height. */
@@ -99,7 +103,8 @@ export function colorFace(lay) {
   // the controls start 4 mm lower than the edge allows, so the names above the top knobs keep a margin
   const W = CSIZES[lay.size], n = lay.knobs.length, d = lay.display >= 0 || !!lay.model, T = CTOP + 4, at = (x, y, k, up) => ({ x, y: T + y, k: k * KB, up });
   let knobs;
-  const low = d && n > 3;   // a display and two rows of knobs: the LED and the switches go lower
+  const st = !!lay.stack, up = st ? SCREEN.y + SCREEN.h : 0;   // the stacked grid: the delays' rows, raised by the screen's room
+  const low = (d && n > 3) || st;   // a display and two rows of knobs: the LED and the switches go lower
   // the levers on the left, beside the pictogram (the small pedal: under its knob, the LED moves to the right); a wide
   // pedal with a screen keeps its left side for a column of levers, its screen and knobs share the rest (L..W)
   const col = lay.size === 'W' && d && !lay.model && (lay.choices?.length || 0) > 1, levers = leverSpots(lay, W, T, d, low, col), sLed = lay.size === 'S' && levers.length;
@@ -110,7 +115,7 @@ export function colorFace(lay) {
     knobs = lay.knobs.map((_, i) => (i < top ? at(c3[i], NAM_ROW[0], 13, true) : at(c3[(i - top) % 3], NAM_ROW[1], 13, false)));
   }
   else if (d && n <= 3) knobs = xs(n).map(x => at(x, NAM_ROW[0], 13, true));
-  else if (d) { const a = Math.ceil(n / 2); knobs = [...xs(a).map(x => at(x, NAM_ROW[0], 13, true)), ...xs(n - a).map(x => at(x, NAM_ROW[1], 13, false))]; }
+  else if (d || st) { const a = Math.ceil(n / 2); knobs = [...xs(a).map(x => at(x, NAM_ROW[0] - up, 13, true)), ...xs(n - a).map(x => at(x, NAM_ROW[1] - up, 13, false))]; }
   else if (n === 1) knobs = [at(W / 2, 22, 18, true)];
   else if (n === 2) knobs = [at(W * .28, 22, 16, true), at(W * .72, 22, 16, true)];
   else if (n === 3) knobs = [at(W * .25, 35, 15, false), at(W / 2, 16, 15, true), at(W * .75, 35, 15, false)];
@@ -119,11 +124,11 @@ export function colorFace(lay) {
   else { const per = Math.ceil(n / 2), k = per > 3 ? 12.5 : 14; knobs = Array.from({ length: n }, (_, i) => { const r = i < per ? 0 : 1, c = r ? i - per : i, m = r ? n - per : per; return at(W * (r ? .14 + .72 * (c + .5) / m : .14 + .72 * (c + .5) / m), r ? 37.5 : 15, k, !r); }); }
   // switches: between the lower knobs (three knobs, one switch), else beside the LED or under it, clear of the knob names
   const t = lay.toggles.length, row = (xs, y) => xs.slice(0, t).map(x => ({ x, y: T + y }));
-  const sw = lay.model ? xs(3).slice(3 - t).map(x => ({ x, y: T + NAM_ROW[0] - NAM_SW })) : d ? row(t === 3 ? [W * .2, W * .5, W * .8] : [W * .2, W * .8], low ? 73 : 51.5) : n === 3 && t === 1 ? row([W / 2], 36) : n >= 3 ? row(t === 1 ? [W * .8] : [W * .2, W * .8], lay.size === 'W' ? 64 : 62) : row(t === 1 ? [lay.size === 'S' ? W * .25 : W * .8] : [W * .2, W * .8], 51.5);
+  const sw = lay.model ? xs(3).slice(3 - t).map(x => ({ x, y: T + NAM_ROW[0] - NAM_SW })) : d || st ? row(t === 3 ? [W * .2, W * .5, W * .8] : [W * .2, W * .8], low ? 73 : 51.5) : n === 3 && t === 1 ? row([W / 2], 36) : n >= 3 ? row(t === 1 ? [W * .8] : [W * .2, W * .8], lay.size === 'W' ? 64 : 62) : row(t === 1 ? [lay.size === 'S' ? W * .25 : W * .8] : [W * .2, W * .8], 51.5);
   // a screen, one switch and levers: the switch goes right, the levers have the left side
   if (t === 1 && d && !lay.model && !low && levers.length) sw[0] = { x: W * .8, y: sw[0].y };
   // one switch under two rows of knobs: on the left, on the pictogram's line (the levers' side)
-  if (t === 1 && !d && !lay.model && n > 3 && !lay.choices?.length) sw[0] = { x: W * .25, y: CTOP + 71 };
+  if (t === 1 && !d && !st && !lay.model && n > 3 && !lay.choices?.length) sw[0] = { x: W * .25, y: CTOP + 71 };
   // a knob in the middle of the lower row takes the LED's place: the LED goes lower; every pictogram sits on one line (71 mm), over the footswitch
   const wideOn = lay.size === 'W' && !d, mid = !wideOn && !low && knobs.some(k => Math.abs(k.x - W / 2) < 8 && !k.up);
   return { W, swH: 10, knobs, switches: sw, levers, slider: lay.sliders.length ? (wideOn ? { top: 10.5, h: 42, w: 8 } : { top: T + 9, h: 34, w: 6.4 }) : null, display: d ? (lay.model ? { x: SCREEN.x, y: T + SCREEN.y, w: W - 2 * SCREEN.x, h: SCREEN.h } : { x: cx - 13, y: T + SCREEN.y, w: 26, h: SCREEN.h }) : null,

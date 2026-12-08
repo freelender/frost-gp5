@@ -15,6 +15,10 @@ export function startPoster() {
     new ResizeObserver(() => document.documentElement.style.setProperty('--pp-foot', `${Math.ceil(foot.getBoundingClientRect().height)}px`)).observe(foot);
     // the Editor's heading stays docked over the line-up on the other pages: they keep its height clear (--pp-sheet)
     new ResizeObserver(() => { const h = Math.ceil(head.getBoundingClientRect().height); if (h) document.documentElement.style.setProperty('--pp-sheet', `${h}px`); }).observe(head);
+    // the messages (app.js toast) sit on the board, just above the sheet's edit tools, not behind the line-up at the foot
+    const toastAt = () => { const t = head.getBoundingClientRect().top; if (t > 0) document.documentElement.style.setProperty('--pp-toast-bottom', `${Math.round(innerHeight - t + 14)}px`); };
+    new ResizeObserver(toastAt).observe(head); addEventListener('resize', toastAt);
+    const stage = document.querySelector('.rig .rigstage'); if (stage) new ResizeObserver(toastAt).observe(stage);
   }
   // on the other pages the docked headline names the page, not the preset: each page's name goes in data-p-<view>
   // (color-poster.css shows the one of the page on screen)
