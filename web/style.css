@@ -952,7 +952,8 @@ label {
   margin: 14px 0;
   align-items: end;
 }
-.trainbox {
+.trainbox,
+.queuebox {
   margin: 4px 0 14px;
   padding: 14px 16px;
   border-radius: 12px;
@@ -963,15 +964,44 @@ label {
   margin: 10px 0 0;
   font-size: 12.5px;
 }
-.traintop {
+.traintop,
+.queuetop {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
 }
-.traintop .inputlabel {
+.traintop .inputlabel,
+.queuetop .inputlabel {
   margin-bottom: 3px;
+}
+.queuetop .actions {
+  margin: 0;
+  gap: 8px;
+}
+.library.queue li {
+  padding: 9px 0;
+}
+.library.queue .libicon {
+  width: 44px;
+  height: 32px;
+}
+.library.queue .qname {
+  max-width: 300px;
+  height: 32px;
+  padding: 0 10px;
+  font-weight: 600;
+}
+.library.queue li.q-done .libicon {
+  color: var(--ok);
+}
+.library.queue li.q-failed .info small {
+  color: #ff9a9a;
+}
+.library.queue .meter {
+  height: 4px;
+  margin-top: 6px;
 }
 .trainstate {
   font-size: 13px;

@@ -275,6 +275,31 @@ not run native NAM on the pedal.
 6. Choose **Use in this block** when offered, or select the matching MODEL in
    the Editor's or pedal's **NAM** block. Save the preset.
 
+#### Convert several captures
+
+Drop or choose several `.nam` files at once to fill the **Conversion queue**.
+Nothing starts yet: each waiting row has a name box (up to 15 characters,
+filled in from the file name) where you can rename it, and you can choose the
+training `input.wav` first if you want it. Then click **Start conversion**. The captures convert one at a time, in the order
+they were added; a capture dropped while the queue runs joins its end, and a
+capture already waiting in the form joins first. Captures added after the queue
+finished wait for **Convert the rest**. Each row shows its progress, and a
+finished row shows how close the result is to the capture. A name can be
+changed until its capture starts converting; after that, rename the stored
+model on the pedal if needed.
+
+- **Write** (on a row) or **Write all to free MODELs** writes finished models
+  to the lowest free MODEL numbers after one confirmation; the queue never
+  replaces a stored model. Models that do not fit stay in the queue.
+- **Download** (on a row) or **Download all .fcm** saves finished models as
+  `.fcm` files, for example to write them later or to another pedal.
+- **Cancel** stops the running conversion and moves on to the next capture;
+  **Remove** takes a row out; **Clear queue** empties it.
+
+The queue lives in the open tab: keep it open until the models are written or
+downloaded. The browser asks before leaving while captures are still waiting
+or finished models are not saved.
+
 Conversion runs in browser workers; the selected capture is not uploaded to a
 conversion server. A ready-made `.fcm` does not need NAM conversion: select
 it, choose its destination and write it when the page enables that action.

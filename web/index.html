@@ -175,12 +175,12 @@
 
     <!-- Shared amp/cabinet library -->
     <section id="view-models" class="view" aria-labelledby="h-models" hidden>
-      <div class="heading"><div><div class="eyebrow">Your sound library</div><h1 id="h-models">NAMs &amp; IRs.</h1><p>Manage your amp captures and cabinets. Import a file, then choose it in the Editor.</p></div><div><button class="btn ghost" id="model-import" type="button">Import file…</button><input id="model-file" type="file" accept=".nam,.fcm,.wav" hidden></div></div>
+      <div class="heading"><div><div class="eyebrow">Your sound library</div><h1 id="h-models">NAMs &amp; IRs.</h1><p>Manage your amp captures and cabinets. Import a file, then choose it in the Editor.</p></div><div><button class="btn ghost" id="model-import" type="button">Import file…</button><input id="model-file" type="file" accept=".nam,.fcm,.wav" multiple hidden></div></div>
       <div class="model-tabs" role="group" aria-label="Library type">
         <button class="btn" id="models-tab-amps" aria-pressed="true" aria-controls="models-amps">Amp models</button>
         <button class="btn" id="models-tab-cabs" aria-pressed="false" aria-controls="models-cabs">Cabinet IRs</button>
       </div>
-      <p class="hint">Drop a .nam, .fcm or cabinet .wav file anywhere on this page to add it. Files stay on your computer.</p>
+      <p class="hint">Drop .nam, .fcm or cabinet .wav files anywhere on this page to add them; several .nam captures are converted one by one. Files stay on your computer.</p>
       <section id="models-amps" class="model-pane" aria-labelledby="models-tab-amps">
         <div class="library-toolbar">
           <label class="search"><span class="sr">Search amp models</span><input id="amp-search" type="search" placeholder="Search by name or number" autocomplete="off"></label>
@@ -188,9 +188,9 @@
         </div>
         <section class="panel pad import-panel" id="amp-import" aria-labelledby="amp-import-title" hidden>
           <div class="panelhead flat"><h2 id="amp-import-title">Add a model</h2><button class="btn ghost small" id="amp-close" aria-label="Close model import">Close</button></div>
-          <label class="drop" id="amp-drop"><input id="amp-file" type="file" accept=".nam,.fcm,.wav"><span class="symbol" aria-hidden="true">⇧</span><b id="amp-dropname">Drop a .nam or .fcm file</b><small>NAM A2 capture, or a ready-made Frost model · or click to choose</small></label>
+          <label class="drop" id="amp-drop"><input id="amp-file" type="file" accept=".nam,.fcm,.wav" multiple><span class="symbol" aria-hidden="true">⇧</span><b id="amp-dropname">Drop .nam or .fcm files</b><small>NAM A2 captures, or a ready-made Frost model · several captures are converted one by one · or click to choose</small></label>
           <p id="amp-info" class="hint" hidden></p>
-          <div class="inputrow">
+          <div class="inputrow" id="amp-fields">
             <label><span class="inputlabel">Name</span><input id="amp-name" maxlength="15" placeholder="e.g. MY CRUNCH" autocomplete="off"></label>
             <label><span class="inputlabel">MODEL number</span><select id="amp-slot"></select></label>
           </div>
@@ -201,9 +201,17 @@
             </div>
             <details class="training-help"><summary>About training audio</summary><p class="hint">Use the official NAM <b>input.wav</b>: real guitar and bass recordings, the same file NAM captures are trained on. In our tests it gave clearly closer models on crunch and high-gain amps. Download it free from the <a href="https://neural-amp-modeler.readthedocs.io/en/latest/tutorials/full.html" target="_blank" rel="noopener">Neural Amp Modeler website</a> (the "input.wav" link), then choose it here. Frost can't include it. The file stays on your computer; conversion takes about 30% longer with it.</p></details>
           </div>
+          <div class="queuebox" id="amp-queue" hidden>
+            <div class="queuetop">
+              <div><span class="inputlabel">Conversion queue</span><span id="amp-queue-summary" class="micro"></span></div>
+              <div class="actions"><button id="amp-queue-start" class="btn primary small">Start conversion</button><button id="amp-queue-write" class="btn primary small">Write all to free MODELs</button><button id="amp-queue-download" class="btn ghost small">Download all .fcm</button><button id="amp-queue-clear" class="btn ghost small">Clear queue</button></div>
+            </div>
+            <ul id="amp-queue-list" class="library queue" aria-live="polite"></ul>
+            <p id="amp-queue-why" class="why"></p>
+          </div>
           <div class="progress" id="amp-progress" hidden><div class="meter"><i id="amp-bar"></i></div><span id="amp-stage" class="micro"></span></div>
           <p id="amp-quality" class="hint" hidden></p>
-          <div class="actions">
+          <div class="actions" id="amp-actions">
             <button id="amp-convert" class="btn primary" disabled>Convert</button>
             <button id="amp-cancel" class="btn ghost" hidden>Cancel</button>
             <button id="amp-download" class="btn ghost" hidden>Download .fcm</button>

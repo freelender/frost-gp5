@@ -32,6 +32,11 @@ const state = {
   record: null, nam: null, worker: null, cab: null, dirty: false, train: null,
   compare: null,      // while comparing with the saved preset: { index, snap (the edited chain), hist (its undo history) }
 };
+// NAM captures waiting for, in or done with conversion, one at a time (see the conversion queue below).
+// { file, name, nam, status: waiting | converting | done | written | failed, record, quality, model, saved, error }
+const queue = [];
+let queueRun = false;   // Start conversion was pressed: waiting captures convert one by one until none is left
+function queueBusy() { return queue.some(q => q.status === 'converting'); }
 $('version').textContent = VERSION;
 startDiagnostics();
 startI18n();
@@ -397,8 +402,20 @@ async function useUploaded(kind) {
   try { await useLibraryFile(live, target, kind, number); go('live'); }
   catch (e) { toast(e.message || 'Could not select that file. Try again in the Editor.', 'bad'); }
 }
-async function takeLibraryFile(file) {
+async function takeLibraryFiles(files) {
   $('view-models').classList.remove('over');
+  // Several captures, a capture added while one converts, or any capture while a queue is shown go to the
+  // conversion queue (converted one at a time after Start conversion).
+  const nams = files.filter(f => /\.nam$/i.test(f.name));
+  if (nams.length > 1 || (nams.length && (state.worker || queue.length))) {
+    const other = files.length - nams.length;
+    if (other) toast(`${other} other file${other > 1 ? 's' : ''} skipped. Add .fcm and .wav files one at a time.`, 'bad');
+    if ($('view-models').hidden || libraryKind !== 'amps' || $('amp-import').hidden) openImport('amps');
+    try { await queueNams(nams); } catch (e) { toast(e.message || 'Could not read those files.', 'bad'); }
+    return;
+  }
+  const file = nams[0] || files[0];
+  if (files.length > 1) toast(`Only ${file.name} was added. Add .fcm and .wav files one at a time.`, 'bad');
   if (state.op || isBusy()) { toast('Wait for the current operation to finish.', 'bad'); return; }
   try {
     const kind = fileKind(file.name);
@@ -406,7 +423,7 @@ async function takeLibraryFile(file) {
     await (kind === 'amps' ? takeAmpFile(file) : takeCabFile(file));
   } catch (e) { toast(e.message || 'Could not read that file.', 'bad'); }
 }
-dropZone($('view-models'), $('model-file'), takeLibraryFile);
+dropZone($('view-models'), $('model-file'), takeLibraryFiles);
 $('model-import').onclick = () => $('model-file').click();
 /** A file-name-safe lower-case slug, e.g. "Plexi Crunch!" -> "plexi-crunch". */
 const slug = (name, none) => (name || '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || none;
@@ -454,11 +471,11 @@ function fillSlots() {
 function dropZone(zone, input, take) {
   for (const ev of ['dragenter', 'dragover']) zone.addEventListener(ev, e => { e.preventDefault(); zone.classList.add('over'); });
   for (const ev of ['dragleave', 'drop']) zone.addEventListener(ev, e => { e.preventDefault(); zone.classList.remove('over'); });
-  zone.addEventListener('drop', e => { e.stopPropagation(); const f = e.dataTransfer.files[0]; if (f) take(f); });
-  input.onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) take(f); };
+  zone.addEventListener('drop', e => { e.stopPropagation(); const files = [...e.dataTransfer.files]; if (files.length) take(files); });
+  input.onchange = e => { const files = [...e.target.files]; e.target.value = ''; if (files.length) take(files); };
 }
 async function takeAmpFile(f) {
-  if (state.worker) { toast('A conversion is running. Cancel it first.', 'bad'); return; }
+  if (state.worker && !queueBusy()) { toast('A conversion is running. Cancel it first.', 'bad'); return; }
   state.record = null; state.nam = null; state.converted = false; $('amp-quality').hidden = true; $('amp-progress').hidden = true;
   $('amp-dropname').textContent = f.name;
   const info = $('amp-info'); info.hidden = false;
@@ -477,31 +494,197 @@ async function takeAmpFile(f) {
   }
   updateButtons();
 }
-dropZone($('amp-drop'), $('amp-file'), takeLibraryFile);
+dropZone($('amp-drop'), $('amp-file'), takeLibraryFiles);
 $('amp-name').oninput = () => { $('amp-name').value = $('amp-name').value.replace(/[^\x20-\x7e]/g, ''); };
-$('amp-convert').onclick = () => {
-  if (!state.nam || state.worker) return;
-  const name = ($('amp-name').value || 'AMP').slice(0, 15), workers = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1));
-  const w = new Worker(new URL('./convert_worker.js?v=1.14.0', import.meta.url), { type: 'module' }); state.worker = w;
-  const t0 = performance.now(), prog = (s, v) => { $('amp-progress').hidden = false; $('amp-bar').style.width = `${Math.round(100 * v)}%`; $('amp-stage').textContent = `${s} · ${Math.round((performance.now() - t0) / 1000)} s`; };
-  const stop = () => { state.worker = null; w.terminate(); updateButtons(); };
-  prog('Starting', 0);
-  w.onmessage = e => {
-    const m = e.data;
-    if (m.type === 'info' && m.info?.input) {
-      const c = m.info.input;
-      $('amp-info').textContent += c.applied ? ` Input level matched to the GP-5 (capture calibrated at +${c.captureDbu} dBu: ${c.db >= 0 ? '+' : ''}${c.db.toFixed(1)} dB).` : ' The capture has no input calibration, so it is used at its own level.';
-    } else if (m.type === 'progress') prog(m.stage === 'teacher' ? 'Rendering the capture' : 'Fitting the model', m.stage === 'teacher' ? 0.35 * m.value : m.stage === 'baseline' ? 0.37 : 0.4 + 0.52 * m.value);
-    else if (m.type === 'done') {
-      state.record = new Uint8Array(m.record); state.converted = true; prog('Done', 1); stop();
-      $('amp-quality').hidden = false; $('amp-quality').textContent = `Difference from the capture: ${m.quality.mel_db.toFixed(2)} dB (lower is closer; 1.5–3 dB sounds very similar).`;
-      toast('Conversion finished. Write it to the pedal when ready.', 'ok');
-    } else if (m.type === 'error') { notice('Conversion failed: ' + m.text); $('amp-progress').hidden = true; stop(); }
-  };
-  w.onerror = e => { notice('Conversion failed: ' + (e.message || 'worker error')); $('amp-progress').hidden = true; stop(); };
+/** Converts one NAM capture in a worker (one conversion at a time: state.worker). Resolves with
+ *  { record, quality }; state.stopConversion() rejects it with an error marked cancelled. */
+function convertNam(nam, name, { progress = () => {}, info = () => {} } = {}) {
+  const workers = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1));
+  const w = new Worker(new URL('./convert_worker.js?v=1.14.0', import.meta.url), { type: 'module' });
   const t = state.train, trainAudio = t ? { x: Float32Array.from(t.x), rate: t.rate } : null;
-  w.postMessage({ nam: state.nam, name, workers, trainAudio }, trainAudio ? [trainAudio.x.buffer] : []); updateButtons();
+  return new Promise((resolve, reject) => {
+    const end = (err, value) => {
+      if (state.worker !== w) return;
+      state.worker = null; state.stopConversion = null; w.terminate(); updateButtons();
+      if (err) reject(err); else resolve(value);
+    };
+    state.worker = w; state.stopConversion = () => end(Object.assign(new Error('Conversion cancelled.'), { cancelled: true }));
+    w.onmessage = e => {
+      const m = e.data;
+      if (m.type === 'info' && m.info?.input) info(m.info.input);
+      else if (m.type === 'progress') progress(m.stage === 'teacher' ? 'Rendering the capture' : 'Fitting the model', m.stage === 'teacher' ? 0.35 * m.value : m.stage === 'baseline' ? 0.37 : 0.4 + 0.52 * m.value);
+      else if (m.type === 'done') end(null, { record: new Uint8Array(m.record), quality: m.quality });
+      else if (m.type === 'error') end(new Error(m.text));
+    };
+    w.onerror = e => end(new Error(e.message || 'worker error'));
+    w.postMessage({ nam, name, workers, trainAudio }, trainAudio ? [trainAudio.x.buffer] : []); updateButtons();
+  });
+}
+$('amp-convert').onclick = async () => {
+  if (!state.nam || state.worker) return;
+  const name = ($('amp-name').value || 'AMP').slice(0, 15);
+  const t0 = performance.now(), prog = (s, v) => { $('amp-progress').hidden = false; $('amp-bar').style.width = `${Math.round(100 * v)}%`; $('amp-stage').textContent = `${s} · ${Math.round((performance.now() - t0) / 1000)} s`; };
+  prog('Starting', 0);
+  try {
+    const m = await convertNam(state.nam, name, { progress: prog, info: c => {
+      $('amp-info').textContent += c.applied ? ` Input level matched to the GP-5 (capture calibrated at +${c.captureDbu} dBu: ${c.db >= 0 ? '+' : ''}${c.db.toFixed(1)} dB).` : ' The capture has no input calibration, so it is used at its own level.';
+    } });
+    state.record = m.record; state.converted = true; prog('Done', 1);
+    $('amp-quality').hidden = false; $('amp-quality').textContent = `Difference from the capture: ${m.quality.mel_db.toFixed(2)} dB (lower is closer; 1.5–3 dB sounds very similar).`;
+    toast('Conversion finished. Write it to the pedal when ready.', 'ok');
+  } catch (e) {
+    if (!e.cancelled) notice('Conversion failed: ' + e.message);
+    $('amp-progress').hidden = true;
+  }
+  updateButtons(); pumpQueue();
 };
+
+// ---------- conversion queue: several NAM captures converted one by one ----------
+const asciiName = (file, ext) => file.replace(ext, '').replace(/[^\x20-\x7e]/g, '').trim().slice(0, 15).toUpperCase() || 'AMP';
+async function queueNams(files) {
+  const { loadNam } = await import('./converter/nam.js');
+  // A capture already waiting in the form joins the queue first, so captures convert in the order they came.
+  if (state.nam && !state.record && !state.worker) {
+    queue.push({ file: $('amp-dropname').textContent, name: ($('amp-name').value || 'AMP').slice(0, 15), nam: state.nam, status: 'waiting' });
+    state.nam = null; $('amp-info').hidden = true; $('amp-dropname').textContent = 'Drop .nam or .fcm files';
+  }
+  let added = 0;
+  for (const f of files) {
+    const it = { file: f.name, name: asciiName(f.name, /\.nam$/i), status: 'waiting' };
+    try { const json = JSON.parse(await f.text()); loadNam(json); it.nam = json; added++; }
+    catch (e) { Object.assign(it, { status: 'failed', error: e instanceof SyntaxError ? 'not a readable NAM file' : e.message || 'not a readable NAM file' }); }
+    queue.push(it);
+  }
+  renderQueue();
+  if (added) toast(added === 1 ? '1 capture added to the conversion queue.' : `${added} captures added to the conversion queue.`, 'ok');
+  if (added < files.length) toast(`${files.length - added} of the files cannot be converted. See the queue.`, 'bad');
+  pumpQueue();   // only while the queue runs: otherwise the captures wait for Start conversion
+}
+async function pumpQueue() {
+  if (!queueRun || state.worker) return;
+  const it = queue.find(q => q.status === 'waiting'); if (!it) { queueRun = false; updateButtons(); return; }
+  const t0 = performance.now();
+  Object.assign(it, { status: 'converting', stage: 'Starting', value: 0, secs: 0 }); renderQueue();
+  let cancelled = false;
+  try {
+    it.name = it.name.trim() || asciiName(it.file, /\.nam$/i);
+    const r = await convertNam(it.nam, it.name, { progress: (stage, value) => { Object.assign(it, { stage, value, secs: Math.round((performance.now() - t0) / 1000) }); queueProgress(it); } });
+    Object.assign(it, r, { status: 'done', nam: null });
+  } catch (e) {
+    cancelled = !!e.cancelled;
+    if (!cancelled) Object.assign(it, { status: 'failed', error: e.message || 'conversion failed', nam: null });
+  }
+  renderQueue();
+  if (queue.some(q => q.status === 'waiting')) pumpQueue();
+  else if (!state.worker) {
+    queueRun = false; updateButtons();
+    const ready = queue.filter(q => q.status === 'done').length;
+    if (!cancelled) toast(ready ? `Conversion queue finished: ${ready} ready. Write them to the pedal or download them.` : 'Conversion queue finished.', ready ? 'ok' : '');
+  }
+}
+function queueText(it, n) {
+  if (it.status === 'waiting') return [String(n + 1), `${it.file} · waiting`];
+  if (it.status === 'converting') return [`${Math.round(100 * it.value)}%`, `${it.stage} · ${it.secs} s`];
+  if (it.status === 'done') return ['✓', `Converted · ${it.quality.mel_db.toFixed(2)} dB from the capture`];
+  if (it.status === 'written') return [pad2(it.model), `Written as MODEL ${pad2(it.model)}`];
+  return ['!', `${it.file}: ${it.error}`];
+}
+function queueProgress(it) {
+  const el = it.el; if (!el) return;
+  const [tag, sub] = queueText(it, queue.indexOf(it));
+  el.icon.textContent = tag; el.sub.textContent = sub; if (el.bar) el.bar.style.width = `${Math.round(100 * it.value)}%`;
+}
+function renderQueue() {
+  // A name being typed keeps its focus and caret when the list is rebuilt (a conversion finishing meanwhile).
+  const a = document.activeElement, typing = queue.find(q => q.el?.name && q.el.name === a), caret = typing && [a.selectionStart, a.selectionEnd];
+  const ul = $('amp-queue-list'); ul.textContent = ''; $('amp-queue').hidden = !queue.length;
+  for (const [n, it] of queue.entries()) {
+    const li = document.createElement('li'); li.className = 'q-' + it.status;
+    const icon = document.createElement('div'); icon.className = 'libicon';
+    const info = document.createElement('div'); info.className = 'info';
+    const sub = document.createElement('small');
+    it.el = { icon, sub };
+    if (it.status === 'waiting') {   // the name is stored in the model, so it can be changed until conversion starts
+      const input = it.el.name = document.createElement('input');
+      Object.assign(input, { className: 'qname', maxLength: 15, value: it.name, autocomplete: 'off', spellcheck: false, placeholder: 'e.g. MY CRUNCH' });
+      input.setAttribute('aria-label', `Name for ${it.file}`);
+      input.oninput = () => { input.value = input.value.replace(/[^\x20-\x7e]/g, ''); it.name = input.value; };
+      input.onchange = () => { it.name = input.value.trim() || asciiName(it.file, /\.nam$/i); input.value = it.name; };
+      input.onkeydown = e => { if (e.key === 'Enter') input.blur(); };
+      info.append(input, sub);
+    } else { const b = keepName(document.createElement('b')); b.textContent = it.name; info.append(b, sub); }
+    if (it.status === 'converting') { const m = document.createElement('div'); m.className = 'meter'; it.el.bar = document.createElement('i'); m.appendChild(it.el.bar); info.appendChild(m); }
+    const btns = document.createElement('div'); btns.className = 'btns';
+    const button = (label, cls, fn, aria) => { const x = document.createElement('button'); x.className = 'btn small ' + cls; x.textContent = label; x.setAttribute('aria-label', aria); x.onclick = fn; btns.appendChild(x); return x; };
+    if (it.status === 'done') it.el.write = button('Write', 'primary', () => writeQueued([it]), `Write ${it.name} to the pedal`);
+    if (it.record) button('Download', 'ghost', () => { downloadQueued(it); }, `Download ${it.name} as an .fcm file`);
+    button(it.status === 'converting' ? 'Cancel' : 'Remove', 'ghost', () => removeQueued(it), `${it.status === 'converting' ? 'Cancel' : 'Remove'} ${it.name}`);
+    li.append(icon, info, btns); ul.appendChild(li); queueProgress(it);
+  }
+  if (typing?.el?.name) { typing.el.name.focus(); typing.el.name.setSelectionRange(...caret); }
+  const count = s => queue.filter(q => q.status === s).length, left = count('waiting') + count('converting');
+  $('amp-queue-summary').textContent = !left ? `All ${queue.length} finished`
+    : queueRun ? `${queue.length - left} of ${queue.length} finished`
+    : `${left} waiting · rename them and choose training audio above if you want, then start`;
+  updateButtons();
+}
+function queueButtons(hw, op, offline) {
+  const ready = queue.filter(q => q.status === 'done');
+  for (const it of ready) if (it.el?.write) it.el.write.disabled = !hw || !!op;
+  $('amp-queue-write').hidden = !ready.length; $('amp-queue-write').disabled = !hw || !!op;
+  const waiting = queue.some(q => q.status === 'waiting'), records = queue.filter(q => q.record).length;
+  $('amp-queue-start').hidden = queueRun || !waiting;
+  $('amp-queue-start').textContent = queue.some(q => q.record || q.status === 'failed') ? 'Convert the rest' : 'Start conversion';
+  $('amp-queue-download').hidden = !records;
+  $('amp-queue-download').textContent = records === 1 ? 'Download .fcm' : `Download all ${records} .fcm`;
+  // Once the queue is done, downloading is the main action when nothing can be written now.
+  $('amp-queue-download').className = 'btn small ' + (!queueRun && !waiting && (!hw || !ready.length) ? 'primary' : 'ghost');
+  $('amp-queue-why').textContent = !ready.length ? '' : !hw ? offline : op ? `Waiting for "${op}" to finish.` : '';
+}
+function downloadQueued(it) { save(it.record, `${slug(recordLabel(it.record), 'amp')}.fcm`); it.saved = true; }
+async function writeQueued(items) {
+  const free = [...Array(63).keys()].map(i => i + 1).filter(i => !state.models[i]);
+  if (!free.length) { toast('No free MODEL numbers. Remove a model first.', 'bad'); return; }
+  const go = items.slice(0, free.length), slots = free.slice(0, go.length), first = recordLabel(go[0].record);
+  const left = items.length - go.length;
+  const ok = go.length === 1
+    ? await ask(`Write MODEL ${pad2(slots[0])}?`, `"${first}" is written to the pedal as MODEL ${pad2(slots[0])}.` + (left ? ` ${left} more stay in the queue: there are no more free MODEL numbers.` : ''), 'Write')
+    : await ask(`Write ${go.length} models?`, `They are written to the free MODEL numbers ${slots.map(pad2).join(', ')}.` + (left ? ` ${left} more stay in the queue: there are no more free MODEL numbers.` : ''), 'Write');
+  if (!ok) return;
+  let n = 0;
+  await exclusive(go.length === 1 ? `Writing MODEL ${pad2(slots[0])}` : `Writing ${go.length} models`, async () => {
+    for (const [k, it] of go.entries()) { await state.store.ampPut(slots[k], it.record); Object.assign(it, { status: 'written', model: slots[k] }); n++; renderQueue(); }
+  });
+  if (n === 1) toast(`"${recordLabel(go[0].record)}" is now MODEL ${pad2(go[0].model)}.`, 'ok');
+  else if (n) toast(`${n} models written to the pedal.`, 'ok');
+  renderQueue();
+}
+async function removeQueued(it) {
+  if (it.status === 'done' && !it.saved && !(await ask(`Remove ${it.name}?`, 'This converted model is not written to the pedal or downloaded yet, so its conversion is lost.', 'Remove', { danger: true }))) return;
+  const k = queue.indexOf(it); if (k < 0) return;
+  queue.splice(k, 1);
+  if (it.status === 'converting') { state.stopConversion?.(); toast('Conversion cancelled.'); }
+  renderQueue(); pumpQueue();
+}
+$('amp-queue-write').onclick = () => writeQueued(queue.filter(q => q.status === 'done'));
+$('amp-queue-start').onclick = () => { queueRun = true; pumpQueue(); };
+$('amp-queue-download').onclick = async () => {
+  const items = queue.filter(q => q.record);
+  for (const [k, it] of items.entries()) {
+    if (k) await new Promise(r => setTimeout(r, 250));   // browsers drop downloads started in the same instant
+    downloadQueued(it);
+  }
+  if (items.length > 1) toast(`${items.length} models downloaded as .fcm files.`, 'ok');
+};
+$('amp-queue-clear').onclick = async () => {
+  const pending = queue.some(q => q.status === 'waiting' || q.status === 'converting' || (q.status === 'done' && !q.saved));
+  if (pending && !(await ask('Clear the conversion queue?', 'Waiting and running conversions stop, and converted models not yet written or downloaded are lost.', 'Clear', { danger: true }))) return;
+  const running = queueBusy(); queue.length = 0; queueRun = false;
+  if (running) state.stopConversion?.();
+  renderQueue();
+};
+// Leaving the page loses running conversions and converted models not yet written or downloaded.
+addEventListener('beforeunload', e => { if (state.worker || queue.some(q => q.status === 'waiting' || (q.status === 'done' && !q.saved))) e.preventDefault(); });
 // Training audio: the user's own copy of NAM's official input.wav (not redistributable, so not bundled).
 function renderTrain() {
   const t = state.train, s = $('train-state');
@@ -521,7 +704,7 @@ $('train-file').onchange = async e => {
   renderTrain();
 };
 $('train-clear').onclick = () => { state.train = null; renderTrain(); };
-$('amp-cancel').onclick = () => { if (state.worker) { state.worker.terminate(); state.worker = null; $('amp-progress').hidden = true; toast('Conversion cancelled.'); updateButtons(); } };
+$('amp-cancel').onclick = () => { if (state.worker && !queueBusy()) { state.stopConversion(); toast('Conversion cancelled.'); } };
 $('amp-download').onclick = () => {
   if (!state.record) return; const label = recordLabel(state.record);
   save(state.record, `${slug(label, 'amp')}.fcm`); toast(`"${label}" saved as an .fcm file.`, 'ok');
@@ -530,7 +713,7 @@ $('amp-write').onclick = async () => {
   const i = Number($('amp-slot').value), old = state.models[i], label = recordLabel(state.record);
   if (!(await ask(`Write MODEL ${pad2(i)}?`, `"${label}" is written to the pedal as MODEL ${pad2(i)}${old ? `, replacing "${old.label}"` : ''}.`, 'Write'))) return;
   const ok = await exclusive(`Writing MODEL ${pad2(i)}`, () => state.store.ampPut(i, state.record));
-  if (ok) { state.record = null; state.nam = null; state.converted = false; $('amp-info').textContent = `Written as MODEL ${pad2(i)}.`; $('amp-quality').hidden = true; $('amp-progress').hidden = true; $('amp-dropname').textContent = 'Drop a .nam or .fcm file'; toast(`"${label}" is now MODEL ${pad2(i)}.`, 'ok'); uploaded('amps', i, label); }
+  if (ok) { state.record = null; state.nam = null; state.converted = false; $('amp-info').textContent = `Written as MODEL ${pad2(i)}.`; $('amp-quality').hidden = true; $('amp-progress').hidden = true; $('amp-dropname').textContent = 'Drop .nam or .fcm files'; toast(`"${label}" is now MODEL ${pad2(i)}.`, 'ok'); uploaded('amps', i, label); }
   updateButtons();
 };
 
@@ -558,7 +741,7 @@ async function takeCabFile(f) {
   cabSource = new Uint8Array(await f.arrayBuffer()); $('cab-name').value = f.name.replace(/\.wav$/i, '').slice(0, 15).toUpperCase(); processCab();
   if (!state.cab) toast('That file is not a usable impulse response.', 'bad');
 }
-dropZone($('cab-drop'), $('cab-file'), takeLibraryFile);
+dropZone($('cab-drop'), $('cab-file'), takeLibraryFiles);
 $('cab-name').onchange = () => { if (cabSource) processCab(); };
 $('cab-write').onclick = async () => {
   if(!await live.live?.hasCabControl()){notice('Update the pedal to the IR-control firmware (31z5 or later) before writing level-calibrated cabinets.');return;}
@@ -1246,19 +1429,21 @@ function updateButtons() {
   welcomeConnect.textContent = returning ? 'Connect GP-5' : 'Already installed? Connect GP-5';
   welcomeConnect.className = 'btn ' + (returning ? 'primary' : 'ghost');
   $('demo').disabled = !!op || state.checking;
-  $('amp-convert').disabled = !state.nam || conv || !!state.record; $('amp-cancel').hidden = !conv;
-  $('amp-download').hidden = !(state.converted && state.record) || conv;
+  const single = conv && !queueBusy(), formIdle = !state.nam && !state.record && queue.length > 0;   // the form's own conversion; the form unused beside a queue
+  $('amp-convert').disabled = !state.nam || conv || !!state.record; $('amp-cancel').hidden = !single;
+  $('amp-download').hidden = !(state.converted && state.record) || single;
   $('amp-convert').hidden = !state.nam;
-  $('amp-training').hidden = !state.nam;
-  $('amp-conversion-note').hidden = !state.nam;
-  $('model-file').disabled = !!op || conv;
-  $('model-import').disabled = !!op || conv;
+  $('amp-fields').hidden = $('amp-actions').hidden = formIdle;
+  $('amp-training').hidden = !state.nam && !queue.length;
+  $('amp-conversion-note').hidden = !state.nam && !queue.length;
+  $('model-file').disabled = !!op;
+  $('model-import').disabled = !!op;
   for (const prefix of ['amp', 'cab']) {
     $(prefix + '-import').inert = !!op;
     $(prefix + '-use').disabled = !!op;
   }
   $('train-file').disabled = conv; $('train-pick').classList.toggle('disabled', conv); $('train-clear').disabled = conv;
-  $('amp-write').disabled = !hw || !state.record || conv || !!op;
+  $('amp-write').disabled = !hw || !state.record || single || !!op;
   why('amp-why', !state.record ? '' : !hw ? offline : op ? `Waiting for "${op}" to finish.` : '');
   $('cab-write').disabled = !hw || !state.cab || !!op;
   why('cab-why', !state.cab ? '' : !hw ? offline : op ? `Waiting for "${op}" to finish.` : '');
@@ -1271,6 +1456,7 @@ function updateButtons() {
   $('chain-strip').inert = $('inspector').inert = !!state.compare;   // playing the saved version: nothing to edit
   $('setlist-editor').inert = !!op;
   for (const b of document.querySelectorAll('.library .btn')) b.disabled = !!op || b.dataset.off === '1';
+  queueButtons(hw, op, offline);   // after the line above: a queued Write also needs the pedal
   renderPresetNav();
 }
 renderLists(); setLivePanel(); updateButtons();
