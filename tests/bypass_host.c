@@ -40,7 +40,6 @@
 #include "../effects/drives2/drives2.c"
 #include "../effects/bass/bass.c"
 #include "../effects/wah/wah.c"
-#include "../effects/shimmer/shimmer.c"
 #include "../effects/foxx/foxx.c"
 #include "../effects/tape/tape.c"
 #include "../effects/vintage_fuzz/vintage_fuzz.c"

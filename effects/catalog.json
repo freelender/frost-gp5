@@ -444,13 +444,6 @@
       "folder": "effects/wah",
       "status": "implemented",
       "physical": "not qualified"
-    },
-    {
-      "id": "shimmer",
-      "type_id": 68,
-      "folder": "effects/shimmer",
-      "status": "implemented",
-      "physical": "not qualified"
     }
   ]
 }

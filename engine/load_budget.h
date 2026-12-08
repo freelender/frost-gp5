@@ -120,12 +120,7 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA={
      /* 67 WAH (effects/wah): pedal 2026-12-02 (stage-w1), alone in slot 1, load meter process
       * max 33,625 against 20,769 empty: 12,856 (same with EXP ON, and +100 while CC 11 sweeps at
       * 100 messages a second). Costed +2%, rounded up. */
-     13200,
-     /* 68 SHIMMER (effects/shimmer): block entry on the delay ring at half rate, like TAPE. Not yet
-      * measured on the pedal. ARM emulator (tools/shimmer_arm_bench.py, 2026-12-07): block maximum
-      * 7,678 instructions against TAPE's 8,256 (0.93), so costed at TAPE's measured 28,200 until the
-      * slot-load meter says otherwise (it reads the ring five times per half-rate sample, TAPE twice). */
-     28200
+     13200
 };
 typedef char FrostLoadCostTable[(sizeof frost_load_cost/sizeof frost_load_cost[0]==FROST_EFFECTS)?1:-1];
 /* SPACE (RV-6) by MODE 0..4, measured while playing (2026-11-24): 61,400 63,500
