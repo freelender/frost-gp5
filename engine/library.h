@@ -94,7 +94,7 @@ static const char *const frost_labels_fz2[]={"BOOST","I","II"};
 /* effects/brownface: RATE 0.2..12 Hz (stored in Hz), FREQ the crossover in Hz, SHAPE 50 = sine; no LEVEL (compensated). */
 #define FROST_LIB_BROWNFACE(X) FROST_RATE(X,"RATE",20,1200,400),FROST_KNOB(X,"DEPTH",60),X("FREQ","HZ",250,2000,10,700,1,0u,0),FROST_KNOB(X,"SHAPE",50),FROST_SWITCH(X,"MODE",1,0,frost_labels_brownface)
 /* effects/tape_sat: a tape-recording colour, not an echo. DRIVE record gain,
- * BIAS even-harmonic balance / flux compression, TONE gap-loss brightness,
+ * BIAS even-harmonic warmth (100 = symmetric), TONE gap-loss brightness,
  * MIX dry/tape, LEVEL 50 = unity. */
 /* effects/freeze: HOLD freezes the last 186 ms as a pad; RISE 10 ms .. 2 s, FALL 20 ms .. 4 s,
  * TONE the pad's low-pass (800 Hz .. 16 kHz), LEVEL the pad over the dry guitar (always at unity). */

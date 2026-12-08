@@ -5,20 +5,22 @@
 
 void frost_tapesat_reset(FrostTapeSat *s)
 {
-    s->pre=s->de=s->tone=s->flux=s->aa=s->bump1=s->bump2=s->dcx=s->dcy=0.0f;
+    s->pre=s->de=s->tone=s->lift=s->aa=s->bump1=s->bump2=s->dcx=s->dcy=0.0f;
 }
 /* One block: the knob-derived values are computed once. The per-sample entry
  * is a one-sample block, so both paths use the same arithmetic. */
 FROST_HOT FROST_NOINLINE FROST_OVL(tapesat) void frost_tapesat_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start)
 {
     FrostTapeSat *s=(FrostTapeSat *)state;unsigned i;
-    const float pre_amt=0.7f,inv_pre=1.0f/(1.0f+0.7f),
+    const float pre_amt=0.7f,
+        record=frost_exp2(p[0]*0.048f),                        /* record gain, 0..100 -> 1..27.9 */
         bias=frost_clampf(p[1]*0.01f,0.0f,1.0f),
-        bias_off=(1.0f-bias)*0.4f,                             /* asymmetry: 0.4 at 0, none at 100 */
-        hyst=0.30f+0.45f*bias,                                 /* 0..100 -> 0.30..0.75 */
-        /* record gain 1..27.9, times (1-hyst) to cancel the flux loop's 1/(1-hyst) */
-        drive=frost_exp2(p[0]*0.048f)*(1.0f-hyst),
+        bias_off=(1.0f-bias)*0.10f,                            /* slight even warmth; 100 = symmetric */
+        /* DRIVE makeup: undoes the record gain, with a floor for the saturated range. */
+        makeup=0.712f*(1.0f/record+0.12f),                   /* unity at DRIVE 40, 220 Hz, 0.2 peak */
         a_pre=frost_onepole(1500.0f),
+        /* Exact inverse of the record shelf u = de_k*x - de_s*pre (pre updated after). */
+        de_k=1.0f+pre_amt*(1.0f-a_pre),de_s=pre_amt*(1.0f-a_pre),inv_k=1.0f/de_k,
         tone_hz=frost_clampf(2000.0f*frost_exp2(p[2]*0.033219f),1000.0f,20000.0f),
         a_tone=frost_onepole(tone_hz),
         mix=frost_clampf(p[3]*0.01f,0.0f,1.0f),
@@ -29,22 +31,21 @@ FROST_HOT FROST_NOINLINE FROST_OVL(tapesat) void frost_tapesat_block(void *state
     const float hb_x=FROST_PI*85.0f*(1.0f/FROST_FS),hb_x2=hb_x*hb_x,
         hb_g=hb_x*(1.0f+hb_x2*(1.0f/3.0f)),
         hb_a1=1.0f/(1.0f+hb_g*(hb_g+1.0f)),hb_a2=hb_g*hb_a1,hb_a3=hb_g*hb_a2;
-    float pre=s->pre,de=s->de,tone=s->tone,flux=s->flux,aa=s->aa,
+    float pre=s->pre,de=s->de,tone=s->tone,lift=s->lift,aa=s->aa,
         c1=s->bump1,c2=s->bump2,dcx=s->dcx,dcy=s->dcy;
     (void)p_start;
     for(i=0;i<n;++i){
         float xin=x[i],u,sat,wet,d;
         /* Record pre-emphasis: one-pole high shelf (flat at DC, +4.6 dB up top). */
+        u=record*(xin+pre_amt*(xin-pre))+bias_off;
         pre+=a_pre*(xin-pre);
-        u=drive*(xin+pre_amt*(xin-pre))+bias_off;
-        /* Magnetic saturation with flux feedback: the previous flux biases the
-         * next sample, which opens a hysteresis loop. ADAA1 keeps the strong
-         * drive from aliasing. */
-        sat=frost_soft_clip_aa(&aa,u+hyst*flux);
-        flux=sat;
-        /* Playback de-emphasis: inverse of the record shelf. */
-        de+=a_pre*(sat-de);
-        wet=(sat+pre_amt*de)*inv_pre;
+        /* Tape saturation. ADAA1 keeps the strong drive from aliasing. */
+        sat=frost_soft_clip_aa(&aa,u);
+        /* ADAA1 averages two samples (-3.7 dB at 12 kHz): give the top back. */
+        lift=1.5f*sat-0.5f*lift;
+        /* Playback de-emphasis: highs that saturated early stay compressed. */
+        wet=(lift+de_s*de)*inv_k;
+        de+=a_pre*(wet-de);
         /* Head bump. */
         {float v3=wet-c2,v1=hb_a1*c1+hb_a2*v3,v2=c2+hb_a2*c1+hb_a3*v3;
          c1=2.0f*v1-c1;c2=2.0f*v2-c2;wet+=0.45f*v1;}
@@ -52,13 +53,13 @@ FROST_HOT FROST_NOINLINE FROST_OVL(tapesat) void frost_tapesat_block(void *state
         tone+=a_tone*(wet-tone);wet=tone;
         /* DC blocker: BIAS offsets and the asymmetric loop must not reach the chain. */
         d=wet-dcx+0.997f*dcy;dcx=wet;dcy=d;wet=d;
-        /* MIX and LEVEL; 0.42 normalizes the saturated path to the dry level. */
-        y[i]=(xin+(0.42f*wet-xin)*mix)*level;
+        /* MIX and LEVEL; makeup keeps the tape path near the dry level. */
+        y[i]=(xin+(makeup*wet-xin)*mix)*level;
     }
     /* Never keep a runaway state (bounded signals keep all of these small). */
     if(!(c1>-8.0f && c1<8.0f && c2>-8.0f && c2<8.0f)){c1=c2=0.0f;}
-    if(!(flux>-2.0f && flux<2.0f))flux=0.0f;
-    s->pre=pre;s->de=de;s->tone=tone;s->flux=flux;s->aa=aa;
+    if(!(lift>-4.0f && lift<4.0f))lift=0.0f;
+    s->pre=pre;s->de=de;s->tone=tone;s->lift=lift;s->aa=aa;
     s->bump1=c1;s->bump2=c2;s->dcx=dcx;s->dcy=dcy;
 }
 FROST_HOT FROST_NOINLINE FROST_OVL(tapesat) float frost_tapesat_sample(FrostTapeSat *s,float x,const float *p)

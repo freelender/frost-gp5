@@ -314,11 +314,11 @@ SHIMMER.
 ### Tape saturator
 
 **TAPESAT** (OVERDRIVE) is the sound of a tape recorder, not an echo:
-it records with a treble boost, saturates the magnetic tape, and plays back
-with the matching treble cut, so loud notes compress and soften instead of
-clipping. **DRIVE** sets the record gain (and so how hard the tape is pushed),
-**BIAS** balances the asymmetric, even-harmonic colour against a more
-compressed flux loop, **TONE** sets the playback gap loss (higher is brighter,
+it records with a treble boost, saturates, and plays back with the matching
+treble cut, so quiet playing stays clear and loud highs soften instead of
+clipping. **DRIVE** sets how hard the tape is pushed (the volume is
+compensated), **BIAS** goes from a slightly warmer, asymmetric colour (0) to a
+symmetric one (100), **TONE** sets the playback gap loss (higher is brighter,
 60 is about 8 kHz), **MIX** blends the guitar with the tape (100 = tape only)
 and **LEVEL** is the output (50 = unity). An 85 Hz playback head bump adds
 warmth. It has its own small state, so it can sit in the same chain as a

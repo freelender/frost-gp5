@@ -136,10 +136,10 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA={
       * (ratio 0.652), so H-TREM's measured 18,700 x 0.652 = 12,192, rounded up. Replace with the slot-load meter. */
      12200,
      /* 70 TAPESAT (effects/tape_sat): its own state, no delay ring. Block entry, record pre-emphasis,
-      * flux-feedback saturation (ADAA1), de-emphasis, 85 Hz TP T head bump, gap-loss one-pole, DC block.
-      * NOT yet measured on the pedal: emulator 6,558 instructions/block against TAPE's 8,256
-      * (0.79x), scaled from TAPE's 28,200. */
-     22400,
+      * saturation (ADAA1), treble lift, de-emphasis, 85 Hz TPT head bump, gap-loss one-pole, DC block.
+      * NOT yet measured on the pedal: emulator block maximum 7,835 instructions against TAPE's
+      * 8,256 (0.95x), scaled from TAPE's 28,200. */
+     26800,
      /* 71 FREEZE (effects/freeze): delay workspace rings. Per sample: one int16 write, two windowed
       * head reads (four during a crossfade), two short allpasses, a one-pole and the envelope; only
       * the write and the dry copy while no pad sounds. NOT yet measured on the pedal: a
