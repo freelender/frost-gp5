@@ -13,7 +13,7 @@ import { simulatedPedal } from './sim.js?v=1.14.0';
 import { DemoStore, readPresetRecord } from './demo_store.js?v=1.14.0';
 import { storedValuesToHuman } from './stored_units.js?v=1.14.0';
 import { libraryRoute, fileKind, matchingSlots, useLibraryFile } from './model_library.js?v=1.14.0';
-import { startI18n, keepName } from './i18n.js?v=1.14.0';
+import { startI18n, keepName, translate } from './i18n.js?v=1.14.0';
 import { startSkins } from './skin.js?v=1.14.0';
 import { startPoster } from './poster.js?v=1.14.0';
 import { ControllerView } from './controller_view.js?v=1.14.0';
@@ -619,7 +619,7 @@ async function readChain() {
     const cab = d.type === 3 ? await live.live.cab(s) : null;
     slots.push({ type: d.type, enabled: d.enabled, values: [...d.values], cab: cab ? cab.number : null });
   }
-  return { order: [...c.order], slots };
+  return { order: [...c.order], slots, ctl: await live.live.ctl() };
 }
 /** Put a readChain() snapshot back: per block the effect, then its parameters (and cabinet), then its switch; the order last. Returns how many steps the pedal refused. */
 async function restoreChain(snap) {
@@ -635,6 +635,7 @@ async function restoreChain(snap) {
   }
   const c = await live.live.chain();
   if (c && c.order.join() !== snap.order.join() && !await live.live.setOrder(snap.order)) failed++;
+  if (snap.ctl != null && await live.live.ctl() !== snap.ctl && !await live.live.setCtl(snap.ctl)) failed++;
   return failed;
 }
 async function toggleCompare() {
@@ -699,26 +700,29 @@ function renderPresetNav() {
   if (!pick.el.hidden) { if (state.op) pickOpen(false); else pickRender(); }
   renderDirty(); studioTitle();
 }
-// Preset picker: the live editor's preset name opens a searchable list; one click loads.
+// Preset picker: stored slots load; empty slots open Save as without writing.
 const pick = { el: $('preset-pick'), list: $('preset-pick-list'), search: $('preset-pick-search'), active: -1, rows: [] };
 function pickRender() {
-  const q = pick.search.value.trim().toLowerCase(), all = Object.keys(state.presets).map(Number).sort((a, b) => a - b);
-  pick.rows = all.filter(i => !q || (state.presets[i].name || '').toLowerCase().includes(q) || pad2(i + 1).includes(q) || String(i + 1) === q);
+  const q = pick.search.value.trim().toLowerCase(), all = Array.from({length: PRESETS}, (_, i) => i);
+  pick.rows = all.filter(i => !q || (state.presets[i] ? state.presets[i].name || '' : `Empty ${translate('Empty') || ''}`).toLowerCase().includes(q) || pad2(i + 1).includes(q) || String(i + 1) === q);
   if (!pick.rows.includes(pick.rows[pick.active])) pick.active = Math.max(0, pick.rows.indexOf(state.current));
   pick.list.textContent = '';
   pick.rows.forEach((i, k) => {
     const li = document.createElement('li'); li.role = 'option'; li.id = `pick-${i}`; li.dataset.i = i;
-    li.className = (i === state.current ? 'current' : '') + (k === pick.active ? ' active' : '');
+    const preset = state.presets[i];
+    li.className = (i === state.current ? 'current' : '') + (k === pick.active ? ' active' : '') + (!preset ? ' vacant' : '');
     li.setAttribute('aria-selected', i === state.current);
     const n = document.createElement('span'); n.className = 'picknum'; n.textContent = pad2(i + 1);
-    const t = document.createElement('span'); t.className = 'pickname'; keepName(t, !!state.presets[i].name); t.textContent = state.presets[i].name || '(no name)';
+    const t = document.createElement('span'); t.className = 'pickname'; keepName(t, !!preset?.name); t.textContent = preset ? preset.name || '(no name)' : 'Empty';
     li.append(n, t);
     if (i === state.current) { const m = document.createElement('span'); m.className = 'pickmark'; m.textContent = 'playing'; li.append(m); }
+    else if (!preset) { const m = document.createElement('span'); m.className = 'pickmark empty'; m.textContent = 'Save here'; li.append(m); }
+    if (!preset && $('save-as-toggle').disabled) li.setAttribute('aria-disabled', 'true');
     li.onclick = () => pickChoose(i);
     pick.list.appendChild(li);
   });
   if (!pick.rows.length) { const li = document.createElement('li'); li.className = 'pickempty'; li.textContent = all.length ? 'No preset matches.' : 'No presets saved yet.'; pick.list.appendChild(li); }
-  $('preset-pick-count').textContent = `${pick.rows.length} of ${all.length} presets${q ? ' match' : ''} · click to load`;
+  $('preset-pick-count').textContent = `${pick.rows.length} of ${all.length} slots${q ? ' match' : ''} · select to load or save`;
   const a = pick.rows[pick.active]; pick.search.setAttribute('aria-activedescendant', a != null ? `pick-${a}` : '');
   pick.list.querySelector('.active')?.scrollIntoView({ block: 'nearest' });
 }
@@ -727,7 +731,15 @@ function pickOpen(on) {
   pick.el.hidden = !on; $('preset-nav-open').setAttribute('aria-expanded', on);
   if (on) { pick.search.value = ''; pick.active = -1; pickRender(); pick.search.focus(); }
 }
-function pickChoose(i) { pickOpen(false); $('preset-nav-open').focus(); if (i !== state.current) loadPreset(i); }
+function pickChoose(i) {
+  if (!state.presets[i]) {
+    if ($('save-as-toggle').disabled) return;
+    pickOpen(false); saveAsOpen(true);
+    $('save-slot').value = String(i); delete $('save-name').dataset.edited; fillPresetSlots();
+    $('save-name').focus(); $('save-name').select(); return;
+  }
+  pickOpen(false); $('preset-nav-open').focus(); if (i !== state.current) loadPreset(i);
+}
 $('preset-nav-open').onclick = () => pickOpen(pick.el.hidden);
 pick.search.oninput = () => { pick.active = 0; pickRender(); };
 pick.search.onkeydown = e => {

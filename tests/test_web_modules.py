@@ -7,6 +7,10 @@ ROOT=Path(__file__).resolve().parents[1]
 
 class WebModuleTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which('node'),'Node.js needed')
+    def test_selected_block_workbench(self):
+        subprocess.run(['node',str(ROOT/'tests/js/live_workbench.mjs')],cwd=ROOT,check=True,capture_output=True,text=True)
+
+    @unittest.skipUnless(shutil.which('node'),'Node.js needed')
     def test_read_only_frost_detection(self):
         subprocess.run(['node',str(ROOT/'tests/js/onboarding.mjs')],cwd=ROOT,check=True,capture_output=True,text=True)
 

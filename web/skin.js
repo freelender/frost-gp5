@@ -4,9 +4,9 @@
 // "posterdark" is the same poster on a near-black sheet with cream ink (data-palette="poster" data-tone="dark").
 // The menu names the two poster skins Flat Lite and Flat Noir; the Color skins left the menu on 2026-12-06 (their users get
 // the Flat skin of the same light), their styles stay under the Flat ones.
-const SKINS = ['frost', 'vintage', 'noir', 'poster', 'posterdark'];
+const SKINS = ['frost', 'poster', 'posterdark'];
 const KEY = 'frost.skin';
-const OLD = { studio: 'poster', real: 'poster', color: 'poster', colordark: 'posterdark' };   // skins that were removed: their users get Flat Lite / Flat Noir
+const OLD = { vintage: 'frost', noir: 'frost', studio: 'poster', real: 'poster', color: 'poster', colordark: 'posterdark' };   // migrate removed skins to their supported replacement
 const apply = skin => {
   const d = document.documentElement.dataset, poster = skin === 'poster' || skin === 'posterdark', color = skin === 'color' || skin === 'colordark' || poster;
   if (color) d.gear = 'color'; else delete d.gear;   // before data-skin: what watches the skin reads both

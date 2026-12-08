@@ -14,6 +14,20 @@
 // The pedal only shows unaccented English characters, so the name examples below have no accents either.
 export default {
   text: {
+    "Save here": "Salvar aqui",
+    "Drag to reorder. Click a block to edit.": "Arraste para reordenar. Clique em um bloco para editar.",
+    "Plays a converted capture approximation.": "Reproduz uma aproximação convertida da captura.",
+    "Standard: lower DSP load, leaving more room for effects.": "Standard: menor uso de DSP, deixando mais espaço para efeitos.",
+    "Enhanced: 2× oversampling, using more DSP.": "Enhanced: sobreamostragem de 2×, usando mais DSP.",
+    "Frost Studio — back to Editor": "Frost Studio — voltar ao Editor",
+    "Add effect": "Adicionar efeito",
+    "Move block earlier": "Mover bloco para antes",
+    "Move block later": "Mover bloco para depois",
+    "Include this block in the CTL group": "Incluir este bloco no grupo CTL",
+    "Remove this block": "Remover este bloco",
+    "Your workspace": "Seu espaço de trabalho",
+    "Make yourself at home.": "Fique à vontade.",
+    "Signal chain": "Cadeia de sinal",
     "Switch the controller to Advanced Custom?": "Mudar o controlador para Advanced Custom?",
     "The controller is in another of its modes (such as Program Change), where its footswitches ignore the setups this page writes. Write can switch it to Advanced Custom, as its own app does, after writing the setups. Only that setting changes.": "O controlador está em outro modo dele (como Program Change), em que os botões ignoram o que esta página grava. O Gravar pode mudar para Advanced Custom, como o app do próprio controlador faz, depois de gravar as configurações. Só essa opção muda.",
     "Switch and write": "Mudar e gravar",
@@ -952,6 +966,8 @@ export default {
     // presets
     'Load preset {}?': 'Carregar o preset {0}?',
     'Preset {} loaded.': 'Preset {0} carregado.',
+    '{} of {} slots · select to load or save': '{0} de {1} slots · selecione para carregar ou salvar',
+    '{} of {} slots match · select to load or save': '{0} de {1} slots encontrados · selecione para carregar ou salvar',
     '{} of {} presets{} · click to load': '{0} de {1} presets{2} · clique para carregar',
     '{} of {} presets match · click to load': '{0} de {1} presets encontrados · clique para carregar',
     'Preset {} · {text}': 'Preset {0} · {1}',

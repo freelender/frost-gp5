@@ -6,7 +6,8 @@
 for the GP-5. It manages the pedal through USB-MIDI. The pedal can play its
 saved presets and setlist without a browser connected.
 
-Screenshots show the current local website source. The Editor and library
+Screenshots illustrate the editor's workflows; the default Frost workspace
+appearance has since been refreshed as described below. The Editor and library
 images use a documentation demo with synthetic preset, model and cabinet
 names; these sample stored files are not part of **Try the demo**. No private
 captures or pedal data are shown.
@@ -59,8 +60,11 @@ stream phone audio.
 
 ## Find your way around
 
-The main navigation has **Editor**, **NAMs & IRs**, **Presets** and
-**Setlists**. Firmware and About are grouped below these everyday tools.
+The main navigation has **Editor**, **NAMs & IRs**, **Presets**, **Setlists**,
+**Controller** and **Looper**. In the default Frost skin it runs across the
+top, with Firmware and About alongside it. Click the **Frost logo** to return
+to the Editor from any page. Other skins keep their own navigation layout.
+The website header uses a geometric ice-blue Frost monogram.
 NAMs & IRs combines captures and cabinets in one library; use its
 **Amp models / Cabinet IRs** switch to choose which list to manage.
 
@@ -71,31 +75,61 @@ Effect and knob names, the pedal's menu words and the names you store (songs,
 presets, models, cabinets) stay as the pedal shows them. Each language is one
 file in `web/lang/`; [its README](../web/lang/README.md) shows how to add one.
 
+The default **Frost** appearance uses a dark workspace with blue selection
+outlines, illuminated signal connections, category icons on compact chain cards
+and a full control panel for the selected block. The inspector gradient and
+its header icon follow that effect's category colour. Input and output markers show
+the signal direction on wider screens. Knobs use larger blue value arcs.
+The welcome screen separates installation from connecting an existing Frost
+pedal or trying the demo. On phones, navigation scrolls horizontally;
+the signal chain scrolls horizontally to keep its controls usable. Keyboard
+shortcuts appear below the active editor. In demo mode, use **Firmware** in
+the navigation to reach the installer.
+
 The **Skin** picker beside it changes the look of the Editor's drawn gear and
-panels: **Frost** (the default), **Vintage**, **Noir**, **Color** or **Color Dark**. It only changes the
+panels: **Frost** (the default), **Flat Lite** or **Flat Noir**. Browsers
+that previously selected Vintage or Noir now use Frost. It only changes the
 website, never the pedal.
 
-In every skin each block keeps its category colour, the same as on the pedal's
+Each effect keeps its category colour, the same as on the pedal's
 screen: orange overdrive, red distortion, green delay, purple reverb, cyan
 modulation, yellow dynamics and EQ, silver utility and cabinet, gold amp and
-capture, lime pitch. Stompboxes are painted in it; amp and capture heads and
+capture, lime pitch. Frost cards use it on their top edge; bypassed cards use a
+muted edge and an **OFF** label. In the drawn-gear skins, stompboxes are painted in it; amp and capture heads and
 the cabinet show it on their piping and nameplate, and the tag above each block
 carries it too.
 
 ## Editor
 
+For a capture with **QUALITY**, the Frost skin shows **STANDARD / ENHANCED**
+buttons beside its knobs. They control the same saved parameter as the pedal:
+STANDARD uses less DSP; ENHANCED uses 2× oversampling. The selected button also
+updates when the setting changes on the pedal. This does not make the converted
+capture identical to its source NAM.
+
 <p align="center"><img src="../assets/docs/website-live-editor.webp" alt="Editor: preset arrows at top left, six-block chain, compact named NAM selector and Replace effect at right" width="760"><br><sub>Editor: preset selector, named NAM model and effect controls (documentation demo)</sub></p>
 
 The preset selector is the main control at the top left of the Editor, above
 the signal chain. Its **◀ ▶** arrows load the previous or next
-stored preset; between them is the preset now playing. Click its name to open
-a list of every stored preset with a search box (name or number); one click
-loads a preset, and ↑/↓, Enter and Esc work from the keyboard. Like **Load**,
+stored preset; between them is the preset now playing. In the Frost skin,
+the bordered **Preset** control has a chevron that turns when its list opens.
+Click its name to open
+a list of all 60 slots, including **Empty** slots, with a search box (name or
+number). The Frost dropdown sits directly beneath the name control at the
+same width. A saved slot loads its preset; an empty slot marked **Save here**
+opens **Save as…** with that destination selected. Nothing is written until
+you confirm the save. ↑/↓, Enter and Esc work from the keyboard. Like **Load**,
 the arrows and the list ask first when you have unsaved changes from this page.
 
 The chain strip shows the pedal's blocks (nine; six with older firmware) in input-to-output order. Click a block
 to select it; the inspector below shows its controls. Left/right keyboard
 arrows also move the selection between blocks.
+
+In the Frost skin, each loaded effect card has a small **CTL** button at its
+top left. Click it to include or remove that block from the preset's footswitch
+CTL group without opening its inspector or changing the selected block. The
+button and inspector CTL state stay in sync. Firmware without CTL support
+shows the button disabled. Save the preset to keep the assignment.
 
 To change the order, **drag a block** onto another position. The other blocks
 keep their order and every block keeps its settings. On a touch screen or with
@@ -105,16 +139,23 @@ a preset.
 
 ### Choose and edit an effect
 
-1. Select a block.
-   Its right-aligned **Replace effect** button opens the Effects library;
-   an empty slot shows **Add Effect** instead.
-2. In the **Effects library** on the right, search or pick a category, then
+1. Select a block. In the default Frost skin, all of its controls appear in
+   the panel below the chain, including MODEL or CAB when applicable. Its
+   **ON/OFF** switch affects only that block; **CTL** includes it in the preset's
+   footswitch CTL group (requires firmware support). Use the panel's **← →**
+   buttons to move it earlier or later, or **Remove** to clear it after confirmation.
+   **Replace effect** opens the Effects library; clicking an empty card opens it
+   to add an effect. In the other skins, controls remain on the drawn gear and
+   in its **⋯** popover.
+2. In the **Effects library** dialog, search or pick a category, then
    click an effect to load it into the selected block. You can also **drag an
    effect** from the library onto any block.
 3. A newly chosen effect starts off. Use its switch to enable it.
 4. Turn its knobs: drag up or down, or scroll on a knob (hold Shift for fine
    steps); double-click a knob for its default; the arrow keys also work on a
-   focused knob. Labelled choices are drop-downs. Changes play immediately.
+   focused knob. Labelled choices are drop-downs. Two-way controls such as TAIL
+   use Frost-style switches showing their current value; click or use Space
+   on a focused switch. Changes play immediately.
 5. Use **Remove** to clear the block after confirming.
 
 Knob drags keep their controls in place while values are sent. Rapid turns
@@ -135,7 +176,9 @@ and the [User Guide](User%20Guide.md) for pedal-side position changes.
 ### Capture model selector
 
 The **NAM FCM CAPTURE** block has a **MODEL** dropdown showing each position's
-number and stored model name in a compact selector above its knobs.
+number and stored model name. In the Frost skin the selector sits to the left
+of the knobs, with MODEL above the centered dropdown. Narrow screens stack it
+above the knob row.
 MODEL 00 is the built-in default; empty positions
 are marked **Empty — default fallback**. Choosing a model changes the live
 sound immediately. Save the preset to keep the selection.
@@ -144,7 +187,8 @@ import form for this block.
 
 ### Cabinet selector
 
-An IR block has an additional **CAB** selector. CAB 00 is built in; 01–42
+An IR block has an additional **CAB** selector, laid out like MODEL to the
+left of the knobs in the Frost skin. CAB 00 is built in; 01–42
 (01–63 with six-slot firmware) refer to imported cabinets. The status explains whether the cabinet is loading,
 missing or globally bypassed. An empty/missing custom cabinet uses the built-in
 fallback. Uploading a cabinet does not select it automatically.
