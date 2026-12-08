@@ -104,7 +104,6 @@ including with TAIL ON.
 | WARBLE | Warble Vibrato | RATE, DEPTH, RISE, MODE | Boss VB-2 |
 | TREM | Classic Tremolo | RATE, WAVE, DEPTH | Boss TR-2 |
 | H-TREM | Harmonic Tremolo: lows and highs pulse in opposite phase | RATE, DEPTH, LEVEL | — |
-| BRTREM | Brownface Tremolo: a crossover (FREQ) splits lows and highs and an LFO swings them in opposite phase, with a SHAPE from triangle through sine to square; MODE STD is a plain volume tremolo; level is compensated automatically | RATE, DEPTH, FREQ, SHAPE, MODE | — |
 | ROTARY | Rotary Speaker: SLOW/FAST rotors glide between speeds; BALANCE mixes drum and horn | SPEED, DEPTH, BALANCE, LEVEL | — |
 | RING | Ring Modulator: FREQ is the carrier in Hz | FREQ, MIX | — |
 | ENVWAH | Envelope Auto Wah | SENS, MANUAL, DECAY, MODE, VOWEL 1, VOWEL 2, RATE, MIX | Boss AW-3 |

@@ -444,13 +444,6 @@
       "folder": "effects/wah",
       "status": "implemented",
       "physical": "not qualified"
-    },
-    {
-      "id": "brownface",
-      "type_id": 68,
-      "folder": "effects/brownface",
-      "status": "implemented",
-      "physical": "not qualified"
     }
   ]
 }

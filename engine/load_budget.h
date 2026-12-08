@@ -121,12 +121,7 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA={
      /* 67 WAH (effects/wah): pedal 2026-12-02 (stage-w1), alone in slot 1, load meter process
       * max 33,625 against 20,769 empty: 12,856 (same with EXP ON, and +100 while CC 11 sweeps at
       * 100 messages a second). Costed +2%, rounded up. */
-     13200,
-     /* 68 BRTREM (effects/brownface): block entry, one TPT SVF and one LFO per sample. EMULATOR ESTIMATE, not yet
-      * measured on the pedal: ARM emulator (tools/brownface_arm_bench.py, 2026-12-07) block maximum 3,844
-      * instructions (HARM, SHAPE 100, the costliest; 2,948 at defaults, 2,066 STD) against H-TREM's 5,896
-      * (ratio 0.652), so H-TREM's measured 18,700 x 0.652 = 12,192, rounded up. Replace with the slot-load meter. */
-     12200
+     13200
 };
 typedef char FrostLoadCostTable[(sizeof frost_load_cost/sizeof frost_load_cost[0]==FROST_EFFECTS)?1:-1];
 /* SPACE (RV-6) by MODE 0..4, measured while playing (2026-11-24): 61,400 63,500
