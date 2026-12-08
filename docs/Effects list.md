@@ -153,8 +153,9 @@ The amp heads are amps only: add an IR block after them for the cabinet. NAM
 plays a converted capture (FCM) chosen by MODEL; captures are added on the
 website. With single-coil pickups, see [Single coils and humbuckers](User%20Guide.md#single-coils-and-humbuckers).
 
-UK-800, CALI and BROWN use additional downsampling rejection to reduce digital
-fold-back at high gain. Their upper treble is slightly softer; the clean
+UK-800, CALI and BROWN use additional downsampling rejection and
+antiderivative anti-aliasing in their clipping stages to reduce digital
+fold-back at high gain; they cost more DSP than the clean heads. The clean
 heads retain their existing downsampling filter. Amp models remain compact
 approximations, and high-gain aliasing is reduced rather than eliminated.
 
@@ -162,8 +163,8 @@ SL-100 and the NAM-labelled FCM block preserve very quiet signals through
 their clipping stages. This does not change the capture format or make an FCM
 approximation identical to its source NAM. QUALITY STANDARD runs the saturation
 at the normal rate with antiderivative anti-aliasing instead of ENHANCED's 2x
-oversampling filters; its very top octave is slightly softer. Compare both
-settings by ear.
+oversampling filters, with a treble correction that matches ENHANCED's top
+octave. Compare both settings by ear.
 
 ## Pitch
 

@@ -15,6 +15,9 @@ API void ne_render_sl100_reference(const float *x,float *y,unsigned n)
 {unsigned i;for(i=0;i<n;++i)y[i]=sl100_reference_sample(&ne_instance.state.sl100,x[i],ne_instance.current);}
 API void ne_head_clip_pair(float *x,float bias)
 {frost_head_clip2b(x,x+1,bias,216.0f*bias/(27.0f+9.0f*bias*bias),frost_soft_clip(bias));}
+/* x = {previous input, u, v}: the lead ADAA pair (cb as in the head's block setup). */
+API void ne_head_adaa_pair(float *x,float bias)
+{float a=0.0f,b=0.0f,l=0.0f;frost_head_adaa2(&a,&b,&l,bias,0.0f);frost_head_adaa2(x+1,x+2,x,bias,a);}
 API void ne_render_amphead_chunked(const float *x,float *y,unsigned n,unsigned chunk)
 {unsigned i;if(!chunk)return;for(i=0;i<n;i+=chunk){unsigned m=n-i<chunk?n-i:chunk;frost_amphead_block(&ne_instance.state.amphead,x+i,y+i,m,ne_instance.current,0);}}
 API void ne_stereo(unsigned output,unsigned route_ok){frost_stereo_output=output;frost_side_route_ok=route_ok;}

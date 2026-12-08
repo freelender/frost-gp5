@@ -32,7 +32,6 @@ FROST_XCODE FROST_COLD void frost_amphead_reset(FrostAmpHead *s,unsigned voice)
     s->sag=c[6];s->mid_voice=c[7];s->low_hz=frost_onepole(c[8]*.5f);
     s->high_hz=frost_onepole(c[9]*.5f);s->brightness=c[10];s->trim=c[11];
     s->voice=voice;
-    s->clip_skew=216.0f*s->bias/(27.0f+9.0f*s->bias*s->bias);
 }
 
 #include "../../engine/overlay_far_on.h"
@@ -62,6 +61,58 @@ FROST_FINLINE FROST_AMP_CLIP_OPT void frost_head_clip2b(float *u,float *v,float 
     else{float x2=x*x;ny=in*(27.0f+x2-skew*(x+bias));dy=27.0f+9.0f*x2;}
     r=1.0f/(dx*dy);*u=nx*dy*r;*v=ny*dx*r;
 }
+/* Lead voices (2026-12-08): first-order antiderivative anti-aliasing (ADAA) on
+ * the first and third preamp clips and the power clip. Each 2x substep plays
+ * the curve's mean between the previous and the current input instead of the
+ * curve at the current input, which removes most of the fold-back the cascaded
+ * clips make at 2x. Host (1-4 kHz notes, GAIN 50/80/100, median / worst alias
+ * energy re the note): UK-800 -57.8/-56.0 -> -63.6/-61.6 dB, CALI -48.4/-40.5
+ * -> -58.5/-56.2, BROWN -44.6/-35.5 -> -55.2/-52.8. The first clip sets the
+ * worst case, the power and third clips the median; the second clip adds about
+ * 1-3 dB for a quarter of the extra cost and keeps the plain curve. Pedal: a
+ * lead head adds 73,026 cycles per block, was 56,441 (local-build/amp-lead-adaa-20261208).
+ * Curve f(t) = t(27+t^2)/(27+9t^2) = t/9 + (8/3) t/(t^2+3) for |t| <= 3, +-1
+ * beyond. Its mean over [t0,t1] inside the knees is
+ *   (t0+t1) (1/18 + (8/3) (1+A1)/S),   S = t0^2+t1^2+6,
+ * A1 = atanh(s)/s - 1, s = (t1^2-t0^2)/S, |s| <= .6: the antiderivative's log
+ * ratio is 2 atanh(s), so the step t1-t0 cancels and small steps need no
+ * fallback. A1 = z(c1+z(c2+z c3)), z = s^2 (fit, relative error 8e-5). When an
+ * end is beyond a knee (cold path) the flat parts (+-1) are added and the sum
+ * is divided by the step once; both ends on one rail give the rail. Inside, the
+ * two substeps share one reciprocal. cb is this same arithmetic at t = b (per
+ * block), so silence stays exactly zero. Half a 2x sample of delay per clip;
+ * the 4.25 kHz lead reduction poles (were 4 kHz) restore the treble the
+ * averaging takes: harmonics within 0.2 dB to 8 kHz at GAIN 80, loudness within
+ * 0.2 dB. */
+#define FROST_HEAD_A1(z) ((z)*(0.33509916f+(z)*(0.1721681f+(z)*0.26165375f)))
+/* Mean over [t0,t1] when an end is beyond a knee (cold: rails, knee crossings). */
+FROST_NOINLINE FROST_OVL(ampheads) FROST_AMP_CLIP_OPT static float frost_head_mean_slow(float t0,float t1)
+{
+    float c0,c1,q0,q1,r,z,m,d,l;
+    if(t0>3.0f && t1>3.0f)return 1.0f;             /* both on one rail */
+    if(t0< -3.0f && t1< -3.0f)return -1.0f;
+    c0=frost_clampf(t0,-3.0f,3.0f);c1=frost_clampf(t1,-3.0f,3.0f);q0=c0*c0;q1=c1*c1;
+    r=(8.0f/3.0f)/(q0+q1+6.0f);z=(q1-q0)*r*(3.0f/8.0f);z*=z;
+    m=(c0+c1)*(1.0f/18.0f+(1.0f+FROST_HEAD_A1(z))*r);
+    d=t1-t0;
+    if((c0==t0 && c1==t1) || frost_absf(d)<1e-3f)return m;   /* inside, or a tiny span */
+    l=c1-c0;
+    return (l*m+((t1>3.0f?t1:3.0f)-(t0>3.0f?t0:3.0f))-((t1< -3.0f?t1:-3.0f)-(t0< -3.0f?t0:-3.0f)))/d;
+}
+/* *last: this clip's previous input; b: bias; cb: the mean at t = b. */
+FROST_FINLINE FROST_AMP_CLIP_OPT void frost_head_adaa2(float *u,float *v,float *last,float b,float cb)
+{
+    float t0=*last+b,t1=*u+b,t2=*v+b,mu,mv;
+    *last=*v;
+    if(frost_absf(t0)<=3.0f && frost_absf(t1)<=3.0f && frost_absf(t2)<=3.0f){
+        float q0=t0*t0,q1=t1*t1,q2=t2*t2,su=q0+q1+6.0f,sv=q1+q2+6.0f,r=(8.0f/3.0f)/(su*sv),ru=sv*r,rv=su*r;
+        float zu=(q1-q0)*ru*(3.0f/8.0f),zv=(q2-q1)*rv*(3.0f/8.0f);
+        zu*=zu;zv*=zv;
+        mu=(t0+t1)*(1.0f/18.0f+(1.0f+FROST_HEAD_A1(zu))*ru);
+        mv=(t1+t2)*(1.0f/18.0f+(1.0f+FROST_HEAD_A1(zv))*rv);
+    }else{mu=frost_head_mean_slow(t0,t1);mv=frost_head_mean_slow(t1,t2);}
+    *u=mu-cb;*v=mv-cb;
+}
 /* 9-slot work (2026-11-30): the block path runs both 2x substeps of a sample
  * side by side, stage by stage. Every filter still sees the same inputs in
  * the same order as frost_amphead_sample (substep 0, then 1), so only the
@@ -79,11 +130,12 @@ FROST_FINLINE FROST_AMP_CLIP_OPT void frost_amphead_run(FrostAmpHead *s,const fl
     /* CUT blends toward the low-pass without crossing into treble inversion.
      * detail*(2-detail) matches the old default (CUT 50 -> .75). */
     float presence=s->voice==2u?-detail*(2.0f-detail):s->brightness*2.0f*detail;
-    float aa=lead?frost_onepole(4000.0f):frost_onepole(8000.0f),ml=frost_onepole(2500.0f);
+    float aa=lead?frost_onepole(4250.0f):frost_onepole(8000.0f),ml=frost_onepole(2500.0f);
     float pc=frost_onepole(1500.0f),bc=frost_onepole(60.0f),dcc=frost_onepole(15.0f),bass_mix=lead?1.0f:.05f;
     float attack=frost_time_ms(20.0f),release=frost_time_ms(180.0f),out_gain=s->trim*master*frost_level(p[6]);
     float tight=2.0f*s->input_hp,ihp=s->input_hp,ihp2=s->inter_hp,sd=s->stage_drive,bias=s->bias;
-    float skew=s->clip_skew,zero=skew*(27.0f+bias*bias)*(1.0f/216.0f);
+    float skew=216.0f*bias/(27.0f+9.0f*bias*bias),zero=skew*(27.0f+bias*bias)*(1.0f/216.0f);
+    float pl=s->power_last,cb=0.0f;
     /* H_old(z) * ((1+z^-1)/2)^2: same poles/DC gain, stronger image
      * rejection, <0.2 dB additional attenuation through 4 kHz. Symmetric
      * low-pass numerator in transposed DF-II; three multiplies per substep.
@@ -93,6 +145,7 @@ FROST_FINLINE FROST_AMP_CLIP_OPT void frost_amphead_run(FrostAmpHead *s,const fl
     float zt=s->tight,h0=s->hp[0],h1=s->hp[1],h2=s->hp[2],m0=s->miller[0],m1=s->miller[1],m2=s->miller[2];
     float zl=s->low,zm=s->mid,zp=s->presence,zb=s->bass,a0=s->aa[0],a1=s->aa[1],zd=s->dc,env=s->envelope,prev=s->previous;
     unsigned i;
+    if(lead){float a=0.0f,b2=0.0f,l=0.0f;frost_head_adaa2(&a,&b2,&l,bias,0.0f);cb=a;}   /* the mean at t = bias */
     for(i=0;i<n;++i){
         float in=x[i],u,v,lu,lv,ru,rv,mu,mv,c,w;
         if(lead){zt+=tight*(in-zt);in-=zt;}
@@ -100,14 +153,16 @@ FROST_FINLINE FROST_AMP_CLIP_OPT void frost_amphead_run(FrostAmpHead *s,const fl
         h0+=ihp*(u-h0);u-=h0;u*=drive;
         h0+=ihp*(v-h0);v-=h0;v*=drive;
         if(lead){
+            /* An ADAA clip's previous input is its Miller low-pass state. */
+            float l=m0;
             m0+=ml*(u-m0);u=m0;m0+=ml*(v-m0);v=m0;
-            frost_head_clip2b(&u,&v,bias,skew,zero);
+            frost_head_adaa2(&u,&v,&l,bias,cb);
             h1+=ihp2*(u-h1);u=(u-h1)*sd;h1+=ihp2*(v-h1);v=(v-h1)*sd;
             m1+=ml*(u-m1);u=m1;m1+=ml*(v-m1);v=m1;
             frost_head_clip2b(&u,&v,bias,skew,zero);
             h2+=ihp2*(u-h2);u=(u-h2)*sd;h2+=ihp2*(v-h2);v=(v-h2)*sd;
-            m2+=ml*(u-m2);u=m2;m2+=ml*(v-m2);v=m2;
-            frost_head_clip2b(&u,&v,bias,skew,zero);
+            l=m2;m2+=ml*(u-m2);u=m2;m2+=ml*(v-m2);v=m2;
+            frost_head_adaa2(&u,&v,&l,bias,cb);
         }else{
             frost_head_clip2b(&u,&v,bias,skew,zero);
         }
@@ -119,7 +174,7 @@ FROST_FINLINE FROST_AMP_CLIP_OPT void frost_amphead_run(FrostAmpHead *s,const fl
         /* Presence, bass and reduction are linear: normalize once after
          * reduction, rather than multiplying both oversampled values. Their
          * histories use raw power-stage units; envelope/DC stay normalized. */
-        frost_amp_clip2(&u,&v);
+        if(lead)frost_head_adaa2(&u,&v,&pl,0.0f,0.0f);else frost_amp_clip2(&u,&v);
         zp+=pc*(u-zp);u+=(u-zp)*presence;zb+=bc*(u-zb);u+=bass_mix*zb;if(lead){c=ab*u;w=c+a0;a0=c+c-ac1*w+a1;a1=c-ac2*w;}else{a0+=aa*(u-a0);a1+=aa*(a0-a1);w=a1;}
         zp+=pc*(v-zp);v+=(v-zp)*presence;zb+=bc*(v-zb);v+=bass_mix*zb;if(lead){float y;c=ab*v;y=c+a0;a0=c+c-ac1*y+a1;a1=c-ac2*y;w+=y;}else{a0+=aa*(v-a0);a1+=aa*(a0-a1);w+=a1;}
         prev=in;w*=.5f*inv_power;
@@ -127,17 +182,26 @@ FROST_FINLINE FROST_AMP_CLIP_OPT void frost_amphead_run(FrostAmpHead *s,const fl
         zd+=dcc*(w-zd);out[i]=(w-zd)*out_gain;
     }
     s->tight=zt;s->hp[0]=h0;s->hp[1]=h1;s->hp[2]=h2;s->miller[0]=m0;s->miller[1]=m1;s->miller[2]=m2;
-    s->low=zl;s->mid=zm;s->presence=zp;s->bass=zb;s->aa[0]=a0;s->aa[1]=a1;s->dc=zd;s->envelope=env;s->previous=prev;
+    s->low=zl;s->mid=zm;s->presence=zp;s->bass=zb;s->aa[0]=a0;s->aa[1]=a1;s->dc=zd;s->envelope=env;s->previous=prev;s->power_last=pl;
 }
 FROST_NOINLINE FROST_OVL(ampheads) FROST_AMP_CLIP_OPT void frost_amphead_block(void *state,const float *x,float *out,unsigned n,const float *p,const float *p_start)
 {
     FrostAmpHead *s=(FrostAmpHead *)state;(void)p_start;
-    frost_amphead_run(s,x,out,n,p,s->voice>=4u);
+    /* Lead and clean get their own loop (2026-12-08): no per-sample voice
+     * branches; the clean loop is about 7% cheaper (emulator), same output. */
+    if(s->voice>=4u)frost_amphead_run(s,x,out,n,p,1u);else frost_amphead_run(s,x,out,n,p,0u);
 }
 /* The per-sample entry (knob ramps, CUT policy) is the block kernel with one
  * sample, so both paths produce identical output by construction. */
 FROST_NOINLINE FROST_OVL(ampheads) float frost_amphead_sample(FrostAmpHead *s,float x,const float *p)
 {float y;frost_amphead_block(s,&x,&y,1u,p,0);return y;}
+#if defined(FROST_OVERLAYS) && defined(__arm__) && defined(GP5_FIRMWARE)
+/* Layout gap (2026-12-08): lead ADAA made this module 1,800 bytes larger; the
+ * gap after its end (.ovl_gap.ampheads: not part of the module, not copied into
+ * the pool) makes the shift of every later dsp-data module 2,048 bytes, a
+ * multiple of 512, so their alignment is the same as before (see fcm_effect.c). */
+__attribute__((section(".ovl_gap.ampheads"),used,noinline,naked)) void frost_amphead_layout_gap(void){ __asm__ volatile(".space 248"); }   /* never called */
+#endif
 #include "../../engine/overlay_far_off.h"
 
 #ifdef FROST_OVERLAYS

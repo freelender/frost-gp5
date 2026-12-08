@@ -185,15 +185,43 @@ class AmpHeadTests(unittest.TestCase):
             self.assertAlmostEqual(x[0]/1e-10,derivative,delta=2e-6)
             self.assertAlmostEqual(x[1]/-1e-10,derivative,delta=2e-6)
 
+    def test_lead_adaa_clip_is_the_curve_mean_and_keeps_silence_exact(self):
+        # 2026-12-08: the lead voices' first, third and power clips play the
+        # mean of clip(b+e)-clip(b) between successive inputs (ADAA).
+        c=self.c;c.ne_head_adaa_pair.argtypes=[ct.POINTER(ct.c_float),ct.c_float]
+        def curve(x):return x*(27+x*x)/(27+9*x*x) if abs(x)<=3 else math.copysign(1.,x)
+        def mean(a,b,bias):
+            if abs(b-a)<1e-9:return curve(a+bias)-curve(bias)
+            k=2000;h=(b-a)/k
+            return sum(curve(a+bias+h*(i+.5)) for i in range(k))/k-curve(bias)
+        rng=random.Random(1208)
+        for bias in (0,.10,.16,.18):
+            bias=ct.c_float(bias).value
+            for _ in range(60):
+                e0=rng.uniform(-6,6);e1=e0+rng.choice((rng.uniform(-5,5),rng.uniform(-1e-3,1e-3)))
+                e2=e1+rng.uniform(-.5,.5)
+                x=(ct.c_float*3)(e0,e1,e2);c.ne_head_adaa_pair(x,bias)
+                self.assertAlmostEqual(x[1],mean(e0,e1,bias),delta=5e-5)
+                self.assertAlmostEqual(x[2],mean(e1,e2,bias),delta=5e-5)
+                self.assertEqual(x[0],ct.c_float(e2).value)          # the next pair's previous input
+            x=(ct.c_float*3)(0,0,0);c.ne_head_adaa_pair(x,bias)
+            self.assertEqual((x[1],x[2]),(0.0,0.0))                  # silence stays exactly zero
+            d=27+9*bias*bias
+            derivative=((27+3*bias*bias)*d-18*bias*bias*(27+bias*bias))/(d*d)
+            x=(ct.c_float*3)(1e-4,1e-4,1e-4);c.ne_head_adaa_pair(x,bias)
+            self.assertAlmostEqual(x[1]/1e-4,derivative,delta=2e-3)   # weak signals pass
+
     def test_lead_alias_energy_stays_below_limits(self):
         # Coherent notes, complete periods after settling. Remove DC and all
         # legitimate harmonics using Parseval; the residual also includes
         # numerical/settling noise, so this is a conservative alias bound.
+        # 2026-12-08 lead ADAA (host, GAIN 80/100): UK-800/CALI/BROWN -62.4/-58.3/
+        # -54.5 dB at 1 kHz (were -59.6/-49.4/-44.6), -62.2/-56.1/-52.7 at 4 kHz GAIN 100.
         n=32768
-        for bin_,limits in ((743,(-56,-48,-43.5)),(1489,(-55,-47,-44))):
+        for bin_,gain,limits in ((743,80,(-60,-56,-52)),(1489,80,(-61,-56,-54)),(2977,100,(-60,-54,-50))):
             f=bin_*ne.FS/n;x=ne.sine(f,n=2*n,a=.2)
             for t,limit in zip((49,50,51),limits):
-                y=self.render(t,x,{0:80})[n:]
+                y=self.render(t,x,{0:gain})[n:]
                 dc=sum(y)/n;power=sum(v*v for v in y)/n
                 harmonic=sum(.5*tone_amp(y,k*f)**2 for k in range(1,n//(2*bin_)+1))
                 fundamental=.5*tone_amp(y,f)**2

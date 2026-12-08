@@ -85,11 +85,15 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA={
       * 81,802 -> 56,441 (56,441 at GAIN 100; signal-independent, costed at the
       * maximum), US-DLX 51,545 -> 37,548, JAZZ 51,581 -> 35,575, NAM 84,735 ->
       * 74,492. US-DLX, JAZZ and NAM: the old table value scaled by after/before,
-      * rounded up; US-DBL 35,575 and CHIME 35,569 (after only): +6%. */
+      * rounded up; US-DBL 35,575 and CHIME 35,569 (after only): +6%.
+      * 2026-12-08 lead ADAA (UK-800/CALI/BROWN, amp-lead-adaa): pedal load meter, alone in
+      * slot 1, silent (silence is the costliest case in the emulator), two windows each: the
+      * head adds 73,026 (all three; was 56,441, emulator +28-32%), costed at 73,100. Same run:
+      * US-DLX adds 35,416 and JAZZ 32,755 (their loop got cheaper); their entries stay. */
      /* 42 TAPE: 46,500 (2026-12-02): in the variant sweep TAPE in place of DIGI measured 233.1k
       * against an estimate of 218.8k (the B2 swap value was 14.3k low). Block entry: 28,200 (see 13). */
      28200, 42200, 45800, 39200, 37800, 37800,   /* 42..47 */
-     37600, 56500, 56500, 56500,   /* 48..51 */
+     37600, 73100, 73100, 73100,   /* 48..51 */
      /* 52..58 ROTARY RING CRUSH H-TREM MUFF BOOST SWELL */
      32900, 13100,  9700, 18700, 36100,  7900, 16200,
      /* 59 CALI EQ: slot-load meter max 29,608 on the pedal (2026-11-25,

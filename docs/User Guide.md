@@ -356,8 +356,9 @@ the model's saturation at twice the sample rate with anti-alias filters.
 **STANDARD** runs it at the normal rate with antiderivative anti-aliasing: it
 costs about half the DSP, so a long chain with NAM fits more easily. In offline
 tone tests STANDARD folds back less digital harshness than ENHANCED at high
-gain; its top octave is slightly softer (about 2 dB at 8 kHz). Compare both by
-ear on your capture. (Earlier firmware called these 2X and LITE; saved presets
+gain; a treble correction gives it about the same top octave as ENHANCED.
+On very clean captures it can fold back a little more high treble than
+ENHANCED. Compare both by ear on your capture. (Earlier firmware called these 2X and LITE; saved presets
 keep their setting.)
 Switching QUALITY makes a short click, so set it before the gig rather than
 while playing. Switching back to ENHANCED on a full chain is refused with DSP

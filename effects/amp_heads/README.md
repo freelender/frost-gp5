@@ -31,3 +31,15 @@ filter this adds less than 0.2 dB attenuation through 4 kHz, about 1.1 dB at
 raising the 2x processing rate. The clean voices retain their existing filter.
 No extra per-slot state, workspace or parameters are introduced. Sound and
 real pedal load still require qualification of each candidate build.
+
+UK-800, CALI and BROWN also use first-order antiderivative anti-aliasing
+(ADAA) on their first and third preamp clips and their power clip: each 2x
+substep plays the clip curve's mean between the previous and the current
+input. Host checks at GAIN 50-100 (1-4 kHz notes) lower the non-harmonic
+residual by about 5 dB (UK-800) to 10-17 dB (CALI, BROWN); the lead
+downsampling poles move from 4 to 4.25 kHz so the treble stays within about
+0.2 dB to 8 kHz. On the pedal a lead head now adds about 73,000 cycles per
+block (was about 56,400), as the emulator's +30% predicted; the clean heads'
+own loop got a little cheaper. The state size is unchanged: the per-voice clip skew is computed per
+block, and its field holds the power clip's previous input. Lead and clean
+voices run separate specialized loops.
