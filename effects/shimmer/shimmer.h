@@ -8,23 +8,23 @@
  * 11,025 Hz (each pair's mean in, linear interpolation out).
  *  - Two rates: the tank runs at 11,025 Hz (each pair's mean in, linear interpolation out),
  *    the octave at 22,050 Hz so its top reaches 9 kHz instead of 4.
- *  - Input: two poles at 5 kHz at 22,050 Hz before the pair mean (no guitar treble folding
+ *  - Input: two poles at 4 kHz at 22,050 Hz before the pair mean (no guitar treble folding
  *    back as inharmonic ringing), then two long allpass diffusers (22, 39 ms) make the
  *    attack swell (dry only).
  *  - Tank: two cross-fed branches, each a modulated allpass, a long delay, a one-pole damping
  *    low-pass (TONE), a fixed allpass and a second delay; DECAY scales both halves, SIZE the
- *    four delays. Two triangle LFOs at unrelated rates (0.73, 0.51 Hz) move the two first
- *    allpasses (+/- 1.8 ms, about 9 cents), so the loop's total length keeps changing and no mode stays put long enough
- *    to ring metallic. Line lengths are primes. Late output taps (65..80 %
- *    of each line), so the pad blooms rather than slaps.
+ *    four delays (55..100 % of 142, 120, 133, 102 ms). Two triangle LFOs at unrelated rates
+ *    (0.73, 0.51 Hz) move the two first allpasses (+/- 1.8 ms, about 9 cents), so no mode
+ *    stays put long enough to ring metallic. Line lengths are primes. Late output taps
+ *    (65..80 % of each line), so the pad blooms rather than slaps.
  *  - Shimmer: the tank's two branch ends, interpolated to 22,050 Hz, go into a pitch buffer
  *    read back an octave up (two 186 ms grains at double speed, equal-power crossfade),
  *    high-passed at 300 Hz, diffused by two allpasses (13, 21 ms; the second swept +/- 1.8 ms
- *    by the 0.51 Hz LFO, so the grain seams and sparse partials blur into a pad) and low-passed at 3.5..9 kHz (TONE). SHIMMER 0..50 turns the
- *    output from the plain reverb into its octave (the plain tank down to 20 %, the octave
- *    up to full: the whole reverb an octave up); 50..100 also feeds the octave, under
- *    3.5 kHz, back into both tank branches so it climbs octave by octave, and DECAY gives
- *    back up to 5 % so the loop stays under unity.
+ *    by the 0.51 Hz LFO) and low-passed at 3..9 kHz (TONE). Voiced like the classic
+ *    shimmer: the plain reverb stays the body (SHIMMER 100 only takes it to 75 %); the
+ *    octave, under 3.2 kHz, is fed back into both tank branches over the whole knob, so it
+ *    climbs octave by octave from inside the reverb, and only a halo of it (up to 0.8) is
+ *    heard directly. DECAY gives back 3 % at full SHIMMER so the loop stays under unity.
  *  - DECAY: tank gain 0.45 at 0, 0.92 at 78, 0.96 at 100 (a curve: most of the knob is in
  *    the long, pad-like range).
  *  - Ring words: two 8,192-word circular rings, the tank's (quarter-rate pointer) and the

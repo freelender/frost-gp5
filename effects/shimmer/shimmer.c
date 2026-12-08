@@ -17,12 +17,12 @@ void frost_shimmer_reset(FrostShimmer *s)
 #define SH_MA 211u                 /* first tank allpasses, +/- SH_EXC samples */
 #define SH_MB 283u
 #define SH_EXC 20u                 /* 1.8 ms: about 9 cents of slow detune in the loop */
-#define SH_DA1 1409u
+#define SH_DA1 1567u
 #define SH_AA 577u                 /* second tank allpasses (fixed) */
-#define SH_DA2 1187u
-#define SH_DB1 1327u
+#define SH_DA2 1321u
+#define SH_DB1 1471u
 #define SH_AB 853u
-#define SH_DB2 1009u
+#define SH_DB2 1123u
 /* Two rings of 8,192 words with their own pointers: the tank (quarter rate, t) in the first,
  * the pitch buffer (half rate, t2) in the second. Each tank line reserves its longest read
  * plus two words. */
@@ -55,6 +55,20 @@ typedef char ShimTankFits[(B_END<=SH_RING)?1:-1];
 typedef char ShimPitchFits[(H_END<=SH_RING)?1:-1];
 typedef char ShimClearCovers[(1024u*8u)==FROST_SHIMMER_WORDS/2u?1:-1];
 #define SH_M (SH_RING-1u)
+/* Voicing (Valhalla-like balance on the same dry take): the plain reverb is the body, the
+ * octave climbs inside it. SHIMMER 100: tank output down to 75 %, octave feed 0.55, tank
+ * gives 3 % back, a direct octave halo of 0.8. Filters: input anti-alias 4 kHz (half
+ * rate), octave pre-filter 4.5 kHz, octave back into the tank under 3.2 kHz, octave heard
+ * under 3..9 kHz (TONE). */
+#define SH_TKO 0.25f
+#define SH_AIR 0.8f
+#define SH_FB 0.55f
+#define SH_DCOMP 0.03f
+#define SH_AIN 4000.0f
+#define SH_PRE 4500.0f
+#define SH_HIT 3200.0f
+#define SH_HIA0 3000.0f
+#define SH_HIA1 60.0f
 #define SH_HPOLE(a) FROST_DR_POLE(a)                  /* a full-rate pole over two samples */
 #define SH_QPOLE(a) FROST_DR_POLE(FROST_DR_POLE(a))   /* a full-rate pole over four samples */
 #define SH_LFO1_STEP (4.0f*0.73f/11025.0f)  /* triangles, 0.73 and 0.51 Hz */
@@ -147,25 +161,24 @@ static inline __attribute__((always_inline)) float shimmer_oct(int16_t *h,float 
 FROST_HOT FROST_NOINLINE FROST_OVL(shimmer) void frost_shimmer_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start)
 {
     FrostShimmer *s=(FrostShimmer *)state;FrostDelay *m=s->ring;unsigned i;ShimK k;
-    const float mix=p[2]*0.01f,size=0.4f+0.006f*p[4],shr=p[1]*0.01f;
-    /* SHIMMER 0..50 turns the reverb into its octave (the plain tank fades to 20 %, the
-     * octave comes up to full); 50..100 feeds the octave back so it climbs. */
-    const float tr=shr<0.5f?2.0f*shr:1.0f,cl=shr>0.5f?2.0f*shr-1.0f:0.0f;
+    const float mix=p[2]*0.01f,size=0.55f+0.0045f*p[4],shr=p[1]*0.01f;
     const unsigned st=frost_side_on();   /* stereo output: also write the side (engine/stereo.h) */
     (void)p_start;
     /* DECAY: tank gain 0.45 at 0, 0.92 at 78, 0.96 at 100 (a curve, so most of the knob
-     * is in the long, pad-like range); the climbing octave adds loop gain, so it gives 5 %
-     * back at full SHIMMER */
-    k.dec=(0.45f+p[0]*(0.009045f-0.00003945f*p[0]))*(1.0f-0.05f*cl);
-    k.sh=0.5f*0.55f*cl;             /* the sum of two half-rate octave steps per tank step */
-    k.air=tr;
-    k.tko=0.6f*(1.0f-0.8f*tr);   /* with the taps' 0.6 */
+     * is in the long, pad-like range). SHIMMER, the whole knob: the plain reverb stays the
+     * body (down to SH_TKO at most), the octave climbs from inside the loop (SH_FB, and the
+     * tank gives SH_DCOMP back so it stays under unity) and only a halo of it (SH_AIR) is
+     * heard directly. */
+    k.dec=(0.45f+p[0]*(0.009045f-0.00003945f*p[0]))*(1.0f-SH_DCOMP*shr);
+    k.sh=0.5f*SH_FB*shr;            /* the sum of two half-rate octave steps per tank step */
+    k.air=SH_AIR*shr;
+    k.tko=0.6f*(1.0f-SH_TKO*shr);   /* with the taps' 0.6 */
     k.damp=SH_QPOLE(frost_onepole(1200.0f+40.0f*p[3]));
-    k.ain=SH_HPOLE(frost_onepole(5000.0f));
-    k.pre=SH_HPOLE(frost_onepole(4500.0f));
+    k.ain=SH_HPOLE(frost_onepole(SH_AIN));
+    k.pre=SH_HPOLE(frost_onepole(SH_PRE));
     k.lo=SH_HPOLE(frost_onepole(300.0f));
-    k.hit=SH_HPOLE(frost_onepole(3500.0f));
-    k.hia=SH_HPOLE(frost_onepole(3500.0f+55.0f*p[3]));
+    k.hit=SH_HPOLE(frost_onepole(SH_HIT));
+    k.hia=SH_HPOLE(frost_onepole(SH_HIA0+SH_HIA1*p[3]));
     k.la1=(unsigned)(size*(float)SH_DA1);k.la2=(unsigned)(size*(float)SH_DA2);
     k.lb1=(unsigned)(size*(float)SH_DB1);k.lb2=(unsigned)(size*(float)SH_DB2);
     k.ta1=(k.la1*11u)>>4;k.tb1=(k.lb1*3u)>>2;k.ta2=(k.la2*13u)>>4;k.tb2=(k.lb2*11u)>>4;
