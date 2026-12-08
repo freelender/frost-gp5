@@ -53,7 +53,8 @@ class IrSettingsTests(unittest.TestCase):
         self.assertEqual((c.ge_current_preset(),c.ge_global(6)),(3,3))
     def test_chain_preset_stomp_changes_persist_with_master_resumed(self):
         c=self.c
-        for home in (1,0,2,1,0):
+        # 2026-12-05: the homes are CHAIN (0) and STOMP (2); PRESET (1) and SETLIST (3) only migrate older records
+        for home in (2,0,2,0,2):
             calls=c.is_state(3);writes=c.is_state(2)
             c.is_home(home)
             self.assertEqual(c.ge_global(5),home)
@@ -61,15 +62,16 @@ class IrSettingsTests(unittest.TestCase):
             self.assertGreater(c.is_state(2),writes)
             self.assertEqual(c.is_state(3)-calls,2*(c.is_state(2)-writes))
             c.ge_reboot();self.assertEqual(c.ge_global(5),home)
+        c.is_home(1);c.ge_reboot();self.assertEqual(c.ge_global(5),0)                  # a saved PRESET home comes back as CHAIN (LIST PRESETS)
     def test_transient_pause_misses_are_retried(self):
         """32q: a flash write asks the IR-link pause again (4 tries) before it is
         refused, so a busy link no longer fails a save; 4 misses still refuse."""
-        c=self.c;c.is_home(0);c.is_miss_pause(3);c.is_home(1)
-        self.assertEqual(c.ge_global(5),1);self.assertEqual(c.is_state(4),0)
-        c.ge_reboot();self.assertEqual(c.ge_global(5),1)
-        writes=c.ge_flash_ops();c.is_miss_pause(4);c.is_home(2)
+        c=self.c;c.is_home(0);c.is_miss_pause(3);c.is_home(2)                         # STOMP (PRESET is no longer a home)
+        self.assertEqual(c.ge_global(5),2);self.assertEqual(c.is_state(4),0)
+        c.ge_reboot();self.assertEqual(c.ge_global(5),2)
+        writes=c.ge_flash_ops();c.is_miss_pause(4);c.is_home(0)
         self.assertEqual(c.ge_flash_ops(),writes);self.assertEqual(c.is_state(4),1)
-        c.ge_reboot();self.assertEqual(c.ge_global(5),1)
+        c.ge_reboot();self.assertEqual(c.ge_global(5),2)
     def test_failed_pause_keeps_flash_unchanged_and_settings_dirty(self):
         c=self.c;c.is_home(0);writes=c.ge_flash_ops();c.is_fail_pause(1);c.is_home(1)
         self.assertEqual(c.ge_flash_ops(),writes)

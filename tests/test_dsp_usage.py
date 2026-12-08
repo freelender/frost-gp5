@@ -47,16 +47,21 @@ class DSPUsageTests(unittest.TestCase):
             p=report(cycles);rx,service=struct.unpack_from('<II',p,16)
             self.assertEqual((rx&1023,(rx>>10)&1023,(rx>>20)&1023),(17,3,40))
             self.assertEqual(((service>>7)&7,(service>>10)&255,service>>18),(2,13,9))
-    def test_header_only_redraw_and_no_effect_enable_changes(self):
+    def test_load_shows_on_preset_card_only_and_no_effect_enable_changes(self):
+        """2026-12-05 redesign: the chain has no title bar, so the DSP load shows only on the preset LIST card."""
         c=self.c;c.du_ui_init();c.du_ui_draw(0)
         before=list(c.du_ui_pixels()[:160*80]);enabled=[c.du_ui_enabled(i) for i in range(6)]
         c.du_ui_reset_blits();p=report(234000);c.du_ui_report(p,len(p),100);c.du_ui_draw(2499)
         self.assertEqual(c.du_ui_blits(),0);c.du_ui_draw(2500)
-        after=list(c.du_ui_pixels()[:160*80]);self.assertEqual(before[16*160:],after[16*160:])
-        self.assertNotEqual(before[:16*160],after[:16*160]);self.assertEqual(c.du_ui_blits(),2)
-        self.assertEqual(c.du_ui_max_y(),16);self.assertFalse(c.du_ui_bad_blit())
+        self.assertEqual(c.du_ui_blits(),0);self.assertEqual(before,list(c.du_ui_pixels()[:160*80]))   # the chain: nothing drawn
+        c.du_ui_view(12);c.du_ui_draw(2600);card=list(c.du_ui_pixels()[:160*80])
+        c.du_ui_reset_blits();p=report(100000);c.du_ui_report(p,len(p),2700);c.du_ui_draw(5099)
+        self.assertEqual(c.du_ui_blits(),0);c.du_ui_draw(5100)
+        self.assertGreater(c.du_ui_blits(),0);self.assertNotEqual(card,list(c.du_ui_pixels()[:160*80]))   # the card: new load
+        self.assertFalse(c.du_ui_bad_blit())
         self.assertEqual(enabled,[c.du_ui_enabled(i) for i in range(6)])
-        c.du_ui_foot(2,3000);self.assertEqual(c.du_ui_enabled(2),1-enabled[2])
+        c.du_ui_view(0);c.du_ui_draw(5200)
+        c.du_ui_foot(2,6000);self.assertEqual(c.du_ui_enabled(2),1-enabled[2])
         self.assertEqual([c.du_ui_enabled(i) for i in (0,1,3,4,5)],[enabled[i] for i in (0,1,3,4,5)])
     def test_callback_patch_is_opt_in_and_preserves_receive_copy(self):
         from platform_compat import patch_dsp_link

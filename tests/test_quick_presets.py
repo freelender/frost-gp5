@@ -164,6 +164,12 @@ class QuickPresetTests(unittest.TestCase):
             if c.qp_ir_phase()==phase and (phase!=2 or c.qp_ir_next()>=40):return
             c.qp_step()
         self.fail(f'IR phase {phase} not reached: {c.qp_ir_phase()}')
+    def wait_for_ir_idle(self):
+        c=self.lib
+        for _ in range(400):
+            if not c.irf_busy() and c.qp_ir_phase()==0:return
+            c.qp_step()
+        self.fail('IR load did not finish')
     def wait_for_selected_preset(self,preset):
         c=self.lib
         for i in range(150):
@@ -201,9 +207,17 @@ class QuickPresetTests(unittest.TestCase):
             with self.subTest(control=control):
                 self.setUp();expected=self.two_custom_cabinets()
                 self.start_ir_load_until(25,2);c.qp_preset_home()
-                if control=='foot':c.ge_foot();c.ge_foot()
-                else:c.ge_turn(1);c.ge_turn(1)
-                self.assertEqual(c.qp_pending_preset(),27)  # 25 -> queued 26 -> queued 27
+                if control=='foot':
+                    c.ge_foot();c.ge_foot()
+                    self.assertEqual(c.qp_pending_preset(),27)  # 25 -> queued 26 -> queued 27
+                else:
+                    # 2026-12-05 redesign: a PARA turn on the preset card moves into the chain (the card sits before
+                    # block 1) and queues no preset; presses wait for the IR load. The list then loads 27.
+                    c.ge_turn(1);self.assertEqual(c.qp_pending_preset(),255);c.ge_turn(-1);self.assertEqual(c.ge_view(),12)
+                    self.wait_for_ir_idle()
+                    c.ge_press();self.assertEqual(c.ge_view(),3)                  # PRESETS, on 25
+                    c.ge_turn(1);c.ge_turn(1);c.ge_press();self.assertEqual(c.ge_view(),4)   # PRESET_CONFIRM for 27
+                    c.ge_turn(1);c.ge_press()                                   # LOAD
                 self.wait_for_selected_preset(27);self.settle();c.ge_pump(350)
                 self.assertEqual(c.ge_current_preset(),27)
                 self.assertEqual([c.ge_ir_coefficient(3,i) for i in range(512)],expected[27])

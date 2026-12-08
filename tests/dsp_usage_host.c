@@ -44,6 +44,7 @@ API void du_ui_init(void)
 API void du_ui_report(const uint8_t *p,unsigned n,uint32_t now){usage_now=now;fw_dsp_report(p,n);}
 API void du_ui_draw(uint32_t now){usage_now=now;while(fw_draw(0,0)){};}
 API void du_ui_reset_blits(void){usage_blits=usage_max_y=0;}
+API void du_ui_view(unsigned v){view=v;++generation;}   /* PRESET_HOME (12): the card that shows the DSP load */
 API unsigned du_ui_blits(void){return usage_blits;}
 API unsigned du_ui_max_y(void){return usage_max_y;}
 API unsigned du_ui_bad_blit(void){return usage_bad_blit;}

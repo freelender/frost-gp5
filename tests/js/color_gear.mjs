@@ -10,17 +10,20 @@ const C = await import('../../web/color.js?v=1.14.0'), { ICONS } = await import(
 for (const [t, eff] of Object.entries(effects)) {
   const lay = C.colorLayout(eff, isGraphicEq(eff)), F = C.colorFace(lay), name = `color ${t} ${eff.short} (${lay.size})`;
   assert.ok(ICONS[eff.short], `${name}: no pictogram`);
-  const all = [...lay.knobs, ...lay.toggles, ...lay.rest, ...lay.sliders];
+  const all = [...lay.knobs, ...lay.toggles, ...(lay.selectors ?? []), ...lay.rest, ...lay.sliders];   // selectors: the levers of a multi-way choice
   assert.equal(new Set(all).size, all.length, name); assert.equal(all.length, eff.params.length - (eff.short === 'NAM' ? 1 : 0), name);
   if (eff.short !== 'IR') {
-    const wide = lay.size === 'W';   // wide pedals: the LED sits beside the footswitch (checked below), and the knobs are checked by their rings of dots
+    // wide pedals without a screen: the LED sits beside the footswitch (checked below), and the knobs are checked by their rings of dots;
+    // a pedal with a screen (the delays, the NAM capture) keeps the screen pedals' aligned columns and is checked like them
+    const wide = lay.size === 'W' && !lay.model && lay.display < 0;
     const c = [...(wide ? [] : F.knobs.map(k => [k.x, k.y, k.k / 1.044 * 0.75])), ...F.switches.map(s => [s.x, s.y, 4.5]), [F.icon.x, F.icon.y, F.icon.k / 2], ...(wide || F.led.y > 80 ? [] : [[F.led.x, F.led.y, 1.5]])];
     c.forEach(([x, y, r], i) => {
-      assert.ok(x - r >= 0 && x + r <= F.W && y - r >= 0 && y + r <= 80, `${name}: control ${i} leaves the face`);   // 80 mm: the arrows of the jacks
+      const floor = Math.min(...F.feet.map(f => f.y - f.k / 2)) + 0.01;   // the jacks are no longer drawn: nothing may reach into the footswitch
+      assert.ok(x - r >= 0 && x + r <= F.W && y - r >= 0 && y + r <= floor, `${name}: control ${i} leaves the face`);
       c.slice(i + 1).forEach(([x2, y2, r2]) => assert.ok(Math.hypot(x - x2, y - y2) >= r + r2 - 1, `${name}: controls overlap`));
     });
   }
-  if (lay.size === 'W') {
+  if (lay.size === 'W' && !lay.model && lay.display < 0) {
     const foot = F.feet[0], R = k => k.k / 1.044, ring = k => C.ringDots(k), dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
     assert.ok(Math.abs(foot.x - F.W / 2) < 0.3, `${name}: the footswitch is not in the middle`);
     assert.ok(Math.abs(F.led.y - foot.y) < 0.01 && F.led.x - foot.x > 12 && F.led.x + 2 < F.W - 14, `${name}: the LED is not beside the footswitch`);   // 14 mm: the 9VDC print starts at 85.8 mm
@@ -45,7 +48,7 @@ for (const m of C.colorKnobHtml().matchAll(/src="([^"?]+)\?/g)) pictures.add(m[1
 globalThis.document = { documentElement: { dataset: { gear: 'color', palette: 'dark' } } };
 assert.equal(C.PAINT_DARK.length, C.PAINT_LIGHT.length, 'dark paint: one colour per category');
 assert.equal(new Set(C.PAINT_DARK).size, C.PAINT_DARK.length, 'dark paint: every category has its own colour');
-assert.deepEqual(C.paint(), C.PAINT_DARK); assert.equal(C.effectColor({ colors }, 5), '#3B6998');
+assert.deepEqual(C.paint(), C.PAINT_DARK); assert.equal(C.effectColor({ colors }, 5), '#3F6F96');
 for (let cat = 0; cat < 9; cat++) assert.equal(C.inkOf(cat), '#fff', `dark ink ${cat}`);
 for (const [t, eff] of Object.entries(effects)) {
   const lay = C.colorLayout(eff, isGraphicEq(eff)), svg = C.colorPedal(eff, colors[eff.category], true, false, lay);
@@ -53,7 +56,7 @@ for (const [t, eff] of Object.entries(effects)) {
   for (const m of svg.matchAll(/href="([^"?]+)\?/g)) pictures.add(m[1]);
 }
 for (let cat = 0; cat < 9; cat++) for (const n of ['box', 'boxw', 'boxs']) pictures.add(`gear/color/dark/${n}-${cat}.webp`);
-assert.ok(C.colorEmpty().includes('#22252C'), 'dark empty slot');
+assert.ok(C.colorEmpty().includes('#262A33'), 'dark empty slot');
 delete globalThis.document;
 for (const p of pictures) assert.ok(existsSync(new URL(p, web)), `missing picture ${p}`);
 console.log('color gear ok', pictures.size, 'pictures');

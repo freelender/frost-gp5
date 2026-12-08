@@ -93,11 +93,13 @@ async function editedChain() {   // several kinds of edit; returns the chain key
   assert.equal(await V.live.setOrder([1, 0, 2, 3, 4, 5, 6, 7, 8]), true);   // the demo pedal has nine slots
   return chainKey();
 }
+// Discard is gone (2026-12-04): edits are dropped by loading the preset again from the library list (double-click its row).
+async function reloadFromList(i = 0) { byId('preset-list').ondblclick({ target: { closest: sel => (sel === '.libcheck' ? null : { dataset: { i: String(i) } }) } }); await settle(); }
 async function reset(i = 0) {   // back to a clean, saved preset i with nothing pending
   fault = null; confirmAnswer = true;
   await raw([0x7e, 0x1d, i]); V.ui.changed?.(); await settle();
   await V.pollOnce(); await settle();
-  if (dirty()) { await byId('discard-edits').onclick(); await settle(); }   // leftover edits: Discard
+  if (dirty()) await reloadFromList(i);   // leftover edits: load the preset again
   V.clearHistory();
 }
 async function dirtyUp() { await reset(); assert.equal(dirty(), false); const key = await editedChain(); assert.equal(dirty(), true); await settle(); return key; }
@@ -123,8 +125,8 @@ for (const [what, reply] of [['another preset', () => status(3)], ['null reply',
   if (what === 'another preset') assert.equal(dirty(), false, 'footswitch change: edits no longer shown');
   else { assert.equal(dirty(), true, `still dirty (${what})`); V.ui.changed(); await settle(); }
 }
-// null / throwing status: Discard refuses too and loads nothing
-await dirtyUp(); { const r = recalls(); fault = q => (q[1] === 0x1c ? null : undefined); await byId('discard-edits').onclick(); await settle(); fault = null; assert.equal(recalls(), r); assert.equal(dirty(), true); V.ui.changed(); await settle(); }
+// null status: loading the preset again from the list refuses (LiveChain.loadPreset needs the status) and loads nothing
+await dirtyUp(); { const r = recalls(); fault = q => (q[1] === 0x1c ? null : undefined); await reloadFromList(0); fault = null; assert.equal(recalls(), r); assert.equal(dirty(), true); V.ui.changed(); await settle(); }
 
 console.log('### 2. Compare: refused restore steps');
 {   // refused once each: the retry puts the edits back exactly
@@ -154,8 +156,8 @@ await makePartial();
 // cleared by a new edit
 await edit(3, 0, 0).catch(() => {}); await V.act(() => V.live.setParam(0, 0, 11), 'value'); await settle();
 assert.equal(partial(), false); assert.equal(byId('save-preset').disabled, false); assert.equal(saveBlockedWhy(), false);
-// cleared by Discard (reloads the saved preset)
-await makePartial(); byId('discard-edits').onclick(); await settle();
+// cleared by loading the preset again from the list (reloads the saved preset)
+await makePartial(); await reloadFromList(0);
 assert.equal(partial(), false); assert.equal(dirty(), false); assert.equal(saveBlockedWhy(), false);
 assert.equal(await chainKey(), await (async () => { await raw([0x7e, 0x1d, 0]); return chainKey(); })());
 // cleared by a successful save (Save as to the same slot, since quick save is blocked)
