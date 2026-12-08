@@ -393,7 +393,7 @@ Program Change ignores empty preset positions. Preset up/down skips them and
 wraps around stored positions. Recall uses one latest-request mailbox: if several recalls arrive
 while busy, the newest replaces the queued request. A queued recall waits for
 the tuner to close and current storage/asset/editor work to finish. A manual
-MIDI/website recall leaves Setlist home to avoid automatic song-part recall.
+MIDI/website recall leaves the song card (LIST: SETLIST) for the chain to avoid automatic song-part recall.
 
 Parameter, scene and individual switch messages received during startup,
 preset loading or file transfers are ignored; resend after completion.
@@ -489,7 +489,7 @@ nothing for them.
 
 Also on channel 16, **CC 40 = LED ON colour** (0 to 10) and **CC 41 = LED OFF
 colour** (0 to 4), in the order of GLOBAL SETTINGS → DISPLAY → LED ON / LED OFF
-(0 is mint and dim red, the defaults). The footswitch shows the colour at once;
+(0 is MINT and DIM RED; the defaults are EFFECT, 10, and DARK, 1). The footswitch shows the colour at once;
 Frost saves it with the global settings 1.5 s after the last change. The website's
 Controller page uses them for its colour picker.
 

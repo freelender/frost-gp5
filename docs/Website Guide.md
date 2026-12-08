@@ -6,13 +6,13 @@
 for the GP-5. It manages the pedal through USB-MIDI. The pedal can play its
 saved presets and setlist without a browser connected.
 
-Screenshots illustrate the editor's workflows; the default Frost workspace
-appearance has since been refreshed as described below. The Editor and library
-images use a documentation demo with synthetic preset, model and cabinet
-names; these sample stored files are not part of **Try the demo**. No private
-captures or pedal data are shown.
-The **Frost detected** screenshot uses a documentation-only identity fixture;
-it illustrates the returning-user screen, not a physical detection test.
+The screenshots show the current site in the default Frost skin. They are
+made by `tools/doc_web_screens.py`, which connects the site to a simulated
+pedal (the controller's own code built for the computer) filled with made-up
+preset, model and cabinet names; these are not part of **Try the demo**. No
+private captures or pedal data are shown, and the **Frost detected** picture
+is not a physical detection test. Run `python tools/doc_web_screens.py` again
+after changing the site (it needs a C compiler, Node.js and Chrome or Edge).
 
 ## Connect or try the demo
 
@@ -30,7 +30,7 @@ When confirmed, it shows **Frost detected on your GP-5** and makes
 to start editing. It does not prompt for permission on arrival, and a missing
 reply keeps the installation guidance without claiming stock was detected.
 
-1. Use desktop Chrome or Edge. Power the pedal and connect a USB data cable.
+1. Use desktop Chrome, Edge or Opera. Power the pedal and connect a USB data cable.
 2. Close other editors and tabs connected to the GP-5.
 3. Open Frost Studio, click **Already installed? Connect GP-5** below the
    installation section (or **Connect GP-5** in the header) and allow MIDI/SysEx access.
@@ -56,12 +56,14 @@ stream phone audio.
 
 <p align="center"><img src="../assets/docs/website-connect.webp" alt="Frost Studio welcome screen with Install Frost first as the main blue button and Already installed? Connect GP-5 below" width="760"><br><sub>First visit: install Frost first; connecting an existing Frost pedal is the secondary action</sub></p>
 
-<p align="center"><img src="../assets/docs/website-frost-detected.webp" alt="Frost detected on your GP-5, with Connect GP-5 as the main blue button and no install prompt" width="760"><br><sub>Frost confirmed: Connect GP-5 becomes the main action (simulated identity for documentation)</sub></p>
+<p align="center"><img src="../assets/docs/website-frost-detected.webp" alt="Frost detected on your GP-5, with Connect GP-5 as the main blue button and no install prompt" width="760"><br><sub>Frost confirmed: Connect GP-5 becomes the main action (simulated pedal)</sub></p>
 
 ## Find your way around
 
 The main navigation has **Editor**, **NAMs & IRs**, **Presets**, **Setlists**,
-**Controller** and **Looper**. In the default Frost skin it runs across the
+**Controller** and **Looper**. **Controller** sets up the footswitches of an
+M-VAVE Chocolate Plus; [MIDI commands](Midi%20Command.md#connect-a-controller)
+describes it. In the default Frost skin it runs across the
 top, with Firmware and About alongside it. Click the **Frost logo** to return
 to the Editor from any page. Other skins keep their own navigation layout.
 The website header uses a geometric ice-blue Frost monogram.
@@ -107,7 +109,7 @@ STANDARD uses less DSP; ENHANCED uses 2× oversampling. The selected button also
 updates when the setting changes on the pedal. This does not make the converted
 capture identical to its source NAM.
 
-<p align="center"><img src="../assets/docs/website-live-editor.webp" alt="Editor: preset arrows at top left, six-block chain, compact named NAM selector and Replace effect at right" width="760"><br><sub>Editor: preset selector, named NAM model and effect controls (documentation demo)</sub></p>
+<p align="center"><img src="../assets/docs/website-live-editor.webp" alt="Editor: preset arrows and 01 GLASSY CLEAN at top left, a nine-block chain with three empty blocks, the NAM block selected with its model selector, knobs and QUALITY buttons, and Replace effect at right" width="760"><br><sub>Editor: preset selector, chain, and the selected NAM block with its model and controls (simulated pedal, made-up names)</sub></p>
 
 The preset selector is the main control at the top left of the Editor, above
 the signal chain. Its **◀ ▶** arrows load the previous or next
@@ -169,7 +171,7 @@ When it refuses an effect because the chain would overload the audio processor,
 the page shows the same **DSP LIMIT** popup as the pedal's screen (or **CHAIN
 TOO BIG** when the effects do not fit its effect memory). Remove an effect or
 choose a lighter one. The popup explains why the selected effect cannot be added.
-Six visible slots do not guarantee that every heavy chain fits the DSP budget.
+Nine blocks do not guarantee that every heavy chain fits the DSP budget.
 See the [Effects list](Effects%20list.md) for every effect and its controls,
 and the [User Guide](User%20Guide.md) for pedal-side position changes.
 
@@ -203,7 +205,7 @@ transfers. Effect replacement waits until the pedal finishes rebuilding the
 block and confirms the requested type before further settings are written.
 
 **Compare** temporarily plays the saved preset; press it again to return to
-your edits. **Discard** reloads the saved preset after confirmation.
+your edits. To drop your edits, load the preset again from the selector.
 
 To keep edits from the website (Frost 32p or later), **Save to slot NN**
 (Ctrl+S) saves directly to the current slot under its existing name. For a
@@ -211,15 +213,16 @@ different destination or name, choose **Save as…**, select a preset number,
 enter a name (up to 16 characters), and confirm the save. The pedal saves the
 sound exactly as its own PRESETS → SAVE does.
 
-On the pedal: press PARA on a selected block, open **PRESETS**, choose the
-destination number, then **SAVE**. Saving to an occupied number replaces it.
+On the pedal: open the preset list from the chain's title bar (or the preset
+card), then choose **SAVE PRESET**, or a number and **SAVE**. The
+[User Guide](User%20Guide.md#save-the-current-sound) has the steps.
 
 Changing presets or switching off before saving discards live edits. A backup
 contains stored data, not unsaved live settings.
 
 ## NAMs & IRs
 
-<p align="center"><img src="../assets/docs/website-nams-irs.webp" alt="NAMs and IRs library with Amp models selected, search, Add model and Rename, Download and Remove buttons" width="760"><br><sub>Amp models: search stored names or numbers, add a file, or manage an existing model (documentation demo)</sub></p>
+<p align="center"><img src="../assets/docs/website-nams-irs.webp" alt="NAMs and IRs library with Amp models selected, search, Add model and Rename, Download and Remove buttons" width="760"><br><sub>Amp models: search stored names or numbers, add a file, or manage an existing model (simulated pedal, made-up names)</sub></p>
 
 The library starts with your stored files and a search by name or number.
 Click **Add model** or **Add cabinet** to open an import form; **Close** hides
@@ -320,7 +323,7 @@ model instead.
 
 ### Cabinet IRs
 
-<p align="center"><img src="../assets/docs/website-cabinet-library.webp" alt="NAMs and IRs library with Cabinet IRs selected, named cabinet slots, Add cabinet and Rename actions" width="760"><br><sub>Cabinet IRs uses the same search, import and management layout (documentation demo)</sub></p>
+<p align="center"><img src="../assets/docs/website-cabinet-library.webp" alt="NAMs and IRs library with Cabinet IRs selected, named cabinet slots, Add cabinet and Rename actions" width="760"><br><sub>Cabinet IRs uses the same search, import and management layout (simulated pedal, made-up names)</sub></p>
 
 1. Open **NAMs & IRs → Cabinet IRs → Add cabinet**, then drop a cabinet
    `.wav` into the import box.
@@ -346,22 +349,36 @@ If a cabinet seems bypassed, check the block switch and the pedal's Global
 
 ## Presets
 
-The list shows saved pedal presets, not a separate browser preset bank. Type
-in the search box above it to show only the presets whose name or number
-matches. The preset now playing is marked "playing now".
+<p align="center"><img src="../assets/docs/website-presets.webp" alt="Presets page: backup and import cards at left, the 60 slots on the GP-5 with chain colours and amp in the middle, and preset 01 GLASSY CLEAN selected at right with its chain, Open in Editor, Export, Duplicate to, move and delete buttons" width="760"><br><sub>Presets: the pedal's 60 slots, with the selected preset's chain at right (simulated pedal, made-up names)</sub></p>
 
-- **Load:** play that saved preset. Unsaved live edits are replaced; the page
-  asks first when it knows you edited from this page. It waits for recall to
-  finish and refreshes the chain. Close the tuner and finish file transfers
-  first. Edits made only on the pedal
-  cannot be detected reliably by the page's unsaved-edit indicator.
-- **Rename:** enter the new name (up to 16 characters) and confirm.
-- **Up/down:** swap a preset with the number above or below it. The list
-  changes at once; the pedal follows in about a second.
-- **Delete:** remove that stored preset after confirmation.
-- **Download:** save that preset as a `.frostpreset` file, for sharing or
+**On GP-5** lists the 60 preset slots stored on the pedal, not a separate
+browser preset bank. Each row shows the chain as coloured squares and the amp
+it plays; the preset now playing is marked **Active**. **All / Used / Empty**
+and the filter box (name or amp) narrow the list.
+
+Click a row to see that preset at the right: its chain with each block's main
+value, and these actions:
+
+- **Open in Editor** (or double-click the row): load the preset and go to the
+  Editor. Unsaved live edits are replaced; the page asks first when it knows
+  you edited from this page. Close the tuner and finish file transfers first.
+  Edits made only on the pedal cannot be detected by the page.
+- **Rename** (the pencil beside the name): up to 16 characters.
+- **Export:** save the preset as a `.frostpreset` file, for sharing or
   keeping single sounds. The file also contains the AMP models (NAM) and
   cabinet IRs the preset plays, so it is complete on another pedal.
+- **Duplicate to…:** copy it to another slot (asks before replacing one).
+- **↑ / ↓:** swap it with the slot above or below.
+- The bin deletes it after confirmation.
+
+An empty slot offers **Import preset here**.
+
+Tick the boxes (Shift+click for a range, Ctrl+click for one more) to
+**Export** or **Clear…** several presets at once, or **Move to…** a single one.
+To reorder, drag rows (or Alt+↑ / Alt+↓) with **All** shown and no filter: the
+new order waits in a bar above the list until you choose **Send to pedal**, or
+**Discard** to drop it. **Back up now** at the top saves a backup like
+**Back up everything**.
 
 A preset file holds the chain, order and every setting, plus a copy of each
 user AMP model and cabinet it uses (as stored on the pedal: the converted
@@ -393,7 +410,7 @@ IR blocks keeps its cabinet choice only for the first two, as on the pedal.
 
 Song parts reference preset numbers. Reordering, replacing or deleting a
 preset changes what those parts play. Check your setlist after reorganizing.
-To save live edits, use **Save to pedal** in the Live editor, or the on-pedal
+To save live edits, use **Save to slot** or **Save as…** in the Editor, or the on-pedal
 controls described in the [User Guide](User%20Guide.md). MIDI controllers can also recall patches and
 control every effect: see [MIDI commands](Midi%20Command.md).
 
@@ -427,11 +444,12 @@ There are two separate things: a **song library** of named parts and a
    library song and its entries. A song can appear in the order more than once.
 7. In the **Setlist** panel click **Save setlist to pedal**, confirm and wait
    for the display to refresh.
-8. On the pedal choose GLOBAL SETTINGS → **DISPLAY → HOME SCREEN → SETLIST**, then **BACK** to save.
+8. On the pedal choose GLOBAL SETTINGS → **DISPLAY → LIST → SETLIST**, then **BACK** two times to save.
+   The song card is the LIST screen, before block 1 of the chain.
 
 **Remove setlist from pedal** (in the Setlist panel) deletes the songs and
-setlist stored on the pedal after confirmation; its Setlist home screen then
-shows NO SETLIST. Presets and global settings are kept, and the browser draft
+setlist stored on the pedal after confirmation; its song card then shows
+NO SETLIST. Presets and global settings are kept, and the browser draft
 stays so you can save it again.
 
 **Export songs** saves the browser library/order as JSON. **Import songs**
@@ -530,10 +548,10 @@ report: it keeps the MIDI messages in memory until it is switched off.
 |---|---|
 | Connect fails | Check desktop browser, data cable, MIDI/SysEx permission and competing editors |
 | Controls disabled | Connect the pedal and wait for any current transfer |
-| Edits disappear | Use Editor → Save to pedal, or PRESETS → destination → SAVE on the pedal |
+| Edits disappear | Use Save to slot or Save as… in the Editor, or SAVE PRESET in the pedal's preset list |
 | Model conversion rejected | Check that the capture is a supported NAM A2 layout |
 | Uploaded cabinet not heard | Select its CAB in IR, enable the block, disable CAB OVERRIDE |
-| NO SETLIST on the pedal | Add songs to performance order and Save to pedal |
+| NO SETLIST on the pedal | Add songs to performance order and Save setlist to pedal |
 | Unexpected cached behavior | Hard reload and reconnect |
 
 Storage writes can briefly interrupt sound. Prepare files and settings before
@@ -550,7 +568,7 @@ the previous stored copy is retained until the new data and header are verified.
 ## Publish and deploy this editor
 
 The maintainer's release and GitHub Pages steps are in
-[Build Firmware → Publish the initial preview and deploy GitHub Pages](Build%20Firmware.md#10-publish-the-initial-preview-and-deploy-github-pages).
+[Build Firmware → Publish a preview release and deploy GitHub Pages](Build%20Firmware.md#10-publish-a-preview-release-and-deploy-github-pages).
 The manual Pages workflow can bundle the single verified release image by
 its GitHub tag, enabling **Install Frost**. Selecting a local `.bin` remains
 available. Website deployment does not update a connected pedal.

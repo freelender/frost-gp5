@@ -83,8 +83,12 @@ def main():
 
     made = []
 
-    def shot(name, want):
-        settle(); dsp(42); settle()
+    def shot(name, want, timed=False):
+        if timed:   # a popup that closes by itself: draw now, without the settling time
+            for _ in range(3):
+                c.ge_tick_draw()
+        else:
+            settle(); dsp(42); settle()
         assert c.ge_view() == want, (name, c.ge_view(), want)
         c.ge_paint()
         rgb = []
@@ -153,7 +157,21 @@ def main():
     c.ge_long_press(); shot('settings', SETTINGS)
     N.go_row(c, N.HOME); shot('settings-display', SETTINGS)
     N.go_row(c, N.LIST); c.ge_press(); shot('settings-list', SETTINGS_VALUE)
-    c.ge_foot(); N.leave(c); settle()
+    c.ge_foot()
+    N.go_row(c, N.TAP_TEMPO); shot('settings-tap-tempo', SETTINGS)
+    N.go_row(c, N.FIRMWARE); shot('settings-system', SETTINGS)
+    N.leave(c); settle()
+
+    # TAP TEMPO ON: four footswitch taps at 120 BPM (500 ms apart) on TAPE ECHO, then with TAP TARGET GLOBAL
+    def taps():
+        for _ in range(4):
+            c.ge_foot_edge(1, 460); c.ge_tick_draw(); c.ge_foot_edge(0, 40); c.ge_tick_draw()
+        assert c.ge_tap_mode(), 'tap tempo popup not open'
+    c.ge_tap_tempo(1); select(6)
+    taps(); shot('tap-tempo', CHAIN, timed=True)
+    c.ge_advance(2600); c.ge_tick_draw(); c.ge_tap_target(1)
+    taps(); shot('tap-tempo-global', CHAIN, timed=True)
+    c.ge_advance(2600); c.ge_tick_draw(); c.ge_tap_target(0); c.ge_tap_tempo(0); settle()
 
     # LARGE chain in CTL mode: one, two and three CTL blocks
     c.ge_chain_size_set(2); c.ge_ctl_mode_set(1)

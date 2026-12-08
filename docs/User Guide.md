@@ -22,7 +22,7 @@ guitar and normal audio output, starting with a low output volume. USB is used
 by the website for pedal control and file transfers; listen through the pedal's
 normal audio output and your headphones, interface, amplifier or powered speaker.
 
-For website editing, use desktop Chrome or Edge. Open the website, connect the
+For website editing, use desktop Chrome, Edge or Opera. Open the website, connect the
 powered GP-5 using a USB data cable, and click **Connect GP-5**. Allow MIDI,
 including SysEx messages, when the browser asks. Close other pedal editors or
 browser tabs using the device.
@@ -78,28 +78,29 @@ edit. It does not save the override.
 In parameter menus, turn to select a row, press to edit it, turn to change its
 value, then press again to leave the value edit. Use **BACK** or tap the
 footswitch to return one level. A parameter value is kept as you turned it;
-an unconfirmed TYPE, POSITION, CAB or REMOVE choice is cancelled. In Global
+an unconfirmed effect, POSITION, CAB or REMOVE choice is cancelled. In Global
 settings the footswitch leaves a value edit, and from the settings list it
-saves and returns home like **BACK**. Use the effect’s **ACTIVE** row to switch it on/off from this menu, or use
-the footswitch on its home screen. ACTIVE edits apply as you turn PARA; press
-again to leave the edit. Save the preset to keep the on/off state.
+saves and returns home like **BACK**. Use the block menu's **POWER** row to
+switch the effect on or off, or use the footswitch on its home screen. Save the
+preset to keep the on/off state.
 Some effects have their own momentary footswitch behavior on home screens.
 
 <table><tr>
-<td align="center"><img src="../assets/docs/pedal-parameters.png" alt="PARA press: the block's parameters" width="330"><br><sub>PARA press: the block's parameters</sub></td>
-<td align="center"><img src="../assets/docs/pedal-value.png" alt="Press again: edit the value (blue)" width="330"><br><sub>Press again: edit the value (blue)</sub></td>
+<td align="center"><img src="../assets/docs/screen-block-knob.png" alt="PARA press opens the block menu; turn to a knob" width="330"><br><sub>PARA press opens the block menu; turn to a knob</sub></td>
+<td align="center"><img src="../assets/docs/screen-block-value.png" alt="Press again: edit the value (blue)" width="330"><br><sub>Press again: edit the value (blue)</sub></td>
 </tr></table>
 
 ### Control several effects with CTL
 
-In GLOBAL SETTINGS → DISPLAY → **FOOTSWITCH**, choose **SELECTED** (default)
-or **CTL**. SELECTED keeps the usual selected-block footswitch behavior.
-CTL lets a Chain/Stomp footswitch tap toggle several effects in the current patch.
+In GLOBAL SETTINGS → DISPLAY → **FOOTSW**, choose **BLOCK** (default) or
+**CTL**. BLOCK keeps the usual selected-block footswitch behavior. CTL lets a
+footswitch tap on the chain toggle several effects in the current preset; on
+STOMP the footswitch always switches the selected block.
 
-Open each effect with PARA, select **CTL**, press to edit, choose **ENABLE**
-or **DISABLE**, and press to confirm. Every effect starts with CTL **DISABLE**,
-including effects in older presets. Save the preset to keep its assignments.
-Assignments stay with a block when reordered; a replacement effect starts disabled.
+Open each effect with PARA, select **CTL**, press to edit, choose **ON** or
+**OFF**, and press to confirm. Every effect starts with CTL **OFF**, including
+effects in older presets. Save the preset to keep its assignments. Assignments
+stay with a block when reordered; a replacement effect starts with CTL OFF.
 
 In CTL mode, a short tap toggles each assigned effect from its current state:
 on becomes off, and off becomes on. For example, an enabled drive and bypassed
@@ -109,7 +110,7 @@ its saved on/off states and assignments. The footswitch light is on when any
 assigned effect is on.
 
 CTL takes priority over footswitch tap tempo and the selected effect's
-momentary footswitch modes on Chain/Stomp. A hold opens the tuner (or goes back,
+momentary footswitch modes on the chain. A hold opens the tuner (or goes back,
 with HOLD = BACK) without toggling the group. Preset and Setlist screens keep their navigation gestures,
 and the footswitch still goes back in menus. MIDI tempo controls remain available.
 
@@ -123,14 +124,14 @@ Tempo effects are the delays (DIGI, BBD, DELAY, TAPE) and the modulation
 effects with a rate in Hz (for example TREM, H-TREM, VIBE, WARM, PHASE). With
 one of them selected on the Chain or Stomp screen:
 
-- **Tap** the footswitch on the beat. The first tap opens the **TAP TEMPO**
-  popup with the effect's current tempo in BPM and time in ms; from the second
-  tap on it shows the tapped tempo. Taps never switch the effect. The popup
+- **Tap** the footswitch on the beat. The first tap opens the full-screen
+  **TAP TEMPO** display with the effect's current tempo in BPM and time in ms; from the second
+  tap on it shows the tapped tempo. Taps never switch the effect. The display
   closes 2.5 seconds after the last tap.
 - **Press and hold** the footswitch (about half a second) to switch the effect
-  on or off. On a tempo effect the hold does not open the tuner.
+  on or off. On a tempo effect the hold does not open the tuner or go back.
 
-<p align="center"><img src="../assets/docs/pedal-tap-tempo.png" alt="TAP TEMPO popup: four taps at 120 BPM set a 500 ms delay" width="330"><br><sub>TAP TEMPO popup: four taps at 120 BPM set a 500 ms delay</sub></p>
+<p align="center"><img src="../assets/docs/screen-tap-tempo.png" alt="TAP TEMPO screen: four taps at 120 BPM set a 500 ms delay" width="330"><br><sub>TAP TEMPO screen: four taps at 120 BPM set a 500 ms delay</sub></p>
 
 The tempo is the average of your last taps (30–300 BPM); a very different tap
 starts a new average, and a pause over 2 seconds starts over. GLOBAL SETTINGS
@@ -143,9 +144,9 @@ value is a normal edit: save the preset to keep it.
 
 - **SELECTED** (default): only the selected effect.
 - **GLOBAL**: every tempo effect in the chain at once, for example a delay
-  and a tremolo together. The popup then reads **GLOBAL TAP TEMPO**.
+  and a tremolo together. The screen then reads **GLOBAL TAP**.
 
-<p align="center"><img src="../assets/docs/pedal-tap-tempo-global.png" alt="GLOBAL TAP TEMPO popup: 120 BPM sets every tempo effect" width="330"><br><sub>GLOBAL TAP TEMPO popup: 120 BPM sets every tempo effect</sub></p>
+<p align="center"><img src="../assets/docs/screen-tap-tempo-global.png" alt="GLOBAL TAP screen: 120 BPM sets every tempo effect" width="330"><br><sub>GLOBAL TAP screen: 120 BPM sets every tempo effect</sub></p>
 
 In both modes you tap with a tempo effect selected, and a hold switches only
 the selected effect on or off. With a non-tempo block selected, the footswitch
@@ -153,8 +154,8 @@ works as usual. A MIDI controller can also tap the global tempo; see
 [Tap tempo and MIDI Clock](Midi%20Command.md#tap-tempo-and-midi-clock).
 
 While a tempo effect is on, the footswitch light flashes **yellow** on the
-beat: on its usual mint colour, or on blue while the TAP TEMPO popup is open. An
-effect that is off stays dim red. GLOBAL SETTINGS → TAP TEMPO → **TEMPO LIGHT**
+beat: on its usual DISPLAY → LED ON colour, or on blue while the TAP TEMPO
+screen is open. An effect that is off keeps its LED OFF colour. GLOBAL SETTINGS → TAP TEMPO → **TEMPO LIGHT**
 turns the flashing off. On any other effect the footswitch works as usual (a
 press switches it, a hold opens the tuner or goes back, as DISPLAY → HOLD sets);
 select a non-tempo block first to use the hold.
@@ -196,20 +197,22 @@ process the sound. One typical electric-guitar chain is:
 
 **Compressor → Overdrive → Amp head → IR → Delay → Reverb**
 
-On the pedal, select a block and press PARA. Use **TYPE** to choose its effect,
-**POSITION** to move it in the signal order, and **REMOVE** to clear it after
-confirmation. Effect parameter rows control its sound.
+On the pedal, select a block and press PARA. The block menu opens on the
+effect: press PARA again to choose another effect. Turn on to its knobs, which
+control its sound, then **POSITION** to move it in the signal order and
+**REMOVE** to clear it after confirmation (**SURE**). The screens are in
+[Pedal Screens](Pedal%20Screens.md#5-the-block-menu).
 
 On the website, open **Editor**, select a block, and use its inspector to
 change the effect, bypass state and available parameters. **Replace effect**
 opens the Effects library; an empty block shows **Add Effect**. Changes affect
 the sound immediately, but they are **not saved to a preset** until you use
-**Save to pedal** in the Editor or save on the pedal itself. Selecting another
+**Save to slot** or **Save as…** in the Editor or save on the pedal itself. Selecting another
 preset or switching off discards unsaved edits. The selector above the chain
 shows the current preset; its arrows load the previous/next saved preset,
 and clicking its name opens preset search.
 
-<p align="center"><img src="../assets/docs/website-live-editor.webp" alt="Editor with preset selector, six-block chain, named NAM dropdown and right-aligned Replace effect button" width="760"><br><sub>Website Editor (local documentation demo with synthetic names)</sub></p>
+<p align="center"><img src="../assets/docs/website-live-editor.webp" alt="Editor with preset 01 GLASSY CLEAN, a nine-block chain with three empty blocks, and the NAM block selected with MODEL 01 CLEAN CAPTURE" width="760"><br><sub>Website Editor (simulated pedal with made-up names)</sub></p>
 
 There are nine slots, but processing capacity depends on the effects chosen.
 An amp with several lighter effects fits; nine heavy effects together do not,
@@ -454,7 +457,7 @@ and loading paths. Preset changes still cut effect tails; this is not gapless
 switching and there is no multi-cabinet RAM cache.
 
 You can select another preset while an IR is loading using MIDI, website Load,
-PRESET home-screen rotation or a PRESET footswitch tap. The latest selection
+or a footswitch tap or hold on the preset card. The latest selection
 wins; repeated next/previous actions advance from the queued selection. An
 obsolete transfer stops at a safe request boundary and restores a valid cabinet
 before handing off. An IR already finishing preparation/restoration is allowed
@@ -488,21 +491,24 @@ the first preset loads. **Back up everything first** (section 9).
 ### Save the current sound
 
 1. Finish editing on the pedal or website.
-2. On the pedal, open a block's parameters and select **PRESETS**. The list
-   opens on the preset you are playing, marked with `*`.
+2. On the pedal, open the preset list: on the chain, turn PARA to the title
+   bar (the preset name) and press PARA, or press PARA on the preset card
+   (LIST: PRESETS). The list opens on the preset you are playing.
 3. To keep the preset's number and name, turn PARA one step back to the top
-   row, **SAVE CURRENT PRESET**, and press PARA. It saves at once.
+   row, **SAVE PRESET**, and press PARA. It saves at once.
 4. To save under another number, choose that number, press PARA, select
    **SAVE** and press PARA again. Saving to an occupied number replaces it.
 
-SAVE CURRENT PRESET is greyed out until a preset has been loaded or saved. To
-load through this menu, choose the preset number, press PARA, select **LOAD**
-and press again. PRESET home offers quicker footswitch/PARA navigation.
+SAVE PRESET is greyed out until a preset has been loaded or saved. To load
+through this list, choose the preset number, press PARA, select **LOAD** and
+press again. **BACK**, at the end of the list, closes it. The preset card
+offers quicker footswitch navigation: a tap loads the next preset.
 
-The website's **Presets** page can rename, reorder and delete stored presets.
-To store Editor changes from the website, choose **Save as preset**, enter a
-name and click **Save to pedal**. Confirm the destination; an occupied number
-is replaced. The on-pedal SAVE workflow remains available.
+The website's **Presets** page can rename, reorder, duplicate, export and
+delete stored presets. To store Editor changes from the website, choose
+**Save to slot NN** (the current preset, same name) or **Save as…** (another
+number or name). Confirm the destination; an occupied number is replaced. The
+on-pedal SAVE workflow remains available.
 
 The pedal remembers the preset you are on and starts with it after a power
 cycle. It stores your choice once you have stayed on a preset for about two
@@ -543,18 +549,21 @@ to an existing preset number. A setlist arranges songs in performance order.
 3. Create a song, name its parts, and assign a preset number to each part.
 4. **Add the song to the setlist order.** A song in the library alone will not
    appear in the pedal's performance setlist.
-5. Name the setlist, arrange the songs, and choose **Save to pedal**. Confirm
+5. Name the setlist, arrange the songs, and choose **Save setlist to pedal**. Confirm
    and wait for the transfer and display refresh to finish.
-6. On the pedal, choose Global **HOME SCREEN → SETLIST**, then **BACK**.
+6. On the pedal, choose GLOBAL SETTINGS → DISPLAY → **LIST → SETLIST**, then
+   **BACK** two times. The song card is the LIST screen: turn PARA back from
+   block 1.
 
-The display shows the setlist, song position, song, part and referenced preset.
-Tap the footswitch to advance a part. From a song's last part, the next tap
+The song card shows the song name in a band and the current part below it
+(refer to [Pedal Screens](Pedal%20Screens.md#songs)). Tap the footswitch to advance a part. From a song's last part, the next tap
 loads the next song's first part. It stops at the end of the setlist.
 
 A footswitch hold goes to the previous part when DISPLAY → **HOLD** is **BACK**
 (on the song card and on the chain); with **TUNER** (default) it opens the tuner.
-Previous part crosses song boundaries and stops at the beginning. Turning PARA selects
-songs. Rebooting in Setlist view starts at the first part of the first song.
+Previous part crosses song boundaries and stops at the beginning. Press PARA
+for the next song; turn PARA to go back to the chain. With LIST set to SETLIST,
+the pedal starts on the song card at the first part of the first song.
 
 There is one active setlist on the pedal. Use JSON export/import on the website
 to keep alternatives on your computer. Browser drafts are separate from pedal
@@ -579,34 +588,35 @@ open a menu or edit a setting; turn to change the value and press again.
 and exits.
 
 <table><tr>
-<td align="center"><img src="../assets/docs/pedal-settings.png" alt="GLOBAL SETTINGS: AUDIO, DISPLAY, TAP TEMPO and SYSTEM" width="330"><br><sub>GLOBAL SETTINGS: AUDIO, DISPLAY, TAP TEMPO and SYSTEM</sub></td>
-<td align="center"><img src="../assets/docs/pedal-settings-tap-tempo.png" alt="TAP TEMPO: on/off, note, target and tempo light" width="330"><br><sub>TAP TEMPO: on/off, note, target and tempo light</sub></td>
+<td align="center"><img src="../assets/docs/screen-settings.png" alt="GLOBAL SETTINGS: AUDIO, DISPLAY, TAP TEMPO (turn on for SYSTEM)" width="330"><br><sub>GLOBAL SETTINGS: AUDIO, DISPLAY, TAP TEMPO; turn on for SYSTEM</sub></td>
+<td align="center"><img src="../assets/docs/screen-settings-tap-tempo.png" alt="TAP TEMPO: on/off, note and target; turn on for TEMPO LED" width="330"><br><sub>TAP TEMPO: on/off, note and target; turn on for TEMPO LED</sub></td>
 </tr></table>
 
-| Menu | Setting | Purpose |
-|---|---|---|
-| AUDIO | INPUT GAIN | Adjust input level from -20 to +20 dB; match your pickups (single coils about +3 to +6 dB, see section 4) |
-| AUDIO | OUTPUT LEVEL | Scale overall output, 0–100% |
-| AUDIO | OUTPUT MODE | MONO sends the same signal to both outputs. STEREO lets stereo effects (PING) spread across the left and right outputs; everything else stays mono |
-| AUDIO | CAB OVERRIDE | ON bypasses IR blocks globally without changing presets |
-| AUDIO | DIRECT MONITORING | ON (default) mixes the chain with USB playback; OFF hears USB playback alone. Recording is unchanged; without USB playback, direct sound remains audible |
-| AUDIO → GLOBAL EQ | GLOBAL BASS / MIDDLE / TREBLE | Three-band output EQ, -12 to +12 dB; 0 dB is flat |
-| DISPLAY | HOME SCREEN | Choose CHAIN, PRESET, STOMP or SETLIST |
-| DISPLAY | SIGNAL CHAIN | Size of the CHAIN home screen. SMALL: every block in a 3×3 grid. MEDIUM (default): the 2×3 grid; with more than six blocks, turning PARA past the last block shows the next page (dots at the bottom right). LARGE: the selected block large in the centre with its category, its neighbours either side and a dot per block below. PARA and the footswitch work the same in all three |
-| DISPLAY | BRIGHTNESS | Adjust screen brightness |
-| DISPLAY | FOOTSWITCH | SELECTED (default): selected-block behavior. CTL: tap toggles the current preset’s CTL-enabled effects on Chain/Stomp |
-| DISPLAY | HOLD | What a footswitch hold does on every home screen (chain, Stomp, LIST screen). TUNER (default): open the tuner. BACK: the previous preset, or the previous song part when LIST is SETLIST; the screen stays |
-| DISPLAY | LED ON | Footswitch light while the selected effect is on: MINT (default), GREEN, BLUE, ICE, PURPLE, PINK, RED, ORANGE, YELLOW, WHITE, or EFFECT (the colour of the selected effect's category). The footswitch shows the colour while you choose it |
-| DISPLAY | LED OFF | Footswitch light while the selected effect is off: DIM RED (default), DARK, DIM BLUE, DIM WHITE or DIM EFFECT. Both can also be chosen on the website's Controller page |
-| TAP TEMPO | TAP TEMPO | OFF (default): usual footswitch. ON: on a delay or modulation effect, taps set the tempo and a hold switches it on/off; the light flashes on the beat |
-| TAP TEMPO | TAP NOTE | The note a tap sets: 1/4 (default), DOTTED 1/8 or 1/8. Also applies to MIDI tap and MIDI Clock |
-| TAP TEMPO | TAP TARGET | SELECTED (default): a footswitch tap sets the selected effect. GLOBAL: it sets every tempo effect in the chain |
-| TAP TEMPO | TEMPO LIGHT | With TAP TEMPO ON: ON flashes the footswitch light yellow on the beat of a tempo effect |
-| SYSTEM | FIRMWARE | FROST (read-only; first System row) |
-| SYSTEM | VERSION | The installed Frost version (read-only) |
-| SYSTEM | BLUETOOTH | ON (default) enables BLE MIDI; OFF stops advertising and disconnects clients. Saved globally |
-| SYSTEM | RESET SETTINGS | Reset global preferences while retaining stored sounds and songs |
-| SYSTEM | FACTORY RESET | Erase user presets, models, cabinets, songs and settings after confirmation |
+| Menu | On screen | Values (default first or marked) | Purpose |
+|---|---|---|---|
+| AUDIO | **INPUT** (input gain) | -20 to +20 dB, default +0 dB | Input level; match your pickups (single coils about +3 to +6 dB, see section 4) |
+| AUDIO | **OUTPUT** (output level) | 0–100%, default 100% | Scale overall output |
+| AUDIO | **MODE** (output mode) | MONO (default), STEREO | MONO sends the same signal to both outputs. STEREO lets stereo effects (PING) spread across the left and right outputs; everything else stays mono |
+| AUDIO | **CAB OVR** (cab override) | OFF (default), ON | ON bypasses IR blocks globally without changing presets |
+| AUDIO → GLOBAL EQ | **BASS**, **MIDDLE**, **TREBLE** | -12 to +12 dB, default +0 dB | Three-band output EQ; 0 dB is flat |
+| AUDIO | **MONITOR** (direct monitoring) | ON (default), OFF | ON (default) mixes the chain with USB playback; OFF hears USB playback alone. Recording is unchanged; without USB playback, direct sound remains audible |
+| DISPLAY | **HOME** | CHAIN (default), STOMP | The home screen |
+| DISPLAY | **LIST** | PRESETS (default), SETLIST | What the LIST screen before block 1 shows: the preset card or the song card. With SETLIST the pedal starts on the song card |
+| DISPLAY | **CHAIN** (signal chain size) | SMALL, MEDIUM (default), LARGE | Size of the CHAIN home screen. SMALL: every block in a 3×3 grid. MEDIUM (default): the 2×3 grid; with more than six blocks, turning PARA past the last block shows the next page (dots at the bottom right). LARGE: the selected block large in the centre with its category, its neighbours either side and a dot per block below. PARA and the footswitch work the same in all three |
+| DISPLAY | **BRIGHT** | 0–100% in steps of 10, default 100% | Screen brightness |
+| DISPLAY | **HOLD** | TUNER (default), BACK | What a footswitch hold does on every home screen (chain, Stomp, LIST screen). TUNER: open the tuner. BACK: the previous preset, or the previous song part when LIST is SETLIST; the screen stays |
+| DISPLAY | **FOOTSW** | BLOCK (selected block, default), CTL | BLOCK: the footswitch switches the selected block. CTL: a tap toggles the current preset’s CTL-enabled effects on the chain (Stomp always switches the selected block) |
+| DISPLAY | **LED ON** | EFFECT (default), MINT, GREEN, BLUE, ICE, PURPLE, PINK, RED, ORANGE, YELLOW, WHITE | Footswitch light while the selected effect is on. EFFECT uses the colour of the selected effect's category. The footswitch shows the colour while you choose it |
+| DISPLAY | **LED OFF** | DARK (default), RED, BLUE, WHITE, EFFECT (all dim) | Footswitch light while the selected effect is off. Both can also be chosen on the website's Controller page |
+| TAP TEMPO | **TAP TEMPO** | OFF (default), ON | OFF: usual footswitch. ON: on a delay or modulation effect, taps set the tempo and a hold switches it on/off; the light flashes on the beat |
+| TAP TEMPO | **NOTE** (tap note) | 1/4 (default), 1/8 DOT, 1/8 | The note a tap sets. Also applies to MIDI tap and MIDI Clock |
+| TAP TEMPO | **TARGET** (tap target) | BLOCK (default), ALL | BLOCK: a footswitch tap sets the selected effect. ALL: it sets every tempo effect in the chain (GLOBAL TAP) |
+| TAP TEMPO | **TEMPO LED** (tempo light) | ON (default), OFF | With TAP TEMPO ON: ON flashes the footswitch light yellow on the beat of a tempo effect |
+| SYSTEM | **FW** | FROST | Read-only |
+| SYSTEM | **VER** | the installed version | Read-only |
+| SYSTEM | **BLUETOOTH** | ON (default), OFF | ON enables BLE MIDI; OFF stops advertising and disconnects clients. Saved globally |
+| SYSTEM | **RESET** (reset settings) | asks first | Reset global preferences while retaining stored sounds and songs |
+| SYSTEM | **FACTORY** (factory reset) | asks first | Erase user presets, models, cabinets, songs and settings after confirmation |
 
 Global EQ follows the complete effect chain, consumes no effect slot and stays
 the same when switching presets. It also remains active during MIDI global
@@ -651,7 +661,7 @@ not a firmware image.
 | Old page or unexpected website error | Hard reload with Ctrl+Shift+R |
 | Edits disappear | Save the chain with on-pedal PRESETS → destination → SAVE |
 | Uploaded IR has no effect | Select its CAB number, enable IR, and turn CAB OVERRIDE OFF |
-| NO SETLIST | Add library songs to performance order and Save to pedal |
+| NO SETLIST | Add library songs to performance order and Save setlist to pedal |
 | Part will not load | Check that its referenced preset exists |
 | Quiet or distorted sound | Check input/output gain, amp/IR levels, physical volume and downstream input level |
 | High-gain amps sound thin with single coils, or cleans break up with humbuckers | Match your pickups with INPUT GAIN (section 4, "Single coils and humbuckers") |
@@ -680,7 +690,8 @@ the [Effects list](Effects%20list.md).
    cabinet on/off. Only that selected block is toggled.
 3. Press PARA on an effect, adjust one value and use BACK to return.
 4. Save to an unused preset using PRESETS → destination → SAVE.
-5. Choose Preset home and use PARA/footswitch to change saved sounds.
+5. Turn PARA back from block 1 to the preset card and tap the footswitch to
+   step through saved sounds.
 6. Hold the footswitch to tune (DISPLAY → HOLD = TUNER), then tap it to return.
 7. Back up the saved bank from the website before making larger changes.
 

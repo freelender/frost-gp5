@@ -1,6 +1,7 @@
 /* doc_screens.py's build of the pedal's screen code: the test host (tests/slot_editor_host.c) with the DSP usage meter
  * on, as the release firmware is built, plus a few switches the documentation captures need. */
 #define FROST_DSP_USAGE 1
+#define FROST_TEST_USB_MONITOR 1   /* the release menus: AUDIO -> DIRECT MONITORING, SYSTEM -> BLUETOOTH */
 #include "../firmware/controller/dsp_usage.c"
 #include "../tests/slot_editor_host.c"
 /* A DSP report (wire format of firmware/controller/dsp_usage.c) saying the DSP runs at about `percent` %. */

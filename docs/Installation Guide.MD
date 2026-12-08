@@ -7,7 +7,7 @@ source if you have a supplied firmware file.
 
 ## 1. Prepare
 
-You need a powered GP-5, a USB **data** cable, desktop Chrome or Edge, and
+You need a powered GP-5, a USB **data** cable, desktop Chrome, Edge or Opera, and
 the matching Frost `.bin` extracted from your release/tester ZIP.
 Open [Frost Studio](https://freelender.github.io/frost-gp5/).
 
@@ -78,7 +78,7 @@ immediately repeating a completed flash.
 2. Open **SYSTEM** and find **VERSION**. It shows the installed version.
 3. Choose **BACK** to leave the menu, then **BACK** again to leave Settings.
 
-<p align="center"><img src="../assets/docs/pedal-settings-system.png" alt="GLOBAL SETTINGS → SYSTEM shows the installed firmware version" width="330"><br><sub>GLOBAL SETTINGS → SYSTEM shows the installed firmware version</sub></p>
+<p align="center"><img src="../assets/docs/screen-settings-system.png" alt="GLOBAL SETTINGS → SYSTEM shows the installed firmware version" width="330"><br><sub>GLOBAL SETTINGS → SYSTEM shows the installed firmware version</sub></p>
 
 4. At low volume, select a preset and play through the normal audio output.
    Also test USB recording/playback and your DIRECT MONITORING setting

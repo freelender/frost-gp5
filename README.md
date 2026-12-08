@@ -18,9 +18,9 @@ with the pedal's controls or use the companion website to edit effects,
 manage models and cabinets, and organize songs for performance.
 
 <table><tr>
-<td align="center"><img src="assets/docs/pedal-chain.png" alt="Chain view" width="260"><br><sub>Chain view, input to output</sub></td>
-<td align="center"><img src="assets/docs/pedal-stomp.png" alt="Stomp view" width="260"><br><sub>Stomp: one block, large</sub></td>
-<td align="center"><img src="assets/docs/pedal-setlist-home.png" alt="Setlist view" width="260"><br><sub>Setlist: songs and parts on stage</sub></td>
+<td align="center"><img src="assets/docs/screen-chain-medium.png" alt="Chain view" width="260"><br><sub>Chain view, input to output</sub></td>
+<td align="center"><img src="assets/docs/screen-stomp.png" alt="Stomp view" width="260"><br><sub>Stomp: one block, large</sub></td>
+<td align="center"><img src="assets/docs/screen-list-song.png" alt="Setlist song card" width="260"><br><sub>Setlist: songs and parts on stage</sub></td>
 </tr></table>
 
 Frost is preview firmware for the Valeton GP-5. The installed version is shown
@@ -37,7 +37,8 @@ in GLOBAL SETTINGS → SYSTEM → VERSION; release notes come with each release.
 - **Cabinet IRs:** a built-in cabinet plus 42 custom cabinet positions.
 - **60 editable presets:** 20 factory sounds on first use and space for your
   own sounds. Existing Frost presets survive firmware updates.
-- **Four home screens:** Chain, Stomp, Preset and Setlist.
+- **Pedal screens:** the Chain or Stomp home screen, plus a LIST screen
+  before block 1 with the current preset or the current song part.
 - **Songs and setlists:** assign presets to song parts and advance them with
   the footswitch.
 - **Tuner and global settings:** tuning reference, input/output levels,
@@ -78,7 +79,7 @@ still need qualification. Bluetooth phone-audio streaming is not implemented.
 3. Open [Frost Studio](https://freelender.github.io/frost-gp5/) and follow the
    [Website Guide](docs/Website%20Guide.md) to connect and manage your pedal.
 
-<p align="center"><img src="assets/docs/website-live-editor.webp" alt="Frost Studio Editor with preset arrows, named NAM model selector and Replace effect button" width="760"><br><sub>Editor: preset selection, named captures and live controls (documentation demo with synthetic names)</sub></p>
+<p align="center"><img src="assets/docs/website-live-editor.webp" alt="Frost Studio Editor with preset arrows, named NAM model selector and Replace effect button" width="760"><br><sub>Editor: preset selection, named captures and live controls (simulated pedal with made-up names)</sub></p>
 
 Developers: see [Build Firmware](docs/Build%20Firmware.md) and
 [CONTRIBUTING.md](CONTRIBUTING.md).

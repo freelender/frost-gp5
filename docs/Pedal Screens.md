@@ -233,7 +233,7 @@ In CTL mode, the footswitch switches a group of blocks together. Each preset kee
 
 1. Open the menu of a block. Select **CTL**, push PARA, select **ON** and push PARA.
 2. Do step 1 again for each block of the group.
-3. Set GLOBAL SETTINGS → DISPLAY → **FOOTSWITCH** to **CTL**.
+3. Set GLOBAL SETTINGS → DISPLAY → **FOOTSW** to **CTL**.
 4. Save the preset to keep the group.
 
 When the signal chain is **LARGE**, CTL mode shows only the blocks of the group. Turn PARA to move from one of these
@@ -280,11 +280,32 @@ The **DISPLAY** menu has these settings:
 | **CHAIN** | SMALL, MEDIUM, LARGE | The size of the signal chain. |
 | **BRIGHT** | 0% to 100% | The brightness of the screen. |
 | **HOLD** | TUNER, BACK | What a footswitch hold does on every home screen: the chain, STOMP and the LIST screen. **TUNER** (default) opens the tuner. **BACK** loads the previous preset, or goes to the previous song part when LIST is SETLIST; the screen stays. |
-| **FOOTSW** | SELECTED, CTL | What the footswitch switches on the home screen: the selected block, or the CTL group. |
-| **LED ON** | EFFECT, a colour | The footswitch light when the block is on. **EFFECT** uses the colour of the effect. |
-| **LED OFF** | DARK, a dim colour | The footswitch light when the block is off. |
+| **FOOTSW** | BLOCK, CTL | What the footswitch switches on the chain: the selected block (**BLOCK**, the default), or the CTL group. On STOMP it always switches the selected block. |
+| **LED ON** | EFFECT, a colour | The footswitch light when the block is on. **EFFECT** (the default) uses the colour of the effect. |
+| **LED OFF** | DARK, a dim colour | The footswitch light when the block is off. **DARK** is the default; RED, BLUE, WHITE and EFFECT are dim. |
 
 The footswitch light is off when the selected block is empty.
+
+The other menus use short names on the screen too:
+
+| Menu | On the screen | Values | Use |
+|---|---|---|---|
+| AUDIO | **INPUT**, **OUTPUT**, **MODE**, **CAB OVR** | dB, %, MONO / STEREO, OFF / ON | Input gain, output level, output mode, cabinet override. |
+| AUDIO | **GLOBAL EQ** → **BASS**, **MIDDLE**, **TREBLE** | -12 to +12 dB | The global output EQ (a submenu). |
+| AUDIO | **MONITOR** | ON, OFF | Direct monitoring with USB playback. |
+| TAP TEMPO | **TAP TEMPO**, **NOTE**, **TARGET**, **TEMPO LED** | OFF / ON, 1/4 / 1/8 DOT / 1/8, BLOCK / ALL, ON / OFF | Footswitch tap tempo. **ALL** sets every tempo effect (the screen then reads **GLOBAL TAP**). |
+| SYSTEM | **FW**, **VER**, **BLUETOOTH**, **RESET**, **FACTORY** | | Firmware name, version, BLE MIDI, reset settings, factory reset. |
+
+<table><tr>
+<td align="center"><img src="../assets/docs/screen-settings-tap-tempo.png" alt="TAP TEMPO menu" width="330"><br><sub>The TAP TEMPO menu</sub></td>
+<td align="center"><img src="../assets/docs/screen-settings-system.png" alt="SYSTEM menu" width="330"><br><sub>The SYSTEM menu: FW, VER, BLUETOOTH</sub></td>
+</tr><tr>
+<td align="center"><img src="../assets/docs/screen-tap-tempo.png" alt="TAP TEMPO screen" width="330"><br><sub>TAP TEMPO ON: taps on a delay show the tempo</sub></td>
+<td></td>
+</tr></table>
+
+For what each setting does, refer to [Global settings and tuner](User%20Guide.md#8-global-settings-and-tuner) in the
+User Guide.
 
 ## 9. Tuner
 
