@@ -13,6 +13,7 @@ class CtlTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.lib=ct.CDLL(str(build(ROOT/('build/ctl.dll' if os.name=='nt' else 'build/ctl.so'),ROOT/'tests/slot_editor_host.c',includes=[ROOT/'tests/stubs'])))
+        N.open_on_first_row(cls.lib)
     def setUp(self):
         self.lib.ge_init();self.settle();self.lib.ge_paint();self.settle()
     def settle(self):
@@ -30,7 +31,7 @@ class CtlTests(unittest.TestCase):
         self.fail('slot not found')
     def assign(self,slot,on=1):
         c=self.lib;self.select(slot);c.ge_press()
-        c.ge_turn(c.ge_row_total()-2);self.assertEqual(c.ge_row_kind(c.ge_parameter()),7)
+        c.ge_turn(c.ge_row_total()-3);self.assertEqual(c.ge_row_kind(c.ge_parameter()),7)   # CTL, then ON/OFF, BACK
         c.ge_press();c.ge_turn(on-((c.ge_ctl_mask()>>slot)&1));self.assertEqual(c.ge_paint(),0)
         c.ge_press();c.ge_foot();self.settle()
     def mode(self,on=1,tap=False,home=None):
@@ -65,11 +66,51 @@ class CtlTests(unittest.TestCase):
         self.assertEqual(c.ge_flash_load(1),1);self.settle();self.assertEqual(c.ge_ctl_mask(),6)
         c.ge_reboot();self.settle();c.ge_paint();self.settle()
         self.assertEqual(c.ge_ctl_mode(),1);self.assertEqual(c.ge_ctl_mask(),6)
-    def test_ctl_overrides_tap_tempo_in_stomp(self):
-        c=self.lib;self.assign(0);self.mode(tap=True,home=2)
-        self.assertEqual(c.ge_view(),13);before=self.states();c.ge_foot();self.settle()
-        self.assertEqual(self.states(),[v^(i==0) for i,v in enumerate(before)])
-        self.assertEqual(c.ge_tap_mode(),0)
+    def host(self,*q):
+        c=self.lib;c.ge_host.argtypes=[ct.POINTER(ct.c_uint8),ct.c_uint,ct.POINTER(ct.c_uint8)]
+        a=(ct.c_uint8*len(q))(*q);o=(ct.c_uint8*100)();n=c.ge_host(a,len(q),o);return bytes(o[:n])
+    def test_website_reads_and_sets_ctl_group(self):
+        """2026-12-08: 7E 23 is the website's CTRL switch: read and set the live CTL group, saved with SAVE."""
+        c=self.lib;self.assign(1)
+        self.assertEqual(self.host(0x7e,0x23),bytes([0x7e,0x23,1,2,0]))
+        self.assertEqual(self.host(0x7e,0x23,5,0),bytes([0x7e,0x23,1]));self.settle()
+        self.assertEqual(c.ge_ctl_mask(),5);self.assertEqual(self.host(0x7e,0x23),bytes([0x7e,0x23,1,5,0]))
+        self.assertEqual(self.host(0x7e,0x23,255,255),bytes([0x7e,0x23,1]))   # extra bits beyond the chain are dropped
+        self.assertEqual(c.ge_ctl_mask(),sum(1<<i for i in range(c.ge_slot_count()) if c.ge_type(i)!=255))
+        self.assertEqual(c.ge_type_change(3,255),1);self.settle()
+        self.host(0x7e,0x23,8,0);self.assertEqual(c.ge_ctl_mask(),0)   # an empty slot cannot join
+        c.ge_set_ctl_mask(0);self.host(0x7e,0x23,5,0);self.mode();before=self.states()
+        c.ge_foot();self.settle();self.assertEqual(self.states(),[v^(i in (0,2)) for i,v in enumerate(before)])
+        self.assertEqual(c.ge_flash_save(0),1);self.settle();self.host(0x7e,0x23,0,0)
+        self.assertEqual(c.ge_flash_load(0),1);self.settle();self.assertEqual(c.ge_ctl_mask(),5)
+    def test_large_chain_in_ctl_mode_steps_only_through_the_ctl_group(self):
+        """2026-12-05: LARGE chain + CTL mode shows (and PARA visits) only the CTL blocks and the LIST screen."""
+        c=self.lib;self.assign(0);self.assign(2);c.ge_long_press();N.set_value(c,N.CHAIN,1);N.leave(c);self.settle();self.mode()
+        self.assertEqual(c.ge_chain_size(),2);self.assertEqual(c.ge_view(),0)
+        seen=[]
+        for _ in range(6):
+            c.ge_turn(1);self.assertEqual(c.ge_paint(),0);seen.append(c.ge_selected() if c.ge_view()==0 else 'list')
+        self.assertEqual(set(seen),{0,2,'list'})
+        self.mode(on=0);seen=set()
+        for _ in range(12):c.ge_turn(1);seen.add(c.ge_selected())
+        self.assertGreater(len(seen),2)                                 # CTL mode off: every block again
+    def test_stomp_ignores_ctl_mode(self):
+        """2026-12-05: CTL mode is for the home chain; in STOMP the footswitch always switches the selected block."""
+        c=self.lib;self.assign(0);self.mode(home=1)
+        self.assertEqual(c.ge_view(),13);self.select(1);before=self.states();c.ge_foot();self.settle()
+        self.assertEqual(self.states(),[v^(i==1) for i,v in enumerate(before)])
+    def test_stomp_preset_screen_footswitch_loads_the_next_preset(self):
+        """2026-12-05: on STOMP's preset screen (PARA before block 1) the footswitch steps to the next preset."""
+        c=self.lib
+        self.assertEqual(c.ge_flash_save(0),1);self.settle();self.assertEqual(c.ge_flash_save(1),1);self.settle()
+        self.assertEqual(c.ge_flash_load(0),1);self.settle();self.assertEqual(c.ge_current_preset(),0)
+        self.mode(on=0,home=1);self.assertEqual(c.ge_view(),13)
+        order=[c.ge_order(i) for i in range(9)];c.ge_turn(-(order.index(c.ge_selected())+1))   # the preset screen
+        self.assertEqual(c.ge_view(),12);c.ge_foot();self.settle()
+        self.assertEqual(c.ge_current_preset(),1);self.assertEqual(c.ge_view(),12)
+        c.ge_turn(1);self.assertEqual((c.ge_view(),c.ge_selected()),(13,order[0]))   # back to STOMP, on block 1
+        before=self.states();c.ge_foot();self.settle()   # on a block: switches it, as always
+        self.assertEqual(self.states(),[v^(i==order[0]) for i,v in enumerate(before)])
     def test_legacy_preset_defaults_to_disabled_and_replacement_clears_ctl(self):
         c=self.lib;self.assertEqual(c.ge_flash_save(0),1);self.settle()
         self.assign(1);self.assertEqual(c.ge_flash_load(0),1);self.settle();self.assertEqual(c.ge_ctl_mask(),0)
@@ -82,7 +123,7 @@ class CtlTests(unittest.TestCase):
         self.mode();before=self.states();c.ge_drop(1,1);c.ge_foot();self.settle()
         self.assertEqual(self.states(),[v^(i==0) for i,v in enumerate(before)])
     def test_edit_cancel_preserves_assignment_and_menu_foot_is_back(self):
-        c=self.lib;self.assign(0);before=self.states();self.select(0);c.ge_press();c.ge_turn(c.ge_row_total()-2)
+        c=self.lib;self.assign(0);before=self.states();self.select(0);c.ge_press();c.ge_turn(c.ge_row_total()-3)
         c.ge_press();c.ge_turn(1);c.ge_foot();self.assertEqual(c.ge_view(),1)
         self.assertEqual(c.ge_ctl_mask(),1);c.ge_foot();self.settle();self.assertEqual(self.states(),before)
 

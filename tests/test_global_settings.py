@@ -15,6 +15,7 @@ class GlobalSettingsTests(unittest.TestCase):
     def setUpClass(cls):
         c=cls.lib=ct.CDLL(str(build(ROOT/('build/global_settings.dll' if os.name=='nt' else 'build/global_settings.so'),ROOT/'tests/slot_editor_host.c',includes=[ROOT/'tests/stubs'])))
         c.ge_actual_value.restype=ct.c_float;c.ge_preset_label.restype=ct.c_char_p
+        settings_nav.open_on_first_row(c)
     def setUp(self):self.lib.ge_init();self.settle()
     def settle(self,n=300):
         for _ in range(n):
@@ -44,7 +45,7 @@ class GlobalSettingsTests(unittest.TestCase):
                 settings_nav.turn_to(c,pos);rows[top].append(c.ge_settings_row())
         N=settings_nav
         self.assertEqual(rows[0][:4]+rows[0][5:],[N.IN_GAIN,N.OUT_LEVEL,N.OUT_MODE,N.CAB]+([N.DIRECT_MONITOR] if hasattr(c,"ge_monitor_now") else [])+[N.BACK])
-        self.assertEqual(rows[1],[N.HOME,N.CHAIN,N.BRIGHT,N.SETLIST_HOLD,N.FOOTSWITCH,N.LED_ON,N.LED_OFF,N.BACK])
+        self.assertEqual(rows[1],[N.HOME,N.LIST,N.CHAIN,N.BRIGHT,N.SETLIST_HOLD,N.FOOTSWITCH,N.LED_ON,N.LED_OFF,N.BACK])
         self.assertEqual(rows[2],[N.TAP_TEMPO,N.TAP_NOTE,N.TAP_TARGET,N.TEMPO_LIGHT,N.BACK])
         self.assertEqual(rows[3],[N.FIRMWARE,N.VERSION]+([N.BLUETOOTH] if hasattr(c,"ge_bluetooth_now") else [])+[N.RESET,N.FACTORY,N.BACK])
         c.ge_press();self.assertEqual((c.ge_settings_menu(),c.ge_settings_pos()),(0,3))   # BACK -> top, on SYSTEM
@@ -133,23 +134,25 @@ class GlobalSettingsTests(unittest.TestCase):
         for i,v in ((2,1200),(5,1500),(9,1900)):
             c.ge_queue_raw(1,0,v);self.settle();vals[i]=c.ge_actual_value(1,0);self.assertEqual(c.ge_flash_save(i),1);self.settle()
         self.assertEqual(len(set(vals.values())),3)
-        self.open_settings();self.set_value(HOME,1);self.leave();self.assertEqual(c.ge_view(),PHOME);self.assertEqual(c.ge_paint(),0)
+        # 2026-12-05: the preset screen sits before block 1 (PARA back from the first block); LIST PRESETS starts there
+        order=[c.ge_order(i) for i in range(9)];c.ge_turn(-(order.index(c.ge_selected())+1))
+        self.assertEqual(c.ge_view(),PHOME);self.assertEqual(c.ge_paint(),0)
         self.assertEqual(c.ge_current_preset(),9)                               # the last saved
         c.ge_foot();self.settle();self.assertEqual(c.ge_current_preset(),2)     # wraps 10 -> 3
-        self.assertEqual(c.ge_actual_value(1,0),vals[2])
-        c.ge_turn(1);self.settle();self.assertEqual(c.ge_current_preset(),5);self.assertEqual(c.ge_actual_value(1,0),vals[5])
-        c.ge_turn(-1);self.settle();self.assertEqual(c.ge_current_preset(),2);self.assertEqual(c.ge_paint(),0)
-        c.ge_press();self.assertEqual(c.ge_view(),CHAIN)                        # short press: edit the sound
-        c.ge_advance(16000);c.ge_tick_draw();self.assertEqual(c.ge_view(),PHOME)  # idle: back home
-        self.open_settings();self.assertEqual(c.ge_view(),SETTINGS)
+        self.assertEqual(c.ge_actual_value(1,0),vals[2]);self.assertEqual(c.ge_view(),PHOME)
+        c.ge_foot();self.settle();self.assertEqual(c.ge_current_preset(),5);self.assertEqual(c.ge_actual_value(1,0),vals[5])
+        c.ge_turn(1);self.assertEqual(c.ge_view(),CHAIN);self.assertEqual(c.ge_selected(),order[0])   # PARA on: block 1
+        c.ge_turn(-1);self.assertEqual(c.ge_view(),PHOME);self.assertEqual(c.ge_paint(),0)
+        c.ge_reboot();self.settle()                                             # boots on the chain, not the list
+        self.assertEqual(c.ge_view(),CHAIN)
     def test_stomp_view(self):
-        c=self.lib;self.open_settings();self.set_value(HOME,2);self.leave();self.assertEqual(c.ge_view(),STOMP);self.assertEqual(c.ge_paint(),0)
+        c=self.lib;self.open_settings();self.set_value(HOME,1);self.leave();self.assertEqual(c.ge_view(),STOMP);self.assertEqual(c.ge_paint(),0)
         first=c.ge_selected();c.ge_turn(1);self.assertNotEqual(c.ge_selected(),first);self.assertEqual(c.ge_paint(),0)
         sel=c.ge_selected();before=c.ge_actual_enabled(sel);c.ge_foot();self.settle();self.assertEqual(c.ge_actual_enabled(sel),1-before)
         c.ge_press();self.assertEqual(c.ge_view(),PARAMS)
     def test_reset_settings_and_factory_reset_asks_twice(self):
         c=self.lib;c.ge_flash_save(0);self.settle();self.assertEqual(c.ge_store_preset(0),1)
-        self.open_settings();self.set_value(IN_GAIN,5);self.set_value(HOME,2)
+        self.open_settings();self.set_value(IN_GAIN,5);self.set_value(HOME,1)
         self.go_row(RESET);c.ge_press();self.assertEqual(c.ge_view(),SCONFIRM);c.ge_press();self.assertEqual(c.ge_view(),SETTINGS)   # CANCEL default
         self.assertEqual(c.ge_global(0),5)
         c.ge_press();c.ge_turn(1);c.ge_press();self.assertEqual([c.ge_global(i) for i in range(6)],[0,100,0,0,100,0]);self.assertEqual(c.ge_store_preset(0),1)

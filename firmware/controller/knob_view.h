@@ -87,10 +87,4 @@ static void icon_back(int cx,int cy,int R,uint16_t color)
     for(a=0;a<360;a+=2)for(r=R-2;r<=R;++r){knob_point(cx,cy,a,r,&x,&y);pixel(x,y,color);}
     for(k=-8;k<=8;++k){rect(cx+k-1,cy+k-1,3,3,color);rect(cx+k-1,cy-k-1,3,3,color);}
 }
-/* CAB: a speaker cabinet (the IR's number goes under it). */
-static void icon_cab(int cx,int cy,uint16_t color)
-{
-    round_box(cx-13,cy-14,26,28,3,BG,color);round_box(cx-12,cy-13,24,26,2,BG,color);
-    knob_ring(cx,cy+2,8,color);knob_ring(cx,cy+2,7,color);knob_disc(cx,cy+2,3,color);rect(cx-8,cy-10,16,2,color);
-}
 #endif

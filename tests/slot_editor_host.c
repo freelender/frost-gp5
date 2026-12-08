@@ -92,7 +92,7 @@ static uint32_t fx_next,fx_startup_acked;
 #define API __attribute__((visibility("default")))
 #endif
 static void ge_dsp_boot_large(void){unsigned k;uint8_t *b=(uint8_t *)&frost_fcm_rx;for(k=0;k<sizeof(frost_fcm_rx);++k)b[k]=0;} /* LARGE is zeroed at DSP start-up */
-API void ge_init(void){unsigned k;files_host_written=0;files_host_write_ms=0;for(k=0;k<sizeof(host_files);++k)host_files[k]=0xff;ge_dsp_boot_large();host_rx_resets=host_flash_ops=host_flash_cut=host_flash_cut_bytes=0;now=1000;bad_blit=drop_count=drop_mode=wire_calls=mutations=poison=0;fx_next=fx_startup_acked=0;dsp_init();fw_init();fw_dsp_ready();}
+API void ge_init(void){unsigned k;++files_epoch;files_host_written=0;files_host_write_ms=0;for(k=0;k<sizeof(host_files);++k)host_files[k]=0xff;ge_dsp_boot_large();host_rx_resets=host_flash_ops=host_flash_cut=host_flash_cut_bytes=0;now=1000;bad_blit=drop_count=drop_mode=wire_calls=mutations=poison=0;fx_next=fx_startup_acked=0;dsp_init();fw_init();fw_dsp_ready();}
 API void ge_tick(void){unsigned dsp_ctl_step=DSP_CTL_DONE;
 #include "../firmware/controller/slot_transport.inc"
 }
@@ -339,3 +339,21 @@ static void ge_media_record(unsigned offset,unsigned encoded)
 API void ge_monitor_record(unsigned encoded){ge_media_record(22,encoded);}
 API void ge_bluetooth_record(unsigned encoded){ge_media_record(23,encoded);}
 #endif
+/* Plant a named IR (index 0..FROST_IR_SLOTS-1) or NAM model (index 0..FROST_FCM_MODELS-1) record in the simulated flash, keeping the
+ * other records of its group; the name is the record's first 16 bytes, the record CRCs are valid. 1 = written. */
+static unsigned plant_record(const char *firm_name,uint32_t firm,unsigned per,unsigned bytes,unsigned slot,const char *label)
+{
+    uint32_t d=store_group(firm,firm_name,per*bytes);unsigned k,r=slot*bytes;
+    for(k=0;k<per*bytes;++k)store_buf[k]=d?FROST_FILE_AT(d)[k]:0;
+    {unsigned z=0;for(k=0;k<16u;++k){if(!label[k])z=1;store_buf[r+k]=z?0:(uint8_t)label[k];}}
+    for(k=16u;k<bytes-4u;++k)if(store_buf[r+k]==0 && !d)store_buf[r+k]=(uint8_t)(k*7u);
+    {uint32_t c=store_crc_ram(store_buf+r,bytes-4u);for(k=0;k<4u;++k)store_buf[r+bytes-4u+k]=(uint8_t)(c>>(8u*k));}
+    ++files_epoch;return (unsigned)store_write_group(firm,firm_name,per*bytes);
+}
+API unsigned ge_plant_ir(unsigned index,const char *label)
+{char name[8]={'i','r','-',0,0,0,0,0};unsigned g=index/3u;name[3]=(char)('0'+g/10u);name[4]=(char)('0'+g%10u);
+ return plant_record(name,FROST_IR_FIRM,3u,FROST_IR_RECORD_BYTES-0u,index%3u,label);}
+API unsigned ge_plant_amp(unsigned index,const char *label)
+{char name[8];store_group_name(name,'a','m','p',index/FROST_AMP_SLOTS);
+ return plant_record(name,FROST_FCM_FIRM,FROST_AMP_SLOTS,FROST_FCM_RECORD_BYTES,index%FROST_AMP_SLOTS,label);}
+API unsigned ge_ir_cab(unsigned slot){return ir_cabs[slot];}

@@ -1,9 +1,19 @@
 /* Shared bounded RGB565 drawing and value formatting for both editor profiles. */
 static unsigned length(const char *s){unsigned n=0;while(s[n])++n;return n;}
+static int draw_dy;   /* moves what is drawn up or down (the block menu places its pictures with it); 0 otherwise */
 static void pixel(int x,int y,uint16_t color)
-{ if(x>=0 && x<160 && y>=0 && y<80)framebuffer[y*160+x]=color; }
+{ y+=draw_dy; if(x>=0 && x<160 && y>=0 && y<80)framebuffer[y*160+x]=color; }
+/* Clipped once, then written row by row: the same pixels as calling pixel() for each one, without its bounds check
+ * per pixel (2026-12-05: the cards and the stretched letters are mostly rects). */
 static void rect(int x,int y,int width,int height,uint16_t color)
-{ int i,j;for(j=0;j<height;++j)for(i=0;i<width;++i)pixel(x+i,y+j,color); }
+{
+    int i,j;y+=draw_dy;
+    if(x<0){width+=x;x=0;}
+    if(y<0){height+=y;y=0;}
+    if(x+width>160)width=160-x;
+    if(y+height>80)height=80-y;
+    for(j=0;j<height;++j){uint16_t *p=framebuffer+(y+j)*160+x;for(i=0;i<width;++i)p[i]=color;}
+}
 static void line(int x,int y,int end_x,int end_y,uint16_t color)
 {
     int dx=end_x-x,dy=end_y-y,step_x=dx<0?-1:1,step_y=dy<0?-1:1;

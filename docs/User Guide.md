@@ -163,28 +163,31 @@ behavior.
 
 ### Choose a home screen
 
-Hold PARA on a home screen, open **DISPLAY**, select **HOME SCREEN**, press,
-choose a view, then press again. Go back to GLOBAL SETTINGS and choose **BACK**
-to save and return.
+The home screen is **CHAIN** or **STOMP**. Before block 1 of the chain, there is the LIST screen. The LIST screen
+shows the current preset or the current song. For all the screens, refer to [Pedal Screens](Pedal%20Screens.md).
 
-| Home screen | PARA turn | Footswitch tap |
-|---|---|---|
-| CHAIN | Select an effect block | Toggle the selected block |
-| STOMP | Select an effect; show it prominently | Toggle the selected block |
-| PRESET | Load previous/next stored preset | Load next stored preset; wraps at the end |
-| SETLIST | Select previous/next song and load its first part | Advance to the next part |
+1. Push and hold PARA on a home screen. GLOBAL SETTINGS opens.
+2. Select **DISPLAY** and push PARA.
+3. Select **HOME**, push PARA, select **CHAIN** or **STOMP**, then push PARA.
+4. Select **LIST**, push PARA, select **PRESETS** or **SETLIST**, then push PARA.
+5. Select **BACK** two times to save and go back.
+
+| Screen | Turn PARA | Push PARA | Push the footswitch |
+|---|---|---|---|
+| CHAIN | Select a block | Open the block menu | Switch the selected block (or the CTL group) |
+| STOMP | Select a block, shown large | Open the block menu | Switch the selected block |
+| LIST: PRESETS | Go back to the blocks | Open the preset list | Load the next preset |
+| LIST: SETLIST | Go back to the blocks | Go to the next song | Go to the next part |
+
+To open the LIST screen, turn PARA back from block 1, or forward from the last block.
 
 <table><tr>
-<td align="center"><img src="../assets/docs/pedal-chain.png" alt="CHAIN" width="330"><br><sub>CHAIN: filled blocks are on, outlined blocks are bypassed</sub></td>
-<td align="center"><img src="../assets/docs/pedal-stomp.png" alt="STOMP" width="330"><br><sub>STOMP: the selected block, large</sub></td>
+<td align="center"><img src="../assets/docs/screen-chain-medium.png" alt="CHAIN" width="330"><br><sub>CHAIN: filled blocks are on, outlined blocks are off</sub></td>
+<td align="center"><img src="../assets/docs/screen-stomp.png" alt="STOMP" width="330"><br><sub>STOMP: the selected block, large</sub></td>
 </tr><tr>
-<td align="center"><img src="../assets/docs/pedal-preset-home.png" alt="PRESET" width="330"><br><sub>PRESET: number and name (* = edited)</sub></td>
-<td align="center"><img src="../assets/docs/pedal-setlist-home.png" alt="SETLIST" width="330"><br><sub>SETLIST: setlist, song, part and its preset</sub></td>
+<td align="center"><img src="../assets/docs/screen-list-preset.png" alt="LIST: PRESETS" width="330"><br><sub>LIST: PRESETS: number, DSP load and name (* = edited)</sub></td>
+<td align="center"><img src="../assets/docs/screen-list-song.png" alt="LIST: SETLIST" width="330"><br><sub>LIST: SETLIST: the song in a band, the part below it</sub></td>
 </tr></table>
-
-From CHAIN or STOMP, press PARA to open the selected effect's parameters.
-From PRESET or SETLIST, press PARA to open the chain for editing. These views
-return from the chain to the selected home screen after about 15 seconds idle.
 
 ## 3. Build and edit a sound
 

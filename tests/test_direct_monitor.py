@@ -14,6 +14,7 @@ class DirectMonitorTests(settings.GlobalSettingsTests):
             ROOT/'tests/slot_editor_host.c',includes=[ROOT/'tests/stubs'],flags=['-DFROST_TEST_USB_MONITOR=1'])))
         cls.lib.ge_actual_value.restype=ct.c_float
         cls.lib.ge_preset_label.restype=ct.c_char_p
+        nav.open_on_first_row(cls.lib)
         cls.lib.ge_monitor_label.restype=ct.c_char_p
 
     def test_default_edit_persist_and_reset(self):
