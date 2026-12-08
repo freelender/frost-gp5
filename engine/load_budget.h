@@ -131,7 +131,12 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA={
       * measured on the pedal: ARM emulator (tools/brownface_arm_bench.py, 2026-12-07) block maximum 3,844
       * instructions (HARM, SHAPE 100, the costliest; 2,948 at defaults, 2,066 STD) against H-TREM's 5,896
       * (ratio 0.652), so H-TREM's measured 18,700 x 0.652 = 12,192, rounded up. Replace with the slot-load meter. */
-     12200
+     12200,
+     /* 70 TAPESAT (effects/tape_sat): its own state, no delay ring. Block entry, record pre-emphasis,
+      * flux-feedback saturation (ADAA1), de-emphasis, 85 Hz TP T head bump, gap-loss one-pole, DC block.
+      * NOT yet measured on the pedal: emulator 6,558 instructions/block against TAPE's 8,256
+      * (0.79x), scaled from TAPE's 28,200. */
+     22400
 };
 typedef char FrostLoadCostTable[(sizeof frost_load_cost/sizeof frost_load_cost[0]==FROST_EFFECTS)?1:-1];
 /* SPACE (RV-6) by MODE 0..4, measured while playing (2026-11-24): 61,400 63,500

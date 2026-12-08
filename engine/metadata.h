@@ -27,6 +27,7 @@ enum { FROST_GAIN, FROST_GATE, FROST_EQ, FROST_IR, FROST_OVERDRIVE, FROST_DELAY,
        FROST_WAH,       /* effects/wah: foot-controlled wah (expression pedal) */
        FROST_SHIMMER,   /* effects/shimmer: shimmer reverb, the tail climbs an octave (delay ring) */
        FROST_BROWNFACE, /* effects/brownface: Brownface-style harmonic tremolo (SVF crossover) */
+       FROST_TAPESAT,   /* effects/tape_sat: tape saturation colour, its own state (no delay ring) */
        FROST_EFFECTS,
        FROST_EMPTY = 255, FROST_PARAMETERS = 8 };
 /* Original layout: nine types with at most three parameters. Version-1 preset

@@ -40,7 +40,7 @@ static inline const FrostControlEffect *frost_control_find(unsigned type)
 /* Category-then-model picker order. Original generic types stay selectable
  * (listed last in their category) so existing presets/routes keep working. */
 static const unsigned char frost_picker_types[]={
-    FROST_TS,FROST_BD2,FROST_KLON,FROST_BLUESBREAKER,FROST_OCD,FROST_SD1,FROST_OVERDRIVE,FROST_TREBLE_BOOST,FROST_BOOST,
+    FROST_TS,FROST_BD2,FROST_KLON,FROST_BLUESBREAKER,FROST_OCD,FROST_SD1,FROST_OVERDRIVE,FROST_TREBLE_BOOST,FROST_BOOST,FROST_TAPESAT,
     FROST_DS1,FROST_RAT,FROST_DISTPLUS,FROST_MT2,FROST_HM2,FROST_VINTAGE_FUZZ,FROST_MUFF,FROST_FZ2,FROST_CRUSHER,
     FROST_DD3,FROST_DM2,FROST_DELAY,FROST_TAPE,FROST_PINGPONG,
     FROST_RV6,FROST_SPRING,FROST_REVERB,FROST_SHIMMER,
@@ -49,7 +49,7 @@ static const unsigned char frost_picker_types[]={
     FROST_GAIN,FROST_GATE,FROST_EQ,FROST_IR,FROST_EMPTY,FROST_HIGHPASS,FROST_LOWPASS,FROST_ACOUSTIC,
     FROST_DELUXE,FROST_TWIN,FROST_AC30,FROST_JC120,FROST_JCM800,FROST_RECTIFIER,FROST_5150,FROST_SL100,FROST_FCM,
     FROST_DROP,FROST_POG,FROST_BASS};
-static const unsigned char frost_picker_start[FROST_CATEGORIES+1]={0,9,18,23,27,43,51,59,68,71};
+static const unsigned char frost_picker_start[FROST_CATEGORIES+1]={0,10,19,24,28,44,52,60,69,72};
 static const char *const frost_category_names[FROST_CATEGORIES]={
     "OVERDRIVE","DISTORTION","DELAY","REVERB","MODULATION","DYNAMICS / EQ","UTILITY / CAB","AMP / CAPTURE","PITCH"};
 /* RGB888 shared by the controller display and generated website catalog. */
@@ -138,6 +138,7 @@ static inline const char *frost_library_hint(unsigned type,unsigned p)
     if(type==FROST_MT2)return p==0?"HIGH GAIN DISTORTION":p==3?"MIDDLE CENTRE HZ":p==5?"50 = UNITY / NOMINAL":"ACTIVE EQ DB / 0 = FLAT";
     if(type==FROST_HM2)return p==1 || p==2?"50 FLAT / 100 + 100 = SAW":p==0?"HIGH GAIN DISTORTION":"50 = UNITY / NOMINAL";
     if(type==FROST_BROWNFACE)return p==0?"LFO SPEED":p==1?"HOW FAR THE BANDS SWING":p==2?"LOW / HIGH CROSSOVER HZ":p==3?"0 TRI / 50 SINE / 100 SQUARE":"HARM = LOWS VS HIGHS / STD = VOLUME";
+    if(type==FROST_TAPESAT)return p==0?"RECORD GAIN / MORE SATURATION":p==1?"0 = ASYMMETRIC / 100 = COMPRESSED":p==2?"GAP LOSS / HIGHER = BRIGHTER":p==3?"0 DRY / 100 TAPE":"50 = UNITY / NOMINAL";
     if(type==FROST_SHIMMER)return p==0?"HOW LONG THE TAIL RINGS":p==1?"OCTAVE UP IN THE TAIL":p==3?"HIGHER = BRIGHTER TAIL":p==4?"ROOM SIZE":p==5?"TAIL RINGS OUT WHEN OFF":"THE TAIL CLIMBS AN OCTAVE";
     if(type==FROST_WAH)return p==0?"HEEL 0 / TOE 100":p==1?"RESONANCE / 50 = CLASSIC":p==2?"50 = UNITY / NOMINAL":"ON = EXPRESSION PEDAL CC 11";
     if(type==FROST_BASS)return p==0?"OCTAVE DOWN / SINGLE NOTES":p==1?"GUITAR / 0 = BASS ONLY":p==2?"DARK TO BRIGHT":"50 = UNITY / NOMINAL";

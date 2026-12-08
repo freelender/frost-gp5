@@ -458,6 +458,13 @@
       "folder": "effects/brownface",
       "status": "implemented",
       "physical": "not qualified"
+    },
+    {
+      "id": "tape_sat",
+      "type_id": 70,
+      "folder": "effects/tape_sat",
+      "status": "implemented",
+      "physical": "not qualified"
     }
   ]
 }

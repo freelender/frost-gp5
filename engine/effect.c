@@ -306,6 +306,15 @@ FROST_XCODE float frost_x_brownface_sample(FrostEffectState *s,float x,const flo
 #else
 FROST_XCODE float frost_x_brownface_sample(FrostEffectState *s,float x,const float *p){return frost_brownface_sample(&s->brownface,x,p);}
 #endif
+/* effects/tape_sat: its own overlay module, the same wrapper pattern. */
+FROST_XCODE void frost_x_tapesat_reset(FrostEffectState *s);
+FROST_XCODE void frost_x_tapesat_reset(FrostEffectState *s){frost_tapesat_reset(&s->tapesat);}
+FROST_XCODE float frost_x_tapesat_sample(FrostEffectState *s,float x,const float *p);
+#ifdef FROST_OVERLAYS
+FROST_XCODE float frost_x_tapesat_sample(FrostEffectState *s,float x,const float *p){return frost_ovl_call(&s->tapesat,x,p,FROST_TAPESAT);}
+#else
+FROST_XCODE float frost_x_tapesat_sample(FrostEffectState *s,float x,const float *p){return frost_tapesat_sample(&s->tapesat,x,p);}
+#endif
 /* beta.14: PING ping-pong delay (stereo), same wrapper pattern as the extras. */
 FROST_XCODE void frost_x_pingpong_reset(FrostEffectState *s);
 FROST_XCODE void frost_x_pingpong_reset(FrostEffectState *s){frost_pingpong_reset(&s->pingpong);}
@@ -489,7 +498,8 @@ const FrostEffect frost_effects[FROST_EFFECTS] = {
     FROST_LIB_ENTRY(FROST_BASS,"BASS",0,FROST_LIB_BASS,0,frost_x_bass,sizeof(FrostBass),0),
     FROST_LIB_ENTRY(FROST_WAH,"WAH",0,FROST_LIB_WAH,0,frost_x_wah,sizeof(FrostWah),0),
     FROST_LIB_ENTRY(FROST_SHIMMER,"SHIMMER",0,FROST_LIB_SHIMMER,0,frost_x_shimmer,sizeof(FrostShimmer),sizeof(FrostDelay)),
-    FROST_LIB_ENTRY(FROST_BROWNFACE,"BRTREM",0,FROST_LIB_BROWNFACE,0,frost_x_brownface,sizeof(FrostBrownface),0)
+    FROST_LIB_ENTRY(FROST_BROWNFACE,"BRTREM",0,FROST_LIB_BROWNFACE,0,frost_x_brownface,sizeof(FrostBrownface),0),
+    FROST_LIB_ENTRY(FROST_TAPESAT,"TAPESAT",0,FROST_LIB_TAPESAT,0,frost_x_tapesat,sizeof(FrostTapeSat),0)
 };
 FROST_CTL_RAM const FrostEffect *frost_effect_find(unsigned type)
 { return type<FROST_EFFECTS?&frost_effects[type]:0; }

@@ -280,6 +280,19 @@ LEVEL knob: the level is compensated as DEPTH rises. At DEPTH 0 the tone is
 essentially unchanged (a slight lift around FREQ). It is a separate effect
 from H-TREM, which keeps its own sound and controls. It is mono, like every Frost block.
 
+### Tape saturator
+
+**TAPESAT** (OVERDRIVE) is the sound of a tape recorder, not an echo:
+it records with a treble boost, saturates the magnetic tape, and plays back
+with the matching treble cut, so loud notes compress and soften instead of
+clipping. **DRIVE** sets the record gain (and so how hard the tape is pushed),
+**BIAS** balances the asymmetric, even-harmonic colour against a more
+compressed flux loop, **TONE** sets the playback gap loss (higher is brighter,
+60 is about 8 kHz), **MIX** blends the guitar with the tape (100 = tape only)
+and **LEVEL** is the output (50 = unity). An 85 Hz playback head bump adds
+warmth. It has its own small state, so it can sit in the same chain as a
+delay or reverb; it does not use the delay memory and has no echo or flutter.
+
 ### Stereo and the ping-pong delay
 
 The GP-5 has a stereo output. With **GLOBAL SETTINGS → AUDIO → OUTPUT MODE**
