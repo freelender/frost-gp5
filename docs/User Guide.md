@@ -158,8 +158,8 @@ effect that is off stays dim red. GLOBAL SETTINGS → TAP TEMPO → **TEMPO LIGH
 turns the flashing off. On any other effect the footswitch works as usual (a
 press switches it, a hold opens the tuner); select a non-tempo block first to
 open the tuner.
-DIGI with FOOT=HOLD and WARBLE with MODE=UNLATCH keep their own footswitch
-behavior.
+DIGI with FOOT=HOLD, WARBLE with MODE=UNLATCH and FREEZE with FOOT=LATCH or
+MOMENT keep their own footswitch behavior.
 
 ### Choose a home screen
 
@@ -248,6 +248,32 @@ DIGI, BBD, TAPE, PING, SPACE and SPRING have a **TAIL** setting (OFF by default)
 
 TAIL is saved with the preset. The generic DELAY and REVERB behave as TAIL OFF.
 On a preset change, tails are cut and the output fades through a silent gap.
+
+### Freeze
+
+**FREEZE** (REVERB) holds a moment of your playing as a pad. Play a chord and
+set **HOLD** to ON: the last 186 ms are frozen and loop as a smooth, sustained
+sound, and you keep playing over it (your guitar always passes at full level).
+Set **HOLD** to OFF to let the pad go. **RISE** is how fast the pad comes in
+(10 ms to 2 s) and **FALL** how fast it goes when you release it (20 ms to
+4 s). **TONE** darkens the pad so it sits under a clean guitar (higher is
+brighter), and **LEVEL** sets the pad's volume. If you set HOLD to ON again
+while the last pad is still fading, the old pad fades out under the new one.
+
+**FOOT** sets what the footswitch does while FREEZE is the selected block on
+the CHAIN or STOMP screen:
+
+| FOOT | Footswitch |
+|---|---|
+| BYPASS | The usual tap: switches FREEZE on and off (a hold opens the tuner) |
+| LATCH (default) | A tap sets HOLD to ON, the next tap sets it to OFF. A hold still opens the tuner |
+| MOMENT | HOLD is ON while you keep the footswitch down and OFF when you let go (no tuner) |
+
+With LATCH or MOMENT, freezing a FREEZE that is switched off also switches it
+on, and the footswitch light is on while the pad is held. CTL mode (GLOBAL
+SETTINGS → DISPLAY → FOOTSWITCH = CTL) takes priority on the CHAIN screen.
+FREEZE uses the delay memory, so it cannot share a chain with a delay or
+SHIMMER.
 
 ### Stereo and the ping-pong delay
 
