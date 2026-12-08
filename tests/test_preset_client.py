@@ -116,8 +116,9 @@ class PresetClientTests(unittest.TestCase):
         old=[dict(type=9,params={}),dict(type=49,params={}),dict(type=3,params={}),dict(type=17,params={}),dict(type=19,params={'MODE':2})]
         # Nine slots (2026-12-01): budget 220,000 (IR-link sweep); 230,000 since the 2026-12-02 variant sweep.
         # Half-rate SPACE/DIGI (B1/B2) and the TS/DIGI block entries (B4), all measured: PLATE, HALL and ROOM fit.
-        self.assertEqual(est_modes(old),195000);self.assertLessEqual(est_modes(old),budget)
-        old[-1]=dict(type=19,params={'MODE':1});self.assertEqual(est_modes(old),184100);self.assertLessEqual(est_modes(old),budget)  # HALL
+        # 2026-12-08 lead ADAA: UK-800 56,500 -> 73,100 (pedal-measured 73,026): +16,600.
+        self.assertEqual(est_modes(old),211600);self.assertLessEqual(est_modes(old),budget)
+        old[-1]=dict(type=19,params={'MODE':1});self.assertEqual(est_modes(old),200700);self.assertLessEqual(est_modes(old),budget)  # HALL
         old[-1]=dict(type=19,params={'MODE':0});self.assertLessEqual(est_modes(old),budget)                                          # ROOM
         # 9-slot work: NAM QUALITY. ENHANCED keeps the table's 78,000; STANDARD (1x ADAA) measured 40,600.
         nam=[dict(type=33,params={}),dict(type=3,params={})]
