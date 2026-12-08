@@ -20,6 +20,7 @@ static const char *const frost_labels_rv6[]={"ROOM","HALL","PLATE","MOD","SHIMME
 static const char *const frost_labels_p90[]={"SCRIPT","BLOCK"};
 static const char *const frost_labels_vibe[]={"CHORUS","VIBRATO"};
 static const char *const frost_labels_vb2[]={"LATCH","UNLATCH"};
+static const char *const frost_labels_freeze_foot[]={"BYPASS","LATCH","MOMENT"};
 static const char *const frost_labels_pickup[]={"SINGLE","HUMBKR"};
 static const char *const frost_labels_ns2[]={"REDUCE","MUTE"};
 static const char *const frost_labels_rotary[]={"SLOW","FAST"};
@@ -97,7 +98,7 @@ static const char *const frost_labels_fz2[]={"BOOST","I","II"};
  * MIX dry/tape, LEVEL 50 = unity. */
 /* effects/freeze: HOLD freezes the last 186 ms as a pad; RISE 10 ms .. 2 s, FALL 20 ms .. 4 s,
  * TONE the pad's low-pass (800 Hz .. 16 kHz), LEVEL the pad over the dry guitar (always at unity). */
-#define FROST_LIB_FREEZE(X) FROST_SWITCH(X,"HOLD",1,0,frost_labels_onoff),FROST_KNOB(X,"RISE",25),FROST_KNOB(X,"FALL",40),FROST_KNOB(X,"TONE",65),FROST_KNOB(X,"LEVEL",60)
+#define FROST_LIB_FREEZE(X) FROST_SWITCH(X,"HOLD",1,0,frost_labels_onoff),FROST_KNOB(X,"RISE",25),FROST_KNOB(X,"FALL",40),FROST_KNOB(X,"TONE",65),FROST_KNOB(X,"LEVEL",60),FROST_SWITCH(X,"FOOT",2,1,frost_labels_freeze_foot)
 #define FROST_LIB_TAPESAT(X) FROST_KNOB(X,"DRIVE",40),FROST_KNOB(X,"BIAS",50),FROST_KNOB(X,"TONE",60),FROST_KNOB(X,"MIX",100),FROST_KNOB(X,"LEVEL",50)
 #define FROST_LIB_WAH(X) FROST_KNOB(X,"PEDAL",50),FROST_KNOB(X,"Q",50),FROST_KNOB(X,"LEVEL",50),FROST_SWITCH(X,"EXP",1,1,frost_labels_onoff)
 #define FROST_LIB_FZ2(X) FROST_KNOB(X,"GAIN",60),FROST_KNOB(X,"BASS",50),FROST_KNOB(X,"TREBLE",50),FROST_KNOB(X,"LEVEL",50),     FROST_SWITCH(X,"MODE",2,1,frost_labels_fz2)

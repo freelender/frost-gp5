@@ -497,5 +497,24 @@ class LibraryEditorTests(unittest.TestCase):
         c.ge_foot_release();self.settle();self.assertEqual(c.ge_enabled(4),0)
         self.select(0);c.ge_foot();self.settle();self.assertEqual(c.ge_enabled(0),0) # other block: plain bypass
         c.ge_foot_release();self.settle();self.assertEqual(c.ge_enabled(0),0)
+    def test_freeze_footswitch_latch_moment_and_bypass(self):
+        FREEZE=71;c=self.c;self.put(4,FREEZE);self.select(4)
+        self.assertEqual(c.ge_value(4,5),1)                           # FOOT starts on LATCH
+        self.assertEqual((c.ge_enabled(4),c.ge_value(4,0)),(0,0))
+        c.ge_foot();self.settle()                                     # a tap freezes and switches the block on
+        self.assertEqual((c.ge_enabled(4),c.ge_actual_value(4,0)),(1,1.))
+        self.assertNotEqual(c.ge_led(),0)
+        c.ge_foot();self.settle()                                     # another tap lets go; the block stays on
+        self.assertEqual((c.ge_enabled(4),c.ge_actual_value(4,0)),(1,0.))
+        c.ge_foot_hold();self.settle()                                # a hold still opens the tuner, HOLD untouched
+        self.assertEqual(c.ge_view(),14);self.assertEqual(c.ge_actual_value(4,0),0.)
+        c.ge_foot();self.settle()                                     # back from the tuner
+        self.assertEqual(c.ge_queue(4,5,2),1);self.settle()           # MOMENT
+        c.ge_foot_edge(1,60);self.settle();self.assertEqual(c.ge_actual_value(4,0),1.)
+        c.ge_advance(1500);c.ge_tick_draw();self.settle();self.assertEqual((c.ge_view(),c.ge_actual_value(4,0)),(0,1.))   # no tuner while held
+        c.ge_foot_edge(0,60);self.settle();self.assertEqual(c.ge_actual_value(4,0),0.)
+        self.assertEqual(c.ge_enabled(4),1)
+        self.assertEqual(c.ge_queue(4,5,0),1);self.settle()           # BYPASS: the ordinary toggle
+        c.ge_foot();self.settle();self.assertEqual((c.ge_enabled(4),c.ge_actual_value(4,0)),(0,0.))
 
 if __name__=='__main__':unittest.main()

@@ -41,14 +41,15 @@ class FreezeTests(unittest.TestCase):
         c = self.c
         self.assertEqual(c.lib_effect_count(), 72)
         self.assertEqual(c.lib_state_bytes(), 120)        # FrostFreeze fits the shared state
-        self.assertEqual(c.lib_parameter_count(FREEZE), 5)
+        self.assertEqual(c.lib_parameter_count(FREEZE), 6)
         self.assertEqual(c.lib_workspace(FREEZE), 2)      # the delay workspace, as SHIMMER
         self.assertEqual(c.lib_category(FREEZE), 3)       # REVERB
         d = json.loads((ROOT / 'web/effects.json').read_text())
         e = d['effects'][str(FREEZE)]
         self.assertEqual(e['short'], 'FREEZE')
-        self.assertEqual([p['name'] for p in e['params']], ['HOLD', 'RISE', 'FALL', 'TONE', 'LEVEL'])
-        self.assertEqual([p['initial'] for p in e['params']], [0, 25, 40, 65, 60])
+        self.assertEqual([p['name'] for p in e['params']], ['HOLD', 'RISE', 'FALL', 'TONE', 'LEVEL', 'FOOT'])
+        self.assertEqual([p['initial'] for p in e['params']], [0, 25, 40, 65, 60, 1])
+        self.assertEqual(e['params'][5]['labels'], ['BYPASS', 'LATCH', 'MOMENT'])
         self.assertEqual(e['params'][0]['labels'], ['OFF', 'ON'])
         self.assertIn(FREEZE, d['picker'][3])
 
