@@ -30,17 +30,25 @@
  *  - Ring words: two 8,192-word circular rings, the tank's (quarter-rate pointer) and the
  *    pitch buffer's (half-rate pointer), so every index is one mask. After a reset both are
  *    cleared in pieces over the first 1,024 samples (23 ms, no wet meanwhile).
+ *  - QUALITY HQ (about twice the DSP of STD, still room for an amp and a cab): four grains a
+ *    quarter apart (parabolic windows, constant power), one more swept allpass in each tank
+ *    branch and the second ones swept too, two more allpasses on the wet (one swept) and two
+ *    on the STEREO side; damping and octave low-pass opened up to keep STD's brightness. Its
+ *    extra rings sit after the two 8,192-word rings (X, Y, Z: 2,048, 2,048, 1,024 words).
+ *    The HQ work is out of line (in the overlay), so STD keeps its size; changing QUALITY
+ *    clears the rings again (23 ms without wet).
  * MIX is a full crossfade: 0 dry, 100 all wet.
  * Stereo (OUTPUT MODE STEREO, engine/stereo.h): left is tank branch A, right branch B, and
  * the octave's two grains are spread apart; left + right is the mono output exactly. In MONO nothing more
  * is computed.
- * Parameters (library human units): DECAY, SHIMMER, MIX, TONE, SIZE 0..100, TAIL OFF/ON.
- * No sine, no divide, no out-of-line call per sample. */
+ * Parameters (library human units): DECAY, SHIMMER, MIX, TONE, SIZE 0..100, TAIL OFF/ON,
+ * QUALITY STD/HQ.
+ * No sine, no divide; out-of-line calls per sample only in HQ. */
 #include "../delay/delay.h"
 #define FROST_SHIMMER_WORDS 16384u               /* ring words used (power of two) */
 #define FROST_SHIMMER_GRAIN 4096u                /* half-rate samples (186 ms) */
 typedef char FrostShimmerRingFits[(FROST_SHIMMER_WORDS<=FROST_DELAY_WORDS)?1:-1];
-typedef struct { FrostDelay *ring; float lp[11],lfo,dir,lfo2,dir2,uh,ol,pl,os,sl,sw,sv; unsigned n,n2,ph,clear; } FrostShimmer;
+typedef struct { FrostDelay *ring; float lp[11],lfo,dir,lfo2,dir2,uh,ol,pl,os,sl,sw,sv; unsigned n,n2,ph,clear,hq; } FrostShimmer;
 void frost_shimmer_reset(FrostShimmer *s);
 float frost_shimmer_sample(FrostShimmer *s,float x,const float *p);
 void frost_shimmer_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start);   /* settled block entry */

@@ -87,7 +87,7 @@ DSP LIMIT.
 | REVERB | Mono Reverb | DECAY, TONE, MIX | — |
 | SPACE | Space Reverb 5 Modes | E.LEVEL, TONE, TIME, MODE, TAIL | Boss RV-6 |
 | SPRING | Tube Spring Reverb | DWELL, MIX, TONE, TAIL | Fender 6G15 reverb unit |
-| SHIMMER | Shimmer Reverb: a dense reverb whose tail climbs an octave each time round and blooms into a high pad (SHIMMER sets how much octave, 0 = a plain reverb); uses the delay memory, so it cannot share a chain with a delay; no heavier on the DSP than TAPE, under a third of SPACE in SHIMMER mode | DECAY, SHIMMER, MIX, TONE, SIZE, TAIL | — |
+| SHIMMER | Shimmer Reverb: a dense reverb whose tail climbs an octave each time round and blooms into a high pad (SHIMMER sets how much octave, 0 = a plain reverb); uses the delay memory, so it cannot share a chain with a delay; about 1.3 TAPEs of DSP (QUALITY HQ: denser and smoother, about twice that) | DECAY, SHIMMER, MIX, TONE, SIZE, TAIL, QUALITY (STD / HQ) | — |
 
 ## Modulation
 

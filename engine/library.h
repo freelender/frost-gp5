@@ -24,6 +24,7 @@ static const char *const frost_labels_pickup[]={"SINGLE","HUMBKR"};
 static const char *const frost_labels_ns2[]={"REDUCE","MUTE"};
 static const char *const frost_labels_rotary[]={"SLOW","FAST"};
 static const char *const frost_labels_fcm_quality[]={"2X","LITE"};
+static const char *const frost_labels_shimmer_quality[]={"STD","HQ"};
 static const char *const frost_labels_brownface[]={"HARM","STD"};
 static const char *const frost_labels_drop[]={"1/2 STEP","1 STEP","3/2 STEP","2 STEP","5/2 STEP","3 STEP"};
 #define FROST_KNOB(X,label,initial) X(label,"",0,100,1,initial,1,0u,0)
@@ -88,7 +89,7 @@ static const char *const frost_labels_fz2[]={"BOOST","I","II"};
 #define FROST_LIB_HM2(X) FROST_KNOB(X,"DIST",60),FROST_KNOB(X,"LOW",50),FROST_KNOB(X,"HIGH",50),FROST_KNOB(X,"LEVEL",50)
 /* effects/bass: SUB is the octave below, DRY the guitar itself; LEVEL 50 = unity. */
 #define FROST_LIB_BASS(X) FROST_KNOB(X,"SUB",100),FROST_KNOB(X,"DRY",0),FROST_KNOB(X,"TONE",50),FROST_KNOB(X,"LEVEL",50)
-#define FROST_LIB_SHIMMER(X) FROST_KNOB(X,"DECAY",60),FROST_KNOB(X,"SHIMMER",50),FROST_KNOB(X,"MIX",35),FROST_KNOB(X,"TONE",50),FROST_KNOB(X,"SIZE",80),FROST_SWITCH(X,"TAIL",1,0,frost_labels_onoff)
+#define FROST_LIB_SHIMMER(X) FROST_KNOB(X,"DECAY",60),FROST_KNOB(X,"SHIMMER",50),FROST_KNOB(X,"MIX",35),FROST_KNOB(X,"TONE",50),FROST_KNOB(X,"SIZE",80),FROST_SWITCH(X,"TAIL",1,0,frost_labels_onoff),FROST_SWITCH(X,"QUALITY",1,0,frost_labels_shimmer_quality)
 /* effects/brownface: RATE 0.2..12 Hz (stored in Hz), FREQ the crossover in Hz, SHAPE 50 = sine; no LEVEL (compensated). */
 #define FROST_LIB_BROWNFACE(X) FROST_RATE(X,"RATE",20,1200,400),FROST_KNOB(X,"DEPTH",60),X("FREQ","HZ",250,2000,10,700,1,0u,0),FROST_KNOB(X,"SHAPE",50),FROST_SWITCH(X,"MODE",1,0,frost_labels_brownface)
 /* effects/tape_sat: a tape-recording colour, not an echo. DRIVE record gain,

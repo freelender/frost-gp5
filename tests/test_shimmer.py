@@ -30,9 +30,10 @@ class ShimmerTests(unittest.TestCase):
         (c.ne_render_shimmer_block if block else c.ne_render)(a,b,len(x))
         y=list(b);self.assertTrue(all(math.isfinite(v) and abs(v)<=8.0 for v in y));return y
     def test_registry(self):
-        c=self.c;self.assertEqual(c.lib_name(SHIMMER),b'SHIMMER');self.assertEqual(c.lib_parameter_count(SHIMMER),6)
-        self.assertEqual([c.lib_parameter_name(SHIMMER,p) for p in range(6)],[b'DECAY',b'SHIMMER',b'MIX',b'TONE',b'SIZE',b'TAIL'])
-        self.assertEqual([c.lib_bound(SHIMMER,p,2) for p in range(6)],[60.,50.,35.,50.,80.,0.])
+        c=self.c;self.assertEqual(c.lib_name(SHIMMER),b'SHIMMER');self.assertEqual(c.lib_parameter_count(SHIMMER),7)
+        self.assertEqual([c.lib_parameter_name(SHIMMER,p) for p in range(7)],[b'DECAY',b'SHIMMER',b'MIX',b'TONE',b'SIZE',b'TAIL',b'QUALITY'])
+        self.assertEqual([c.lib_bound(SHIMMER,p,2) for p in range(7)],[60.,50.,35.,50.,80.,0.,0.])   # QUALITY starts at STD
+        self.assertEqual(c.lib_bound(SHIMMER,6,1),1.)
         self.assertEqual(c.lib_workspace(SHIMMER),c.lib_workspace(TAPE))      # the delay ring, one delay per chain
         self.assertEqual(c.lib_category(SHIMMER),c.lib_category(RV6))         # REVERB
     def test_dry_while_the_ring_clears_then_reverb(self):
@@ -69,6 +70,51 @@ class ShimmerTests(unittest.TestCase):
             self.assertLess(rms(y[-FS:]),.25*rms(y[20000:20000+FS]),(decay,sh))
         y=self.render(x,{0:60.,1:100.,2:100.,3:100.,4:100.})
         self.assertLess(rms(y[-FS:]),1e-3)
+    def test_hq_climbs_stays_bounded_and_dies_away(self):
+        """QUALITY HQ: the same octave climb, bounded at the extremes, and silent at the end."""
+        n=int(.3*FS);x=[0.]*CLEAR+[.3*math.sin(2*math.pi*330*i/FS) for i in range(n)]+[0.]*int(2.5*FS)
+        def late(sh):
+            y=self.render(x,{0:85.,1:sh,2:100.,3:100.,4:80.,6:1.})
+            seg=y[int(1.0*FS):int(1.0*FS)+4096];return band(seg,330),band(seg,660),band(seg,1320)
+        a0,b0,c0=late(0.);a1,b1,c1=late(100.)
+        self.assertGreater(a0,4*max(b0,c0))
+        self.assertGreater(b1+c1,10*(b0+c0))
+        x=[.9 if (i//60)%2 else -.9 for i in range(20000)]+[0.]*int(14*FS)
+        for decay in (60.,100.):
+            y=self.render(x,{0:decay,1:100.,2:100.,3:100.,4:100.,6:1.})
+            self.assertLess(max(abs(v) for v in y),5.0)
+            self.assertLess(rms(y[-FS:]),.25*rms(y[20000:20000+FS]),decay)
+    def test_hq_differs_and_block_matches_sample(self):
+        x=[.4*math.sin(2*math.pi*196*i/FS)*(1 if (i//9000)%2==0 else 0) for i in range(30000)]
+        p={0:80.,1:60.,3:30.,4:50.}
+        std=self.render(x,p,True);hq=self.render(x,{**p,6:1.},True);hs=self.render(x,{**p,6:1.},False)
+        self.assertLess(max(abs(u-v) for u,v in zip(hq,hs)),1e-4)
+        self.assertGreater(rms([u-v for u,v in zip(std[CLEAR:],hq[CLEAR:])]),.05*rms(std[CLEAR:]))
+    def test_quality_change_clears_the_ring(self):
+        """Switching QUALITY mid-tail: about 23 ms with no wet (the ring is cleared again), then
+        the reverb comes back."""
+        c=self.c;c.ne_reset(SHIMMER)
+        for i,v in {0:80.,2:100.}.items():c.ne_set(i,v)
+        x=[.3*math.sin(2*math.pi*220*i/FS) for i in range(FS)]
+        a=(ct.c_float*FS)(*x);b=(ct.c_float*FS)()
+        c.ne_render_shimmer_block(a,b,FS//2)
+        self.assertGreater(rms(list(b)[FS//4:FS//2]),.02)
+        c.ne_set(6,1.)
+        a2=(ct.c_float*(FS//2))(*x[FS//2:]);b2=(ct.c_float*(FS//2))()
+        c.ne_render_shimmer_block(a2,b2,FS//2);y=list(b2)
+        for i in range(CLEAR):self.assertAlmostEqual(y[i],0.,places=6)
+        self.assertGreater(rms(y[FS//4:]),.02)
+    def test_hq_stereo_sums_to_the_mono_output(self):
+        c=self.c;x=[0.]*CLEAR+[.3*math.sin(2*math.pi*196*i/FS) for i in range(int(.3*FS))]+[0.]*FS
+        p={0:80.,1:70.,2:60.,3:60.,4:80.,6:1.}
+        mono=self.render(x,p,False)
+        c.ne_stereo(1,1);c.ne_reset(SHIMMER)
+        for i,v in p.items():c.ne_set(i,v)
+        a=(ct.c_float*len(x))(*x);l=(ct.c_float*len(x))();r=(ct.c_float*len(x))()
+        c.ne_render_stereo(a,l,r,len(x));L,R=list(l),list(r)
+        self.assertLess(max(abs(u+v-2*m) for u,v,m in zip(L,R,mono)),1e-5)
+        tail=slice(int(.6*FS),int(1.2*FS))
+        self.assertGreater(rms([u-v for u,v in zip(L[tail],R[tail])]),.3*rms([u+v for u,v in zip(L[tail],R[tail])]))
     def tearDown(self):self.c.ne_stereo(0,1)
     def test_stereo_is_wide_and_sums_to_the_mono_output(self):
         """OUTPUT MODE STEREO: left and right differ (the two tank branches) but their sum is

@@ -266,6 +266,11 @@ runs at twice the tank's rate, so the shimmer reaches up to 9 kHz (TONE sets how
 With OUTPUT MODE on STEREO the two halves of the tank and the octave's two grains are
 spread left and right; left plus right is exactly the mono sound, so a mono amp loses
 nothing. In STEREO it costs about half again TAPE's DSP.
+**QUALITY** STD (default) or HQ: HQ makes the tail denser and smoother (four overlapping
+grains for the octave, more slowly moving diffusion in the tank and on the output) for
+about twice the DSP of STD, still leaving room for an amp and a cab in the chain. Changing
+it clears the reverb (about 23 ms of silence in the tail), and an HQ change that would not
+fit the chain is refused like a costlier SPACE MODE.
 
 ### Brownface tremolo
 
