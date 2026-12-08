@@ -41,3 +41,12 @@ API void ne_render(const float *x,float *y,unsigned n)
 API void ne_expression(unsigned q){frost_expression_q=q;}
 API void ne_render_wah_block(const float *x,float *y,unsigned n)
 {unsigned i;for(i=0;i<n;i+=64u){unsigned m=n-i<64u?n-i:64u;frost_wah_block(&ne_instance.state,x+i,y+i,m,ne_instance.current,0);}}
+/* effects/tape_sat: the settled block entry in 64-sample blocks, as on the pedal. */
+API void ne_render_tapesat_block(const float *x,float *y,unsigned n)
+{unsigned i;for(i=0;i<n;i+=64u){unsigned m=n-i<64u?n-i:64u;frost_tapesat_block(&ne_instance.state,x+i,y+i,m,ne_instance.current,0);}}
+/* effects/freeze: the settled block entry in 64-sample blocks, as on the pedal. */
+API void ne_render_freeze_block(const float *x,float *y,unsigned n)
+{unsigned i;for(i=0;i<n;i+=64u){unsigned m=n-i<64u?n-i:64u;frost_freeze_block(&ne_instance.state,x+i,y+i,m,ne_instance.current,0);}}
+/* effects/shimmer: the settled block entry in 64-sample blocks, as on the pedal. */
+API void ne_render_shimmer_block(const float *x,float *y,unsigned n)
+{unsigned i;for(i=0;i<n;i+=64u){unsigned m=n-i<64u?n-i:64u;frost_shimmer_block(&ne_instance.state,x+i,y+i,m,ne_instance.current,0);}}

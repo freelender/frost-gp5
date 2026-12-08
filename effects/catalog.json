@@ -444,6 +444,27 @@
       "folder": "effects/wah",
       "status": "implemented",
       "physical": "not qualified"
+    },
+    {
+      "id": "shimmer",
+      "type_id": 68,
+      "folder": "effects/shimmer",
+      "status": "implemented",
+      "physical": "not qualified"
+    },
+    {
+      "id": "tape_sat",
+      "type_id": 69,
+      "folder": "effects/tape_sat",
+      "status": "implemented",
+      "physical": "not qualified"
+    },
+    {
+      "id": "freeze",
+      "type_id": 70,
+      "folder": "effects/freeze",
+      "status": "implemented",
+      "physical": "not qualified"
     }
   ]
 }

@@ -20,10 +20,12 @@ static const char *const frost_labels_rv6[]={"ROOM","HALL","PLATE","MOD","SHIMME
 static const char *const frost_labels_p90[]={"SCRIPT","BLOCK"};
 static const char *const frost_labels_vibe[]={"CHORUS","VIBRATO"};
 static const char *const frost_labels_vb2[]={"LATCH","UNLATCH"};
+static const char *const frost_labels_freeze_foot[]={"BYPASS","LATCH","MOMENT"};
 static const char *const frost_labels_pickup[]={"SINGLE","HUMBKR"};
 static const char *const frost_labels_ns2[]={"REDUCE","MUTE"};
 static const char *const frost_labels_rotary[]={"SLOW","FAST"};
 static const char *const frost_labels_fcm_quality[]={"ENHANCED","STANDARD"};   /* 0 = 2x oversampled, 1 = 1x with ADAA (was 2X, LITE) */
+static const char *const frost_labels_shimmer_quality[]={"STD","HQ"};
 static const char *const frost_labels_drop[]={"1/2 STEP","1 STEP","3/2 STEP","2 STEP","5/2 STEP","3 STEP"};
 #define FROST_KNOB(X,label,initial) X(label,"",0,100,1,initial,1,0u,0)
 #define FROST_SWITCH(X,label,hi,initial,names) X(label,"",0,hi,1,initial,1,FROST_PARAM_STEPPED,names)
@@ -87,6 +89,14 @@ static const char *const frost_labels_fz2[]={"BOOST","I","II"};
 #define FROST_LIB_HM2(X) FROST_KNOB(X,"DIST",60),FROST_KNOB(X,"LOW",50),FROST_KNOB(X,"HIGH",50),FROST_KNOB(X,"LEVEL",50)
 /* effects/bass: SUB is the octave below, DRY the guitar itself; LEVEL 50 = unity. */
 #define FROST_LIB_BASS(X) FROST_KNOB(X,"SUB",100),FROST_KNOB(X,"DRY",0),FROST_KNOB(X,"TONE",50),FROST_KNOB(X,"LEVEL",50)
+#define FROST_LIB_SHIMMER(X) FROST_KNOB(X,"DECAY",60),FROST_KNOB(X,"SHIMMER",50),FROST_KNOB(X,"MIX",35),FROST_KNOB(X,"TONE",50),FROST_KNOB(X,"SIZE",80),FROST_SWITCH(X,"TAIL",1,0,frost_labels_onoff),FROST_SWITCH(X,"QUALITY",1,0,frost_labels_shimmer_quality)
+/* effects/tape_sat: a tape-recording colour, not an echo. DRIVE record gain,
+ * BIAS even-harmonic warmth (100 = symmetric), TONE gap-loss brightness,
+ * MIX dry/tape, LEVEL 50 = unity. */
+/* effects/freeze: HOLD freezes the last 186 ms as a pad; RISE 10 ms .. 2 s, FALL 20 ms .. 4 s,
+ * TONE the pad's low-pass (800 Hz .. 16 kHz), LEVEL the pad over the dry guitar (always at unity). */
+#define FROST_LIB_FREEZE(X) FROST_SWITCH(X,"HOLD",1,0,frost_labels_onoff),FROST_KNOB(X,"RISE",25),FROST_KNOB(X,"FALL",40),FROST_KNOB(X,"TONE",65),FROST_KNOB(X,"LEVEL",60),FROST_SWITCH(X,"FOOT",2,1,frost_labels_freeze_foot)
+#define FROST_LIB_TAPESAT(X) FROST_KNOB(X,"DRIVE",40),FROST_KNOB(X,"BIAS",50),FROST_KNOB(X,"TONE",60),FROST_KNOB(X,"MIX",100),FROST_KNOB(X,"LEVEL",50)
 #define FROST_LIB_WAH(X) FROST_KNOB(X,"PEDAL",50),FROST_KNOB(X,"Q",50),FROST_KNOB(X,"LEVEL",50),FROST_SWITCH(X,"EXP",1,1,frost_labels_onoff)
 #define FROST_LIB_FZ2(X) FROST_KNOB(X,"GAIN",60),FROST_KNOB(X,"BASS",50),FROST_KNOB(X,"TREBLE",50),FROST_KNOB(X,"LEVEL",50),     FROST_SWITCH(X,"MODE",2,1,frost_labels_fz2)
 #define FROST_LIB_SWELL(X) X("ATTACK","MS",50,3000,10,600,1,0u,0),FROST_KNOB(X,"SENS",50),FROST_KNOB(X,"LEVEL",50)
@@ -185,7 +195,7 @@ enum { FROST_CATEGORY_OVERDRIVE, FROST_CATEGORY_DISTORTION, FROST_CATEGORY_DELAY
     M(FROST_SWELL,"SWELL","VOLUME SWELL",FROST_LIB_SWELL,FROST_CATEGORY_DYNAMICS) \
     M(FROST_CALI_EQ,"CALIEQ","CALI 5-BAND EQ",FROST_LIB_CALI_EQ,FROST_CATEGORY_DYNAMICS) \
     M(FROST_PINGPONG,"PING","PING PONG DELAY",FROST_LIB_PINGPONG,FROST_CATEGORY_DELAY) \
-    M(FROST_SL100,"SL-100","SUPER LEAD 100",FROST_LIB_SL100,FROST_CATEGORY_AMP)     M(FROST_SD1,"YELLOW","SUPER YELLOW OD",FROST_LIB_SD1,FROST_CATEGORY_OVERDRIVE)     M(FROST_MT2,"MEGA","MEGA METAL DIST",FROST_LIB_MT2,FROST_CATEGORY_DISTORTION)     M(FROST_HM2,"SAW","SWEDISH SAW DIST",FROST_LIB_HM2,FROST_CATEGORY_DISTORTION)     M(FROST_FZ2,"BLAST","BLAST FUZZ",FROST_LIB_FZ2,FROST_CATEGORY_DISTORTION)     M(FROST_BASS,"BASS","BASS SIMULATOR",FROST_LIB_BASS,FROST_CATEGORY_PITCH)     M(FROST_WAH,"WAH","CLASSIC WAH",FROST_LIB_WAH,FROST_CATEGORY_MODULATION)
+    M(FROST_SL100,"SL-100","SUPER LEAD 100",FROST_LIB_SL100,FROST_CATEGORY_AMP)     M(FROST_SD1,"YELLOW","SUPER YELLOW OD",FROST_LIB_SD1,FROST_CATEGORY_OVERDRIVE)     M(FROST_MT2,"MEGA","MEGA METAL DIST",FROST_LIB_MT2,FROST_CATEGORY_DISTORTION)     M(FROST_HM2,"SAW","SWEDISH SAW DIST",FROST_LIB_HM2,FROST_CATEGORY_DISTORTION)     M(FROST_FZ2,"BLAST","BLAST FUZZ",FROST_LIB_FZ2,FROST_CATEGORY_DISTORTION)     M(FROST_BASS,"BASS","BASS SIMULATOR",FROST_LIB_BASS,FROST_CATEGORY_PITCH)     M(FROST_WAH,"WAH","CLASSIC WAH",FROST_LIB_WAH,FROST_CATEGORY_MODULATION)     M(FROST_SHIMMER,"SHIMMER","SHIMMER REVERB",FROST_LIB_SHIMMER,FROST_CATEGORY_REVERB)     M(FROST_TAPESAT,"TAPESAT","TAPE SATURATOR",FROST_LIB_TAPESAT,FROST_CATEGORY_OVERDRIVE)     M(FROST_FREEZE,"FREEZE","FREEZE PAD",FROST_LIB_FREEZE,FROST_CATEGORY_REVERB)
 
 static inline unsigned frost_type_category(unsigned type)
 {

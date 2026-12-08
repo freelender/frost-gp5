@@ -120,7 +120,7 @@ Tap tempo is **off** by default: the footswitch then works as described above.
 Turn it on in GLOBAL SETTINGS → TAP TEMPO → **TAP TEMPO**. That menu also holds
 TAP NOTE, TAP TARGET and TEMPO LIGHT (see [section 8](#8-global-settings-and-tuner)).
 
-Tempo effects are the delays (DIGI, BBD, DELAY, TAPE) and the modulation
+Tempo effects are the delays (DIGI, BBD, DELAY, TAPE, PING) and the modulation
 effects with a rate in Hz (for example TREM, H-TREM, VIBE, WARM, PHASE). With
 one of them selected on the Chain or Stomp screen:
 
@@ -159,8 +159,8 @@ screen is open. An effect that is off keeps its LED OFF colour. GLOBAL SETTINGS 
 turns the flashing off. On any other effect the footswitch works as usual (a
 press switches it, a hold opens the tuner or goes back, as DISPLAY → HOLD sets);
 select a non-tempo block first to use the hold.
-DIGI with FOOT=HOLD and WARBLE with MODE=UNLATCH keep their own footswitch
-behavior.
+DIGI with FOOT=HOLD, WARBLE with MODE=UNLATCH and FREEZE with FOOT=LATCH or
+MOMENT keep their own footswitch behavior.
 
 ### Choose a home screen
 
@@ -251,6 +251,68 @@ DIGI, BBD, TAPE, PING, SPACE and SPRING have a **TAIL** setting (OFF by default)
 
 TAIL is saved with the preset. The generic DELAY and REVERB behave as TAIL OFF.
 On a preset change, tails are cut and the output fades through a silent gap.
+
+### Shimmer
+
+**SHIMMER** (REVERB) is a shimmer reverb: a smooth, slowly moving plate whose
+tail climbs an octave each time it goes round, so a held chord blooms into a
+soft, glassy pad over the reverb.
+**DECAY** sets how long the tail rings (most of the knob is long, pad-like tails),
+**SHIMMER** how much octave grows inside the tail (0 = a plain plate; turning it up
+feeds more octave back into the reverb, so it climbs octave by octave while the
+plain reverb stays the body, with a soft halo of the octave on top), **MIX** the balance between
+the guitar and the reverb (100 = reverb only), **TONE** how bright the tail stays (lower keeps the rising octaves
+soft), **SIZE** the size of the room. It uses the delay memory, so it cannot
+share a chain with DIGI, BBD, DELAY, TAPE or PING; it costs about 1.4 times
+TAPE's DSP (under half of SPACE in SHIMMER mode). It starts about 23 ms after you switch it on (it clears its memory first). The octave
+runs at twice the tank's rate, so the shimmer reaches up to 9 kHz (TONE sets how high).
+With OUTPUT MODE on STEREO the two halves of the tank and the octave's two grains are
+spread left and right; left plus right is exactly the mono sound, so a mono amp loses
+nothing. In STEREO it costs about 1.7 times TAPE's DSP.
+**QUALITY** STD (default) or HQ: HQ reads the octave in grains twice as long (372 ms), so
+it crossfades half as often: a steadier, cleaner octave with fewer seams, for barely more
+DSP than STD (about 2% more). Changing
+it clears the reverb (about 23 ms of silence in the tail), and an HQ change that would not
+fit the chain is refused like a costlier SPACE MODE.
+
+### Freeze
+
+**FREEZE** (REVERB) holds a moment of your playing as a pad. Play a chord and
+set **HOLD** to ON: the last 186 ms are frozen and loop as a smooth, sustained
+sound, and you keep playing over it (your guitar always passes at full level).
+Set **HOLD** to OFF to let the pad go. **RISE** is how fast the pad comes in
+(10 ms to 2 s) and **FALL** how fast it goes when you release it (20 ms to
+4 s). **TONE** darkens the pad so it sits under a clean guitar (higher is
+brighter), and **LEVEL** sets the pad's volume. If you set HOLD to ON again
+while the last pad is still fading, the old pad fades out under the new one.
+
+**FOOT** sets what the footswitch does while FREEZE is the selected block on
+the CHAIN or STOMP screen:
+
+| FOOT | Footswitch |
+|---|---|
+| BYPASS | The usual tap: switches FREEZE on and off (a hold opens the tuner or goes back, as DISPLAY → HOLD sets) |
+| LATCH (default) | A tap sets HOLD to ON, the next tap sets it to OFF. A hold still does what DISPLAY → HOLD sets |
+| MOMENT | HOLD is ON while you keep the footswitch down and OFF when you let go (the hold does nothing else) |
+
+With LATCH or MOMENT, freezing a FREEZE that is switched off also switches it
+on, and the footswitch light is on while the pad is held. CTL mode (GLOBAL
+SETTINGS → DISPLAY → FOOTSWITCH = CTL) takes priority on the CHAIN screen.
+FREEZE uses the delay memory, so it cannot share a chain with a delay or
+SHIMMER.
+
+### Tape saturator
+
+**TAPESAT** (OVERDRIVE) is the sound of a tape recorder, not an echo:
+it records with a treble boost, saturates, and plays back with the matching
+treble cut, so quiet playing stays clear and loud highs soften instead of
+clipping. **DRIVE** sets how hard the tape is pushed (the volume is
+compensated), **BIAS** goes from a slightly warmer, asymmetric colour (0) to a
+symmetric one (100), **TONE** sets the playback gap loss (higher is brighter,
+60 is about 8 kHz), **MIX** blends the guitar with the tape (100 = tape only)
+and **LEVEL** is the output (50 = unity). An 85 Hz playback head bump adds
+warmth. It has its own small state, so it can sit in the same chain as a
+delay or reverb; it does not use the delay memory and has no echo or flutter.
 
 ### Stereo and the ping-pong delay
 

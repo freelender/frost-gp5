@@ -28,6 +28,9 @@
 #include "../effects/drives2/drives2.h"
 #include "../effects/bass/bass.h"
 #include "../effects/wah/wah.h"
+#include "../effects/shimmer/shimmer.h"
+#include "../effects/tape_sat/tape_sat.h"
+#include "../effects/freeze/freeze.h"
 #include "stereo.h"
 #include "../effects/foxx/foxx.h"
 #include "../effects/tape/tape.h"
@@ -91,6 +94,9 @@ typedef union {
     FrostDrive2 drive2;   /* effects/drives2 (SD-1, MT-2, HM-2, FZ-2 styles) */
     FrostBass bass;       /* effects/bass */
     FrostWah wah;         /* effects/wah */
+    FrostShimmer shimmer; /* effects/shimmer (ring in the delay workspace) */
+    FrostTapeSat tapesat;     /* effects/tape_sat */
+    FrostFreeze freeze;       /* effects/freeze (rings in the delay workspace) */
 
 } FrostEffectState;
 typedef struct {

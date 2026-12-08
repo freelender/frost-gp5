@@ -125,7 +125,27 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA={
      /* 67 WAH (effects/wah): pedal 2026-12-02 (stage-w1), alone in slot 1, load meter process
       * max 33,625 against 20,769 empty: 12,856 (same with EXP ON, and +100 while CC 11 sweeps at
       * 100 messages a second). Costed +2%, rounded up. */
-     13200
+     13200,
+     /* 68 SHIMMER (effects/shimmer): plate shimmer reverb, block entry on the delay ring (tank at quarter rate), like
+      * TAPE. Not yet measured on the pedal. ARM emulator (tools/shimmer_arm_bench.py, 2026-12-08, octave
+      * at half rate; 2026-12-08 smoother voicing: input anti-alias, octave diffusers): block maximum
+      * 9,865 instructions in MONO against TAPE's 8,266 (1.193), 12,262 in STEREO (1.48). QUALITY
+      * (2026-12-08): STD is the table value, HQ costs frost_load_shimmer_quality[1]; the runtime
+      * switch costs STD 10,791 instructions (1.305, 36,900). 2026-12-08 less metallic (image filter on the
+      * tank output, parabolic LFOs, long HQ grains): STD 11,314 (1.369, 38,600). Until the slot-load
+      * meter says otherwise. */
+     38600,
+     /* 69 TAPESAT (effects/tape_sat): its own state, no delay ring. Block entry, record pre-emphasis,
+      * saturation (ADAA1), treble lift, de-emphasis, 85 Hz TPT head bump, gap-loss one-pole, DC block.
+      * NOT yet measured on the pedal: emulator block maximum 7,835 instructions against TAPE's
+      * 8,256 (0.95x), scaled from TAPE's 28,200. */
+     26800,
+     /* 70 FREEZE (effects/freeze): delay workspace rings. Per sample: one int16 write, two windowed
+      * head reads (four during a crossfade), two short allpasses, a one-pole and the envelope; only
+      * the write and the dry copy while no pad sounds. NOT yet measured on the pedal: a
+      * conservative estimate from the operation count (about TAPESAT's, plus the crossfade's
+      * second pair of heads), to be replaced with the slot-load meter. */
+     16000
 };
 typedef char FrostLoadCostTable[(sizeof frost_load_cost/sizeof frost_load_cost[0]==FROST_EFFECTS)?1:-1];
 /* SPACE (RV-6) by MODE 0..4, measured while playing (2026-11-24): 61,400 63,500
@@ -154,16 +174,22 @@ static const uint32_t frost_load_rv6_mode[5] FROST_XDATA={40800,42300,53200,6830
  * Unlike old LITE, STANDARD costs more when playing than silent (emulator model: about
  * +17% for the NAM block), so this entry is a silent measurement like the others. */
 static const uint32_t frost_load_fcm_quality[2] FROST_XDATA={78000,40600};
+/* SHIMMER by QUALITY 0 = STD (the table's value), 1 = HQ: the octave's two grains twice as
+ * long (372 ms). ARM emulator (tools/shimmer_arm_bench.py, 2026-12-08): block maximum STD
+ * 11,314, HQ 11,570 (STEREO 14,200) against TAPE's 8,266 = 28,200 cycles, so HQ 28,200 x 1.400
+ * = 39,500, rounded up. */
+static const uint32_t frost_load_shimmer_quality[2] FROST_XDATA={38600,39500};
 #define FROST_LOAD_MODE_UNKNOWN 255u
-/* The parameter whose value changes a block's cost: SPACE MODE (3), NAM QUALITY (6). */
+/* The parameter whose value changes a block's cost: SPACE MODE (3), NAM QUALITY (6), SHIMMER QUALITY (6). */
 static inline unsigned frost_load_mode_param(unsigned type)
-{ return type==FROST_RV6?3u:type==FROST_FCM?6u:FROST_LOAD_MODE_UNKNOWN; }
+{ return type==FROST_RV6?3u:type==FROST_FCM || type==FROST_SHIMMER?6u:FROST_LOAD_MODE_UNKNOWN; }
 /* The overlay firmware fills these once in fw_init. Keep the original flash
  * tables and estimator placement intact; only the command-path reads move. */
 #if defined(FROST_OVERLAYS) && defined(__arm__) && defined(GP5_FIRMWARE)
 static uint32_t frost_load_cost_ram[FROST_EFFECTS] FROST_RAM_TAIL;
 static uint32_t frost_load_rv6_ram[5] FROST_RAM_TAIL;
 static uint32_t frost_load_fcm_ram[2] FROST_RAM_TAIL;
+static uint32_t frost_load_shimmer_ram[2] FROST_RAM_TAIL;
 #endif
 /* Cost of type at mode (FROST_LOAD_MODE_UNKNOWN or out of range = the table's default). In
  * the estimator's section (LARGE, with the route-write path): outlining in DSP
@@ -171,12 +197,12 @@ static uint32_t frost_load_fcm_ram[2] FROST_RAM_TAIL;
 FROST_LARGE_ONLY static inline uint32_t frost_load_mode_cost(unsigned type,unsigned mode)
 {
 #if defined(FROST_OVERLAYS) && defined(__arm__) && defined(GP5_FIRMWARE)
-    return type==FROST_RV6 && mode<5u?frost_load_rv6_ram[mode]:type==FROST_FCM && mode<2u?frost_load_fcm_ram[mode]:frost_load_cost_ram[type];
+    return type==FROST_RV6 && mode<5u?frost_load_rv6_ram[mode]:type==FROST_FCM && mode<2u?frost_load_fcm_ram[mode]:type==FROST_SHIMMER && mode<2u?frost_load_shimmer_ram[mode]:frost_load_cost_ram[type];
 #else
-    return type==FROST_RV6 && mode<5u?frost_load_rv6_mode[mode]:type==FROST_FCM && mode<2u?frost_load_fcm_quality[mode]:frost_load_cost[type];
+    return type==FROST_RV6 && mode<5u?frost_load_rv6_mode[mode]:type==FROST_FCM && mode<2u?frost_load_fcm_quality[mode]:type==FROST_SHIMMER && mode<2u?frost_load_shimmer_quality[mode]:frost_load_cost[type];
 #endif
 }
-/* modes[i]: SPACE MODE / NAM QUALITY of slot i (FROST_LOAD_MODE_UNKNOWN = the default cost); may be NULL. */
+/* modes[i]: SPACE MODE / NAM or SHIMMER QUALITY of slot i (FROST_LOAD_MODE_UNKNOWN = the default cost); may be NULL. */
 uint32_t frost_load_estimate_modes(const unsigned *types,const unsigned *modes);
 FROST_LARGE_ONLY uint32_t frost_load_estimate_modes(const unsigned *types,const unsigned *modes)
 {

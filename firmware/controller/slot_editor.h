@@ -171,7 +171,9 @@ static unsigned picker_type(unsigned category,unsigned index)
 {return frost_picker_types[frost_picker_start[category]+index];}
 /* Model-specific footswitch modes are explicit parameters of the selected
  * block: DD-3 FOOT=HOLD (momentary HOLD) and VB-2 MODE=UNLATCH (enabled only
- * while held). Every other block keeps the selected-only bypass toggle. */
+ * while held). FREEZE FOOT=LATCH (3): a tap toggles its HOLD and a hold still
+ * opens the tuner; FOOT=MOMENT (4): HOLD is on while the footswitch is down.
+ * Every other block keeps the selected-only bypass toggle. */
 static int foot_parameter(unsigned slot,unsigned type,unsigned p)
 {return frost_control_from_dsp(type,p,editor_float(editor.desired[slot][p]));}
 static unsigned foot_mode(void)
@@ -179,7 +181,15 @@ static unsigned foot_mode(void)
     unsigned type=editor.types[selected];
     if(type==FROST_DD3 && foot_parameter(selected,type,4)==1)return 1;
     if(type==FROST_VB2 && foot_parameter(selected,type,3)==1)return 2;
+    if(type==FROST_FREEZE){int f=foot_parameter(selected,type,5);if(f==1)return 3;if(f==2)return 4;}
     return 0;
+}
+/* FREEZE HOLD from the footswitch. Freezing a bypassed FREEZE switches it on too, so the pad is heard. */
+static int freeze_hold(unsigned slot,int on)
+{
+    int ok=editor_queue_parameter(&editor,slot,0,on);
+    if(ok && on && !editor.desired_enabled[slot])(void)editor_queue_enable(&editor,slot,1);
+    return ok;
 }
 static unsigned editor_position(unsigned slot)
 {unsigned i;for(i=0;i<FROST_SLOT_COUNT;++i)if(editor.order[i]==slot)return i;return 0;}
@@ -516,24 +526,28 @@ static void __attribute__((unused)) card_name(int x,int y,int w,int h,const char
 /* The big names of the full-screen cards (STOMP, the preset card, the DSP LIMIT and TAP TEMPO screens; 2026-12-06):
  * one size for all, letters 4 x 4 at normal proportions, centred in (x, y, w, h) on two lines split at the most even
  * space (one line for a single word). A line too long for that (over six letters) takes the next smaller normal size,
- * 3 x 3 and so on, never stretched. */
-static void stomp_name(int x,int y,int w,int h,const char *name,uint16_t c)
+ * 3 x 3 and so on, never stretched. mark=1 ends the name with a '*' of the same size (STOMP: the effect has its own
+ * footswitch mode, 2026-12-08); it counts as one more letter of the last line. */
+static void stomp_name_mark(int x,int y,int w,int h,const char *name,uint16_t c,int mark)
 {
-    char l1[17],l2[17];int m=(int)length(name),k,cut=-1,best=99,n,adv,lh;
+    char l1[17],l2[18];int m=(int)length(name),k,cut=-1,best=99,n,adv,lh,n2;
     for(k=0;k<m;++k)if(name[k]==' '){int a=k,b=m-k-1,d=a>b?a-b:b-a;if(d<best){best=d;cut=k;}}
     if(cut>0){
         for(k=0;k<cut && k<16;++k)l1[k]=name[k];l1[k]=0;
         for(k=0;k<16 && name[cut+1+k];++k)l2[k]=name[cut+1+k];l2[k]=0;
-        n=(int)length(l1)>(int)length(l2)?(int)length(l1):(int)length(l2);
-    }else n=m;
+    }else{for(k=0;k<16 && name[k];++k)l2[k]=name[k];l2[k]=0;}
+    if(mark){n2=(int)length(l2);l2[n2]='*';l2[n2+1]=0;}
+    n2=(int)length(l2);
+    n=cut>0 && (int)length(l1)>n2?(int)length(l1):n2;
     for(k=4;k>1 && n*(6*k+1)-1>w;--k);
     adv=6*k+1;lh=7*k+1;
     if(cut>0){
         int top=y+(h-2*lh-3)/2;
         text_stretch(x+(w-((int)length(l1)*adv-1))/2,top,l1,c,k,k);
-        text_stretch(x+(w-((int)length(l2)*adv-1))/2,top+lh+3,l2,c,k,k);
-    }else text_stretch(x+(w-(m*adv-1))/2,y+(h-lh)/2,name,c,k,k);
+        text_stretch(x+(w-(n2*adv-1))/2,top+lh+3,l2,c,k,k);
+    }else text_stretch(x+(w-(n2*adv-1))/2,y+(h-lh)/2,l2,c,k,k);
 }
+static void stomp_name(int x,int y,int w,int h,const char *name,uint16_t c){stomp_name_mark(x,y,w,h,name,c,0);}
 /* One line centred in (x, y, w, h), as big as it fits. */
 static void card_line_fit(int x,int y,int w,int h,const char *str,uint16_t c)
 {int kx,ky,m=(int)length(str);stretch_fit(m,w,h,&kx,&ky);text_stretch(x+(w-(m*(6*kx+1)-1))/2,y+(h-(7*ky+1))/2,str,c,kx,ky);}
@@ -682,7 +696,7 @@ static void render_stage2b(const char *message)
         }
         if(message){rect(0,0,160,12,BG);text_bold(5,3,message,LIST_ALERT);}
         else {uint16_t hc=empty?INK:ink;text_bold(5,3,pos,hc);text_bold(155-5*7+1,3,"STOMP",hc);}
-        stomp_name(4,12,152,66,name,ink);   /* 2026-12-06: every effect (and EMPTY) in the same 4 x 4 letters */
+        stomp_name_mark(4,12,152,66,name,ink,!empty && foot_mode()!=0u);   /* 2026-12-06: every effect (and EMPTY) in the same 4 x 4 letters; '*': own footswitch mode */
     }
 }
 /* The website's looper on the screen: the mode, the state in large letters, the loop's progress, track and section. */
@@ -963,6 +977,7 @@ unsigned fw_active(void)
     if(loop_state){now=gp5_ms();if((uint32_t)(now-loop_state_ms)<FROST_LOOP_KEEP_MS)return loop_light(now);loop_state=0;}
     if(editor.types[selected]==FROST_EMPTY && !tap_mode && view!=SETTINGS_VALUE && !(globals.footswitch_ctl && view==CHAIN))
         return GP5_LED(0,0,0);                                          /* an empty block: no light */
+    if(foot_mode()>=3u)on=on && foot_parameter(selected,FROST_FREEZE,0)==1;   /* FREEZE LATCH/MOMENT: lit while frozen */
     if(globals.footswitch_ctl && view==CHAIN){unsigned i;on=0;   /* STOMP always switches the selected block */
         for(i=0;i<FROST_SLOT_COUNT;++i)if((ctl_mask&(1u<<i)) && editor.types[i]!=FROST_EMPTY && editor.desired_enabled[i])on=1;return led_colour(on);}
     if(!tap_tempo_on())return led_colour(on);                          /* 32u: TAP TEMPO OFF = the usual light */
@@ -1331,7 +1346,7 @@ static void foot_back(void)
 }
 static void foot_press(uint32_t now)
 {
-    unsigned mode;
+    unsigned mode,held;
 #ifdef FROST_BOOT_SPLASH
     if(!boot_complete)return;
 #endif
@@ -1341,14 +1356,14 @@ static void foot_press(uint32_t now)
     if(!is_home_view(view)){foot_back();++generation;return;}
     if(tap_mode && tap_slot!=selected){tap_mode=0;++generation;}   /* selection changed */
     if(view==SETLIST_HOME){foot_down=1;foot_long=0;foot_down_ms=now;foot_pending=0;return;}
-    mode=foot_mode();foot_held=0;
+    mode=foot_mode();foot_held=0;held=mode && mode!=3u;   /* FREEZE LATCH keeps tap/hold: tap = HOLD, hold = DISPLAY -> HOLD */
     if(globals.footswitch_ctl && view==CHAIN){   /* CTL mode: the home chain only; STOMP always switches the selected block */
         ctl_sync();foot_down=1;foot_long=0;foot_down_ms=now;foot_pending=0;ctl_pending=1;return;
     }
     if(tap_tempo_on() && !mode && (view==CHAIN || view==STOMP) && tap_param(editor.types[selected])>=0){
         foot_down=1;foot_long=0;foot_down_ms=now;foot_pending=0;tap_pending=1;tap_press_ms=now;return;   /* 32v: tap on release, on/off on hold */
     }
-    if(is_home_view(view) && !(view!=PRESET_HOME && mode)){        /* hold: tuner or back (DISPLAY -> HOLD) */
+    if(is_home_view(view) && !(view!=PRESET_HOME && held)){        /* hold: tuner or back (DISPLAY -> HOLD) */
         foot_down=1;foot_long=0;foot_down_ms=now;foot_pending=0;
         if(view==PRESET_HOME)return;                                  /* next preset on release */
         foot_pending=1u+selected;                                     /* toggled on a short release; a hold (tuner or back) cancels it */
@@ -1356,6 +1371,7 @@ static void foot_press(uint32_t now)
     }
     if(mode==1){if(editor_queue_parameter(&editor,selected,3,1)){foot_held=1+selected;changed=1;++generation;}return;}
     if(mode==2){if(editor_queue_enable(&editor,selected,1)){foot_held=1+selected;changed=1;++generation;}return;}
+    if(mode==4){if(freeze_hold(selected,1)){foot_held=1+selected;changed=1;++generation;}return;}
     if(editor_queue_enable(&editor,selected,!editor.desired_enabled[selected])){changed=1;++generation;}
 }
 /* DISPLAY -> HOLD = BACK: a footswitch hold on any home screen steps back once in the LIST: the previous
@@ -1402,7 +1418,10 @@ static void foot_release(void)
             foot_long=0;return;}
         if(tap_pending){tap_pending=0;if(!foot_long)tap_press(tap_press_ms);foot_long=0;return;}   /* 32v: a short press is a tap */
         if(foot_pending){slot=foot_pending-1u;foot_pending=0;
-            if(!foot_long && (view==CHAIN || view==STOMP) && editor_queue_enable(&editor,slot,!editor.desired_enabled[slot])){changed=1;++generation;}}
+            if(!foot_long && (view==CHAIN || view==STOMP)){
+                if(editor.types[slot]==FROST_FREEZE && foot_parameter(slot,FROST_FREEZE,5)==1){   /* FREEZE LATCH: a tap toggles HOLD */
+                    if(freeze_hold(slot,foot_parameter(slot,FROST_FREEZE,0)!=1)){changed=1;++generation;}}
+                else if(editor_queue_enable(&editor,slot,!editor.desired_enabled[slot])){changed=1;++generation;}}}
         if(!foot_long && view==SETLIST_HOME)setlist_step(1,0);
         if(!foot_long && view==PRESET_HOME){unsigned from=midi_preset<FROST_PRESETS?midi_preset:current_preset;unsigned next=preset_step(from,1);if(next!=255u && midi_load(next))++generation;}
         foot_long=0;return;
@@ -1411,6 +1430,7 @@ static void foot_release(void)
     slot=foot_held-1u;foot_held=0;
     if(editor.types[slot]==FROST_DD3)(void)editor_queue_parameter(&editor,slot,3,0);
     else if(editor.types[slot]==FROST_VB2)(void)editor_queue_enable(&editor,slot,0);
+    else if(editor.types[slot]==FROST_FREEZE)(void)freeze_hold(slot,0);
     changed=1;++generation;
 }
 /* Footswitch debounce. The platform reports every raw level change of the
