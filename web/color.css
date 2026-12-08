@@ -2,7 +2,7 @@
    both Color skins; this file only changes the look. Inside a pedal 1 mm = var(--mm). */
 [data-gear="color"] .rig .signal, [data-gear="color"] .rig .signal.board { background: #EAECEB; box-shadow: none; }
 /* a soft shadow straight down */
-[data-gear="color"] .rig .block { --cast: drop-shadow(0 2px 2px #1e222433) drop-shadow(0 12px 10px #1e22242e) drop-shadow(0 24px 22px #1e222426); }
+[data-gear="color"] .rig .block { --cast: drop-shadow(0 1px 1px #1e222466) drop-shadow(0 4px 5px #1e222440); --shade: #1e2224; --shade-a: .42; }
 [data-gear="color"] #view-live .rig .block.off .gear-art svg.colorpedal { filter: var(--cast); }
 [data-gear="color"] .rig .block.off .pedalkit { filter: none; }
 [data-gear="color"] #view-live .rig .block.empty .gear-art svg { filter: none; }
@@ -23,7 +23,6 @@
 [data-gear="color"] #view-live .rig .colorkit .pedalswitch .knoblabel { top: calc(-3.8 * var(--mm)); }
 [data-gear="color"] .rig .colorkit .swdown { top: calc(10.6 * var(--mm)); }
 [data-gear="color"] #view-live .rig .colorkit .sliderfield .eqlabel { font: 700 calc(2.9 * var(--mm))/1 var(--head); color: #fff; }
-[data-gear="color"] #view-live .rig .colorkit .sliderfield .eqcap { background: linear-gradient(180deg, #fff, #d9dadd 48%, #b9bbc0 52%, #e9eaec); }
 
 /* under the pedals, on the light floor */
 [data-gear="color"] .rig .block .block-model { background: #ffffffb8; color: #26201d; box-shadow: 0 0 0 1px #00000014; }
@@ -36,8 +35,7 @@
 [data-gear="color"] #view-live .rig .colorkit .knobfield:is(:hover, :focus-within, :has(.knob.turning)) .knoblabel { opacity: 1; }
 
 /* Nordic Studio: dark charcoal names on the light (ochre) pedals; the IR selector on the cabinet's LCD */
-[data-gear="color"] .rig .block[data-cat="0"] .colorkit :is(.knoblabel, .swdown), [data-gear="color"] .rig .block[data-cat="0"] .colorkit .pedalswitch .knoblabel,
-[data-gear="color"] .rig .block[data-cat="0"] .colorkit .sliderfield .eqlabel { color: #1E2224; }
+/* [data-gear="color"] #view-live .rig .block[data-cat="0"] .colorkit :is(.knoblabel, .swdown, .pedalswitch .knoblabel, .sliderfield .eqlabel) { color: #1E2224; }  (off: white ink on the ochre too) */
 [data-gear="color"] #view-live .rig .cabpick select, [data-gear="color"] #view-live .rig .cabpick select:not([multiple]):not([size]) { color: #fff; font: 700 5.4cqw/1 ui-monospace, Consolas, monospace; letter-spacing: .02em; }
 [data-gear="color"] #view-live .rig .cabpick select::picker-icon { color: #ffffffb3; }
 [data-gear="color"] #view-live .rig .block[data-kind="cab"] .block-empty-hint { display: none; }

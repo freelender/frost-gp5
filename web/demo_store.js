@@ -84,6 +84,11 @@ export class DemoStore {
   async presetPut(i, rec) { this.put(i, rec); }
   async presetRename(i, name) { const r = this.record(i); if (!r) throw new Error('empty preset'); this.put(i, renamePreset(r, name)); }
   async presetDelete(i) { this.put(i, null); }
+  async presetReorder(order) {
+    if (!Array.isArray(order) || order.length !== PRESETS || new Set(order).size !== PRESETS) throw new Error('invalid preset order');
+    const recs = order.map(o => this.record(o));
+    recs.forEach((r, i) => this.put(i, r));
+  }
   async presetSwap(a, b) {
     if (a === b) return;
     if (!(a >= 0 && a < PRESETS && b >= 0 && b < PRESETS)) throw new Error('preset must be 1..60');

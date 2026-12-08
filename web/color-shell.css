@@ -284,17 +284,6 @@
 [data-skin="color"] .nav a[data-view="firmware"] .navicon { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='6' y='6' width='12' height='12' rx='1.5'/%3E%3Cpath d='M9 2.5v3.5M15 2.5v3.5M9 18v3.5M15 18v3.5M2.5 9H6M2.5 15H6M18 9h3.5M18 15h3.5'/%3E%3C/svg%3E"); }
 [data-skin="color"] .nav a[data-view="about"] .navicon { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 11v6'/%3E%3Ccircle cx='12' cy='7.6' r='.5'/%3E%3C/svg%3E"); }
 
-/* ---- Stock GP-5 layout comparison: a frosted glass strip, tiles lit by the effect colours ---- */
-[data-skin="color"] .stockpanel { border: 0; border-radius: 22px; background: var(--st-glass-strong); -webkit-backdrop-filter: blur(30px) saturate(170%); backdrop-filter: blur(30px) saturate(170%); box-shadow: var(--st-shine), 0 0 0 1px var(--st-edge), var(--shadow); }
-[data-skin="color"] .stock-title { color: #ffffffb3; letter-spacing: .1em; }
-[data-skin="color"] .stock-tile { border: 0; border-radius: 12px; box-shadow: var(--st-shine), 0 0 0 1px var(--st-edge); }
-[data-skin="color"] .stock-tile.empty { background: var(--st-glass); color: #ffffff80; box-shadow: var(--st-shine), 0 0 0 1px #ffffff14; }
-[data-skin="color"] .stock-tile.filled { background: linear-gradient(180deg, color-mix(in srgb, var(--fx) 92%, #fff) 0%, var(--fx) 60%, color-mix(in srgb, var(--fx) 80%, #000) 100%); box-shadow: inset 0 1px 0 #ffffff80, 0 0 0 1px #ffffff2e, 0 4px 16px color-mix(in srgb, var(--fx) 32%, transparent); }
-[data-skin="color"] .stock-tile.filled.off { background: var(--st-glass); box-shadow: var(--st-shine), 0 0 0 1px color-mix(in srgb, var(--fx) 45%, transparent); }
-[data-skin="color"] .stock-chip { border: 0; background: color-mix(in srgb, var(--fx) 18%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--fx) 55%, transparent); border-radius: 999px; }
-[data-skin="color"] .stock-banklist { border: 0; border-radius: 12px; background: var(--st-well); box-shadow: inset 0 1px 3px #0009, 0 0 0 1px #ffffff14; }
-[data-skin="color"] .stock-note, [data-skin="color"] .stock-banklabel { color: #ffffff8c; }
-[data-skin="color"] #stock-compare[aria-pressed="true"] { background: #fff; border-color: #fff; color: #000; }
 
 /* Color: group labels over the chain (white 60% text, glass line). */
 [data-skin="color"] .rig .chain-group { --gl: #ffffff2e; }
@@ -367,7 +356,7 @@
 [data-skin="color"] .heading h1, [data-skin="color"] #view-live .editor-heading .presetnavname,
 [data-skin="color"] .rig .bandtitle h2, [data-skin="color"] .fx-dialog .fx-dialoghead h2,
 [data-skin="color"] .rig .faceid b, [data-skin="color"] .presetnum { letter-spacing: -0.025em; }
-[data-skin="color"] .eyebrow, [data-skin="color"] .rig .bandtitle .eyebrow, [data-skin="color"] .stock-title,
+[data-skin="color"] .eyebrow, [data-skin="color"] .rig .bandtitle .eyebrow,
 [data-skin="color"] .breadcrumb, [data-skin="color"] .rig .block-state-text { text-transform: none; letter-spacing: 0; font-weight: 600; }
 [data-skin="color"] .rig .chain-group span { text-transform: none; letter-spacing: 0; font-size: 11px; font-weight: 600; }
 [data-skin="color"] .rig .block .gear-name { text-transform: none; letter-spacing: 0; }
@@ -486,7 +475,6 @@
 }
 @media (max-width: 1100px) {
   [data-skin="color"] #view-live .editor-heading .studiotitle { font-size: 26px; gap: 10px; }
-  [data-skin="color"] #edit-tools #discard-edits, [data-skin="color"] #edit-tools #stock-compare { padding: 0 7px; font-size: 12px; }
   [data-skin="color"] #edit-tools #compare-saved { padding: 0 9px; font-size: 12px; }
 }
 @media (max-height: 820px) { [data-skin="color"] #view-live .editor-heading .studiotitle { font-size: 32px; } }

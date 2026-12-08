@@ -13,10 +13,10 @@ export function simulatedPedal(catalog, store = null) {
   let revision = 1, current = store ? 0 : 255;
   // Like the GP-5: right after a block is replaced it reports not-ready and refuses parameter and switch writes for a
   // moment (measured about 100-300 ms); here, for the next two asks.
-  let rebuilding = 0;
+  let rebuilding = 0, ctl = 0;   // ctl: the preset's CTL group (7E 23)
   const apply = rec => {
     const p = readPresetRecord(rec), n = p.types.length, pad = (a, x) => [...a, ...Array(N - n).fill(x)];
-    types.splice(0, N, ...pad(p.types, 255)); enabled.splice(0, N, ...pad(p.enabled, 0)); cabs.splice(0, N, ...pad(p.cabs, 0));
+    ctl = 0; types.splice(0, N, ...pad(p.types, 255)); enabled.splice(0, N, ...pad(p.enabled, 0)); cabs.splice(0, N, ...pad(p.cabs, 0));
     order.splice(0, N, ...p.order.filter(x => x < N), ...[...Array(N).keys()].slice(n));
     values.splice(0, N, ...types.map((t, s) => (catalog.effects[t]?.params || []).map((q, k) => p.values[s]?.[k] ?? q.initial)));
     revision++;
@@ -38,6 +38,7 @@ export function simulatedPedal(catalog, store = null) {
       if(op===0x1a){const accepted=ok && types[s]===3 && Number.isInteger(a) && a>=0 && a<=42;if(accepted)cabs[s]=a;return Uint8Array.from([0x7e,op,accepted?1:0]);}
       if ((op === 0x15 || op === 0x16) && ok && busy) return Uint8Array.from([0x7e, op, 0]);
       if (op === 0x15 && ok) { const p = catalog.effects[types[s]]?.params[a]; if (p) { let x = (lo | (hi << 8)) << 16 >> 16; values[s][a] = Math.max(p.min, Math.min(p.max, x)); } return Uint8Array.from([0x7e, 0x15, p ? 1 : 0]); }
+      if (op === 0x23) { if (q.length >= 4) { ctl = (q[2] | (q[3] << 8)) & ((1 << N) - 1); return Uint8Array.from([0x7e, 0x23, 1]); } return Uint8Array.from([0x7e, 0x23, 1, ctl & 255, ctl >> 8]); }
       if (op === 0x16 && ok) { enabled[s] = a ? 1 : 0; return Uint8Array.from([0x7e, 0x16, 1]); }
       if (op === 0x1f && q.length === 2 + N) { const o = [...q.slice(2)], good = [...o].sort((x, y) => x - y).join() === [...Array(N).keys()].join(); if (good) { order.splice(0, N, ...o); revision++; } return Uint8Array.from([0x7e, 0x1f, good ? 1 : 0]); }
       if (op === 0x1c && store) return Uint8Array.from([0x7e, 0x1c, 1, current, 255, 0, 0, 0, 100, 1]);   // idle, ready
@@ -49,7 +50,7 @@ export function simulatedPedal(catalog, store = null) {
         return Uint8Array.from([0x7e, 0x20, 1]);
       }
       if (op === 0x20) return q.length === 2 ? Uint8Array.from([0x7e, 0x20, 1, 0, 0, 255, 0, 0]) : Uint8Array.from([0x7e, 0x20, 0]);   // the demo cannot save
-      if (op === 0x17 && ok) { types[s] = a; values[s] = (catalog.effects[a]?.params || []).map(p => p.initial); enabled[s] = 0; revision++; rebuilding = 2; return Uint8Array.from([0x7e, 0x17, 1]); }
+      if (op === 0x17 && ok) { types[s] = a; ctl &= ~(1 << s); values[s] = (catalog.effects[a]?.params || []).map(p => p.initial); enabled[s] = 0; revision++; rebuilding = 2; return Uint8Array.from([0x7e, 0x17, 1]); }
       return null;
     },
   };

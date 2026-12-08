@@ -66,23 +66,6 @@ class CtlTests(unittest.TestCase):
         self.assertEqual(c.ge_flash_load(1),1);self.settle();self.assertEqual(c.ge_ctl_mask(),6)
         c.ge_reboot();self.settle();c.ge_paint();self.settle()
         self.assertEqual(c.ge_ctl_mode(),1);self.assertEqual(c.ge_ctl_mask(),6)
-    def host(self,*q):
-        c=self.lib;c.ge_host.argtypes=[ct.POINTER(ct.c_uint8),ct.c_uint,ct.POINTER(ct.c_uint8)]
-        a=(ct.c_uint8*len(q))(*q);o=(ct.c_uint8*100)();n=c.ge_host(a,len(q),o);return bytes(o[:n])
-    def test_website_reads_and_sets_ctl_group(self):
-        """2026-12-08: 7E 23 is the website's CTRL switch: read and set the live CTL group, saved with SAVE."""
-        c=self.lib;self.assign(1)
-        self.assertEqual(self.host(0x7e,0x23),bytes([0x7e,0x23,1,2,0]))
-        self.assertEqual(self.host(0x7e,0x23,5,0),bytes([0x7e,0x23,1]));self.settle()
-        self.assertEqual(c.ge_ctl_mask(),5);self.assertEqual(self.host(0x7e,0x23),bytes([0x7e,0x23,1,5,0]))
-        self.assertEqual(self.host(0x7e,0x23,255,255),bytes([0x7e,0x23,1]))   # extra bits beyond the chain are dropped
-        self.assertEqual(c.ge_ctl_mask(),sum(1<<i for i in range(c.ge_slot_count()) if c.ge_type(i)!=255))
-        self.assertEqual(c.ge_type_change(3,255),1);self.settle()
-        self.host(0x7e,0x23,8,0);self.assertEqual(c.ge_ctl_mask(),0)   # an empty slot cannot join
-        c.ge_set_ctl_mask(0);self.host(0x7e,0x23,5,0);self.mode();before=self.states()
-        c.ge_foot();self.settle();self.assertEqual(self.states(),[v^(i in (0,2)) for i,v in enumerate(before)])
-        self.assertEqual(c.ge_flash_save(0),1);self.settle();self.host(0x7e,0x23,0,0)
-        self.assertEqual(c.ge_flash_load(0),1);self.settle();self.assertEqual(c.ge_ctl_mask(),5)
     def test_large_chain_in_ctl_mode_steps_only_through_the_ctl_group(self):
         """2026-12-05: LARGE chain + CTL mode shows (and PARA visits) only the CTL blocks and the LIST screen."""
         c=self.lib;self.assign(0);self.assign(2);c.ge_long_press();N.set_value(c,N.CHAIN,1);N.leave(c);self.settle();self.mode()

@@ -30,6 +30,11 @@ export class SetlistView {
     }); read.disabled = !this.storage;
     const write = this.button('Save setlist to pedal', async () => {
       try { encodeSetlist(this.data); } catch (e) { this.ui.error(e.message); return; }
+      // The pedal plays the setlist ORDER only: songs left in the library alone show NO SETLIST on it.
+      if (this.data.songs.length && !this.data.order.length) {
+        if (!await this.ui.confirm('The setlist is empty', 'Your songs are in the library but not in the setlist, so the pedal would show NO SETLIST. Add every song to the setlist, in library order, and save?', 'Add and save')) return;
+        this.data.order = this.data.songs.slice(0, 64).map(s => s.id); this.changed(false);
+      }
       const missing = this.data.songs.some(s => s.parts.some(p => !this.presets[p.preset]));
       if (!await this.ui.confirm('Save songs and setlist?', `Replace the pedal’s song library and setlist with this draft (${this.data.songs.length} songs, ${this.data.order.length} entries).${missing ? ' Some preset references are missing and cannot be played until saved.' : ''}`, 'Save')) return;
       await this.ui.exclusive('Saving setlist', async () => { await this.storage.write(this.data); this.dirty = false; localStorage.removeItem('frost-setlist-draft'); this.ui.saved(); this.render(); });
@@ -48,7 +53,7 @@ export class SetlistView {
     const pick = el('select'); pick.setAttribute('aria-label', 'Song to edit');
     this.data.songs.forEach((song, i) => { const opt = keepName(el('option', song.name)); opt.value = i; pick.append(opt); });
     this.selected = Math.min(this.selected, Math.max(0, this.data.songs.length - 1)); pick.value = this.selected; pick.onchange = () => { this.selected = Number(pick.value); this.render(); }; library.append(pick);
-    const add = this.button('New song', () => { const id = Array.from({ length: 64 }, (_, i) => i).find(id => !this.data.songs.some(s => s.id === id)); if (id === undefined) return this.ui.error('The library supports at most 64 songs.'); this.data.songs.push({ id, name: `Song ${id + 1}`, parts: [{ name: 'Intro', preset: Number(Object.keys(this.presets)[0] || 0) }] }); this.selected = this.data.songs.length - 1; this.changed(); }); library.append(add);
+    const add = this.button('New song', () => { const id = Array.from({ length: 64 }, (_, i) => i).find(id => !this.data.songs.some(s => s.id === id)); if (id === undefined) return this.ui.error('The library supports at most 64 songs.'); this.data.songs.push({ id, name: `Song ${id + 1}`, parts: [{ name: 'Intro', preset: Number(Object.keys(this.presets)[0] || 0) }] }); if (this.data.order.length < 64) this.data.order.push(id); this.selected = this.data.songs.length - 1; this.changed(); }); library.append(add);
     const song = this.data.songs[this.selected];
     if (song) {
       library.append(this.input('Song name', song.name, v => song.name = v));
@@ -68,6 +73,6 @@ export class SetlistView {
     if (!this.data.order.length) order.append(el('p', 'Add songs from the library, then arrange them in performance order. A song may appear more than once.', 'hint'));
     const onPedal = el('div', null, 'actions'); onPedal.append(write, remove); order.append(onPedal);
     if (!this.storage) order.append(el('p', 'Connect the pedal to save or remove its setlist.', 'hint'));
-    order.append(el('p', 'On the pedal: GLOBAL SETTINGS → DISPLAY → HOME SCREEN → SETLIST. Tap the footswitch for the next part. DISPLAY → SETLIST HOLD chooses Previous part or Tuner. Turn PARA to select a song; press PARA to edit the sound. The first and last parts stop at the ends of the setlist.', 'hint'));
+    order.append(el('p', 'On the pedal: GLOBAL SETTINGS → DISPLAY → LIST → SETLIST. The setlist is the LIST screen: turn PARA back from block 1 (the pedal also starts there). Tap the footswitch for the next part; press PARA for the next song. DISPLAY → SETLIST HOLD chooses Previous part or Tuner. The first and last parts stop at the ends of the setlist.', 'hint'));
   }
 }

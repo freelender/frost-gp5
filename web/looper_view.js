@@ -14,6 +14,11 @@ const LED_STATE = { count: 5, arm: 5, rec: 2, dub: 3, play: 4 };
 const TEMPO_KEY = 'frost.looper.tempo';
 const TEMPO_DEFAULT = { bpm: 100, beats: 4, countBars: 1, quantize: true, metro: false, clickGain: 0.3, qstart: true, decay: 1, fadeStop: false };
 const GP5 = /GP-5|Open FW|OpenGP5/i;
+/** What to do when the audio does not start, in words (the browser's own messages say little). */
+const audioError = e => e?.name === 'NotAllowedError' ? 'The browser blocked the audio input. Allow the microphone for this page (the icon at the left of the address bar, and Windows Settings → Privacy → Microphone), then choose Start audio again.'
+  : e?.name === 'NotFoundError' || e?.name === 'OverconstrainedError' ? 'The chosen audio input is not there. Plug the GP-5 in by USB, choose it in AUDIO, then Start audio again.'
+  : e?.name === 'NotReadableError' ? 'Another program is using the audio input. Close it (DAW, Valeton Suite), then Start audio again.'
+  : e?.message || String(e);
 const OFFSET_KEY = 'frost.looper.offset';
 const RING = 2 * Math.PI * 42;
 const SECTION_NAMES = ['A', 'B', 'C'];
@@ -289,9 +294,12 @@ export class LooperView {
       if (!this.q('in').value) { const s = await navigator.mediaDevices.getUserMedia({ audio: raw }); s.getTracks().forEach(t => t.stop()); await this.devices(); }
       const inId = this.q('in').value, outId = this.q('out').value;
       this.stream = await navigator.mediaDevices.getUserMedia({ audio: { ...raw, deviceId: inId ? { exact: inId } : undefined } });
+      // The context runs at the input's own rate: Chrome cannot connect an input to a context at another rate (the GP-5 is
+      // 44.1 kHz, many interfaces 48 kHz). The engine and the worklet take whatever rate they get.
+      const rate = this.stream.getAudioTracks()[0]?.getSettings?.().sampleRate || 44100;
       let ctx;
-      try { ctx = new AudioContext({ latencyHint: 'interactive', sampleRate: 44100, sinkId: outId || '' }); }
-      catch { ctx = new AudioContext({ latencyHint: 'interactive', sampleRate: 44100 }); if (outId && ctx.setSinkId) await ctx.setSinkId(outId); }
+      try { ctx = new AudioContext({ latencyHint: 'interactive', sampleRate: rate, sinkId: outId || '' }); }
+      catch { ctx = new AudioContext({ latencyHint: 'interactive', sampleRate: rate }); if (outId && ctx.setSinkId) await ctx.setSinkId(outId); }
       await ctx.audioWorklet.addModule(new URL('./looper_worklet.js?v=1.14.0', import.meta.url));
       const node = new AudioWorkletNode(ctx, 'frost-looper', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit' });
       node.port.onmessage = ({ data }) => this.receive(data);
@@ -303,7 +311,7 @@ export class LooperView {
       this.send({ cmd: 'tempo', ...this.tempo });
       this.sendLatency(); setTimeout(() => this.sendLatency(), 1000);   // Chrome reports the output latency once it runs
       this.render();
-    } catch (e) { await this.stopAudio(true); this.hooks.toast?.(e.message || String(e), 'bad'); this.render(); }
+    } catch (e) { await this.stopAudio(true); this.hooks.toast?.(audioError(e), 'bad'); this.render(); }
   }
   receive(data) {
     if (data.state) {

@@ -168,7 +168,6 @@
 [data-gear="color"] #edit-tools .btn:disabled { opacity: .5; }
 [data-gear="color"] #edit-tools #compare-saved { background: #F4F5F4; box-shadow: 0 0 0 1px #C5CBC8; }
 [data-gear="color"] #edit-tools #compare-saved[aria-pressed="true"], [data-gear="color"] .rigbar .edittools #compare-saved[aria-pressed="true"],
-[data-gear="color"] #stock-compare[aria-pressed="true"] { background: #4A6B82; border-color: #4A6B82; color: #fff; }
 [data-gear="color"] .savesplit { box-shadow: 0 0 0 1px #4A6B82; }
 [data-gear="color"] .savesplit .btn { background: #4A6B82; color: #fff; box-shadow: none; }
 [data-gear="color"] .savesplit .btn:hover:not(:disabled) { background: #3B5A70; }
@@ -238,14 +237,6 @@
 [data-gear="color"] .lptrack.sel { box-shadow: inset 0 0 0 2px #4A6B82; }
 [data-gear="color"] #view-looper .lptabs button { color: #3A4240; }
 [data-gear="color"] #view-looper .lptabs button[aria-selected="true"] { background: #4A6B82; color: #fff; }
-[data-gear="color"] .stockpanel { background: #F4F5F4; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 0 0 1px #C5CBC8, 0 8px 24px #1e22241f; }
-[data-gear="color"] .stock-title, [data-gear="color"] .stock-note, [data-gear="color"] .stock-banklabel { color: #5B6460; }
-[data-gear="color"] .stock-tile { box-shadow: 0 0 0 1px #C5CBC8; }
-[data-gear="color"] .stock-tile.empty { background: #E9ECEA; color: #5B6460; box-shadow: 0 0 0 1px #D3D8D5; }
-[data-gear="color"] .stock-tile.filled { box-shadow: inset 0 1px 0 #ffffff80, 0 0 0 1px #00000014; }
-[data-gear="color"] .stock-tile.filled.off { background: #F4F5F4; box-shadow: 0 0 0 1px color-mix(in srgb, var(--fx) 60%, #C5CBC8); }
-[data-gear="color"] .stock-chip { background: color-mix(in srgb, var(--fx) 16%, #fff); box-shadow: 0 0 0 1px color-mix(in srgb, var(--fx) 60%, transparent); }
-[data-gear="color"] .stock-banklist { background: #FBFBFA; box-shadow: 0 0 0 1px #D3D8D5; }
 [data-gear="color"] .tourhole { box-shadow: 0 0 0 200vmax #1e222499; }
 [data-gear="color"] .tourcard { background: #F4F5F4; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 0 0 1px #C5CBC8, 0 18px 44px #1e222440; color: #1E2224; }
 [data-gear="color"] .tourtext { color: #3A4240; }
@@ -290,7 +281,7 @@
  * Layout: no left rail and no amp strip. The navigation is a tab bar along the bottom of the window,
  * the logo sits in the title bar before the preset switcher, and the board takes the freed height.
  * ===================================================================================================== */
-[data-gear="color"] { --tabbar: 60px; }
+[data-gear="color"] { --tabbar: 66px; }
 
 /* the amp strip is gone (its knobs and switch are on the amp pedal); the board takes the whole editor */
 [data-gear="color"] .rig { grid-template-rows: minmax(0, 1fr); }
@@ -300,7 +291,7 @@
 [data-gear="color"] .sidebar {
   position: fixed; left: 0; right: 0; bottom: 0; top: auto; z-index: 25;
   width: auto; height: var(--tabbar); margin: 0; padding: 0 14px; overflow: visible;
-  display: flex; flex-direction: row; align-items: center; gap: 6px;
+  display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 6px;
   border: 0; border-radius: 0; background: #F4F5F4;
   box-shadow: 0 -1px 0 #D3D8D5, 0 -6px 18px #1e22241a;
 }
@@ -308,13 +299,13 @@
 [data-gear="color"] .nav, [data-gear="color"] #nav { display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 2px; margin: 0; padding: 0; overflow: visible; }
 [data-gear="color"] .utilitynav { margin: 0 0 0 6px; padding: 0 0 0 8px; border-top: 0; border-left: 1px solid #D3D8D5; }
 [data-gear="color"] .nav a, [data-gear="color"] #nav a {
-  position: relative; flex-direction: column; justify-content: center; gap: 3px; height: 48px; padding: 0 11px; border-radius: 10px;
-  font-size: 11.5px; font-weight: 600; white-space: nowrap; color: #3A4240;
+  position: relative; flex-direction: column; justify-content: center; gap: 4px; height: 54px; padding: 0 14px; border-radius: 11px;
+  font-size: 12.5px; font-weight: 600; white-space: nowrap; color: #3A4240;
 }
 [data-gear="color"] .nav a.active, [data-gear="color"] #nav a.active { background: #4A6B82; color: #fff; }
 [data-gear="color"] .nav a.active::after { content: ""; position: absolute; left: 14px; right: 14px; bottom: 2px; height: 2px; border-radius: 2px; background: #D9A74A; }
-[data-gear="color"] .navicon { width: 20px; height: 20px; }
-[data-gear="color"] .sidebarfoot { margin: 0 0 0 auto; padding: 0; border: 0; display: flex; flex-direction: row; align-items: center; gap: 10px; }
+[data-gear="color"] .navicon { width: 27px; height: 27px; }
+[data-gear="color"] .sidebarfoot { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); margin: 0; padding: 0; border: 0; display: flex; flex-direction: row; align-items: center; gap: 10px; }
 [data-gear="color"] .sidebarfoot .donate { padding: 6px 12px; font-size: 11.5px; white-space: nowrap; }
 [data-gear="color"] .version { font-size: 10px; padding: 3px 7px; border-radius: 999px; white-space: nowrap; }
 
@@ -348,7 +339,7 @@
 [data-gear="color"] .footer #studio-live-text { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 @media (min-width: 1480px) {
   [data-gear="color"] .footer { display: flex; }
-  [data-gear="color"] .sidebarfoot { margin-right: calc(var(--statusw) + 16px); }
+  [data-gear="color"] .sidebarfoot { right: calc(var(--statusw) + 30px); }
 }
 @media (min-width: 1760px) { [data-gear="color"] { --statusw: 500px; } }
 @media (max-width: 1100px) {
@@ -357,11 +348,16 @@
   [data-gear="color"] .sidebarfoot .donate { font-size: 0; padding: 6px 9px; }
   [data-gear="color"] .sidebarfoot .donate::before { content: "\2665"; font-size: 14px; }
   [data-gear="color"] .sidebarfoot { gap: 6px; }
+  /* no room to centre the pages beside the donate button: they start at the left again */
+  [data-gear="color"] .sidebar { justify-content: flex-start; }
+  [data-gear="color"] .sidebarfoot { position: static; transform: none; margin-left: auto; }
+  [data-gear="color"] .nav a, [data-gear="color"] #nav a { padding: 0 9px; font-size: 11.5px; }
+  [data-gear="color"] .navicon { width: 23px; height: 23px; }
 }
 @media (max-width: 900px) {
   [data-gear="color"] .sidebar { overflow-x: auto; }
 }
-@media (max-height: 740px) { [data-gear="color"] { --tabbar: 56px; } [data-gear="color"] .nav a, [data-gear="color"] #nav a { height: 44px; } }
+@media (max-height: 740px) { [data-gear="color"] { --tabbar: 60px; } [data-gear="color"] .nav a, [data-gear="color"] #nav a { height: 50px; } [data-gear="color"] .navicon { width: 24px; height: 24px; } }
 [data-gear="color"] .rig .block:not(.empty) .gear-chip, [data-gear="color"] .rig .block.active .gear-chip, [data-gear="color"] .rig .block.active:not(.empty) .gear-chip { background: #F4F5F4; color: #1E2224; box-shadow: 0 0 0 1px #C5CBC8; }
 
 /* ---- remaining pages: hard-coded pale text and dark wells from style.css ---- */
@@ -379,15 +375,6 @@
 [data-gear="color"] .topbar { position: relative; }
 [data-gear="color"] .studiobrand { position: absolute; }
 [data-gear="color"] .nav a:focus-visible { outline: 2px solid #3B5A70; outline-offset: -2px; box-shadow: 0 0 0 2px #F4F5F4 inset; }
-
-/* Title bar (both Color skins): every control 44 px tall and centred in the 56 px bar, the preset selector included;
-   the logo keeps its dark box. */
-[data-gear="color"] .topright > #studio-search, [data-gear="color"] .topright > .skinpick, [data-gear="color"] .topright > .lang,
-[data-gear="color"] .topright > .status, [data-gear="color"] .topright > .btn { height: 44px; min-height: 44px; border-radius: 22px; }
-[data-gear="color"] .studiopreset #preset-nav:not([hidden]) { height: 44px; top: 6px; border-radius: 22px; padding: 0 3px; }
-[data-gear="color"] .studiopreset #preset-nav > .btn { width: 38px; height: 38px; border-radius: 19px; }
-[data-gear="color"] .studiopreset #preset-nav .presetnavname { height: 38px; border-radius: 19px; font-size: 16px; }
-[data-gear="color"] .studiobrand { top: 6px; height: 44px; }
 
 /* DSP LIMIT popup — Nordic Studio warning card */
 [data-gear="color"] .limitpopup {
@@ -437,3 +424,29 @@
   outline-offset: 2px;
   box-shadow: none;
 }
+
+/* Title bar (both Color skins): every control 44 px tall and centred in the 56 px bar, the preset selector included;
+   the logo keeps its dark box. */
+[data-gear="color"] .topright > #studio-search, [data-gear="color"] .topright > .skinpick, [data-gear="color"] .topright > .lang,
+[data-gear="color"] .topright > .status, [data-gear="color"] .topright > .btn { height: 44px; min-height: 44px; border-radius: 22px; }
+[data-gear="color"] .studiopreset #preset-nav:not([hidden]) { height: 44px; top: 6px; border-radius: 22px; padding: 0 3px; }
+[data-gear="color"] .studiopreset #preset-nav > .btn { width: 38px; height: 38px; border-radius: 19px; }
+[data-gear="color"] .studiopreset #preset-nav .presetnavname { height: 38px; border-radius: 19px; font-size: 16px; }
+[data-gear="color"] .studiobrand { top: 6px; height: 44px; }
+
+/* Slimmer controls: the title bar pills are 36 px (centred in the 56 px bar), the preset selector sits next to the logo,
+   and the editor's tools and Save button sit on the title's line, as tall as the title's letters. */
+[data-gear="color"] .topright > #studio-search, [data-gear="color"] .topright > .skinpick, [data-gear="color"] .topright > .lang,
+[data-gear="color"] .topright > .status, [data-gear="color"] .topright > .btn { height: 36px; min-height: 36px; border-radius: 18px; }
+[data-gear="color"] .topright > .btn { padding: 0 14px; }
+[data-gear="color"] .studiopreset #preset-nav:not([hidden]) { height: 36px; top: 10px; left: 92px; border-radius: 18px; }
+[data-gear="color"] .studiopreset #preset-nav > .btn { width: 30px; height: 30px; border-radius: 15px; }
+[data-gear="color"] .studiopreset #preset-nav .presetnavname { height: 30px; border-radius: 15px; font-size: 15px; }
+[data-gear="color"] #view-live .editor-heading :is(#edit-tools, #savebox) { grid-row: 1; align-self: center; }
+[data-gear="color"] #edit-tools .btn { height: 32px; border-radius: 16px; padding: 0 10px; }
+[data-gear="color"] #edit-tools .iconbtn { width: 32px; padding: 0; }
+[data-gear="color"] .savesplit { border-radius: 17px; }
+[data-gear="color"] .savesplit .btn { height: 34px; padding: 0 14px; font-size: 13px; }
+[data-gear="color"] .savesplit #save-as-toggle { padding: 0 9px; }
+/* Editor: half the space between the title bar and the preset title. */
+[data-gear="color"] .main:has(#view-live:not([hidden]) > #live-panel:not([hidden])) #content.container { padding-top: 0; }

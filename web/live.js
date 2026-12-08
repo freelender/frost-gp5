@@ -2,8 +2,8 @@
 // 7E 20 save in slot_editor.h): the pedal's
 // editor does the work, so the pedal screen, SAVE and the DSP stay in sync.
 // effects.json is generated from the firmware catalog (tools/export_effects.py).
-import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, switchY, sliderCells, sliderGeom, eqLabel, PANEL } from './gear.js?v=1.14.0';
-import { isColor, effectColor, colorFace, colorKnobHtml, toggleHtml, displaySvg, sliderXs, switchText, cabSpots, knobLabel } from './color.js?v=1.14.0';
+import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, switchY, sliderCells, sliderGeom, eqLabel, PANEL, isNam, namCells } from './gear.js?v=1.14.0';
+import { isColor, isPoster, paint, effectColor, colorFace, colorKnobHtml, toggleHtml, displaySvg, modelSvg, SCREEN, sliderXs, switchText, cabSpots, knobLabel, leverName, LEVER, LEVER_NUT, SCREEN_COLORS } from './color.js?v=1.14.0';
 import { keepName } from './i18n.js?v=1.14.0';
 import { loadFavorites, saveFavorites, toggleFavorite, sortFavoritesFirst } from './favorites.js?v=1.14.0';
 /** "SQUASH on" (Color skins: "Squash on"; short codes such as NR or DST stay as they are). */
@@ -37,6 +37,11 @@ export class LiveChain {
     return { type: r[4], enabled: !!r[5], position: r[6], values };
   }
   async setParam(s, p, v) { const r = await this.ask([0x7e, 0x15, s, p, v & 255, (v >> 8) & 255]); return !!(r && r[2]); }
+  /** The preset's CTL group (the blocks the footswitch switches together in FOOTSWITCH CTL), a mask of slots: 7E 23 ->
+   *  7E 23 1 lo hi. null when the firmware does not answer it (CTL from the website needs a Frost firmware with 7E 23). */
+  async ctl() { const r = await this.ask([0x7e, 0x23]); return r && r.length >= 5 && r[1] === 0x23 && r[2] === 1 ? r[3] | (r[4] << 8) : null; }
+  /** Put slot `s` in the CTL group or take it out (7E 23 lo hi, the whole mask -> 7E 23 ok), as the block's CTL row on the pedal. */
+  async setCtl(mask) { const r = await this.ask([0x7e, 0x23, mask & 255, (mask >> 8) & 255]); return !!(r && r[1] === 0x23 && r[2] === 1); }
   async setEnabled(s, on) { const r = await this.ask([0x7e, 0x16, s, on ? 1 : 0]); return !!(r && r[2]); }
   /** Replace block `s`. A queued route can still report ready before the DSP starts rebuilding it.
    *  Wait until editing resumes, then verify the resulting type (an accepted queue can still hit a DSP limit). */
@@ -129,6 +134,8 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
  * ui: { state(text), edited(), refused(text), lost(), limit(kind), changed(chain) }
  * limit(1 | 2): the pedal refused a chain (CHAIN TOO BIG / DSP LIMIT), as its popup.
  */
+/** A pedal family's code, for a tag too narrow for its name (catalog.categories order). */
+const FAMILY_CODE = ['OD', 'DST', 'DLY', 'REV', 'MOD', 'EQ', 'CAB', 'AMP', 'PIT'];   // the firmware picker's tags (slot_editor.h)
 export class LiveView extends EventTarget {
   constructor(strip, inspector, ui) {
     super();
@@ -140,7 +147,7 @@ export class LiveView extends EventTarget {
     // A skin change redraws the board (the Color skins have their own gear art and Title Case names).
     if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('skinchange', () => { if (this.live && this.chainState) this.render(this.chainState); });
     if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('pointerdown', e => { if (this.moreSlot != null && !e.target?.closest?.('.morepop, .block-more')) this.closeMore(); }, true);
-    this.fxCategory = -1; this.fxPage = 0; this.favorites = null;   // fxCategory -2 = the ★ Favorites chip
+    this.fxCategory = -1; this.fxPage = 0; this.favorites = null;   // fxCategory -2 = the ★ Favorites chip, -3 = the categories (an empty block's first step)
     this.fxSearch = document.getElementById('fx-search');
     this.fxResults = document.getElementById('fx-results');
     this.fxSearch.addEventListener('input', () => { this.fxPage = 0; this.renderLibrary(); });
@@ -153,8 +160,12 @@ export class LiveView extends EventTarget {
     // The chain is sized to the space it has: every block fits, whatever the window.
     if (typeof ResizeObserver === 'function' && strip.parentElement) new ResizeObserver(() => { this.layoutChain(); if (this.fxDialog?.open) this.renderLibrary(); }).observe(strip.parentElement);
   }
-  openLibrary() {
+  /** `chooseCategory`: start on the categories (an empty block); else on the category of the block's effect. */
+  openLibrary(chooseCategory = false) {
     if (!this.fxDialog) { this.fxSearch.focus(); return; }
+    const eff = catalog?.effects[this.chainState?.types[this.selected]];
+    this.fxCategory = chooseCategory ? -3 : eff && this.chainState.types[this.selected] !== EMPTY ? eff.category : this.fxCategory === -3 ? -1 : this.fxCategory;
+    this.fxSearch.value = '';
     if (!this.fxDialog.open) this.fxDialog.showModal();
     this.fxPage = 0; this.renderLibrary(); this.fxSearch.focus();
   }
@@ -171,7 +182,7 @@ export class LiveView extends EventTarget {
   /** Blocks in the board, sized from the room in it: every block, the amp and the cabinet included, is a pedal (a tall 100 x 175
    *  box; the Color skins have three widths). Under the minimum the row scrolls sideways inside the board instead of squeezing the pedals. */
   layoutChain() {
-    const strip = this.strip, row = strip.parentElement, blocks = [...strip.children];
+    const strip = this.strip, row = strip.parentElement, blocks = [...strip.children].filter(b => !b.hidden);
     if (!row || !blocks.length || !row.getBoundingClientRect) return;
     const st = typeof getComputedStyle === 'function' ? getComputedStyle(row) : null;
     const padX = st ? (parseFloat(st.paddingLeft) || 0) + (parseFloat(st.paddingRight) || 0) : 32;
@@ -182,12 +193,25 @@ export class LiveView extends EventTarget {
     const W = row.clientWidth - padX - ends - 6, H = row.clientHeight - padT - padB, minU = 196;
     let U = minU, gapPx = 18;
     for (let i = 0; i < 3; i++) {   // the gap follows the pedal size, and the size follows the room left after the gaps
-      gapPx = Math.max(14, Math.min(26, Math.round(0.07 * U))) + (isColor() ? Math.round(0.035 * U) : 0);   // room for the jacks on the sides
-      U = Math.max(minU, Math.min(H / tallest, (W - gapPx * (n + 1)) / sum, 380));
+      gapPx = isColor() ? Math.max(28, Math.round(0.14 * U)) : Math.max(14, Math.min(26, Math.round(0.07 * U)));   // the Color pedals stand apart, no jacks between them
+      U = Math.max(minU, Math.min(H / tallest, (W - gapPx * (n + 1)) / sum, isPoster() ? Infinity : 380));   // the poster: as big as the board allows
     }
     row.style.setProperty('--gap', `${gapPx}px`); strip.style.setProperty('--gap', `${gapPx}px`);
     for (const b of blocks) { const [a, h] = shape(b); const w = Math.floor(a * h * U); b.style.width = `${w}px`; b.style.height = `${Math.round(h * U)}px`; b.style.setProperty('--bw', `${w}px`); }
     row.querySelector?.(':scope > svg.cables')?.remove();   // no patch cables between the blocks
+    // Skin · Poster: the board photo (gear/poster-board.webp) scales with the pedals, so a pedal always covers the same share
+    // of it: a pedal is two rail pitches tall (the red frame on the user's reference), here 48.2 % of the photo's height
+    // (rails 168 px apart in its 732), centred on the gap between two rails at 58.2 % of its height (color-poster.css).
+    // It always bleeds to every edge: when that scale would leave a band, the photo grows to the smallest size that covers
+    // the board, and moves only as far as it can without uncovering an edge.
+    const stage = isPoster() && row.closest?.('.rigstage'), first = blocks[0];
+    if (stage && first) {
+      const sr = stage.getBoundingClientRect(), br = first.getBoundingClientRect(), ASPECT = 1920 / 732, SHARE = 0.482, MID = 0.582;   // gear/poster-board.webp
+      const ph = Math.max((br.height || U) / SHARE, sr.height, sr.width / ASPECT);
+      const y = Math.min(0, Math.max(sr.height - ph, br.top - sr.top + br.height / 2 - ph * MID));
+      stage.style.setProperty('--pp-board-h', `${Math.ceil(ph)}px`);
+      stage.style.setProperty('--pp-board-y', `${Math.round(y)}px`);
+    }
   }
   get attached() { return !!this.live; }
   async attach(ask) {
@@ -199,8 +223,8 @@ export class LiveView extends EventTarget {
     if (!c) { this.live = null; return false; }
     this.selected = c.order[0]; this.refusalsSeen = c.refusals; await this.render(c); this.poll(); return true;
   }
-  detach() { clearTimeout(this.timer); this.timer = null; this.live = null; this.chainState = null; this.pending = new Map(); this.paramWork = null; this.controlDrag = null; this.vals = {}; this.clearHistory(); this.strip.textContent = ''; this.inspector.textContent = ''; this.stripShown = null; }
-  /** Finish an in-flight poll and queued knob values before a save, recall or upload. */
+  detach() { clearTimeout(this.timer); this.timer = null; this.live = null; this.chainState = null; this.pending = new Map(); this.paramWork = null; this.controlDrag = null; this.vals = {}; this.ctlMask = undefined; this.clearHistory(); this.strip.textContent = ''; this.inspector.textContent = ''; this.stripShown = null; }
+  /** Pause polling. pause(true) returns a promise that settles when a poll and queued knob values already in flight are over: `await live.pause(true)` before a save, recall or upload so nothing overlaps. */
   pause(on) { this.paused = on; return on ? Promise.allSettled([this.inflight, this.paramWork]) : undefined; }
   /** The pedal's refusal count has moved: show its popup once (website edits and pedal edits alike). */
   noteRefusals(c) {
@@ -273,18 +297,19 @@ export class LiveView extends EventTarget {
    *  Positions are in pedal units; css (rig.css) turns a unit into 1cqw of the block. */
   pedalKit(s, eff, values, editable) {
     if (isColor()) return this.colorKit(s, eff, values, editable);
-    const lay = pedalLayout(eff), kit = el('div', 'pedalkit'), cells = knobCells(lay.knobs.length), cols = lay.knobs.length <= 3 ? lay.knobs.length : lay.knobs.length === 4 ? 2 : 3;
+    const lay = pedalLayout(eff), kit = el('div', 'pedalkit'), nam = isNam(eff) && namCells(), cells = nam ? nam.knobs : knobCells(lay.knobs.length), cols = lay.knobs.length <= 3 ? lay.knobs.length : lay.knobs.length === 4 ? 2 : 3;
     const place = (f, x, y, k) => { f.style.setProperty('--x', x); f.style.setProperty('--y', y); if (k) f.style.setProperty('--k', k); const inp = f.querySelector?.('input,select'), sw = f.querySelector?.('.pswitch'); if (inp) inp.disabled = !editable; if (sw) sw.disabled = !editable; kit.append(f); };
-    // The cabinet: its knobs and, under them on the same panel, the IR (CAB) selector, the two centred together in the panel.
-    const cab = this.chainState?.types?.[s] === 3 && cells.length, PICK = { h: 12, gap: 5, margin: 4 };
-    if (cab) { const k = cells[0].k, top = PANEL.y + (PANEL.h - (k * 0.86 + 7 + PICK.gap + PICK.h)) / 2; for (const c of cells) c.y = top; PICK.y = top + k * 0.86 + 7 + PICK.gap; }
+    // The cabinet: the IR (CAB) selector on top of its panel and its knobs under it, the two centred together in the panel.
+    // The NAM capture: the model selector on top, GAIN / LEVEL / QUALITY in row 1, BASS / MIDDLE / TREBLE in row 2 (gear.js namCells).
+    const cab = this.chainState?.types?.[s] === 3 && cells.length, PICK = nam ? { ...nam.pick } : { h: 12, gap: 5, margin: 4 };
+    if (cab) { const k = cells[0].k, top = PANEL.y + (PANEL.h - (k * 0.86 + 7 + PICK.gap + PICK.h)) / 2; PICK.y = top; for (const c of cells) c.y = top + PICK.h + PICK.gap; }
     lay.knobs.forEach((pi, j) => {
       const p = eff.params[pi], f = this.field(s, pi, p, values[pi] ?? p.initial, true), lab = f.querySelector?.('.knoblabel');
       if (lab) lab.textContent = p.name.replace(/\s+/g, '').slice(0, cols > 2 ? 6 : 8);
       place(f, cells[j].x, cells[j].y, cells[j].k);
     });
-    if (cab) {   // placed by hand: place() would enable the select before the pedal has said which CAB is loaded
-      const pick = this.cabPick(s, editable);
+    if (cab || nam) {   // placed by hand: place() would enable the select before the pedal has said which CAB is loaded
+      const pick = nam ? this.namPick(s, values[0] ?? eff.params[0].initial, editable) : this.cabPick(s, editable);
       pick.style.setProperty('--x', PANEL.x + PANEL.w / 2); pick.style.setProperty('--y', PICK.y.toFixed(2));
       pick.style.setProperty('--pw', PANEL.w - 2 * PICK.margin); pick.style.setProperty('--ph', PICK.h);
       kit.append(pick);
@@ -292,7 +317,7 @@ export class LiveView extends EventTarget {
     const xs = sliderCells(lay.sliders.length);
     lay.sliders.forEach((pi, j) => { const p = eff.params[pi]; const g = sliderGeom(), f = this.sliderField(s, pi, p, values[pi] ?? p.initial); f.style.setProperty('--sh', g.h); place(f, xs[j], g.top); });
     const sc = switchCells(lay.toggles.length);
-    lay.toggles.forEach((pi, j) => { const p = eff.params[pi]; place(this.field(s, pi, p, values[pi] ?? p.initial, true), sc[j], switchY()); });
+    lay.toggles.forEach((pi, j) => { const p = eff.params[pi]; place(this.field(s, pi, p, values[pi] ?? p.initial, true), nam ? nam.toggle.x : sc[j], nam ? nam.toggle.y : switchY()); });
     return kit;
   }
   /** The Color pedal's working controls (color.js colorFace: millimetres; here 1 mm = 100 / W cqw). */
@@ -301,18 +326,25 @@ export class LiveView extends EventTarget {
     kit.style.setProperty('--w', F.W); kit.style.setProperty('--swt', F.swText);
     const place = (f, x, y, k) => { f.style.setProperty('--x', (x * u).toFixed(3)); f.style.setProperty('--y', (y * u).toFixed(3)); if (k) f.style.setProperty('--k', (k * u).toFixed(3)); const inp = f.querySelector?.('input,select'), sw = f.querySelector?.('.pswitch'); if (inp) inp.disabled = !editable; if (sw) sw.disabled = !editable; kit.append(f); };
     lay.knobs.forEach((pi, j) => {
-      const p = eff.params[pi], c = F.knobs[j], f = this.field(s, pi, p, values[pi] ?? p.initial, true), lab = f.querySelector?.('.knoblabel'), kn = f.querySelector?.('.knob');
+      const p = eff.params[pi], c = F.knobs[j], f = this.field(s, pi, p.labels ? { ...p, knob: true } : p, values[pi] ?? p.initial, true), lab = f.querySelector?.('.knoblabel'), kn = f.querySelector?.('.knob');
       if (lab) lab.textContent = knobLabel(p);
       if (kn) kn.innerHTML = colorKnobHtml();
       if (c.up !== undefined) f.classList.add(c.up ? 'label-up' : 'label-down');
       place(f, c.x, c.y - c.k / 2, c.k);
-      if (pi === lay.display && F.display) {   // the delay time on the pedal's display follows the knob's own read-out
-        const box = el('div', 'colordisplay'), inp = f.querySelector?.('input'), out = f.querySelector?.('output'), show = () => { box.innerHTML = displaySvg(inp?.value ?? p.initial); };
+      if (pi === lay.display && F.display) {   // the tap tempo control (delay time, modulation rate) on the pedal's display follows its knob
+        const box = el('div', 'colordisplay'), inp = f.querySelector?.('input'), out = f.querySelector?.('output'), show = () => { box.innerHTML = displaySvg(inp?.value ?? p.initial, p); };
         show();
         if (out && typeof MutationObserver === 'function') new MutationObserver(show).observe(out, { childList: true, characterData: true, subtree: true });
         const D = F.display; box.style.left = `${D.x * u}cqw`; box.style.top = `${D.y * u}cqw`; box.style.width = `${D.w * u}cqw`; box.style.height = `${D.h * u}cqw`; kit.append(box);
       }
     });
+    if (lay.model && F.display) {   // the NAM capture: its model list opens from the screen at the top
+      const D = F.display, box = el('div', 'colordisplay nampick'), face = el('div', 'namface'), sel = this.modelSelect(s, values[0] ?? eff.params[0].initial, false);
+      const show = () => { const i = Number(sel.value), m = this.ui.models?.() || {}; face.innerHTML = modelSvg(i, m[i]?.label || (i === 0 ? 'Built-in default' : 'Empty'), D.w, D.h); sel.title = sel.options[sel.selectedIndex]?.text || ''; };
+      sel.addEventListener('sync', show); sel.addEventListener('change', show); sel.disabled = !editable;
+      box.style.left = `${D.x * u}cqw`; box.style.top = `${D.y * u}cqw`; box.style.width = `${D.w * u}cqw`; box.style.height = `${D.h * u}cqw`;
+      box.append(face, sel); kit.append(box); show();
+    }
     const xs = sliderXs(lay.sliders.length, F.W);
     lay.sliders.forEach((pi, j) => { const p = eff.params[pi], f = this.sliderField(s, pi, p, values[pi] ?? p.initial); f.style.setProperty('--sh', (F.slider.h * u).toFixed(3)); place(f, xs[j], F.slider.top); });
     lay.toggles.forEach((pi, j) => {
@@ -320,6 +352,35 @@ export class LiveView extends EventTarget {
       if (sw) sw.innerHTML = toggleHtml();
       if (lab) lab.textContent = up;
       f.append(el('span', 'swdown', down)); place(f, c.x, c.y - (F.swH || 14) / 2);
+    });
+    // a lever (color.js LEVER, colorFace levers): the bat points at the choice, the choices listed beside it; a press on a
+    // choice picks it, a press on the bat moves to the next one (round). Value, keyboard and 'sync' stay on a <select>.
+    (lay.selectors || []).forEach((pi, j) => {
+      const p = eff.params[pi], L = F.levers[j], n = p.labels.length, cq = mm => `${(mm * u).toFixed(3)}cqw`, id = `m-${s}-${pi}`;
+      const f = el('div', 'field leverfield'), inp = el('select', 'togglevalue'), name = el('label', 'levername', leverName(p)), bat = el('button', 'lever');
+      p.labels.forEach((l, k) => inp.add(new Option(l, p.min + k)));
+      inp.id = id; inp.value = values[pi] ?? p.initial; inp.dataset.p = pi; inp.disabled = !editable; name.htmlFor = id;
+      f.style.left = cq(L.x); f.style.top = cq(L.y); f.style.width = cq(L.w); f.style.height = cq(L.h);
+      name.style.fontSize = cq(LEVER.name); name.style.top = cq(L.name.y - L.y - LEVER.name * .8);
+      const b = LEVER.bat, bh = b * LEVER_NUT.h;
+      bat.type = 'button'; bat.innerHTML = toggleHtml(); bat.disabled = !editable; bat.tabIndex = -1;
+      Object.assign(bat.style, { left: cq(L.piv.x - L.x - b * LEVER_NUT.x), top: cq(L.piv.y - L.y - bh * LEVER_NUT.y), width: cq(b), height: cq(bh), transformOrigin: `${LEVER_NUT.x * 100}% ${LEVER_NUT.y * 100}%` });
+      const opts = p.labels.map((l, k) => {
+        const o = el('button', 'leveropt', l), O = L.opts[k];
+        o.type = 'button'; o.tabIndex = -1; o.disabled = !editable; o.style.fontSize = cq(LEVER.opt); o.style.left = cq(O.x - L.x); o.style.top = cq(O.y - L.y - LEVER.opt * .6);
+        o.onclick = e => { e.stopPropagation(); set(k); };
+        return o;
+      });
+      const show = () => {
+        const v = Math.round(Number(inp.value) - p.min), t = `${p.name}: ${p.labels[v] ?? ''}`;
+        bat.style.transform = `rotate(${(L.opts[v] || L.opts[0]).a.toFixed(1)}deg)`; bat.title = t; bat.setAttribute('aria-label', t);
+        opts.forEach((o, k) => o.setAttribute('aria-pressed', String(k === v)));
+      };
+      const set = k => { if (inp.disabled) return; inp.value = p.min + k; show(); this.queue(s, pi, Number(inp.value)); };
+      bat.onclick = e => { e.stopPropagation(); set((Math.round(Number(inp.value) - p.min) + 1) % n); };
+      inp.addEventListener('change', () => { show(); this.queue(s, pi, Number(inp.value)); });
+      inp.addEventListener('sync', show);
+      f.append(name, inp, bat, ...opts); show(); kit.append(f);
     });
     return kit;
   }
@@ -334,8 +395,22 @@ export class LiveView extends EventTarget {
       const kn = f.querySelector?.('.knob'); if (kn) kn.innerHTML = colorKnobHtml();
       place(f, CK[i].x, CK[i].y, CK[i].k);
     });
-    place(this.cabPick(s, editable), CP.x, CP.y);
+    // the IR list over the screen: the screen shows the chosen IR like the NAM capture's model (number small, name big)
+    const pick = this.cabPick(s, editable), sel = pick.querySelector?.('select'), face = el('div', 'namface'), SW = spots.w - 2 * SCREEN.cab;
+    const show = () => { const t = sel?.options?.[sel.selectedIndex]?.text || '', m = /^(\d+)\s*·\s*(.*)$/.exec(t); face.innerHTML = modelSvg(m ? Number(m[1]) : 0, m ? m[2] : t.replace('…', '').trim(), SW, 9.4); };
+    if (sel) { sel.addEventListener('change', () => setTimeout(show)); sel.addEventListener('cabfill', show); }
+    pick.classList.add('facepick'); pick.prepend(face); show();
+    place(pick, CP.x, CP.y);
     return kit;
+  }
+  /** The NAM model selector on the capture pedal (Frost / Vintage / Noir): the cabinet's screen style, on top of the panel. It is
+   *  the same list as the strip's and the Color screen's (modelSelect), so queue() and the poll's 'sync' keep it equal to the pedal. */
+  namPick(s, value, editable) {
+    const pick = el('div', 'field cabpick nampick'), sel = this.modelSelect(s, value, false);
+    sel.disabled = !editable; pick.append(sel);
+    const title = () => { sel.title = `NAM model: ${sel.options[sel.selectedIndex]?.text || ''}`; };
+    sel.addEventListener('sync', title); sel.addEventListener('change', title); title();
+    return pick;
   }
   /** The IR (CAB) selector on a cabinet pedal (every skin): "00 · Built in", the stored cabinets and "Add a cabinet…". It
    *  registers its refill in this.cabFace, so the poll (syncCabs) and refreshCabNames keep it up to date. */
@@ -345,7 +420,7 @@ export class LiveView extends EventTarget {
     this.cabFace ??= {};
     this.live?.cab(s).then(cab => {
       if (sel.isConnected === false) return;   // the board was drawn again meanwhile
-      if (!cab) { sel.options[0].text = 'CAB: needs IR firmware'; return; }
+      if (!cab) { sel.options[0].text = 'CAB: needs IR firmware'; sel.dispatchEvent(new Event('cabfill')); return; }
       const fill = c => {
         const names = this.ui.cabs?.() || {}, irSlots = this.irSlots || this.live?.irSlots || 63, keep = sel.value;
         sel.textContent = ''; sel.add(new Option('00 · Built in', 0));
@@ -353,6 +428,7 @@ export class LiveView extends EventTarget {
         if (this.ui.addFile) sel.add(new Option('Add a cabinet…', 'add'));
         sel.value = c.number; sel.dataset.now = c.number; sel.disabled = !editable; sel.title = `CAB ${String(c.number).padStart(2, '0')}${c.exists ? ` · ${c.name}` : ''}`;
         if (keep !== '' && keep !== String(c.number)) sel.blur?.();
+        sel.dispatchEvent(new Event('cabfill'));   // the Color cabinet's screen shows the IR picked
       };
       let last = cab; const refill = c => { last = c || last; fill(last); };
       refill(cab); this.cabFace[s] = refill;
@@ -377,6 +453,7 @@ export class LiveView extends EventTarget {
   refreshCabNames() {
     if (typeof document !== 'undefined' && document.activeElement?.closest?.('.cabpick')) return;   // its list is open: the next poll refreshes it
     for (const fill of Object.values(this.cabFace || {})) try { fill(); } catch { /* a board drawn again since */ }
+    this.strip?.querySelectorAll?.('.nampick select').forEach(sel => { if (document.activeElement !== sel) sel.dispatchEvent(new Event('sync')); });   // the NAM model screens list the models just read
   }
   closeMore(focusBack = false) {
     const pop = this.strip?.querySelector?.('.morepop'); if (!pop) return;
@@ -396,7 +473,7 @@ export class LiveView extends EventTarget {
     const head = el('div', 'morehead'), close = el('button', 'morex', '✕'); close.type = 'button'; close.setAttribute('aria-label', 'Close'); close.onclick = e => { e.stopPropagation(); this.closeMore(true); };
     head.append(el('b', '', niceName(eff.name)), close);
     const body = el('fieldset', 'morebody'); body.disabled = !c.editable;
-    if (type === 33 && !inStrip) body.append(this.modelField(s, values[0] ?? eff.params[0].initial));
+    // The NAM model selector is on the capture pedal itself (pedalKit, namPick) in every skin, so it is not repeated here.
     // Frost / Vintage / Noir: the CAB selector is on the cabinet pedal itself (pedalKit), so it is not repeated here.
     if (type === 3 && !inStrip && isColor()) { const cab = await this.live.cab(s); body.append(cab ? this.cabField(s, cab) : el('p', 'noparams', 'Cabinet selection requires the IR-control firmware update.')); }
     const knobs = el('div', 'moreknobs');
@@ -406,11 +483,7 @@ export class LiveView extends EventTarget {
     const acts = el('div', 'moreacts'), swap = el('button', 'btn small ghost', 'Replace effect'), rm = el('button', 'btn small danger', 'Remove');
     swap.type = rm.type = 'button'; swap.disabled = rm.disabled = !c.editable;
     swap.onclick = async e => { e.stopPropagation(); this.closeMore(); await this.select(s); this.openLibrary(); };
-    rm.onclick = async e => {
-      e.stopPropagation(); this.closeMore();
-      const pos = c.order.indexOf(s), yes = this.ui.confirm ? await this.ui.confirm(`Remove ${eff.name}?`, `Block ${pos + 1} becomes empty. Like every live edit, this is not saved until you save a preset on the pedal.`) : confirm(`Remove ${eff.name}?`);
-      if (yes) this.loadInto(s, EMPTY);
-    };
+    rm.onclick = async e => { e.stopPropagation(); this.closeMore(); this.removeBlock(c, s, eff); };
     acts.append(swap, rm);
     pop.append(head, body, acts);
     if (this.chainState !== c || !b.isConnected) return;
@@ -429,18 +502,30 @@ export class LiveView extends EventTarget {
   }
   /** render() from inside an operation that paused polling (exclusive() in app.js: a recall, Compare): that operation owns
    *  the pedal, so the knob values are read now instead of showing the old ones until the next poll. */
+  /** Empty a block, once the player says yes. */
+  async removeBlock(c, s, eff) {
+    const pos = c.order.indexOf(s), yes = this.ui.confirm ? await this.ui.confirm(`Remove ${eff.name}?`, `Block ${pos + 1} becomes empty. Like every live edit, this is not saved until you save a preset on the pedal.`) : confirm(`Remove ${eff.name}?`);
+    if (yes) this.loadInto(s, EMPTY);
+  }
   async renderOwned(c) { this.owned = true; try { return await this.render(c); } finally { this.owned = false; } }
   async render(c, detect = false) {
     const seq = this.edits || 0;
     const mark = this.renderMark = (this.renderMark || 0) + 1;
     try { await this.loadValues(c, detect); } catch { /* the pedals show their default knob values */ }
+    await this.loadCtl();
     if (mark !== this.renderMark || !this.live || (detect && (seq !== (this.edits || 0) || this.paused || this.busy || this.pending.size || this.controlDrag))) return;
     this.chainState = c;
     this.ui.state(c.editable ? 'Live: changes apply immediately.' : 'The pedal is busy (a menu or transfer). Editing resumes when it is idle.');
     if (!c.order.includes(this.selected)) this.selected = c.order[0];
     const was = document.activeElement, back = was && this.strip.contains?.(was) ? { slot: was.closest?.('.block')?.dataset.slot, sw: was.classList?.contains('block-sw') } : null;
     this.strip.textContent = ''; this.cabFace = {};   // the IR selectors of the board drawn now register again
-    c.order.forEach((s, pos) => {
+    // Skin · Poster shows one free place only (the first): another appears as pedals fill the board, up to the ninth block
+    const spare = isPoster() ? c.order.filter(s => !catalog.effects[c.types[s]]).slice(1) : [];
+    // and that free place is always the last one on the board, wherever a pedal was removed (an empty block passes the
+    // sound through, so its place in the chain changes nothing); the pedals keep their order and their chain numbers
+    const shown = isPoster() ? [...c.order.filter(s => catalog.effects[c.types[s]]), ...c.order.filter(s => !catalog.effects[c.types[s]])] : c.order;
+    shown.forEach(s => {
+      const pos = c.order.indexOf(s);
       const type = c.types[s], eff = catalog.effects[type], empty = !eff, on = !!c.enabled[s], kind = gearKind(type, eff);
       // A group, not a button: it holds the switch, the model name and the knobs, which are buttons and inputs themselves.
       const b = el('div', 'block' + (empty ? ' empty' : on ? '' : ' off') + (s === this.selected ? ' active' : ''));
@@ -451,7 +536,8 @@ export class LiveView extends EventTarget {
       b.setAttribute('aria-label', `Block ${pos + 1}: ${empty ? 'empty' : `${eff.name}, ${on ? 'on' : 'off'}`}`);
       const art = el('span', 'gear-art'); art.innerHTML = gearSvg(type, eff, empty ? '' : catalog.colors[eff.category], on, { bare: true });
       b.append(el('span', 'gear-halo'), art);
-      if (empty) b.append(el('span', 'gear-chip', `${pos + 1}`), el('span', 'gear-name', 'Empty slot'));
+      if (empty && isPoster()) { if (spare.includes(s)) b.hidden = true; }   // the grey pedal (knob, footswitch, "empty slot") is all picture: a click opens the effects
+      else if (empty) b.append(el('span', 'gear-chip', `${pos + 1}`), el('span', 'gear-name', 'Empty slot'));
       else {
         // Under the pedal: its model, a button that opens the picker.
         const model = el('button', 'block-model'); model.type = 'button'; model.disabled = !c.editable;
@@ -470,6 +556,29 @@ export class LiveView extends EventTarget {
         row.append(el('span', 'block-state-text', stateText(eff, on)), more);
         foot.append(row);
         b.append(model, foot);
+        if (isPoster()) {   // Skin · Poster: no state line under the tag; beside it a bin empties the block, and ⋯ stays only for a pedal with more controls than it shows
+          const bin = el('button', 'block-trash'); bin.type = 'button'; bin.disabled = !c.editable;
+          bin.title = `Remove ${niceName(eff.name)}`; bin.setAttribute('aria-label', `Remove ${eff.name}`);
+          bin.innerHTML = '<svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 5.5h13M8 5.5V3.8h4v1.7M5.2 5.5l.9 11h7.8l.9-11M8.4 8.5v5.5M11.6 8.5v5.5"/></svg>';
+          bin.onclick = e => { e.stopPropagation(); this.removeBlock(c, s, eff); };
+          // the tag is the family's code as the pedal's screen shows it (DLY), with the firmware's colour for the dot; it still opens the effects
+          const cat = Math.max(0, Math.min(8, eff.category | 0)), fam = String(catalog.categories?.[eff.category] || '').split(' /')[0], code = FAMILY_CODE[eff.category] || fam.slice(0, 3);
+          b.style.setProperty('--pp-dot', SCREEN_COLORS[cat]);
+          model.replaceChildren(el('span', 'block-dot'), el('span', 'block-fam', code));
+          model.title = `${niceName(eff.name)} (${fam.toLowerCase()}) - change the effect (M)`; model.setAttribute('aria-label', `${eff.name}, ${fam.toLowerCase()}: choose another effect`);
+          // where there is room the switch says CTRL too
+          const famEl = model.querySelector('.block-fam'), over = () => famEl.scrollWidth > famEl.clientWidth + 1, fit = () => { b.classList.add('tagctrl'); model.classList.remove('short'); if (over()) { b.classList.remove('tagctrl'); if (over()) model.classList.add('short'); } };   // then without the dot (.short)
+          requestAnimationFrame(fit);
+          if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(model);
+          // then the CTL switch: the block in the preset's CTL group or not (the footswitch switches the group in FOOTSWITCH CTL)
+          const tsw = el('button', 'block-tagsw'); tsw.type = 'button'; tsw.setAttribute('role', 'switch'); tsw.dataset.slot = s;
+          tsw.setAttribute('aria-label', `${eff.name} in the CTL group`);
+          tsw.append(el('span', 'tagswlabel', 'CTRL'), el('span', 'tagswtrack'));
+          this.paintCtl(tsw, c);
+          tsw.onclick = e => { e.stopPropagation(); this.toggleCtl(s); };
+          b.append(tsw, bin);
+          if (isColor() && (pedalLayout(eff).rest || []).length) { more.classList.add('side'); b.append(more); b.classList.add('has-more'); }
+        }
         if (!isColor()) {   // gear.js pedalSvg: the footswitch at (50, 153) of a 100 x 175 pedal, 1 unit = 1cqw
           sw.classList.add('footsw'); sw.style.left = '50cqw'; sw.style.top = '153cqw'; sw.style.width = sw.style.height = '24cqw';
           b.append(sw);
@@ -496,7 +605,7 @@ export class LiveView extends EventTarget {
       }
       b.onclick = async () => {
         await this.select(s);
-        if (empty && c.editable) this.openLibrary();
+        if (empty && c.editable) this.openLibrary(true);
       };
       // Drag a block onto another position to reorder the chain (7E 1F).
       b.draggable = c.editable;
@@ -580,6 +689,29 @@ export class LiveView extends EventTarget {
     const done = this.act(() => this.live.setEnabled(s, on), 'switch', true);
     if (record) done.then(ok => { if (ok) this.record({ kind: 'switch', s, p: 0, from: was, to: on }); });
     return done;
+  }
+  /** Read the preset's CTL group (once a connection finds the firmware does not answer 7E 23, it is not asked again). */
+  async loadCtl() {
+    if (!this.live || this.ctlMask === null) return;
+    let m = null; try { m = await this.live.ctl(); } catch { /* old firmware */ }
+    if (m == null && this.ctlMask !== undefined) return;   // a lost reply: keep the last mask
+    this.ctlMask = m;
+    for (const t of this.strip?.querySelectorAll?.('.block-tagsw') || []) this.paintCtl(t, this.chainState);
+  }
+  /** The CTL switch under a pedal: on when its block is in the group; off and disabled without 7E 23 in the firmware. */
+  paintCtl(t, c) {
+    const s = Number(t.dataset.slot), known = this.ctlMask != null;
+    t.setAttribute('aria-checked', known && !!((this.ctlMask >> s) & 1));
+    t.disabled = !known || !c?.editable;
+    t.title = known ? 'CTL: the footswitch switches this pedal with the rest of the CTL group (GLOBAL SETTINGS > FOOTSWITCH: CTL)'
+      : 'CTL from the website needs a newer Frost firmware. On the pedal: open the block, CTL, ON.';
+  }
+  async toggleCtl(s) {
+    if (this.ctlMask == null || !this.live) return;
+    const next = this.ctlMask ^ (1 << s);
+    let ok = false; try { ok = await this.live.setCtl(next); } catch { /* not sent */ }
+    if (ok) this.ctlMask = next; else this.ui.refused?.('The pedal did not take the CTL change. Try again when it is idle.');
+    for (const t of this.strip?.querySelectorAll?.('.block-tagsw') || []) this.paintCtl(t, this.chainState);
   }
   /** Show block `s` on or off on its pedal and, when selected, in the inspector. */
   paintSwitch(s, on) {
@@ -673,7 +805,7 @@ export class LiveView extends EventTarget {
     }
     if (e.key === 'Enter' && t === blk) { e.preventDefault(); blk.click(); return; }
     if ((e.key === 'm' || e.key === 'M') && !e.altKey && this.chainState && slot != null && !t.closest?.('dialog')) {   // M: the model picker
-      e.preventDefault(); this.select(slot).then(() => this.openLibrary()); return;
+      e.preventDefault(); this.select(slot).then(() => this.openLibrary(!catalog.effects[this.chainState.types[slot]])); return;
     }
     if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && this.chainState?.editable) {   // Alt+arrow moves the block
       e.preventDefault(); const pos = this.chainState.order.indexOf(this.selected);
@@ -701,6 +833,7 @@ export class LiveView extends EventTarget {
     const filters=document.getElementById('fx-filters');
     if (!filters.children.length) ['★ Favorites','All',...catalog.categories].forEach((name,i)=>{
       const b=el('button','fx-filter',name);b.type='button';b.dataset.category=i-2;if(i===0)b.classList.add('fx-filter-fav');
+      if(i>=2&&SCREEN_COLORS[i-2]){const d=el('span','fx-dot');d.style.background=SCREEN_COLORS[i-2];b.prepend(d);}   // the category's colour on the pedal's screen (shown on the poster skin)
       b.onclick=()=>{this.fxCategory=i-2;this.fxPage=0;this.renderLibrary();};filters.append(b);
     });
     const known=t=>!!catalog.effects[t]&&t!==EMPTY;
@@ -708,7 +841,10 @@ export class LiveView extends EventTarget {
     for(const b of filters.children)b.setAttribute('aria-pressed',Number(b.dataset.category)===this.fxCategory);
     const q=this.fxSearch.value.trim().toLowerCase();
     const favs=this.favorites,favOnly=this.fxCategory===-2;
-    const ids=sortFavoritesFirst([...new Set(catalog.picker.flat())].filter(t=>{const e=catalog.effects[t];return e&&t!==EMPTY&&(favOnly?favs.includes(t):(this.fxCategory===-1||e.category===this.fxCategory))&&`${e.name} ${e.short} ${catalog.categories[e.category]}`.toLowerCase().includes(q);}),favs);
+    const hint=document.querySelector('#fx-dialog .fx-results-head > span:last-child'),choosing=this.fxCategory===-3&&!q;
+    if(hint)hint.textContent=choosing?'Pick a category to see its effects':'Click an effect to load it into the selected block';
+    if(choosing){this.renderCategories(pos);return;}
+    const ids=sortFavoritesFirst([...new Set(catalog.picker.flat())].filter(t=>{const e=catalog.effects[t];return e&&t!==EMPTY&&(favOnly?favs.includes(t):(this.fxCategory<0||e.category===this.fxCategory))&&`${e.name} ${e.short} ${catalog.categories[e.category]}`.toLowerCase().includes(q);}),favs);
     document.getElementById('fx-count').textContent=`${ids.length} effects`;
     this.fxResults.replaceChildren();
     for(const t of ids){
@@ -733,6 +869,24 @@ export class LiveView extends EventTarget {
       this.fxResults.append(b);
     }
     if(!ids.length)this.fxResults.append(el('p','fx-no-results',favOnly&&!favs.length&&!q?'No favorites yet. Click the ☆ on an effect to keep it here.':'No matching effects. Try another search or category.'));
+    this.paginate();
+  }
+  /** The categories as cards (an empty block's first step): each shows its first effect and how many it has; a click shows them. */
+  renderCategories(pos) {
+    const all=[...new Set(catalog.picker.flat())].filter(t=>catalog.effects[t]&&t!==EMPTY);
+    document.getElementById('fx-count').textContent=`${catalog.categories.length} categories`;
+    this.fxResults.replaceChildren();
+    catalog.categories.forEach((name,i)=>{
+      const mine=all.filter(t=>catalog.effects[t].category===i);
+      if(!mine.length)return;
+      const e=catalog.effects[mine[0]],b=el('button','fx-card fx-catcard');b.type='button';b.dataset.category=i;b.style.setProperty('--effect-color',effectColor(catalog,i));
+      const art=el('span','fx-mini');art.setAttribute('aria-hidden','true');art.innerHTML=gearSvg(mine[0],e,catalog.colors[i],true);
+      const info=el('span','fx-info');info.append(el('strong','',name),el('small','',`${mine.length} effect${mine.length===1?'':'s'}`));
+      b.append(art,info,el('span','fx-add','›'));
+      b.setAttribute('aria-label',`${name}: ${mine.length} effects for slot ${pos+1}`);
+      b.onclick=()=>{this.fxCategory=i;this.fxPage=0;this.renderLibrary();this.fxResults.querySelector?.('.fx-card')?.focus();};
+      this.fxResults.append(b);
+    });
     this.paginate();
   }
   /** Star or unstar an effect, remember it in this browser, and keep focus on its star. */
@@ -801,7 +955,7 @@ export class LiveView extends EventTarget {
     this.switchEl = null; this.switchText = null;
     const noun = amp ? 'amp' : kind === 'cab' ? 'cabinet' : 'effect';
     const browse = el('button', 'btn primary small browse-effects', eff ? (amp ? 'Change amp' : 'Replace effect') : 'Add Effect');
-    browse.type = 'button'; browse.disabled = !c.editable; browse.onclick = async () => { if (this.selected !== s) await this.select(s); this.openLibrary(); };
+    browse.type = 'button'; browse.disabled = !c.editable; browse.onclick = async () => { if (this.selected !== s) await this.select(s); this.openLibrary(!eff); };
     if (eff) browse.title = `Pick another ${noun} model (opens the library for this block)`;
     const caption = el('span', 'stripcap', eff ? `${amp ? 'Amp' : kind === 'cab' ? 'Cabinet' : 'Effect'}, ${niceName(eff.name)}` : `Block ${pos + 1}`);
     let sw = null;
@@ -837,9 +991,14 @@ export class LiveView extends EventTarget {
     }
   }
   modelField(s,value) {
-    const row=el('label','picker'), sel=el('select');
+    const row=el('label','picker'), sel=this.modelSelect(s,value);
     row.append(el('span','inputlabel','MODEL'),sel);
-    sel.id=`p-${s}-0`;sel.dataset.p=0;
+    return row;
+  }
+  /** The NAM model list: "00 · Built-in default", the 63 model places and "Add a model…"; a pick is sent to the pedal. */
+  modelSelect(s,value,withId=true) {
+    const sel=el('select');
+    if(withId)sel.id=`p-${s}-0`;sel.dataset.p=0;
     sel.setAttribute('aria-label','MODEL');
     for(let i=0;i<=63;i++)sel.add(new Option('',i));
     if(this.ui.addFile)sel.add(new Option('Add a model…','add'));
@@ -853,7 +1012,7 @@ export class LiveView extends EventTarget {
       if(sel.value==='add'){sel.value=value;this.ui.addFile('amps',s);return;}
       value=Number(sel.value);this.queue(s,0,value);
     });
-    return row;
+    return sel;
   }
   cabField(s,cab) {
     const row=el('label','picker'), sel=el('select'), status=el('p','noparams');
@@ -953,7 +1112,7 @@ export class LiveView extends EventTarget {
       inp.addEventListener('sync', show); show();
       row.append(el('span', 'togglelabel', p.labels[1]), tog, el('span', 'togglelabel', p.labels[0]), inp, label); return row;
     }
-    if (p.labels) {
+    if (p.labels && !p.knob) {   // p.knob: a stepped choice turned on a knob (color.js stepped)
       const row = el('div', 'field choicefield'), inp = el('select'), wrap = el('div', 'choicepill');
       p.labels.forEach((l, k) => inp.add(new Option(l, p.min + k)));
       inp.id = id; inp.value = v; inp.dataset.p = i;
@@ -1007,6 +1166,7 @@ export class LiveView extends EventTarget {
     this.chainState = c;
     if (this.strip?.querySelector) await this.syncStrip(c);
     if (this.paused || this.controlDrag || this.pending.size) return;
+    if (!this.busy) await this.loadCtl();
     await this.syncCabs(c);
     const s = this.stripSlot(); if (s == null) return;   // no strip shown: nothing more to read
     const d = await this.live?.slot(s);

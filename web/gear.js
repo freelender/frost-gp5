@@ -3,7 +3,7 @@
 // engine/control_catalog.h). The skin's CSS variables (rig.css, [data-skin]) only restyle what carries no category
 // (knobs, the empty slot, cables). Pure functions: they return SVG text.
 
-import { isColor, colorLayout, colorPedal, colorEmpty, colorShape } from './color.js?v=1.14.0';
+import { isColor, isPoster, colorLayout, colorPedal, colorEmpty, colorShape } from './color.js?v=1.14.0';
 const CAB = 3, NAM = 33, AMP_CATEGORY = 7;
 /** What a block looks like: 'pedal', 'amp', 'capture', 'cab' or 'empty'. */
 export const gearKind = (type, eff) => !eff ? 'empty' : type === CAB ? 'cab' : type === NAM ? 'capture' : eff.category === AMP_CATEGORY ? 'amp' : 'pedal';
@@ -48,6 +48,16 @@ export const isGraphicEq = eff => !!eff && /GRAPHIC EQ/i.test(eff.name || '') &&
 export const SLIDER = { top: PANEL.y + 6, h: 50 };
 export const sliderGeom = () => SLIDER;
 export const switchY = () => SWITCH_Y;
+/** The NAM capture pedal: model screen on top, row 1 GAIN / LEVEL / QUALITY (a toggle), row 2 BASS / MIDDLE / TREBLE. Its knob
+ *  panel is taller than the others (the pedal keeps its 100 x 175 shape; the LED, name plate and footswitch stay where they are). */
+export const isNam = eff => !!eff && eff.short === 'NAM';
+export const NAM_PANEL = { x: PANEL.x, y: PANEL.y, w: PANEL.w, h: 88 };
+export const panelOf = eff => (isNam(eff) ? NAM_PANEL : PANEL);
+export function namCells() {
+  const k = 28, px = 27, cx = PANEL.x + PANEL.w / 2, r1 = 32, r2 = 64, at = (c, y) => ({ x: cx + (c - 1) * px, y, k });
+  // knobs in the order of pedalLayout (GAIN, LEVEL, BASS, MIDDLE, TREBLE); the toggle sits in row 1, its label level with the knobs' labels
+  return { pick: { y: 15, h: 12, margin: 4 }, knobs: [at(0, r1), at(1, r1), at(0, r2), at(1, r2), at(2, r2)], toggle: { x: cx + px, y: r1 + k * 0.86 + 0.6 - 9 } };
+}
 export const sliderCells = n => Array.from({ length: n }, (_, j) => PANEL.x + PANEL.w * (j + 0.5) / n);
 export function pedalLayout(eff) {
   if (isColor()) return colorLayout(eff, isGraphicEq(eff));
@@ -95,7 +105,7 @@ export const eqLabel = name => /^LEVEL$/i.test(name) ? 'LVL' : name;
 export function pedalSvg(eff, color, on, { bare = false } = {}) {
   if (isColor()) return colorPedal(eff, color, on, bare, pedalLayout(eff));
   const id = ++uid, ink = inkOn(color), dark = ink === '#fff', name = String(eff.name || '').toUpperCase();
-  const lay = pedalLayout(eff), cells = knobCells(lay.knobs.length);
+  const lay = pedalLayout(eff), cells = isNam(eff) ? namCells().knobs : knobCells(lay.knobs.length), PN = panelOf(eff);
   let lines = [name], size = fitSize(name, 72, 11.5, 0.66);
   if (size < 7.6 && name.includes(' ')) {
     const w = name.split(' '); let cut = 1, best = 1e9;
@@ -114,8 +124,8 @@ export function pedalSvg(eff, color, on, { bare = false } = {}) {
     <rect x="1.5" y="1.5" width="97" height="172" rx="7.5" fill="none" stroke="#fff" stroke-opacity=".38" stroke-width=".8"/>
     <rect x="1" y="1" width="98" height="173" rx="8" fill="none" stroke="#000" stroke-opacity=".35" stroke-width=".6"/>
     ${[[7, 7], [93, 7], [7, 168], [93, 168]].map(([x, y]) => screw(x, y)).join('')}
-    <rect x="${PANEL.x}" y="${PANEL.y}" width="${PANEL.w}" height="${PANEL.h}" rx="4" fill="url(#pn${id})" stroke="#fff" stroke-opacity=".22" stroke-width=".7"/>
-    <rect x="${PANEL.x}" y="${PANEL.y}" width="${PANEL.w}" height="${PANEL.h}" rx="4" fill="none" stroke="#000" stroke-opacity=".3" stroke-width=".8"/>
+    <rect x="${PN.x}" y="${PN.y}" width="${PN.w}" height="${PN.h}" rx="4" fill="url(#pn${id})" stroke="#fff" stroke-opacity=".22" stroke-width=".7"/>
+    <rect x="${PN.x}" y="${PN.y}" width="${PN.w}" height="${PN.h}" rx="4" fill="none" stroke="#000" stroke-opacity=".3" stroke-width=".8"/>
     ${lay.sliders.length ? eqArt(eff, lay.sliders, bare, ink) : ''}
     ${bare ? '' : lay.knobs.map((pi, j) => { const c = cells[j], p = eff.params[pi]; return miniKnob(c.x, c.y + c.k / 2, c.k * 0.27, angle(p), id) + `<text x="${c.x}" y="${c.y + c.k * 0.86 + 5}" text-anchor="middle" class="gear-font" font-size="5.2" font-weight="600" fill="${ink}" fill-opacity=".8">${esc(p.name.slice(0, 7))}</text>`; }).join('')}
     <circle cx="50" cy="106" r="2.7" fill="${on ? '#ff3b30' : '#4a1512'}" stroke="#0006" stroke-width=".5"${on ? ' style="filter:drop-shadow(0 0 3px #ff3b30)"' : ''}/>
@@ -142,7 +152,7 @@ export function niceName(name) {
   if (!name || !isColor()) return name;
   return String(name).replace(/[A-Za-z0-9&+.']+/g, w => KEEP_UP.has(w) || /\d/.test(w) || w !== w.toUpperCase() ? w : w[0] + w.slice(1).toLowerCase());
 }
-export const gearShape = (kind, size) => (isColor() ? colorShape(kind === 'empty' ? 'XS' : size) : PEDAL_SHAPE);
+export const gearShape = (kind, size) => (isColor() ? colorShape(kind === 'empty' ? (isPoster() ? 'S' : 'XS') : size) : PEDAL_SHAPE);
 
 /** The drawing of one block: a stompbox in every skin, the amp, the NAM capture and the cabinet too. */
 export function gearSvg(type, eff, color, on, opts) {
