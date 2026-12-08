@@ -209,6 +209,22 @@ class FcmTests(unittest.TestCase):
         self.fresh();self.run_(x,[0,3,60]);self.run_(z,[0,3,60]);a=self.run_(x,[0,3,60])
         self.fresh();self.run_(x,[0,3,60]);self.run_(z,[0,3,60,0,0,0,1]);c=self.run_(x,[0,3,60])
         self.assertLess(max(abs(u-v) for u,v in zip(a,c)),1e-4)
+    def test_standard_shelf_matches_enhanced_top_octave_and_restarts_clean(self):
+        # STANDARD's 1x stages lose top octave against ENHANCED (-2.4 dB at 8-10 kHz,
+        # about -5.5 at 12-16 kHz); its shelf brings the harmonics back within 1 dB.
+        n=8192;f0=743*44100/n;x=[0.4*math.sin(2*math.pi*f0*i/44100) for i in range(2*n)]
+        def level(y,k):
+            w=2*math.pi*743*k/n;re=sum(v*math.cos(w*i) for i,v in enumerate(y[n:]));im=sum(v*math.sin(w*i) for i,v in enumerate(y[n:]))
+            return math.hypot(re,im)
+        self.fresh();enh=self.run_(x,[0,6,60,0,0,0,0]);self.fresh();std=self.run_(x,[0,6,60,0,0,0,1])
+        for k in (2,3,4):   # 8, 12, 16 kHz
+            self.assertLess(abs(20*math.log10(level(std,k)/level(enh,k))),1.0,k)
+        # STANDARD -> ENHANCED (silence) -> STANDARD plays like staying in STANDARD:
+        # the shelf's state from before is not replayed.
+        z=[0.0]*4096;s=x[:2048]
+        self.fresh();self.run_(s,[0,6,60,0,0,0,1]);self.run_(z,[0,6,60,0,0,0,1]);a=self.run_(s,[0,6,60,0,0,0,1])
+        self.fresh();self.run_(s,[0,6,60,0,0,0,1]);self.run_(z,[0,6,60,0,0,0,0]);c=self.run_(s,[0,6,60,0,0,0,1])
+        self.assertLess(max(abs(u-v) for u,v in zip(a,c)),1e-4)
     def test_tone_controls_are_post_model_and_chunk_independent(self):
         x=self.x(12000)
         self.fresh();flat=self.run_(x,[0,0,50,0,0,0])
