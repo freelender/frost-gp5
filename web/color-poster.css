@@ -18,7 +18,7 @@ html[data-palette="poster"][data-tone="dark"] {
 /* Poster Dark also takes Color Dark's panels (color-dark.css) for the other pages; the board, the tags under the pedals and
    Save stay the poster's own */
 html[data-palette="poster"][data-tone="dark"][data-gear] {
-  & .rig .rigstage { background: url("gear/poster-board.webp") center var(--pp-board-y, 0px) / auto var(--pp-board-h, 100%) no-repeat, #0a0a0b; box-shadow: none; }
+  & .rig .rigstage { background: url("gear/poster-board.webp?v=2") center var(--pp-board-y, 0px) / auto var(--pp-board-h, 100%) no-repeat, #0a0a0b; box-shadow: none; }
   & .rig .signal, & .rig .signal.board { background: none; box-shadow: none; border-color: transparent; }
   & .savesplit { background: none; box-shadow: 0 0 0 1.5px var(--pp-ink); }
   & .savesplit .btn { background: var(--pp-ink); color: var(--pp-cream); box-shadow: none; }
@@ -182,7 +182,7 @@ html[data-palette="poster"] .rig { border-radius: 0; background: var(--pp-board)
 /* the photo of a real pedalboard (velcro rails) under the whole top, the logo and pills included */
 /* its size follows the pedals (live.js layoutChain sets --pp-board-h / -y): a pedal is 48.2 % of the photo's height, on the
    gap between two rails; the photo always covers the whole board (no bands) */
-html[data-palette="poster"] .rig .rigstage { border-radius: 0; box-shadow: none; background: url("gear/poster-board.webp") center var(--pp-board-y, 0px) / auto var(--pp-board-h, 100%) no-repeat, #0a0a0b; }
+html[data-palette="poster"] .rig .rigstage { border-radius: 0; box-shadow: none; background: url("gear/poster-board.webp?v=2") center var(--pp-board-y, 0px) / auto var(--pp-board-h, 100%) no-repeat, #0a0a0b; }
 html[data-palette="poster"] .rig .signal, html[data-palette="poster"] .rig .signal.board { border-radius: 0; box-shadow: none; background: none; }
 /* room over the tallest pedals: they start under the logo and the pills, not against them */
 html[data-palette="poster"] #view-live .rig .signal { padding-top: 40px; }
@@ -208,10 +208,10 @@ html[data-palette="poster"] #view-live .rig .block .block-model { left: var(--ta
 html[data-palette="poster"] #view-live .rig .block.has-more .block-model { width: calc(var(--tagw) - 106px); }
 /* the row of tags is at least 104 px wide, centred under a narrow pedal (the small ones) */
 html[data-palette="poster"] #view-live .rig .block { --tagw: max(100%, 104px); --tagx: min(0px, (100% - 104px) / 2); }
-/* the tag: the family's name, its code when the name does not fit (live.js adds .short) */
+/* the dot on the tag is the category's colour on the pedal's screen (firmware frost_screen_rgb, live.js --pp-dot) */
+html[data-palette="poster"] #view-live .rig .block .block-model .block-dot { background: var(--pp-dot, var(--effect-color)); box-shadow: none; }
 html[data-palette="poster"] #view-live .rig .block .block-model .block-fam { overflow: hidden; white-space: nowrap; font-weight: 800; letter-spacing: .02em; text-transform: uppercase; }
-html[data-palette="poster"] #view-live .rig .block .block-model .famshort, html[data-palette="poster"] #view-live .rig .block .block-model.short .famlong { display: none; }
-html[data-palette="poster"] #view-live .rig .block .block-model.short .famshort { display: inline; }
+/* where even the code does not fit beside the dot (narrow window): the code alone, centred (live.js .short) */
 html[data-palette="poster"] #view-live .rig .block .block-model.short { justify-content: center; padding: 0 4px; }
 html[data-palette="poster"] #view-live .rig .block .block-model.short .block-dot { display: none; }
 /* the on / off switch between the tag and the bin: a small slide switch in a cream pill, ink when on */
@@ -889,3 +889,8 @@ html[data-palette="poster"][data-gear] .main > .container > #view-live:not([hidd
   & > #live-empty .actions { margin-top: clamp(6px, 1.2vh, 14px); margin-bottom: clamp(4px, 1vh, 10px); }
   & > #live-empty #onboarding-existing { margin-top: clamp(10px, 2vh, 32px); padding-top: clamp(10px, 1.6vh, 24px); }
 }
+/* the effects library: a dot in the category's firmware colour on each category filter (live.js .fx-dot) */
+.fx-filter .fx-dot { display: none; }
+html[data-palette="poster"] .fx-filter .fx-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; flex: none; }
+/* effect cards: the name always keeps room for two lines, so every pedal in the grid is the same height */
+html[data-palette="poster"] .fx-dialog .fx-info strong { line-height: 1.15; min-height: 2.3em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; align-content: start; }

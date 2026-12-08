@@ -3,7 +3,7 @@
 // editor does the work, so the pedal screen, SAVE and the DSP stay in sync.
 // effects.json is generated from the firmware catalog (tools/export_effects.py).
 import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, switchY, sliderCells, sliderGeom, eqLabel, PANEL, isNam, namCells } from './gear.js?v=1.14.0';
-import { isColor, isPoster, effectColor, colorFace, colorKnobHtml, toggleHtml, displaySvg, modelSvg, SCREEN, sliderXs, switchText, cabSpots, knobLabel, leverName, LEVER, LEVER_NUT } from './color.js?v=1.14.0';
+import { isColor, isPoster, paint, effectColor, colorFace, colorKnobHtml, toggleHtml, displaySvg, modelSvg, SCREEN, sliderXs, switchText, cabSpots, knobLabel, leverName, LEVER, LEVER_NUT, SCREEN_COLORS } from './color.js?v=1.14.0';
 import { keepName } from './i18n.js?v=1.14.0';
 import { loadFavorites, saveFavorites, toggleFavorite, sortFavoritesFirst } from './favorites.js?v=1.14.0';
 /** "SQUASH on" (Color skins: "Squash on"; short codes such as NR or DST stay as they are). */
@@ -130,7 +130,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
  * limit(1 | 2): the pedal refused a chain (CHAIN TOO BIG / DSP LIMIT), as its popup.
  */
 /** A pedal family's code, for a tag too narrow for its name (catalog.categories order). */
-const FAMILY_CODE = ['DRV', 'DST', 'DLY', 'RVB', 'MOD', 'DYN', 'UTL', 'AMP', 'PIT'];
+const FAMILY_CODE = ['OD', 'DST', 'DLY', 'REV', 'MOD', 'EQ', 'CAB', 'AMP', 'PIT'];   // the firmware picker's tags (slot_editor.h)
 export class LiveView extends EventTarget {
   constructor(strip, inspector, ui) {
     super();
@@ -546,13 +546,13 @@ export class LiveView extends EventTarget {
           bin.title = `Remove ${niceName(eff.name)}`; bin.setAttribute('aria-label', `Remove ${eff.name}`);
           bin.innerHTML = '<svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 5.5h13M8 5.5V3.8h4v1.7M5.2 5.5l.9 11h7.8l.9-11M8.4 8.5v5.5M11.6 8.5v5.5"/></svg>';
           bin.onclick = e => { e.stopPropagation(); this.removeBlock(c, s, eff); };
-          // the tag names the pedal's family (DELAY), or its code (DLY) when the name does not fit; it still opens the effects
-          const fam = String(catalog.categories?.[eff.category] || '').split(' /')[0], code = FAMILY_CODE[eff.category] || fam.slice(0, 3);
-          model.replaceChildren(el('span', 'block-dot'), el('span', 'block-fam famlong', fam), el('span', 'block-fam famshort', code));
+          // the tag is the family's code as the pedal's screen shows it (DLY), with the firmware's colour for the dot; it still opens the effects
+          const cat = Math.max(0, Math.min(8, eff.category | 0)), fam = String(catalog.categories?.[eff.category] || '').split(' /')[0], code = FAMILY_CODE[eff.category] || fam.slice(0, 3);
+          b.style.setProperty('--pp-dot', SCREEN_COLORS[cat]);
+          model.replaceChildren(el('span', 'block-dot'), el('span', 'block-fam', code));
           model.title = `${niceName(eff.name)} (${fam.toLowerCase()}) - change the effect (M)`; model.setAttribute('aria-label', `${eff.name}, ${fam.toLowerCase()}: choose another effect`);
-          // where there is room the switch says CTRL too; the family's whole name comes first, then CTRL, then the code
-          const long = model.querySelector('.famlong'), over = () => long.scrollWidth > long.clientWidth + 1;
-          const fit = () => { b.classList.add('tagctrl'); model.classList.remove('short'); if (over()) { b.classList.remove('tagctrl'); if (over()) model.classList.add('short'); } };
+          // where there is room the switch says CTRL too
+          const famEl = model.querySelector('.block-fam'), over = () => famEl.scrollWidth > famEl.clientWidth + 1, fit = () => { b.classList.add('tagctrl'); model.classList.remove('short'); if (over()) { b.classList.remove('tagctrl'); if (over()) model.classList.add('short'); } };   // then without the dot (.short)
           requestAnimationFrame(fit);
           if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(model);
           // then a switch that turns the pedal on or off (the footswitch drawn on it does the same), then the bin
@@ -795,6 +795,7 @@ export class LiveView extends EventTarget {
     const filters=document.getElementById('fx-filters');
     if (!filters.children.length) ['★ Favorites','All',...catalog.categories].forEach((name,i)=>{
       const b=el('button','fx-filter',name);b.type='button';b.dataset.category=i-2;if(i===0)b.classList.add('fx-filter-fav');
+      if(i>=2&&SCREEN_COLORS[i-2]){const d=el('span','fx-dot');d.style.background=SCREEN_COLORS[i-2];b.prepend(d);}   // the category's colour on the pedal's screen (shown on the poster skin)
       b.onclick=()=>{this.fxCategory=i-2;this.fxPage=0;this.renderLibrary();};filters.append(b);
     });
     const known=t=>!!catalog.effects[t]&&t!==EMPTY;

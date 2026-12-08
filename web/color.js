@@ -6,7 +6,8 @@
 import { ICONS } from './color_icons.js?v=1.14.0';
 
 const V = '1.14.0', dark = () => typeof document !== 'undefined' && document.documentElement?.dataset?.palette === 'dark';   // Skin · Color Dark
-const pic = n => `gear/color/${n}.webp?v=${V}`, boxPic = n => `gear/color/${dark() ? 'dark/' : ''}${n}.webp?v=${V}`;
+// IMGV: the pictures' own version (bump it when an enclosure or knob is repainted, so a browser that cached the old ones fetches them again)
+const IMGV = `${V}-2`, pic = n => `gear/color/${n}.webp?v=${IMGV}`, boxPic = n => `gear/color/${dark() ? 'dark/' : ''}${n}.webp?v=${IMGV}`;
 /** The pedals of the Color skins (data-gear="color"). */
 export const isColor = () => typeof document !== 'undefined' && document.documentElement?.dataset?.gear === 'color';
 // widths: S one knob, N most effects, W many controls, XS a free place
@@ -140,10 +141,10 @@ const CAP = { x: .4865, y: .3365 };
 export const colorKnobHtml = () => `<img class="knob-cast" src="${pic('knob-shadow')}" alt="" draggable="false"><img class="knob-still" src="${pic('knob-base')}" alt="" draggable="false"><img class="knob-sprite" src="${pic('knob-turn')}" alt="" draggable="false">`;
 
 // ---- the pedal ----------------------------------------------------------------------------------------------------
-// The paint of each category ("Nordic Studio": OVERDRIVE ochre, DISTORTION oxide, DELAY eucalyptus, REVERB slate violet,
-// MODULATION terracotta, DYNAMICS steel blue, UTILITY titanium, AMP obsidian, PITCH moss; tools/make_color_pedals.py PAINT)
+// The paint of each category ("Nordic Studio": OVERDRIVE ochre, DISTORTION muted orange, DELAY eucalyptus, REVERB slate violet,
+// MODULATION bright coral, DYNAMICS steel blue, UTILITY titanium, AMP obsidian, PITCH moss; tools/make_color_pedals.py PAINT)
 // and the ink printed on it: dark charcoal on the light ochre, white on the others.
-export const PAINT_LIGHT = ['#D9A74A', '#9C4F4A', '#4E8076', '#6B6E9C', '#D47A6A', '#4A6B82', '#8C969E', '#2C3034', '#8A9A5B'];
+export const PAINT_LIGHT = ['#D9A74A', '#C47445', '#4E8076', '#6B6E9C', '#E76B55', '#4A6B82', '#8C969E', '#2C3034', '#8A9A5B'];
 // "Dark Mode Pedalboard" (Skin · Color Dark, tools/make_color_pedals.py PAINT_DARK): the same hue as PAINT_LIGHT for every
 // category, a pedal keeps its identity between the skins, only value and saturation change (the amp stays obsidian, a shade
 // deeper; the utility titanium stays light enough to stand off the floor). Ink as in the light skin.
@@ -321,5 +322,5 @@ export const effectColor = (catalog, cat) => (isColor() && paint()[cat] ? paint(
 /** The tiles of the GP-5's own screen, one per category (sampled from its chain view: OVERDRIVE gold, DISTORTION orange,
  *  DELAY cyan, REVERB violet, MODULATION pink, DYNAMICS blue, UTILITY / CAB steel, AMP / NAM red, PITCH lime): the Poster
  *  skins' chain squares in the preset list. */
-export const SCREEN_COLORS = ['#FFAE18', '#FF6929', '#18D6C5', '#9C79FF', '#F65DCD', '#398DFF', '#ACB6CD', '#FF4441', '#BDDE29'];
+export const SCREEN_COLORS = ['#FFAE1F', '#FF6A2B', '#1FD6C2', '#9C7BFF', '#F25CCB', '#3D8EFF', '#A9B6CC', '#FF4545', '#B8DC2E'];   // firmware slot_editor.h frost_screen_rgb
 export const chainColor = (catalog, cat) => (isPoster() && SCREEN_COLORS[cat] ? SCREEN_COLORS[cat] : effectColor(catalog, cat));
