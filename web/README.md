@@ -7,9 +7,10 @@ does not provide a supported Web MIDI connection.
 | Files | Responsibility |
 |---|---|
 | index.html, style.css | Page structure and approved Frost appearance |
+| studio.css | Default Frost workbench: horizontal navigation, compact chain cards and selected-block controls; reuses shared theme tokens |
 | app.js | Navigation, connection state and serialized transfers |
 | model_library.js | Combined model/IR routing, file detection, search and explicit block selection |
-| live.js | Six-slot live chain, effect inspector and preset recall/status |
+| live.js | Live chain, selected-block workbench, drawn-gear skins and preset recall/status |
 | pedal.js, store.js | USB-MIDI transport and packed pedal storage |
 | setlist.js, setlist_view.js | Song library, performance order and browser drafts |
 | ir.js | WAV cabinet import and conversion |

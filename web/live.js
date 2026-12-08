@@ -6,8 +6,10 @@ import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, peda
 import { isColor, isPoster, paint, effectColor, colorFace, colorKnobHtml, toggleHtml, displaySvg, modelSvg, SCREEN, sliderXs, switchText, cabSpots, knobLabel, leverName, LEVER, LEVER_NUT, SCREEN_COLORS } from './color.js?v=1.14.0';
 import { keepName } from './i18n.js?v=1.14.0';
 import { loadFavorites, saveFavorites, toggleFavorite, sortFavoritesFirst } from './favorites.js?v=1.14.0';
+import { ICONS } from './color_icons.js?v=1.14.0';
 /** "SQUASH on" (Color skins: "Squash on"; short codes such as NR or DST stay as they are). */
-const stateText = (eff, on) => `${eff.short.length > 3 ? niceName(eff.short) : eff.short} ${on ? 'on' : 'off'}`;
+const workbench = () => typeof document !== 'undefined' && document.documentElement?.dataset?.skin === 'frost';
+const stateText = (eff, on) => workbench() ? (on ? 'ON' : 'OFF') : `${eff.short.length > 3 ? niceName(eff.short) : eff.short} ${on ? 'on' : 'off'}`;
 const EMPTY = 255;
 let catalog = null;
 export async function loadCatalog() {
@@ -136,6 +138,24 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
  */
 /** A pedal family's code, for a tag too narrow for its name (catalog.categories order). */
 const FAMILY_CODE = ['OD', 'DST', 'DLY', 'REV', 'MOD', 'EQ', 'CAB', 'AMP', 'PIT'];   // the firmware picker's tags (slot_editor.h)
+const WORKBENCH_FAMILY = ['DRIVE', 'DIST', 'DELAY', 'REVERB', 'MOD', 'DYN/EQ', 'UTILITY', 'AMP', 'PITCH'];
+const workbenchIcon = eff => {
+  const amp = '<rect x="6" y="13" width="36" height="28" rx="3"/><path d="M6 23h36M13 13V9h22v4M12 29h24M12 34h24"/><circle cx="13" cy="18" r="1"/><circle cx="20" cy="18" r="1"/><circle cx="27" cy="18" r="1"/>';
+  const layers = '<path d="m7 16 17-9 17 9-17 9zM7 24l17 9 17-9M7 32l17 9 17-9"/>';
+  const wave = '<path d="M8 24h4M17 16v16M24 9v30M31 16v16M36 24h4"/>';
+  const pedal = '<rect x="13" y="6" width="22" height="36" rx="4"/><circle cx="20" cy="14" r="2"/><circle cx="28" cy="14" r="2"/><path d="M18 22h12M18 26h12"/><circle cx="24" cy="34" r="3"/>';
+  const modulation = '<path d="m7 27 23-14 11 7-23 14zM7 27v6l11 7 23-14v-6M18 34v6M15 24l13-8"/>';
+  const glyph = eff.category === 7 ? amp : eff.category === 3 || eff.category === 2 ? layers : eff.category === 5 || eff.short === 'GATE' ? wave : eff.category === 0 || eff.category === 1 ? pedal : eff.category === 4 ? modulation : ICONS[eff.short] || ICONS.EQ;
+  return `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${glyph}</svg>`;
+};
+let workbenchKnobId = 0;
+const workbenchKnobSvg = () => {
+  const id = ++workbenchKnobId, ticks = Array.from({length: 13}, (_, i) => {
+    const a = (-135 + 22.5 * i) * Math.PI / 180;
+    return `M${60 + 52 * Math.sin(a)} ${60 - 52 * Math.cos(a)}l${4 * Math.sin(a)} ${-4 * Math.cos(a)}`;
+  }).join('');
+  return `<svg class="knob-svg workbench-knob" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><defs><radialGradient id="wbcap${id}" cx="32%" cy="20%"><stop stop-color="#425965"/><stop offset=".55" stop-color="#263b47"/><stop offset="1" stop-color="#101c25"/></radialGradient></defs><path d="${ticks}" stroke="var(--knob-tick)" stroke-width="1.4"/><circle cx="60" cy="62" r="44" fill="#0006"/><circle cx="60" cy="60" r="42" fill="url(#wbcap${id})" stroke="var(--stroke2)" stroke-width="2"/><circle class="knob-arc" cx="60" cy="60" r="43" pathLength="1" transform="rotate(135 60 60)" fill="none" stroke="var(--blue)" stroke-width="3.2" stroke-linecap="round" style="stroke-dasharray:calc(var(--pct) * .75) 1"/><g class="knob-pointer"><path d="M60 56V27" stroke="var(--blue)" stroke-width="3.6" stroke-linecap="round"/></g></svg>`;
+};
 export class LiveView extends EventTarget {
   constructor(strip, inspector, ui) {
     super();
@@ -184,6 +204,12 @@ export class LiveView extends EventTarget {
   layoutChain() {
     const strip = this.strip, row = strip.parentElement, blocks = [...strip.children].filter(b => !b.hidden);
     if (!row || !blocks.length || !row.getBoundingClientRect) return;
+    if (workbench()) {
+      for (const b of blocks) { b.style.removeProperty('width'); b.style.removeProperty('height'); b.style.removeProperty('--bw'); }
+      row.style.removeProperty('--gap'); strip.style.removeProperty('--gap');
+      row.querySelector?.(':scope > svg.cables')?.remove();
+      return;
+    }
     const st = typeof getComputedStyle === 'function' ? getComputedStyle(row) : null;
     const padX = st ? (parseFloat(st.paddingLeft) || 0) + (parseFloat(st.paddingRight) || 0) : 32;
     const padT = st ? parseFloat(st.paddingTop) || 0 : 46, padB = st ? parseFloat(st.paddingBottom) || 0 : 58;
@@ -225,7 +251,7 @@ export class LiveView extends EventTarget {
   }
   detach() { clearTimeout(this.timer); this.timer = null; this.live = null; this.chainState = null; this.pending = new Map(); this.paramWork = null; this.controlDrag = null; this.vals = {}; this.ctlMask = undefined; this.clearHistory(); this.strip.textContent = ''; this.inspector.textContent = ''; this.stripShown = null; }
   /** Pause polling. pause(true) returns a promise that settles when a poll and queued knob values already in flight are over: `await live.pause(true)` before a save, recall or upload so nothing overlaps. */
-  pause(on) { this.paused = on; return on ? Promise.allSettled([this.inflight, this.paramWork]) : undefined; }
+  pause(on) { this.paused = on; return on ? Promise.allSettled([this.inflight, this.paramWork, this.ctlWork]) : undefined; }
   /** The pedal's refusal count has moved: show its popup once (website edits and pedal edits alike). */
   noteRefusals(c) {
     if (c.refusals == null) return;
@@ -403,7 +429,7 @@ export class LiveView extends EventTarget {
     place(pick, CP.x, CP.y);
     return kit;
   }
-  /** The NAM model selector on the capture pedal (Frost / Vintage / Noir): the cabinet's screen style, on top of the panel. It is
+  /** The NAM model selector on the capture pedal (legacy drawn-gear layout): the cabinet's screen style, on top of the panel. It is
    *  the same list as the strip's and the Color screen's (modelSelect), so queue() and the poll's 'sync' keep it equal to the pedal. */
   namPick(s, value, editable) {
     const pick = el('div', 'field cabpick nampick'), sel = this.modelSelect(s, value, false);
@@ -474,7 +500,7 @@ export class LiveView extends EventTarget {
     head.append(el('b', '', niceName(eff.name)), close);
     const body = el('fieldset', 'morebody'); body.disabled = !c.editable;
     // The NAM model selector is on the capture pedal itself (pedalKit, namPick) in every skin, so it is not repeated here.
-    // Frost / Vintage / Noir: the CAB selector is on the cabinet pedal itself (pedalKit), so it is not repeated here.
+    // legacy drawn-gear layout: the CAB selector is on the cabinet pedal itself (pedalKit), so it is not repeated here.
     if (type === 3 && !inStrip && isColor()) { const cab = await this.live.cab(s); body.append(cab ? this.cabField(s, cab) : el('p', 'noparams', 'Cabinet selection requires the IR-control firmware update.')); }
     const knobs = el('div', 'moreknobs');
     for (const i of idx) knobs.append(this.field(s, i, eff.params[i], values[i] ?? eff.params[i].initial));
@@ -534,8 +560,25 @@ export class LiveView extends EventTarget {
       if (s === this.selected) b.setAttribute('aria-current', 'true');
       if (!empty) { b.style.setProperty('--effect-color', effectColor(catalog, eff.category)); b.style.setProperty('--ink', inkOn(catalog.colors[eff.category])); }
       b.setAttribute('aria-label', `Block ${pos + 1}: ${empty ? 'empty' : `${eff.name}, ${on ? 'on' : 'off'}`}`);
-      const art = el('span', 'gear-art'); art.innerHTML = gearSvg(type, eff, empty ? '' : catalog.colors[eff.category], on, { bare: true });
+      const art = el('span', 'gear-art'); if (!workbench()) art.innerHTML = gearSvg(type, eff, empty ? '' : catalog.colors[eff.category], on, { bare: true });
       b.append(el('span', 'gear-halo'), art);
+      if (workbench()) {
+        const meta = el('div', 'workbench-meta');
+        const family = empty ? '+' : kind === 'cab' ? 'CAB' : kind === 'capture' ? 'NAM' : kind === 'amp' ? 'AMP' : WORKBENCH_FAMILY[eff.category] || 'FX';
+        if (eff) {
+          const ctl = el('button', 'btn ghost small block-tagsw chain-ctl', 'CTL');
+          ctl.type = 'button'; ctl.dataset.slot = s; ctl.setAttribute('role', 'switch');
+          ctl.setAttribute('aria-label', `${eff.name} in the CTL group`); this.paintCtl(ctl, c);
+          ctl.onclick = e => { e.stopPropagation(); this.toggleCtl(s); };
+          meta.append(ctl);
+        } else meta.append(el('span', '', String(pos + 1).padStart(2, '0')));
+        meta.append(el('span', '', family));
+        const name = el('strong', 'workbench-name', empty ? 'Add effect' : niceName(eff.name));
+        if (!empty) keepName(name);
+        b.title = empty ? `Block ${pos + 1}: add an effect` : eff.name;
+        b.append(meta, name);
+        if (eff) { const icon = el('span', 'workbench-icon'); icon.innerHTML = workbenchIcon(eff); b.insertBefore(icon, name); }
+      }
       if (empty && isPoster()) { if (spare.includes(s)) b.hidden = true; }   // the grey pedal (knob, footswitch, "empty slot") is all picture: a click opens the effects
       else if (empty) b.append(el('span', 'gear-chip', `${pos + 1}`), el('span', 'gear-name', 'Empty slot'));
       else {
@@ -554,6 +597,7 @@ export class LiveView extends EventTarget {
         more.onclick = e => { e.stopPropagation(); if (this.selected !== s) this.select(s); this.openMore(b, s); };
         // Every block (the amp and the cabinet too) is a pedal, switched with the footswitch drawn on it: no slide switch under it.
         row.append(el('span', 'block-state-text', stateText(eff, on)), more);
+        if (workbench()) row.prepend(sw);
         foot.append(row);
         b.append(model, foot);
         if (isPoster()) {   // Skin · Poster: no state line under the tag; beside it a bin empties the block, and ⋯ stays only for a pedal with more controls than it shows
@@ -579,7 +623,7 @@ export class LiveView extends EventTarget {
           b.append(tsw, bin);
           if (isColor() && (pedalLayout(eff).rest || []).length) { more.classList.add('side'); b.append(more); b.classList.add('has-more'); }
         }
-        if (!isColor()) {   // gear.js pedalSvg: the footswitch at (50, 153) of a 100 x 175 pedal, 1 unit = 1cqw
+        if (!isColor() && !workbench()) {   // gear.js pedalSvg: the footswitch at (50, 153) of a 100 x 175 pedal, 1 unit = 1cqw
           sw.classList.add('footsw'); sw.style.left = '50cqw'; sw.style.top = '153cqw'; sw.style.width = sw.style.height = '24cqw';
           b.append(sw);
         }
@@ -593,11 +637,13 @@ export class LiveView extends EventTarget {
           });
         }
         // The working knobs and switches sit ON the pedal's panel (same controls as the amp strip's); the Color cabinet has its own.
-        if (kind === 'cab' && isColor()) b.append(this.cabKit(s, eff, this.vals?.[s]?.values || [], c.editable));
-        else b.append(this.pedalKit(s, eff, this.vals?.[s]?.values || [], c.editable));
+        if (!workbench()) {
+          if (kind === 'cab' && isColor()) b.append(this.cabKit(s, eff, this.vals?.[s]?.values || [], c.editable));
+          else b.append(this.pedalKit(s, eff, this.vals?.[s]?.values || [], c.editable));
+        }
         // A press on a control must not start dragging the pedal (and so must not reorder the chain).
         b.addEventListener('pointerdown', e => {
-          if (!e.target.closest?.('.block-foot, .block-model, .pedalkit, .morepop, .footsw')) return;
+          if (!e.target.closest?.('.block-foot, .block-model, .pedalkit, .morepop, .footsw, .block-tagsw')) return;
           b.draggable = false;
           const restore = () => { b.draggable = c.editable; removeEventListener('pointerup', restore, true); removeEventListener('pointercancel', restore, true); };
           addEventListener('pointerup', restore, true); addEventListener('pointercancel', restore, true);
@@ -692,11 +738,11 @@ export class LiveView extends EventTarget {
   }
   /** Read the preset's CTL group (once a connection finds the firmware does not answer 7E 23, it is not asked again). */
   async loadCtl() {
-    if (!this.live || this.ctlMask === null) return;
+    if (!this.live || this.ctlMask === null || this.ctlWork) return;
     let m = null; try { m = await this.live.ctl(); } catch { /* old firmware */ }
     if (m == null && this.ctlMask !== undefined) return;   // a lost reply: keep the last mask
     this.ctlMask = m;
-    for (const t of this.strip?.querySelectorAll?.('.block-tagsw') || []) this.paintCtl(t, this.chainState);
+    for (const root of [this.strip, this.inspector]) for (const t of root?.querySelectorAll?.('.block-tagsw') || []) this.paintCtl(t, this.chainState);
   }
   /** The CTL switch under a pedal: on when its block is in the group; off and disabled without 7E 23 in the firmware. */
   paintCtl(t, c) {
@@ -706,12 +752,20 @@ export class LiveView extends EventTarget {
     t.title = known ? 'CTL: the footswitch switches this pedal with the rest of the CTL group (GLOBAL SETTINGS > FOOTSWITCH: CTL)'
       : 'CTL from the website needs a newer Frost firmware. On the pedal: open the block, CTL, ON.';
   }
-  async toggleCtl(s) {
-    if (this.ctlMask == null || !this.live) return;
-    const next = this.ctlMask ^ (1 << s);
-    let ok = false; try { ok = await this.live.setCtl(next); } catch { /* not sent */ }
-    if (ok) this.ctlMask = next; else this.ui.refused?.('The pedal did not take the CTL change. Try again when it is idle.');
-    for (const t of this.strip?.querySelectorAll?.('.block-tagsw') || []) this.paintCtl(t, this.chainState);
+  toggleCtl(s) {
+    if (this.ctlMask == null || !this.live) return Promise.resolve();
+    const live = this.live;
+    // Quick assignments to different cards must build on each accepted mask.
+    const task = Promise.resolve(this.ctlWork).then(async () => {
+      if (this.live !== live || this.ctlMask == null) return;
+      const next = this.ctlMask ^ (1 << s);
+      let ok = false; try { ok = await live.setCtl(next); } catch { /* not sent */ }
+      if (this.live !== live) return;
+      if (ok) { this.ctlMask = next; this.ui.edited?.(); }
+      else this.ui.refused?.('The pedal did not take the CTL change. Try again when it is idle.');
+      for (const root of [this.strip, this.inspector]) for (const t of root?.querySelectorAll?.('.block-tagsw') || []) this.paintCtl(t, this.chainState);
+    }).finally(() => { if (this.ctlWork === task) this.ctlWork = null; });
+    this.ctlWork = task; return task;
   }
   /** Show block `s` on or off on its pedal and, when selected, in the inspector. */
   paintSwitch(s, on) {
@@ -823,7 +877,7 @@ export class LiveView extends EventTarget {
     this.selected = s;
     for (const b of this.strip.children) { const on = Number(b.dataset.slot) === s; b.classList.toggle('active', on); if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); }
     this.renderLibrary();
-    if (this.stripSlot() !== this.stripShown) await this.renderInspector();   // the strip is the amp's: it follows the selection only to a cabinet or when the chain has no amp
+    if (this.stripSlot() !== this.stripShown) await this.renderInspector();   // Frost follows selection; the legacy strip keeps its amp/cabinet rule
   }
 
   renderLibrary() {
@@ -911,10 +965,11 @@ export class LiveView extends EventTarget {
     page.textContent=`${this.fxPage+1} / ${pages}`;prev.disabled=this.fxPage===0;next.disabled=this.fxPage>=pages-1;
   }
 
-  /** The block the bottom strip shows: the selected cabinet (Frost / Vintage / Noir: with its CAB selector), else the amp
+  /** The block the bottom strip shows: the selected cabinet (legacy drawn-gear layout: with its CAB selector), else the amp
    *  (or NAM capture head) when the chain has one, otherwise the selected block. */
   stripSlot() {
     if (!this.stripOn()) return null;
+    if (workbench()) return this.selected;
     const c = this.chainState;
     if (c?.types?.[this.selected] === 3) return this.selected;
     if (c?.order && catalog) {
@@ -923,9 +978,8 @@ export class LiveView extends EventTarget {
     }
     return this.selected;
   }
-  /** Whether the amp strip under the board is shown. No skin shows it any more: the Color skins hide it (color-ui.css) and
-   *  Frost / Vintage / Noir too (rig.css); every control is on the pedals or in their "⋯" popover. So it is only drawn
-   *  where it is laid out (a page that shows it again, the tests' bare element), and nothing polls or paints it otherwise. */
+  /** Whether the control panel is laid out. Frost shows its selected-block workbench;
+   *  the drawn-gear skins hide the legacy strip and keep controls on their pedals. */
   stripOn() {
     if (isColor()) return false;
     const i = this.inspector;
@@ -933,6 +987,7 @@ export class LiveView extends EventTarget {
   }
   /** The amp strip: the amp's controls in a row of large knobs (value above, name below), its name very large on the right, its switch at the far right. */
   async renderInspector() {
+    if (workbench()) return this.renderWorkbenchInspector();
     if (this.stripSlot() == null) {   // no strip: leave it empty
       if (this.stripShown !== null || this.inspector?.children?.length) { this.inspector.textContent = ''; this.stripShown = null; }
       this.inspType = null; this.switchEl = null; this.switchText = null; this.cabSync = null; return;
@@ -989,6 +1044,104 @@ export class LiveView extends EventTarget {
       right.append(title, pw);
       box.append(right);
     }
+  }
+  /** Frost workbench: one selected block, its complete controls, and explicit actions. */
+  async renderWorkbenchInspector() {
+    const s = this.selected, c = this.chainState;
+    if (!this.live || !c || s == null) return;
+    const d = await this.live.slot(s);
+    if (!workbench() || s !== this.selected || this.chainState?.types[s] !== c.types[s]) return;
+    this.inspector.textContent = '';
+    this.stripShown = s; this.inspType = d?.type ?? null; this.switchEl = null; this.switchText = null; this.cabSync = null;
+    if (!d) { this.inspector.append(el('p', 'noparams', 'Could not read this block from the pedal.')); return; }
+    (this.vals ??= {})[s] = d;
+    const eff = catalog.effects[d.type], pos = c.order.indexOf(s), color = eff ? catalog.colors[eff.category] : '#56606b';
+    this.inspector.style.setProperty('--effect-color', color);
+    const head = el('div', 'inspectorhead'), title = el('div', 'workbench-title'), actions = el('div', 'headbtns');
+    title.append(el('div', 'eyebrow', `Block ${pos + 1}${eff ? ' · ' + catalog.categories[eff.category] : ''}`), keepName(el('h2', '', eff ? niceName(eff.name) : 'Empty slot'), !!eff));
+    if (eff) {
+      const icon = el('span', 'workbench-badge'); icon.innerHTML = workbenchIcon(eff); title.prepend(icon);
+      if (d.type === 33) title.append(el('p', 'workbench-description', 'Plays a converted capture approximation.'));
+    }
+    const action = (text, label, fn, disabled = false, className = 'btn ghost small') => {
+      const b = el('button', className, text); b.type = 'button'; b.title = label; b.setAttribute('aria-label', label); b.disabled = !c.editable || disabled; b.onclick = fn; actions.append(b); return b;
+    };
+    const moveEarlier = action('', 'Move block earlier', () => this.moveTo(s, pos - 1), pos === 0, 'btn ghost small move-block');
+    const moveLater = action('', 'Move block later', () => this.moveTo(s, pos + 1), pos === c.order.length - 1, 'btn ghost small move-block');
+    const arrow = path => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
+    moveEarlier.innerHTML = arrow('m10 6-6 6 6 6M4 12h16'); moveLater.innerHTML = arrow('m14 6 6 6-6 6M4 12h16');
+    if (eff) {
+      const ctl = action('CTL', 'Include this block in the CTL group', () => this.toggleCtl(s), false, 'btn ghost small block-tagsw');
+      ctl.dataset.slot = s; ctl.setAttribute('role', 'switch'); this.paintCtl(ctl, c);
+      const sw = action('', `${eff.name} on`, () => this.toggle(s, this.switchEl.getAttribute('aria-checked') !== 'true'), false, 'btn ghost small workbench-power');
+      sw.setAttribute('role', 'switch'); sw.setAttribute('aria-checked', d.enabled);
+      this.switchText = el('span', '', d.enabled ? 'ON' : 'OFF'); sw.append(el('span', 'stripled' + (d.enabled ? ' lit' : '')), this.switchText); this.switchEl = sw;
+    }
+    action(eff ? 'Replace effect' : 'Add effect', eff ? 'Replace effect' : 'Add effect', () => this.openLibrary(!eff), false, 'btn primary small');
+    if (eff) action('Remove', 'Remove this block', () => this.removeBlock(this.chainState, s, eff), false, 'btn ghost small danger');
+    head.append(title, actions);
+    const box = el('fieldset', 'pedalface workbench-controls' + (d.enabled ? '' : ' bypassed')); box.disabled = !c.editable;
+    box.setAttribute('aria-label', eff ? `${eff.name} controls` : 'Empty slot');
+    if (eff) {
+      if (d.type === 33) box.append(this.modelField(s, d.values[0] ?? eff.params[0].initial));
+      if (d.type === 3) {
+        const cab = await this.live.cab(s);
+        if (!workbench() || s !== this.selected) return;
+        box.append(cab ? this.cabField(s, cab) : el('p', 'noparams', 'Cabinet selection requires the IR-control firmware update.'));
+      }
+      const knobs = el('div', 'knobrow');
+      let qualityControl = null;
+      eff.params.forEach((p, i) => {
+        if (d.type === 33 && i === 0) return;
+        const control = this.field(s, i, p, d.values[i] ?? p.initial);
+        if (p.name === 'QUALITY' && p.labels?.length === 2) { box.dataset.quality = 'true'; qualityControl = control; }
+        else knobs.append(control);
+      });
+      knobs.style.setProperty('--n', Math.max(1, knobs.children.length));
+      box.append(knobs);
+      if (qualityControl) box.append(qualityControl);
+      if (!eff.params.length) box.append(el('p', 'noparams', 'This effect has no settings.'));
+    } else box.append(el('p', 'noparams', 'Choose an effect to fill this block. A new block starts switched off.'));
+    this.inspector.append(head, box);
+    if (eff?.params.length) this.inspector.append(el('p', 'workbench-help', 'Drag a knob up or down or scroll on it (Shift: fine), double-click for the default, or use the arrow keys.'));
+  }
+  /** Quality uses labelled buttons over the same stored select, including pedal-side sync. */
+  qualityField(s, i, p, v) {
+    const row = el('div', 'field quality-field'), inp = el('select'), group = el('div', 'quality-options'), note = el('p', 'quality-note');
+    inp.id = `p-${s}-${i}`; inp.dataset.p = i; inp.hidden = true;
+    p.labels.forEach((name, n) => inp.add(new Option(name, p.min + n))); inp.value = v;
+    group.setAttribute('role', 'group'); group.setAttribute('aria-label', 'QUALITY');
+    const buttons = p.labels.map((name, n) => {
+      const b = el('button', 'btn ghost', name); b.type = 'button'; b.dataset.value = p.min + n;
+      b.onclick = () => { if (inp.matches(':disabled')) return; inp.value = b.dataset.value; show(); this.queue(s, i, Number(inp.value)); };
+      return b;
+    });
+    // Visual order is independent of wire values: ENHANCED is 0, STANDARD is 1.
+    group.append(...buttons.slice().sort((a, b) => Number(b.textContent === 'STANDARD') - Number(a.textContent === 'STANDARD')));
+    const show = () => {
+      for (const b of buttons) b.setAttribute('aria-pressed', Number(b.dataset.value) === Number(inp.value));
+      note.textContent = p.labels[Number(inp.value) - p.min] === 'STANDARD' ? 'Standard: lower DSP load, leaving more room for effects.' : 'Enhanced: 2× oversampling, using more DSP.';
+    };
+    inp.addEventListener('sync', show); inp.addEventListener('change', () => { show(); this.queue(s, i, Number(inp.value)); }); show();
+    row.append(el('div', 'inputlabel', 'QUALITY'), group, note, inp); return row;
+  }
+  /** Frost binary controls share a native button and the stored select used by sync/undo. */
+  workbenchToggleField(s, i, p, v) {
+    const row = el('div', 'field frost-togglefield'), inp = el('select'), button = el('button', 'frost-toggle');
+    const track = el('span', 'frost-toggletrack'), state = el('span', 'frost-togglestate');
+    track.setAttribute('aria-hidden', 'true'); track.append(el('span', 'frost-togglethumb'));
+    p.labels.forEach((name, n) => inp.add(new Option(name, p.min + n)));
+    inp.id = `p-${s}-${i}`; inp.dataset.p = i; inp.hidden = true; inp.value = v;
+    const positive = p.labels.findIndex(name => /^(on|yes|enabled)$/i.test(name)), active = positive < 0 ? 1 : positive;
+    const show = () => {
+      const current = p.labels[Number(inp.value) - p.min]; state.textContent = current;
+      button.setAttribute('aria-checked', Number(inp.value) === p.min + active);
+      button.setAttribute('aria-label', `${p.name}: ${current}`);
+    };
+    button.type = 'button'; button.setAttribute('role', 'switch'); button.append(track, state);
+    button.onclick = () => { if (inp.matches(':disabled')) return; inp.value = Number(inp.value) === p.min ? p.min + 1 : p.min; show(); this.queue(s, i, Number(inp.value)); };
+    inp.addEventListener('sync', show); inp.addEventListener('change', () => { show(); this.queue(s, i, Number(inp.value)); }); show();
+    row.append(button, el('span', 'knoblabel', p.name), inp); return row;
   }
   modelField(s,value) {
     const row=el('label','picker'), sel=this.modelSelect(s,value);
@@ -1079,6 +1232,8 @@ export class LiveView extends EventTarget {
    * use the wheel to turn it (Shift: fine), double-click: back to the default.
    */
   field(s, i, p, v, mini = false) {
+    if (workbench() && p.name === 'QUALITY' && p.labels?.length === 2) return this.qualityField(s, i, p, v);
+    if (workbench() && p.labels?.length === 2) return this.workbenchToggleField(s, i, p, v);
     const id = `${mini ? 'm' : 'p'}-${s}-${i}`, label = el('label', 'knoblabel', mini ? p.name.replace(/\s+/g, '').slice(0, 6) : p.name);
     label.htmlFor = id;
     if (mini) { label.title = p.name; label.setAttribute('aria-label', p.name); }
@@ -1124,7 +1279,7 @@ export class LiveView extends EventTarget {
     inp.type = 'range'; inp.min = p.min; inp.max = p.max; inp.step = p.step; inp.id = id; inp.value = v; inp.dataset.p = i;
     out.htmlFor = id;
     const knob = el('div', 'knob');
-    knob.innerHTML = knobSvg(); knob.title = `${p.name}: drag up or down, or scroll (Shift: fine). Double-click: default.`;
+    knob.innerHTML = workbench() ? workbenchKnobSvg() : knobSvg(); knob.title = `${p.name}: drag up or down, or scroll (Shift: fine). Double-click: default.`;
     const pointer = knob.querySelector?.('.knob-pointer');
     const span = p.max - p.min || 1;
     const show = () => {

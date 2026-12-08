@@ -347,7 +347,8 @@ html[data-palette="poster"]:has(#live-panel:not([hidden])) {
   /* the search opens the preset list: its selector stays hidden, the list drops under the search pill */
   & .studiopreset { display: block; position: fixed; top: 0; left: 0; width: 0; height: 0; z-index: 31; }
   & .studiopreset #preset-nav:not([hidden]) { position: static; height: 0; box-shadow: none; }
-  & .studiopreset #preset-nav > :not(.presetpick) { display: none; }
+  & .studiopreset #preset-nav > :not(.presetpick):not(.preset-anchor) { display: none; }
+  & .studiopreset #preset-nav .preset-anchor > .presetnavname { display: none; }
   & .studiopreset #preset-nav .presetpick #preset-pick-search { display: none; }   /* the "Search presets" pill is the search box */
   & .studiopreset #preset-nav .presetpick { position: fixed; top: auto; bottom: var(--pp-search-bottom, 50%); left: auto; right: var(--pp-search-r, 28px); width: 360px; max-width: calc(100vw - 56px); max-height: calc(100dvh - var(--pp-search-bottom, 50%) - 14px); display: flex; flex-direction: column; }
   & .studiopreset #preset-nav .presetpick[hidden] { display: none; }

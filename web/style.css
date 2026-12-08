@@ -109,7 +109,7 @@ select {
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.2em;
-  color: var(--muted);   /* follows the skin; #64829f was 4.4:1 on the Vintage sidebar */
+  color: var(--muted);
   margin: 0 13px 12px;
 }
 .nav {

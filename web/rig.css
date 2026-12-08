@@ -1,6 +1,6 @@
 /* Frost web: the live editor rig. The chain is drawn gear (gear.js), the selected block a hardware panel.
  * Loaded after style.css: it restyles the editor's own parts only (#view-live), plus the skins.
- * Skins only set variables. Frost, the default, keeps the approved Frost blue; Vintage and Noir are optional looks. */
+ * Skins only set variables. Frost, the default, keeps the approved Frost blue. */
 :root, [data-skin="frost"] {
   --rig-bg: #0d1218; --rig-floor: #151c25; --rig-line: #263241;
   --chip-bg: #18202a; --chip-line: #3f4c5a; --chip-text: #cfdae6;
@@ -9,26 +9,6 @@
   --face1: #232a33; --face2: #12161b; --face-ink: #d9e2ea; --face-font: var(--head);
   --knob-cap1: #f6f9fc; --knob-cap2: #a7b2bf; --knob-cap3: #4c5662; --knob-skirt: #121519; --knob-pointer: var(--blue); --knob-tick: #7f8c99; --knob-lever: #dfe5eb;
 }
-[data-skin="vintage"] {
-  --bg: #15100b; --surface: #1f1811; --surface2: #2a2017; --surface3: #33281c; --stroke: #4a3a29; --stroke2: #6b5438; --muted: #bba584; --txt: #f6ead6; --blue: #f2b54a; --ice: #f8d79a;
-  --rig-bg: #17110b; --rig-floor: #241a10; --rig-line: #46372a;
-  --chip-bg: #2a2016; --chip-line: #6b5438; --chip-text: #f0dfc2;
-  --cable-outer: #6b4c33; --cable-inner: #24170d;
-  --gear-tolex: #d8c49a; --gear-tolex-dot: #bfa878; --gear-grille: #4f2620; --gear-grille-line: #e6c48a40; --gear-piping: #3b2412; --gear-logo: #fff4dc; --gear-corner: #c9a868; --gear-empty: #7a6248;
-  --face1: #efe2c1; --face2: #d9c69a; --face-ink: #4a2c12; --face-font: Georgia, "Times New Roman", serif;
-  --knob-cap1: #4a4a4a; --knob-cap2: #1c1c1c; --knob-cap3: #000; --knob-skirt: #000; --knob-pointer: #f4ead6; --knob-tick: #6b4a2a; --knob-lever: #f4ead6;
-}
-[data-skin="noir"] {
-  --bg: #0b0b0c; --surface: #151516; --surface2: #1e1e20; --surface3: #262628; --stroke: #2e2e33; --stroke2: #46443f; --muted: #a09a8f; --txt: #f1ede4; --blue: #e9c46a; --ice: #f5dc9a;
-  --rig-bg: #0e0e0f; --rig-floor: #19191b; --rig-line: #2c2c30;
-  --chip-bg: #18181a; --chip-line: #4b4740; --chip-text: #e7dfcf;
-  --cable-outer: #9b9488; --cable-inner: #262422;
-  --gear-tolex: #161617; --gear-tolex-dot: #202022; --gear-grille: #101011; --gear-grille-line: #e9c46a1f; --gear-piping: #e9dcc0; --gear-logo: #f1e6cf; --gear-corner: #cdbb8f; --gear-empty: #5a564e;
-  --face1: #1b1b1c; --face2: #0b0b0c; --face-ink: #eadfc6; --face-font: Georgia, "Times New Roman", serif;
-  --knob-cap1: #fff1b8; --knob-cap2: #d4a646; --knob-cap3: #6e4c12; --knob-skirt: #0d0d0d; --knob-pointer: #1d1404; --knob-tick: #8b7d5e; --knob-lever: #e6e0d4;
-}
-[data-skin="vintage"] .sidebar, [data-skin="noir"] .sidebar { background: var(--surface); }
-[data-skin="vintage"] body, [data-skin="noir"] body { background: var(--bg); }
 .gear-font { font-family: var(--head); }
 
 /* the skin picker, beside the language switch */
@@ -221,8 +201,6 @@
 
 /* ---- Controller page: the footswitch controller drawn as hardware (controller_view.js) ---- */
 :root, [data-skin="frost"] { --ctl-body1: #2b323b; --ctl-body2: #14181d; --ctl-edge: #5b6774; --ctl-metal1: #f4f7fa; --ctl-metal2: #9aa6b2; --ctl-metal3: #3d4650; --ctl-plate: #0b0f14; --ctl-plate-ink: #e9f1f8; --ctl-ink: #dfe7ef; --ctl-led-off: #1f2a35; }
-[data-skin="vintage"] { --ctl-body1: #6b4a2e; --ctl-body2: #3a2616; --ctl-edge: #c9a868; --ctl-metal1: #fff6e0; --ctl-metal2: #c6ab7b; --ctl-metal3: #5b4428; --ctl-plate: #efe2c1; --ctl-plate-ink: #4a2c12; --ctl-ink: #f6e7c8; --ctl-led-off: #3b2a1a; }
-[data-skin="noir"] { --ctl-body1: #1d1d1f; --ctl-body2: #0b0b0c; --ctl-edge: #cdbb8f; --ctl-metal1: #fff1b8; --ctl-metal2: #b98f3a; --ctl-metal3: #3d2c0e; --ctl-plate: #000; --ctl-plate-ink: #eadfc6; --ctl-ink: #eadfc6; --ctl-led-off: #2a2618; }
 .ctl { display: grid; gap: 12px; }
 .ctlbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .ctlstate { font-size: 13px; color: var(--muted); }
@@ -288,7 +266,7 @@
 .ctlmsgs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .ctlmsg { font: 12px var(--mono, ui-monospace, monospace); background: var(--chip-bg); color: var(--chip-text); border: 1px solid var(--chip-line); border-radius: 8px; padding: 4px 8px; }
 .ctlmsg b { font-family: var(--head); margin-right: 4px; }
-.ctlnote { margin: 10px 0 0; font-size: 11px; opacity: .9; }   /* .75 fell under 4.5:1 on the Vintage face */
+.ctlnote { margin: 10px 0 0; font-size: 11px; opacity: .9; }
 .ctlhelp { margin: 0; font-size: 11.5px; line-height: 1.4; color: var(--muted); max-width: 980px; text-align: center; }
 .ctlpanel[disabled] { opacity: .55; }
 @media (max-width: 760px) { .ctlrow { gap: 6px; } .ctlbody { padding: 26px 10px 28px; } .ctlplate { font-size: 10px; } .ctlpair { min-width: 54px; padding: 3px 6px; } .ctlpairdo { display: none; } .ctlpairs { height: 26px; } }
@@ -452,7 +430,7 @@
 .lpbeat { flex: 1; height: 6px; border-radius: 3px; background: #ffffff14; overflow: hidden; }
 .lpbeat > div { height: 100%; width: 0; background: var(--blue); }
 .lptracks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-.lptrack { display: grid; justify-items: center; gap: 6px; padding: 10px 8px; border-radius: 14px; border: 1px solid var(--rig-line); background: #0004; cursor: pointer; --c: #8a97a6; }   /* empty: #5b6774 was 3.2:1 on the Vintage page */
+.lptrack { display: grid; justify-items: center; gap: 6px; padding: 10px 8px; border-radius: 14px; border: 1px solid var(--rig-line); background: #0004; cursor: pointer; --c: #8a97a6; }
 .lptrack.sel { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue) inset; }
 .lptrack[data-state="rec"] { --c: #ff3b3b; } .lptrack[data-state="dub"] { --c: #ff9a1f; } .lptrack[data-state="play"] { --c: #39e07a; } .lptrack[data-state="stop"] { --c: #8fa5c0; }
 .lpring { width: min(100%, 120px); height: auto; }
@@ -705,7 +683,7 @@ button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
 
 /* "More controls": what did not fit on the pedal, in a small popover over the block */
 .rig .morepop { position: absolute; z-index: 30; left: 50%; top: 10%; transform: translateX(-50%); width: max(100%, 244px); max-height: 80%; overflow: auto; display: grid; gap: 8px; padding: 10px 12px 12px; border-radius: 12px; background: #15171cf2; border: 1px solid var(--chip-line); color: var(--txt); box-shadow: 0 18px 40px #000c; cursor: default; font-size: 12px; text-align: left; }
-/* Frost / Vintage / Noir: the popover grows to its content (a NAM model or CAB pick plus extra knobs) instead of scrolling
+/* Legacy drawn-gear layout: the popover grows to its content (a NAM model or CAB pick plus extra knobs) instead of scrolling
    inside 80% of the pedal; openMore() lifts it, or caps it with a scroll, when it would pass the bottom of the board. */
 :root:not([data-gear="color"]) .rig .morepop { max-height: none; }
 .rig .morehead { display: flex; align-items: center; gap: 8px; }
@@ -955,7 +933,7 @@ button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
 @media (hover: none) { .fx-dialog .fx-star { opacity: .85; } }
 @media (prefers-reduced-motion: reduce) { .fx-dialog .fx-star { transition: none; } }
 
-/* ---- Frost / Vintage / Noir pedals: the footswitch drawn on the pedal is its on / off switch (live.js); no slide switch ---- */
+/* ---- Legacy drawn-gear layout pedals: the footswitch drawn on the pedal is its on / off switch (live.js); no slide switch ---- */
 #view-live .rig .block-sw.footsw {
   all: unset; box-sizing: border-box; position: absolute; z-index: 2; transform: translate(-50%, -50%); border-radius: 50%; cursor: pointer; background: none; }
 #view-live .rig .block-sw.footsw .block-sw-thumb { display: none; }
@@ -968,11 +946,11 @@ button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
    menu (as wide as the button in the Color skins) never cuts a name. */
 #skin { width: 172px; min-width: 172px; max-width: none; }
 
-/* Frost / Vintage / Noir: no "Change amp" (or Replace / Add effect) button over the amp strip; the model menu under
+/* Legacy drawn-gear layout: no "Change amp" (or Replace / Add effect) button over the amp strip; the model menu under
    each block changes the model. */
 #view-live .rig .inspectorhead .browse-effects { display: none; }
 
-/* Frost / Vintage / Noir: no amp strip under the board either (as in the Color skins, color-ui.css). The amp, the NAM
+/* Legacy drawn-gear layout: no amp strip under the board either (as in the Color skins, color-ui.css). The amp, the NAM
    capture and the cabinet are pedals with their knobs on them; what does not fit (an amp's 7th knob, the capture's MODEL)
    is in the pedal's "⋯" popover and the cabinet's CAB is on its panel. The board takes the freed height (live.js
    layoutChain sizes the pedals from it). #view-live: above color-shell.css's ".rig { … 192px }" rows. */
