@@ -260,15 +260,15 @@ feeds more octave back into the reverb, so it climbs octave by octave while the
 plain reverb stays the body, with a soft halo of the octave on top), **MIX** the balance between
 the guitar and the reverb (100 = reverb only), **TONE** how bright the tail stays (lower keeps the rising octaves
 soft), **SIZE** the size of the room. It uses the delay memory, so it cannot
-share a chain with DIGI, BBD, DELAY, TAPE or PING; it costs about a fifth more DSP
-than TAPE (under half of SPACE in SHIMMER mode). It starts about 23 ms after you switch it on (it clears its memory first). The octave
+share a chain with DIGI, BBD, DELAY, TAPE or PING; it costs about 1.4 times
+TAPE's DSP (under half of SPACE in SHIMMER mode). It starts about 23 ms after you switch it on (it clears its memory first). The octave
 runs at twice the tank's rate, so the shimmer reaches up to 9 kHz (TONE sets how high).
 With OUTPUT MODE on STEREO the two halves of the tank and the octave's two grains are
 spread left and right; left plus right is exactly the mono sound, so a mono amp loses
-nothing. In STEREO it costs about half again TAPE's DSP.
-**QUALITY** STD (default) or HQ: HQ makes the tail denser and smoother (four overlapping
-grains for the octave, more slowly moving diffusion in the tank and on the output) for
-about twice the DSP of STD, still leaving room for an amp and a cab in the chain. Changing
+nothing. In STEREO it costs about 1.7 times TAPE's DSP.
+**QUALITY** STD (default) or HQ: HQ reads the octave in grains twice as long (372 ms), so
+it crossfades half as often: a steadier, cleaner octave with fewer seams, for barely more
+DSP than STD (about 2% more). Changing
 it clears the reverb (about 23 ms of silence in the tail), and an HQ change that would not
 fit the chain is refused like a costlier SPACE MODE.
 

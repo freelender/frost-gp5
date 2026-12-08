@@ -126,8 +126,10 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA={
       * at half rate; 2026-12-08 smoother voicing: input anti-alias, octave diffusers): block maximum
       * 9,865 instructions in MONO against TAPE's 8,266 (1.193), 12,262 in STEREO (1.48). QUALITY
       * (2026-12-08): STD is the table value, HQ costs frost_load_shimmer_quality[1]; the runtime
-      * switch costs STD 10,791 instructions (1.305, 36,900). Until the slot-load meter says otherwise. */
-     36900,
+      * switch costs STD 10,791 instructions (1.305, 36,900). 2026-12-08 less metallic (image filter on the
+      * tank output, parabolic LFOs, long HQ grains): STD 11,314 (1.369, 38,600). Until the slot-load
+      * meter says otherwise. */
+     38600,
      /* 69 BRTREM (effects/brownface): block entry, one TPT SVF and one LFO per sample. EMULATOR ESTIMATE, not yet
       * measured on the pedal: ARM emulator (tools/brownface_arm_bench.py, 2026-12-07) block maximum 3,844
       * instructions (HARM, SHAPE 100, the costliest; 2,948 at defaults, 2,066 STD) against H-TREM's 5,896
@@ -162,12 +164,11 @@ static const uint32_t frost_load_rv6_mode[5] FROST_XDATA={40800,42300,53200,6830
  * 57,103, so NAM adds 74,392 (2X) and 37,819 (LITE). LITE = 78,000 x 37,819/74,392,
  * rounded up. In the full target chain NAM 2X added ~90k (overloaded run). */
 static const uint32_t frost_load_fcm_quality[2] FROST_XDATA={78000,39700};
-/* SHIMMER by QUALITY 0 = STD (the table's value), 1 = HQ: four grains, three more swept
- * allpasses per branch and on the wet. ARM emulator (tools/shimmer_arm_bench.py, 2026-12-08):
- * block maximum STD 10,791, HQ 18,794 (STEREO 23,843) against TAPE's 8,266 = 28,200 cycles,
- * so HQ 28,200 x 2.274 = 64,200 (STEREO ~81,400), rounded up. Leaves room for an amp and a
- * cab: base 19,000 + SL-100 81,000 + IR 23,900 + HQ 64,200 = 188,100 of 230,000. */
-static const uint32_t frost_load_shimmer_quality[2] FROST_XDATA={36900,64200};
+/* SHIMMER by QUALITY 0 = STD (the table's value), 1 = HQ: the octave's two grains twice as
+ * long (372 ms). ARM emulator (tools/shimmer_arm_bench.py, 2026-12-08): block maximum STD
+ * 11,314, HQ 11,570 (STEREO 14,200) against TAPE's 8,266 = 28,200 cycles, so HQ 28,200 x 1.400
+ * = 39,500, rounded up. */
+static const uint32_t frost_load_shimmer_quality[2] FROST_XDATA={38600,39500};
 #define FROST_LOAD_MODE_UNKNOWN 255u
 /* The parameter whose value changes a block's cost: SPACE MODE (3), NAM QUALITY (6), SHIMMER QUALITY (6). */
 static inline unsigned frost_load_mode_param(unsigned type)
