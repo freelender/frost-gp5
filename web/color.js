@@ -3,7 +3,7 @@
 // enclosure in the category's colour, always the same knob, white labels, a small red LED, a pictogram in the middle
 // (color_icons.js) and the name at the bottom left. live.js lays the working controls over them (colorKit, cabKit).
 // Units are millimetres: an enclosure is 48, 66 or 99 mm wide and 117.5 mm tall.
-import { ICONS } from './color_icons.js?v=1.14.0-1';
+import { ICONS } from './color_icons.js?v=1.14.0-2';
 
 const V = '1.14.0', dark = () => typeof document !== 'undefined' && document.documentElement?.dataset?.palette === 'dark';   // Skin · Color Dark
 // IMGV: the pictures' own version (bump it when an enclosure or knob is repainted, so a browser that cached the old ones fetches them again)
@@ -46,9 +46,10 @@ export function colorLayout(eff, graphicEq) {
   if (toggles.length === 3) toggles.sort((a, b) => onOff(params[a]) === onOff(params[b]) ? a - b : onOff(params[a]) ? -1 : 1);
   const choices = selectors.map(i => ({ name: leverName(params[i]), labels: params[i].labels }));
   // the NAM capture: its model is picked on a wide screen at the top of the pedal (live.js colorKit), not in the popover
-  // five or six knobs and no screen (CALIEQ, SHIMMER, MEGA): the narrow box, the knobs in the delays' grid (three over
-  // three, as on TAPE) at the top of the pedal, where the screen would be
-  const stack = display < 0 && eff?.short !== 'NAM' && eff?.category !== 7 && (knobs.length === 5 || knobs.length === 6) && toggles.length <= 1 && !choices.length;
+  // five or six knobs and no screen (CALIEQ, SHIMMER, MEGA, TAPESAT): the narrow box, the knobs in the delays' grid
+  // (three over three, as on TAPE) at the top of the pedal, where the screen would be; up to two switches under them
+  // (SHIMMER: TAIL and QUALITY STD / HQ)
+  const stack = display < 0 && eff?.short !== 'NAM' && eff?.category !== 7 && (knobs.length === 5 || knobs.length === 6) && toggles.length <= 2 && !choices.length;
   return { knobs, toggles, rest, selectors, choices, sliders: [], size: display >= 0 ? (choices.length > 1 || knobs.length > 6 ? 'W' : 'N') : stack ? 'N' : knobs.length > 4 ? 'W' : knobs.length === 1 && toggles.length <= 1 ? 'S' : 'N', display, model: eff?.short === 'NAM', stack };
 }
 /** A lever (a multi-way choice on the pedal): the toggle's photo turned towards the choice, the choices listed beside it.
