@@ -1229,6 +1229,20 @@ unsigned fw_files_host(const uint8_t *request,unsigned bytes,uint8_t *reply,unsi
         }
         reply[0]=0x7e;reply[1]=0x1f;reply[2]=(uint8_t)ok;return 3;
     }
+    /* 7E 23 reads the live preset's CTL group (bit i = slot i, the pedal's CTL row) -> 7E 23 1 lo hi;
+     * 7E 23 lo hi sets the whole group like the CTL row (empty slots dropped; SAVE stores it) -> 7E 23 ok. */
+    if((bytes==2u || bytes==4u) && request[0]==0x7e && request[1]==0x23 && max>=5u){
+        unsigned i,ok=0,mask;
+        reply[0]=0x7e;reply[1]=0x23;
+        if(bytes==2u){ctl_sync();reply[2]=1;reply[3]=(uint8_t)ctl_mask;reply[4]=(uint8_t)(ctl_mask>>8);return 5;}
+        if(editor.ready && editor_editable(&editor) && !preset_client.state && !recall_pending){
+            ctl_sync();mask=(request[2]|(unsigned)request[3]<<8)&((1u<<FROST_SLOT_COUNT)-1u);
+            for(i=0;i<FROST_SLOT_COUNT;++i)if(editor.types[i]==FROST_EMPTY)mask&=~(1u<<i);
+            if(mask!=ctl_mask){ctl_mask=mask;changed=1;}
+            ++generation;ok=1;
+        }
+        reply[2]=(uint8_t)ok;return 3;
+    }
     /* 32p: 7E 20 n [name 1..16] saves the live sound as preset n (the pedal's
      * PRESETS -> SAVE), optionally renamed. -> 7E 20 ok.
      * 7E 20 alone: save status -> 7E 20 1 busy error current_preset reason retries
