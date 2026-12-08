@@ -37,6 +37,11 @@ export class LiveChain {
     return { type: r[4], enabled: !!r[5], position: r[6], values };
   }
   async setParam(s, p, v) { const r = await this.ask([0x7e, 0x15, s, p, v & 255, (v >> 8) & 255]); return !!(r && r[2]); }
+  /** The preset's CTL group (the blocks the footswitch switches together in FOOTSWITCH CTL), a mask of slots: 7E 23 ->
+   *  7E 23 1 lo hi. null when the firmware does not answer it (CTL from the website needs a Frost firmware with 7E 23). */
+  async ctl() { const r = await this.ask([0x7e, 0x23]); return r && r.length >= 5 && r[1] === 0x23 && r[2] === 1 ? r[3] | (r[4] << 8) : null; }
+  /** Put slot `s` in the CTL group or take it out (7E 23 lo hi, the whole mask -> 7E 23 ok), as the block's CTL row on the pedal. */
+  async setCtl(mask) { const r = await this.ask([0x7e, 0x23, mask & 255, (mask >> 8) & 255]); return !!(r && r[1] === 0x23 && r[2] === 1); }
   async setEnabled(s, on) { const r = await this.ask([0x7e, 0x16, s, on ? 1 : 0]); return !!(r && r[2]); }
   /** Replace block `s`. The pedal rebuilds the block and reports not-ready for a moment (about 100-300 ms, measured on a
    *  GP-5): parameter and switch writes sent in that window are refused, so this resolves only once it is ready again. */
@@ -218,7 +223,7 @@ export class LiveView extends EventTarget {
     if (!c) { this.live = null; return false; }
     this.selected = c.order[0]; this.refusalsSeen = c.refusals; await this.render(c); this.poll(); return true;
   }
-  detach() { clearTimeout(this.timer); this.timer = null; this.live = null; this.chainState = null; this.vals = {}; this.clearHistory(); this.strip.textContent = ''; this.inspector.textContent = ''; this.stripShown = null; }
+  detach() { clearTimeout(this.timer); this.timer = null; this.live = null; this.chainState = null; this.vals = {}; this.ctlMask = undefined; this.clearHistory(); this.strip.textContent = ''; this.inspector.textContent = ''; this.stripShown = null; }
   /** Pause polling. pause(true) returns a promise that settles when a poll already in flight is over: `await live.pause(true)` before a save, recall or upload so nothing overlaps. */
   pause(on) { this.paused = on; return on ? (this.inflight || Promise.resolve()) : undefined; }
   /** The pedal's refusal count has moved: show its popup once (website edits and pedal edits alike). */
@@ -501,6 +506,7 @@ export class LiveView extends EventTarget {
     if (!c.order.includes(this.selected)) this.selected = c.order[0];
     const mark = this.renderMark = (this.renderMark || 0) + 1;
     try { await this.loadValues(c, detect); } catch { /* the pedals show their default knob values */ }
+    await this.loadCtl();
     if (mark !== this.renderMark || !this.live) return;
     const was = document.activeElement, back = was && this.strip.contains?.(was) ? { slot: was.closest?.('.block')?.dataset.slot, sw: was.classList?.contains('block-sw') } : null;
     this.strip.textContent = ''; this.cabFace = {};   // the IR selectors of the board drawn now register again
@@ -555,11 +561,12 @@ export class LiveView extends EventTarget {
           const famEl = model.querySelector('.block-fam'), over = () => famEl.scrollWidth > famEl.clientWidth + 1, fit = () => { b.classList.add('tagctrl'); model.classList.remove('short'); if (over()) { b.classList.remove('tagctrl'); if (over()) model.classList.add('short'); } };   // then without the dot (.short)
           requestAnimationFrame(fit);
           if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(model);
-          // then a switch that turns the pedal on or off (the footswitch drawn on it does the same), then the bin
-          const tsw = el('button', 'block-tagsw'); tsw.type = 'button'; tsw.setAttribute('role', 'switch'); tsw.setAttribute('aria-checked', on);
-          tsw.setAttribute('aria-label', `${eff.name} on`); tsw.title = 'Switch this pedal on or off (Space)'; tsw.disabled = !c.editable;
+          // then the CTL switch: the block in the preset's CTL group or not (the footswitch switches the group in FOOTSWITCH CTL)
+          const tsw = el('button', 'block-tagsw'); tsw.type = 'button'; tsw.setAttribute('role', 'switch'); tsw.dataset.slot = s;
+          tsw.setAttribute('aria-label', `${eff.name} in the CTL group`);
           tsw.append(el('span', 'tagswlabel', 'CTRL'), el('span', 'tagswtrack'));
-          tsw.onclick = e => { e.stopPropagation(); sw.click(); };
+          this.paintCtl(tsw, c);
+          tsw.onclick = e => { e.stopPropagation(); this.toggleCtl(s); };
           b.append(tsw, bin);
           if (isColor() && (pedalLayout(eff).rest || []).length) { more.classList.add('side'); b.append(more); b.classList.add('has-more'); }
         }
@@ -674,13 +681,35 @@ export class LiveView extends EventTarget {
     if (record) done.then(ok => { if (ok) this.record({ kind: 'switch', s, p: 0, from: was, to: on }); });
     return done;
   }
+  /** Read the preset's CTL group (once a connection finds the firmware does not answer 7E 23, it is not asked again). */
+  async loadCtl() {
+    if (!this.live || this.ctlMask === null) return;
+    let m = null; try { m = await this.live.ctl(); } catch { /* old firmware */ }
+    if (m == null && this.ctlMask !== undefined) return;   // a lost reply: keep the last mask
+    this.ctlMask = m;
+    for (const t of this.strip?.querySelectorAll?.('.block-tagsw') || []) this.paintCtl(t, this.chainState);
+  }
+  /** The CTL switch under a pedal: on when its block is in the group; off and disabled without 7E 23 in the firmware. */
+  paintCtl(t, c) {
+    const s = Number(t.dataset.slot), known = this.ctlMask != null;
+    t.setAttribute('aria-checked', known && !!((this.ctlMask >> s) & 1));
+    t.disabled = !known || !c?.editable;
+    t.title = known ? 'CTL: the footswitch switches this pedal with the rest of the CTL group (GLOBAL SETTINGS > FOOTSWITCH: CTL)'
+      : 'CTL from the website needs a newer Frost firmware. On the pedal: open the block, CTL, ON.';
+  }
+  async toggleCtl(s) {
+    if (this.ctlMask == null || !this.live) return;
+    const next = this.ctlMask ^ (1 << s);
+    let ok = false; try { ok = await this.live.setCtl(next); } catch { /* not sent */ }
+    if (ok) this.ctlMask = next; else this.ui.refused?.('The pedal did not take the CTL change. Try again when it is idle.');
+    for (const t of this.strip?.querySelectorAll?.('.block-tagsw') || []) this.paintCtl(t, this.chainState);
+  }
   /** Show block `s` on or off on its pedal and, when selected, in the inspector. */
   paintSwitch(s, on) {
     const b = this.strip?.querySelector?.(`[data-slot="${s}"]`), eff = catalog?.effects[this.chainState?.types[s]];
     if (b) {
       b.classList.toggle('off', !on);
       b.querySelector('.block-sw')?.setAttribute('aria-checked', on);
-      b.querySelector('.block-tagsw')?.setAttribute('aria-checked', on);
       const t = b.querySelector('.block-state-text'); if (t && eff) t.textContent = stateText(eff, on);
       if (eff) b.setAttribute('aria-label', `Block ${this.chainState.order.indexOf(s) + 1}: ${eff.name}, ${on ? 'on' : 'off'}`);
     }
@@ -1128,6 +1157,7 @@ export class LiveView extends EventTarget {
     this.chainState = c;
     if (this.strip?.querySelector) await this.syncStrip(c);
     if (this.paused) return;
+    if (!this.busy && !this.pending.size) await this.loadCtl();
     await this.syncCabs(c);
     const s = this.stripSlot(); if (s == null) return;   // no strip shown: nothing more to read
     const d = await this.live?.slot(s);
