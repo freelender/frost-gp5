@@ -285,6 +285,19 @@ LEVEL knob: the level is compensated as DEPTH rises. At DEPTH 0 the tone is
 essentially unchanged (a slight lift around FREQ). It is a separate effect
 from H-TREM, which keeps its own sound and controls. It is mono, like every Frost block.
 
+### Freeze
+
+**FREEZE** (REVERB) holds a moment of your playing as a pad. Play a chord and
+set **HOLD** to ON: the last 186 ms are frozen and loop as a smooth, sustained
+sound, and you keep playing over it (your guitar always passes at full level).
+Set **HOLD** to OFF to let the pad go. **RISE** is how fast the pad comes in
+(10 ms to 2 s) and **FALL** how fast it goes when you release it (20 ms to
+4 s). **TONE** darkens the pad so it sits under a clean guitar (higher is
+brighter), and **LEVEL** sets the pad's volume. If you set HOLD to ON again
+while the last pad is still fading, the old pad fades out under the new one.
+FREEZE uses the delay memory, so it cannot share a chain with a delay or
+SHIMMER.
+
 ### Tape saturator
 
 **TAPESAT** (OVERDRIVE) is the sound of a tape recorder, not an echo:

@@ -38,6 +38,7 @@ const void *const frost_legacy_reverb_anchors[]={
 #include "../effects/shimmer/shimmer.c"
 #include "../effects/brownface/brownface.c"
 #include "../effects/tape_sat/tape_sat.c"
+#include "../effects/freeze/freeze.c"
 #include "../effects/foxx/foxx.c"
 #include "../effects/tape/tape.c"
 #include "../effects/vintage_fuzz/vintage_fuzz.c"

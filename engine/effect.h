@@ -31,6 +31,7 @@
 #include "../effects/shimmer/shimmer.h"
 #include "../effects/brownface/brownface.h"
 #include "../effects/tape_sat/tape_sat.h"
+#include "../effects/freeze/freeze.h"
 #include "stereo.h"
 #include "../effects/foxx/foxx.h"
 #include "../effects/tape/tape.h"
@@ -97,6 +98,7 @@ typedef union {
     FrostShimmer shimmer; /* effects/shimmer (ring in the delay workspace) */
     FrostBrownface brownface; /* effects/brownface */
     FrostTapeSat tapesat;     /* effects/tape_sat */
+    FrostFreeze freeze;       /* effects/freeze (rings in the delay workspace) */
 
 } FrostEffectState;
 typedef struct {

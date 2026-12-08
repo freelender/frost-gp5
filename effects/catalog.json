@@ -465,6 +465,13 @@
       "folder": "effects/tape_sat",
       "status": "implemented",
       "physical": "not qualified"
+    },
+    {
+      "id": "freeze",
+      "type_id": 71,
+      "folder": "effects/freeze",
+      "status": "implemented",
+      "physical": "not qualified"
     }
   ]
 }

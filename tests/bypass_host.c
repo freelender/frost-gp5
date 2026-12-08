@@ -45,6 +45,7 @@
 #include "../effects/foxx/foxx.c"
 #include "../effects/tape/tape.c"
 #include "../effects/tape_sat/tape_sat.c"
+#include "../effects/freeze/freeze.c"
 #include "../effects/vintage_fuzz/vintage_fuzz.c"
 #include "../effects/acoustic/acoustic.c"
 #include "../effects/amp_heads/amp_heads.c"
