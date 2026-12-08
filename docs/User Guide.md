@@ -73,7 +73,7 @@ edit. It does not save the override.
 | PARA hold on a home screen | Open Global settings |
 | Footswitch tap on a home screen | Bypass the selected block (or toggle assigned effects in CTL mode), advance a preset, or advance a setlist part, depending on the home screen. The block switches when you lift your foot |
 | Footswitch tap in a menu | Go back one level (same as **BACK**) |
-| Footswitch hold | Open the tuner; Setlist view can instead use Previous Part. With TAP TEMPO → TAP TEMPO ON, on a tempo effect (Chain or Stomp view): a tap sets the tempo and a hold switches the effect on/off |
+| Footswitch hold on a home screen | DISPLAY → **HOLD** chooses: **TUNER** (default) opens the tuner; **BACK** goes one step back in the LIST: the previous preset, or the previous song part when LIST is SETLIST. The same on the chain, Stomp and the LIST screen. With TAP TEMPO → TAP TEMPO ON, on a tempo effect (Chain or Stomp view): a tap sets the tempo and a hold switches the effect on/off |
 
 In parameter menus, turn to select a row, press to edit it, turn to change its
 value, then press again to leave the value edit. Use **BACK** or tap the
@@ -109,8 +109,8 @@ its saved on/off states and assignments. The footswitch light is on when any
 assigned effect is on.
 
 CTL takes priority over footswitch tap tempo and the selected effect's
-momentary footswitch modes on Chain/Stomp. A hold opens the tuner without
-toggling the group. Preset and Setlist screens keep their navigation gestures,
+momentary footswitch modes on Chain/Stomp. A hold opens the tuner (or goes back,
+with HOLD = BACK) without toggling the group. Preset and Setlist screens keep their navigation gestures,
 and the footswitch still goes back in menus. MIDI tempo controls remain available.
 
 ### Tap tempo with the footswitch
@@ -156,8 +156,8 @@ While a tempo effect is on, the footswitch light flashes **yellow** on the
 beat: on its usual mint colour, or on blue while the TAP TEMPO popup is open. An
 effect that is off stays dim red. GLOBAL SETTINGS → TAP TEMPO → **TEMPO LIGHT**
 turns the flashing off. On any other effect the footswitch works as usual (a
-press switches it, a hold opens the tuner); select a non-tempo block first to
-open the tuner.
+press switches it, a hold opens the tuner or goes back, as DISPLAY → HOLD sets);
+select a non-tempo block first to use the hold.
 DIGI with FOOT=HOLD and WARBLE with MODE=UNLATCH keep their own footswitch
 behavior.
 
@@ -551,8 +551,9 @@ The display shows the setlist, song position, song, part and referenced preset.
 Tap the footswitch to advance a part. From a song's last part, the next tap
 loads the next song's first part. It stops at the end of the setlist.
 
-Global **SETLIST HOLD** chooses **PREV PART** (default) or **TUNER**. Previous
-part crosses song boundaries and stops at the beginning. Turning PARA selects
+A footswitch hold goes to the previous part when DISPLAY → **HOLD** is **BACK**
+(on the song card and on the chain); with **TUNER** (default) it opens the tuner.
+Previous part crosses song boundaries and stops at the beginning. Turning PARA selects
 songs. Rebooting in Setlist view starts at the first part of the first song.
 
 There is one active setlist on the pedal. Use JSON export/import on the website
@@ -594,7 +595,7 @@ and exits.
 | DISPLAY | SIGNAL CHAIN | Size of the CHAIN home screen. SMALL: every block in a 3×3 grid. MEDIUM (default): the 2×3 grid; with more than six blocks, turning PARA past the last block shows the next page (dots at the bottom right). LARGE: the selected block large in the centre with its category, its neighbours either side and a dot per block below. PARA and the footswitch work the same in all three |
 | DISPLAY | BRIGHTNESS | Adjust screen brightness |
 | DISPLAY | FOOTSWITCH | SELECTED (default): selected-block behavior. CTL: tap toggles the current preset’s CTL-enabled effects on Chain/Stomp |
-| DISPLAY | SETLIST HOLD | Choose previous part or tuner for a Setlist footswitch hold |
+| DISPLAY | HOLD | What a footswitch hold does on every home screen (chain, Stomp, LIST screen). TUNER (default): open the tuner. BACK: the previous preset, or the previous song part when LIST is SETLIST; the screen stays |
 | DISPLAY | LED ON | Footswitch light while the selected effect is on: MINT (default), GREEN, BLUE, ICE, PURPLE, PINK, RED, ORANGE, YELLOW, WHITE, or EFFECT (the colour of the selected effect's category). The footswitch shows the colour while you choose it |
 | DISPLAY | LED OFF | Footswitch light while the selected effect is off: DIM RED (default), DARK, DIM BLUE, DIM WHITE or DIM EFFECT. Both can also be chosen on the website's Controller page |
 | TAP TEMPO | TAP TEMPO | OFF (default): usual footswitch. ON: on a delay or modulation effect, taps set the tempo and a hold switches it on/off; the light flashes on the beat |
@@ -612,9 +613,9 @@ the same when switching presets. It also remains active during MIDI global
 bypass, as an output correction. Flat global EQ skips its audio processing.
 Leave GLOBAL SETTINGS with BACK to save it with the other settings.
 
-To use the tuner, hold the footswitch on a home screen where the tuner gesture
-is available. Holding never switches the selected block: bypass happens only
-when a short tap is released. In Setlist view, choose TUNER for SETLIST HOLD first. Tap the
+To use the tuner, set DISPLAY → HOLD to TUNER (the default) and hold the
+footswitch on a home screen. Holding never switches the selected block: bypass
+happens only when a short tap is released. Tap the
 footswitch to exit. In the tuner, press PARA to unlock reference adjustment,
 turn to choose 425–450 Hz, and press to lock again; the usual reference is 440 Hz.
 
@@ -680,7 +681,7 @@ the [Effects list](Effects%20list.md).
 3. Press PARA on an effect, adjust one value and use BACK to return.
 4. Save to an unused preset using PRESETS → destination → SAVE.
 5. Choose Preset home and use PARA/footswitch to change saved sounds.
-6. Hold the footswitch to tune, then tap it to return.
+6. Hold the footswitch to tune (DISPLAY → HOLD = TUNER), then tap it to return.
 7. Back up the saved bank from the website before making larger changes.
 
 More detail: [Website Guide](Website%20Guide.md) ·

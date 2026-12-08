@@ -73,12 +73,12 @@ static FrostCaptureClient capture_client;
 static FrostFcmClient fcm_client;
 static FrostGlobalClient global_client;
 static FrostTunerClient tuner_client;
-/* Stage 2c: footswitch hold on a home screen opens the tuner (docs/User%20Guide.md). */
+/* Stage 2c: footswitch hold on a home screen opens the tuner, or steps back with DISPLAY -> HOLD = BACK (docs/User%20Guide.md). */
 static unsigned foot_down,foot_long,foot_pending,tuner_ref_dirty,tuner_ref_unlocked;
 static uint32_t foot_down_ms;
 static unsigned tuner_home;                      /* the home view to return to */
 /* Stage 2b: global settings menu, home screens, long press (docs/User%20Guide.md). */
-enum { SET_IN_GAIN, SET_OUT_LEVEL, SET_OUT_MODE, SET_CAB, SET_BRIGHT, SET_HOME, SET_SETLIST_HOLD, SET_VERSION, SET_RESET, SET_FACTORY, SET_EQ_BASS, SET_EQ_MIDDLE, SET_EQ_TREBLE, SET_TAP_NOTE, SET_TEMPO_LIGHT, SET_TAP_TEMPO, SET_TAP_TARGET, SET_BACK, SET_FOOTSWITCH, SET_FIRMWARE, SET_DIRECT_MONITOR, SET_BLUETOOTH, SET_LED_ON, SET_LED_OFF, SET_CHAIN, SET_LIST, SET_ROWS };
+enum { SET_IN_GAIN, SET_OUT_LEVEL, SET_OUT_MODE, SET_CAB, SET_BRIGHT, SET_HOME, SET_HOLD, SET_VERSION, SET_RESET, SET_FACTORY, SET_EQ_BASS, SET_EQ_MIDDLE, SET_EQ_TREBLE, SET_TAP_NOTE, SET_TEMPO_LIGHT, SET_TAP_TEMPO, SET_TAP_TARGET, SET_BACK, SET_FOOTSWITCH, SET_FIRMWARE, SET_DIRECT_MONITOR, SET_BLUETOOTH, SET_LED_ON, SET_LED_OFF, SET_CHAIN, SET_LIST, SET_ROWS };
 #define FROST_LONG_PRESS_MS 700u
 #define FROST_HOME_RETURN_MS 15000u
 /* DISPLAY -> LED ON / LED OFF (global_settings.h FROST_LED_*): names on screen and colours (0..32 per channel).
@@ -99,7 +99,7 @@ static const uint8_t settings_menus[SM_MENUS][9]={
 #else
     {SET_IN_GAIN,SET_OUT_LEVEL,SET_OUT_MODE,SET_CAB,SE_EQ,SET_BACK,255,255,255},
 #endif
-    {SET_HOME,SET_LIST,SET_CHAIN,SET_BRIGHT,SET_SETLIST_HOLD,SET_FOOTSWITCH,SET_LED_ON,SET_LED_OFF,SET_BACK},
+    {SET_HOME,SET_LIST,SET_CHAIN,SET_BRIGHT,SET_HOLD,SET_FOOTSWITCH,SET_LED_ON,SET_LED_OFF,SET_BACK},
 #ifdef FROST_USB_AUDIO
     {SET_FIRMWARE,SET_VERSION,SET_BLUETOOTH,SET_RESET,SET_FACTORY,SET_BACK,255,255,255},
 #else
@@ -423,7 +423,7 @@ static void settings_value(unsigned row,char out[24])
     case SET_BRIGHT:q=number(q,globals.brightness);*q++='%';*q=0;break;
     case SET_HOME:{const char *t=globals.home==HOME_STOMP?"STOMP":"CHAIN";while(*t)*q++=*t++;*q=0;break;}
     case SET_LIST:{const char *t=globals.list_mode==LIST_SETLIST?"SETLIST":"PRESETS";while(*t)*q++=*t++;*q=0;break;}
-    case SET_SETLIST_HOLD:{const char *t=globals.setlist_hold?"PREV PART":"TUNER";while(*t)*q++=*t++;*q=0;break;}
+    case SET_HOLD:{const char *t=globals.foot_hold?"BACK":"TUNER";while(*t)*q++=*t++;*q=0;break;}
     case SET_FIRMWARE:{const char *t="FROST";while(*t)*q++=*t++;*q=0;break;}
     case SET_VERSION:{const char *t=FROST_FIRMWARE_TEXT;while(*t)*q++=*t++;*q=0;break;}
     case SET_TAP_NOTE:{const char *t=tap_note_now()==1u?"DOTTED 1/8":tap_note_now()==2u?"1/8":"1/4";while(*t)*q++=*t++;*q=0;break;}
@@ -553,7 +553,7 @@ static uint16_t part_color(const char *name,unsigned index)
 }
 static void render_stage2b(const char *message)
 {
-    static const char *const labels[SET_ROWS]={"INPUT GAIN","OUTPUT LEVEL","OUTPUT MODE","CAB OVERRIDE","BRIGHTNESS","HOME SCREEN","SETLIST HOLD","VERSION","RESET SETTINGS","FACTORY RESET","GLOBAL BASS","GLOBAL MIDDLE","GLOBAL TREBLE","TAP NOTE","TEMPO LIGHT","TAP TEMPO","TAP TARGET","BACK","FOOTSWITCH","FIRMWARE","DIRECT MONITORING","BLUETOOTH","LED ON","LED OFF","SIGNAL CHAIN","LIST"};
+    static const char *const labels[SET_ROWS]={"INPUT GAIN","OUTPUT LEVEL","OUTPUT MODE","CAB OVERRIDE","BRIGHTNESS","HOME SCREEN","FOOTSWITCH HOLD","VERSION","RESET SETTINGS","FACTORY RESET","GLOBAL BASS","GLOBAL MIDDLE","GLOBAL TREBLE","TAP NOTE","TEMPO LIGHT","TAP TEMPO","TAP TARGET","BACK","FOOTSWITCH","FIRMWARE","DIRECT MONITORING","BLUETOOTH","LED ON","LED OFF","SIGNAL CHAIN","LIST"};
     static const char *const menus[]={"AUDIO","DISPLAY","SYSTEM","GLOBAL EQ","TAP TEMPO"};
     static const char *const titles[SM_MENUS]={"GLOBAL SETTINGS","AUDIO","DISPLAY","SYSTEM","AUDIO / GLOBAL EQ","TAP TEMPO"};
     unsigned i;char value[24];
@@ -1348,19 +1348,29 @@ static void foot_press(uint32_t now)
     if(tap_tempo_on() && !mode && (view==CHAIN || view==STOMP) && tap_param(editor.types[selected])>=0){
         foot_down=1;foot_long=0;foot_down_ms=now;foot_pending=0;tap_pending=1;tap_press_ms=now;return;   /* 32v: tap on release, on/off on hold */
     }
-    if(is_home_view(view) && !(view!=PRESET_HOME && mode)){        /* hold opens the tuner */
+    if(is_home_view(view) && !(view!=PRESET_HOME && mode)){        /* hold: tuner or back (DISPLAY -> HOLD) */
         foot_down=1;foot_long=0;foot_down_ms=now;foot_pending=0;
         if(view==PRESET_HOME)return;                                  /* next preset on release */
-        foot_pending=1u+selected;                                     /* toggled on a short release; a hold (tuner) cancels it */
+        foot_pending=1u+selected;                                     /* toggled on a short release; a hold (tuner or back) cancels it */
         return;
     }
     if(mode==1){if(editor_queue_parameter(&editor,selected,3,1)){foot_held=1+selected;changed=1;++generation;}return;}
     if(mode==2){if(editor_queue_enable(&editor,selected,1)){foot_held=1+selected;changed=1;++generation;}return;}
     if(editor_queue_enable(&editor,selected,!editor.desired_enabled[selected])){changed=1;++generation;}
 }
+/* DISPLAY -> HOLD = BACK: a footswitch hold on any home screen steps back once in the LIST: the previous
+ * song part when LIST is SETLIST (or on the song card), else the previous stored preset. The view stays. At the
+ * first part of the setlist, or with nothing stored, the hold does nothing (like a tap at the last part). */
+static void foot_hold_back(void)
+{
+    unsigned from,prev;
+    if(view==SETLIST_HOME || (view!=PRESET_HOME && globals.list_mode==LIST_SETLIST)){setlist_step(-1,0);return;}
+    from=midi_preset<FROST_PRESETS?midi_preset:current_preset;prev=preset_step(from,-1);
+    if(prev!=255u)(void)midi_load(prev);
+}
 /* Footswitch hold, from fw_draw and again on release (a release can come
- * before the next draw). A tuner hold drops the pending bypass toggle, so
- * holding for the tuner never switches the selected block, not even briefly. */
+ * before the next draw). A hold (tuner or back) drops the pending bypass toggle, so
+ * a hold never switches the selected block, not even briefly. */
 static void foot_hold_tick(uint32_t now)
 {
     if(!foot_down || foot_long)return;
@@ -1372,7 +1382,7 @@ static void foot_hold_tick(uint32_t now)
     }
     if(!is_home_view(view) || (uint32_t)(now-foot_down_ms)<FROST_LONG_PRESS_MS)return;
     foot_long=1;foot_pending=0;
-    if(view==SETLIST_HOME && globals.setlist_hold){setlist_step(-1,0);}
+    if(globals.foot_hold)foot_hold_back();
     else {tuner_home=view;view=TUNER;tuner_client.want=1;tuner_client.have=0;tuner_ref_unlocked=0;}++generation;
 }
 /* A short release commits the pending bypass toggle; release also ends a
@@ -1481,7 +1491,7 @@ static void settings_turn(int d)
     case SET_BRIGHT:{int v=(int)globals.brightness+10*d;globals.brightness=(unsigned)(v<0?0:v>100?100:v);globals_apply_backlight();break;}
     case SET_HOME:if(d%2)globals.home=globals.home==HOME_STOMP?HOME_CHAIN:HOME_STOMP;break;   /* CHAIN / STOMP */
     case SET_LIST:if(d%2)globals.list_mode=globals.list_mode==LIST_SETLIST?LIST_PRESETS:LIST_SETLIST;break;
-    case SET_SETLIST_HOLD:globals.setlist_hold=(unsigned)(((int)globals.setlist_hold+d%2+2)%2);break;
+    case SET_HOLD:globals.foot_hold=(unsigned)(((int)globals.foot_hold+d%2+2)%2);break;
     case SET_TAP_NOTE:globals.tap_note=(unsigned)(((int)tap_note_now()+d%3+3)%3);midi_tap_note=255u;break;
     case SET_TEMPO_LIGHT:globals.tempo_light=(unsigned)(((int)globals.tempo_light+d%2+2)%2);break;
     case SET_TAP_TEMPO:globals.tap_tempo=(unsigned)(((int)tap_tempo_on()+d%2+2)%2);midi_tap_tempo=255u;if(!globals.tap_tempo)tap_mode=0;break;

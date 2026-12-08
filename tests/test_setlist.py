@@ -48,7 +48,7 @@ class SetlistTests(unittest.TestCase):
         self.assertEqual(self.js(['setGet'])[0],self.data)
         self.assertEqual(self.files(),['glb-0',W.PST+'0'])   # the preset file of the slot layout
     def test_next_previous_parts_cross_songs_and_stop_at_ends(self):
-        c=self.lib;self.install();self.assertEqual(c.ge_set_hold(),1)
+        c=self.lib;self.install();self.assertEqual(c.ge_set_hold(),0);c.ge_set_global(1,1)   # HOLD: TUNER by default, BACK here
         c.ge_foot_hold();self.settle();self.assertEqual((c.ge_set_order(),c.ge_set_part()),(0,0))
         for want in ((0,1,1),(1,0,2),(2,0,0),(2,1,1),(2,1,1)):
             c.ge_foot();self.settle();self.assertEqual((c.ge_set_order(),c.ge_set_part(),c.ge_current_preset()),want)
@@ -90,9 +90,20 @@ class SetlistTests(unittest.TestCase):
         c=self.lib;self.data['songs'][0]['parts'][1]['preset']=59;self.install()
         revision=c.ge_actual_revision();c.ge_foot();self.settle()
         self.assertEqual(c.ge_current_preset(),0);self.assertEqual(c.ge_set_part(),0);self.assertEqual(c.ge_set_error(),1);self.assertEqual(c.ge_actual_revision(),revision)
-    def test_setlist_hold_setting_on_pedal_and_persistence(self):
-        c=self.lib;self.install();c.ge_long_press();settings_nav.set_value(c,settings_nav.SETLIST_HOLD,1);settings_nav.leave(c);self.settle()
-        self.assertEqual(c.ge_set_hold(),0);c.ge_reboot();self.settle();self.assertEqual(c.ge_set_hold(),0);self.assertEqual(c.ge_view(),15)
+    def test_hold_setting_on_pedal_and_persistence(self):
+        c=self.lib;self.install();self.assertEqual(c.ge_set_hold(),0)
+        c.ge_long_press();settings_nav.set_value(c,settings_nav.HOLD,1);settings_nav.leave(c);self.settle()
+        self.assertEqual(c.ge_set_hold(),1);c.ge_reboot();self.settle();self.assertEqual(c.ge_set_hold(),1);self.assertEqual(c.ge_view(),15)
+    def test_hold_back_on_chain_steps_to_previous_part(self):
+        """DISPLAY -> HOLD = BACK with LIST = SETLIST: a hold on the chain goes to the previous part (the view stays
+        on the chain); HOLD = TUNER opens the tuner there and leaves the part."""
+        c=self.lib;self.install();c.ge_set_global(1,1)
+        c.ge_foot();self.settle();c.ge_foot();self.settle();self.assertEqual((c.ge_set_order(),c.ge_set_part(),c.ge_current_preset()),(1,0,2))
+        c.ge_turn(1);self.assertEqual(c.ge_view(),0)
+        c.ge_foot_hold();self.settle();self.assertEqual(c.ge_view(),0)
+        self.assertEqual((c.ge_set_order(),c.ge_set_part(),c.ge_current_preset()),(0,1,1))
+        c.ge_set_global(1,0);c.ge_foot_hold();self.settle();self.assertEqual(c.ge_view(),14);self.assertEqual((c.ge_set_order(),c.ge_set_part()),(0,1))
+        c.ge_foot();self.settle();self.assertEqual(c.ge_view(),0)
     def test_backup_restore_includes_songs(self):
         self.install();p=str(ROOT/'build/setlist-test.frostbackup');self.js(['backup',p]);changed=copy.deepcopy(self.data);changed['name']='Other set'
         self.js(['setPut',changed]);self.assertEqual(self.js(['setGet'])[0]['name'],'Other set');self.js(['restore',p]);self.assertEqual(self.js(['setGet'])[0],self.data)

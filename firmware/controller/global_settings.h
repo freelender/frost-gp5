@@ -34,7 +34,7 @@ typedef struct {
     unsigned home;                   /* HOME_* */
     unsigned last_preset;            /* 0..59, 255 = none */
     unsigned tuner_ref;              /* tuner reference A4, 425..450 Hz */
-    unsigned setlist_hold;           /* 0 tuner, 1 previous part; Setlist only */
+    unsigned foot_hold;              /* DISPLAY -> HOLD, a footswitch hold on any home screen: 0 tuner, 1 back (previous preset / song part) */
     unsigned factory_state;          /* 0 fresh, 1 initialized/skipped, 2 seeding */
     unsigned tap_note;               /* 32t: 0 quarter, 1 dotted eighth, 2 eighth */
     unsigned tempo_light;            /* 32t: 1 = footswitch LED flashes the tempo */
@@ -63,10 +63,10 @@ static unsigned tap_target_now(void){return midi_tap_target<=1u?midi_tap_target:
 static unsigned global_output_flags(void){return globals.out_mode | (midi_bypass?FROST_GLOBAL_BYPASS:0u);}
 void gp5_backlight_duty(unsigned percent);
 static void globals_defaults(FrostGlobals *g)
-{g->eq_db[0]=g->eq_db[1]=g->eq_db[2]=0;g->in_gain_db=0;g->out_level=100;g->out_mode=0;g->cab_override=0;g->brightness=100;g->home=HOME_CHAIN;g->last_preset=255;g->tuner_ref=440;g->setlist_hold=1;g->factory_state=0;g->tap_note=0;g->tempo_light=1;g->tap_tempo=0;g->tap_target=0;g->footswitch_ctl=0;g->direct_monitor=1;g->bluetooth=1;g->led_on=FROST_LED_ON_EFFECT;g->led_off=FROST_LED_OFF_DARK;g->chain_size=1u;g->list_mode=LIST_PRESETS;}
+{g->eq_db[0]=g->eq_db[1]=g->eq_db[2]=0;g->in_gain_db=0;g->out_level=100;g->out_mode=0;g->cab_override=0;g->brightness=100;g->home=HOME_CHAIN;g->last_preset=255;g->tuner_ref=440;g->foot_hold=0;g->factory_state=0;g->tap_note=0;g->tempo_light=1;g->tap_tempo=0;g->tap_target=0;g->footswitch_ctl=0;g->direct_monitor=1;g->bluetooth=1;g->led_on=FROST_LED_ON_EFFECT;g->led_off=FROST_LED_OFF_DARK;g->chain_size=1u;g->list_mode=LIST_PRESETS;}
 static int globals_valid(const FrostGlobals *g)
 {return g->eq_db[0]>=-12 && g->eq_db[0]<=12 && g->eq_db[1]>=-12 && g->eq_db[1]<=12 && g->eq_db[2]>=-12 && g->eq_db[2]<=12 && g->in_gain_db>=-20 && g->in_gain_db<=20 && g->out_level<=100 && g->out_mode<=1 && g->cab_override<=1 &&
-        g->brightness<=100 && g->brightness%10u==0 && g->home<HOMES && g->setlist_hold<=1u && (g->last_preset<FROST_PRESETS || g->last_preset==255) && g->tuner_ref>=425u && g->tuner_ref<=450u && g->tap_note<=2u && g->tempo_light<=1u && g->tap_tempo<=1u && g->tap_target<=1u && g->footswitch_ctl<=1u && g->direct_monitor<=1u && g->bluetooth<=1u && g->led_on<FROST_LED_ON_CHOICES && g->led_off<FROST_LED_OFF_CHOICES && g->chain_size<=2u && g->list_mode<LISTS;}
+        g->brightness<=100 && g->brightness%10u==0 && g->home<HOMES && g->foot_hold<=1u && (g->last_preset<FROST_PRESETS || g->last_preset==255) && g->tuner_ref>=425u && g->tuner_ref<=450u && g->tap_note<=2u && g->tempo_light<=1u && g->tap_tempo<=1u && g->tap_target<=1u && g->footswitch_ctl<=1u && g->direct_monitor<=1u && g->bluetooth<=1u && g->led_on<FROST_LED_ON_CHOICES && g->led_off<FROST_LED_OFF_CHOICES && g->chain_size<=2u && g->list_mode<LISTS;}
 /* record: 'FG' 1 0 | in_gain(i8) out_level out_mode cab brightness home last_preset 0 | ... | led_on+1 @24 led_off+1 @25 chain_size+1 @26 list_mode+1 @27 | 0... | crc32 @60 */
 static void globals_load(void)
 {
@@ -79,7 +79,7 @@ static void globals_load(void)
     g.in_gain_db=(int)(int8_t)FROST_FILE_AT(d)[4];g.out_level=FROST_FILE_AT(d)[5];g.out_mode=FROST_FILE_AT(d)[6];
     g.cab_override=FROST_FILE_AT(d)[7];g.brightness=FROST_FILE_AT(d)[8];g.home=FROST_FILE_AT(d)[9];g.last_preset=FROST_FILE_AT(d)[10];
     g.tuner_ref=FROST_FILE_AT(d)[11]?400u+FROST_FILE_AT(d)[11]:440u;   /* 0 (a 31v record) = 440 */
-    g.setlist_hold=FROST_FILE_AT(d)[12]?FROST_FILE_AT(d)[12]-1u:1u;
+    g.foot_hold=FROST_FILE_AT(d)[12]?FROST_FILE_AT(d)[12]-1u:0u;   /* byte 12 was SETLIST HOLD: 1 TUNER, 2 PREV PART (now BACK); 0 = tuner */
     g.factory_state=FROST_FILE_AT(d)[13]<=2u?FROST_FILE_AT(d)[13]:1u;
     for(unsigned i=0;i<3u;++i)g.eq_db[i]=(int)(int8_t)FROST_FILE_AT(d)[14u+i];
     g.tap_note=FROST_FILE_AT(d)[17]?FROST_FILE_AT(d)[17]-1u:0u;       /* 32t; 0 (older record) = quarter */
@@ -108,7 +108,7 @@ static int globals_save(uint32_t now)
     store_buf[4]=(uint8_t)(int8_t)globals.in_gain_db;store_buf[5]=(uint8_t)globals.out_level;store_buf[6]=(uint8_t)globals.out_mode;
     store_buf[7]=(uint8_t)globals.cab_override;store_buf[8]=(uint8_t)globals.brightness;store_buf[9]=(uint8_t)globals.home;
     store_buf[10]=(uint8_t)globals.last_preset;store_buf[11]=(uint8_t)(globals.tuner_ref-400u);
-    store_buf[12]=(uint8_t)(globals.setlist_hold+1u);
+    store_buf[12]=(uint8_t)(globals.foot_hold+1u);
     store_buf[13]=(uint8_t)globals.factory_state;
     for(i=0;i<3u;++i)store_buf[14u+i]=(uint8_t)(int8_t)globals.eq_db[i];
     store_buf[17]=(uint8_t)(globals.tap_note+1u);store_buf[18]=(uint8_t)(globals.tempo_light+1u);store_buf[19]=(uint8_t)(globals.tap_tempo+1u);store_buf[20]=(uint8_t)(globals.tap_target+1u);

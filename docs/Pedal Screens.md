@@ -33,7 +33,7 @@ The pedal has two controls: the **PARA** knob and the **footswitch**.
 | Push and hold PARA (on a home screen) | Open GLOBAL SETTINGS. |
 | Push the footswitch (on a home screen) | Switch the selected block on or off. On the LIST screen, go to the next preset or song part. |
 | Push the footswitch (in a menu) | Go back one level. This cancels a choice that you did not confirm. |
-| Push and hold the footswitch | Open the tuner. |
+| Push and hold the footswitch (on a home screen) | Open the tuner, or go back one preset or song part. GLOBAL SETTINGS → DISPLAY → **HOLD** sets this (**TUNER** or **BACK**). |
 
 A block switches when you lift your foot.
 
@@ -91,6 +91,7 @@ The card is always light (the paper colour of the Flat Lite skin), with black te
 | Control | Action |
 |---|---|
 | Push the footswitch | Load the next preset. After the last preset, the first preset loads. |
+| Push and hold the footswitch | Open the tuner, or load the previous preset. GLOBAL SETTINGS → DISPLAY → **HOLD** sets this (**TUNER** or **BACK**). |
 | Push PARA | Open the preset list. |
 | Turn PARA | Go back to the blocks of the chain. |
 
@@ -124,7 +125,7 @@ The colours tell you where you are:
 | Control | Action |
 |---|---|
 | Push the footswitch | Go to the next part. After the last part of a song, the next song starts. |
-| Push and hold the footswitch | Go to the previous part, or open the tuner. GLOBAL SETTINGS → DISPLAY → **HOLD** sets this (**PREV PART** or **TUNER**). |
+| Push and hold the footswitch | Open the tuner, or go to the previous part. GLOBAL SETTINGS → DISPLAY → **HOLD** sets this (**TUNER** or **BACK**). |
 | Push PARA | Go to the next song. |
 | Turn PARA | Go back to the blocks of the chain. |
 
@@ -278,7 +279,7 @@ The **DISPLAY** menu has these settings:
 | **LIST** | PRESETS, SETLIST | What the LIST screen shows (refer to [section 3](#3-the-list-screen-presets-or-songs)). |
 | **CHAIN** | SMALL, MEDIUM, LARGE | The size of the signal chain. |
 | **BRIGHT** | 0% to 100% | The brightness of the screen. |
-| **HOLD** | PREV PART, TUNER | What a footswitch hold does on the song card. |
+| **HOLD** | TUNER, BACK | What a footswitch hold does on every home screen: the chain, STOMP and the LIST screen. **TUNER** (default) opens the tuner. **BACK** loads the previous preset, or goes to the previous song part when LIST is SETLIST; the screen stays. |
 | **FOOTSW** | SELECTED, CTL | What the footswitch switches on the home screen: the selected block, or the CTL group. |
 | **LED ON** | EFFECT, a colour | The footswitch light when the block is on. **EFFECT** uses the colour of the effect. |
 | **LED OFF** | DARK, a dim colour | The footswitch light when the block is off. |
@@ -289,7 +290,7 @@ The footswitch light is off when the selected block is empty.
 
 <p align="center"><img src="../assets/docs/screen-tuner.png" alt="Tuner" width="330"><br><sub>The tuner</sub></p>
 
-Push and hold the footswitch to open the tuner. The tuner shows the note and the difference in cents. The bar is
+Push and hold the footswitch on a home screen to open the tuner (DISPLAY → **HOLD** = **TUNER**, the default). The tuner shows the note and the difference in cents. The bar is
 green when the string is in tune. Push the footswitch to close the tuner.
 
 ## 10. Screen colours

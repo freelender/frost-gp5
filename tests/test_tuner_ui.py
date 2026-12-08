@@ -74,6 +74,20 @@ class TunerUiTests(unittest.TestCase):
         c.ge_foot();self.settle();self.assertNotEqual(c.ge_current_preset(),cur);cur=c.ge_current_preset()
         c.ge_foot_hold();self.assertEqual(c.ge_view(),TUNER);self.assertEqual(c.ge_current_preset(),cur)   # hold: no preset change
         c.ge_foot();self.assertEqual(c.ge_view(),PHOME)
+    def test_hold_back_loads_previous_preset_on_chain_and_preset_card(self):
+        """DISPLAY -> HOLD = BACK with LIST = PRESETS: a hold loads the previous stored preset instead of opening
+        the tuner, on the chain and on the preset card; the view stays and the selected block is not switched."""
+        c=self.lib
+        for i in (1,3):self.assertEqual(c.ge_flash_save(i),1);self.settle()
+        c.ge_long_press();settings_nav.set_value(c,settings_nav.HOLD,1);settings_nav.leave(c);self.settle()
+        self.assertEqual(c.ge_view(),CHAIN);self.assertEqual(c.ge_flash_load(3),1);self.settle();self.assertEqual(c.ge_current_preset(),3)
+        sel=c.ge_selected();on=c.ge_enabled(sel)
+        c.ge_foot_hold();self.settle();self.assertEqual(c.ge_view(),CHAIN);self.assertEqual(c.ge_current_preset(),1)
+        self.assertEqual(c.ge_enabled(sel),on)
+        order=[c.ge_order(i) for i in range(9)];c.ge_turn(-(order.index(c.ge_selected())+1))   # the preset card
+        self.assertEqual(c.ge_view(),PHOME)
+        c.ge_foot_hold();self.settle();self.assertEqual(c.ge_view(),PHOME);self.assertNotEqual(c.ge_current_preset(),1)
+        c.ge_foot();self.settle();self.assertEqual(c.ge_current_preset(),1)   # a tap still goes forward
     def test_stomp_view_hold(self):
         c=self.lib;c.ge_long_press();settings_nav.set_value(c,settings_nav.HOME,1);settings_nav.leave(c);self.settle()
         self.assertEqual(c.ge_view(),STOMP);c.ge_foot_hold();self.assertEqual(c.ge_view(),TUNER);c.ge_foot();self.assertEqual(c.ge_view(),STOMP)
