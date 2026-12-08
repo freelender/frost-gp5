@@ -1509,6 +1509,7 @@ void fw_para_push(void)
     if(!boot_complete)return;
 #endif
     uint32_t now=gp5_ms();if(now-last_para<35u)return;last_para=now;last_input_ms=now;
+    if(popup_kind){popup_kind=0;++generation;return;}   /* a press closes CHAIN TOO BIG / DSP LIMIT too */
     if(ir_file_client.state || preset_client.state || capture_client.state)return;
     if(view==TUNER){tuner_ref_unlocked=!tuner_ref_unlocked;++generation;return;}
     if(is_home_view(view)){para_down=1;para_long=0;para_down_ms=now;return;}   /* decided on release / after the hold time */
@@ -1596,6 +1597,9 @@ void fw_para_turn(int detents)
 #endif
     if(!detents)return;
     last_input_ms=gp5_ms();
+    /* 2026-12-08: a turn closes the CHAIN TOO BIG / DSP LIMIT screen and does nothing else (it used to
+     * reach the value under it, which the DSP refused again, so the screen kept coming back). */
+    if(popup_kind){popup_kind=0;++generation;return;}
     if(view==SETTINGS || view==SETTINGS_VALUE || view==SETTINGS_CONFIRM){settings_turn(detents);++generation;return;}
     if(view==TUNER){int r;if(!tuner_ref_unlocked)return;r=detents>20?450:detents< -20?425:(int)globals.tuner_ref+detents;globals.tuner_ref=(unsigned)(r<425?425:r>450?450:r);tuner_ref_dirty=1;tuner_client_update(&tuner_client,globals.tuner_ref);++generation;return;}
     if(view==CHAIN || view==STOMP || view==PRESET_HOME || view==SETLIST_HOME){

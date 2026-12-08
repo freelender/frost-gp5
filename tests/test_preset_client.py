@@ -85,6 +85,10 @@ class PresetClientTests(unittest.TestCase):
             self.assertEqual(c.ge_preset_error(),3);self.assertEqual(c.ge_message(),b'DSP LIMIT')
             self.draw();self.assertEqual(c.ge_popup(),2)
             self.assertEqual([c.ge_actual_type(i) for i in range(6)],before)
+            # 2026-12-08: turning PARA closes it at once and changes nothing under it
+            view=c.ge_view();sel=c.ge_selected();muts=c.ge_mutations()
+            c.ge_turn(1);self.draw(10);self.assertEqual(c.ge_popup(),0)
+            self.assertEqual((c.ge_view(),c.ge_selected(),c.ge_mutations()),(view,sel,muts))
         finally:c.ge_load_budget(0xffffffff)
     def test_chain_too_big_popup(self):
         c=self.lib
