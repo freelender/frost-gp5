@@ -28,19 +28,20 @@ typedef struct { uint32_t loaded,epoch,from_rx; FcmiModel model; FcmiState st; f
 typedef char frost_fcm_ws_fits[sizeof(FrostFcmWorkspace)<=sizeof(((FrostModulation *)0)->line)?1:-1];
 /* Cold: marks the workspace for (re)setup on the next audio call. */
 void frost_fcm_reset(FrostFcm *s){if(s->ring)s->ring->valid=0;}
-/* The received record, if it is HELD for this MODEL and structurally sane
- * (the handler checked its CRC at COMMIT). */
+/* The received record, if it is HELD for this MODEL. COMMIT holds a record only
+ * after its CRC and frost_fcm_model_valid (section counts <= FCMI_MAX_SOS, finite,
+ * stable), so no check repeats here (2026-12-08: room for the STANDARD shelf). */
 FCMI_FN static const FcmiModel *held_model(unsigned index)
 {
     const FrostFcmRx *r=&frost_fcm_rx;
     if(r->state!=FROST_FCM_RX_HELD || r->index!=index)return 0;
-    if(r->rec.model.n_pre>FCMI_MAX_SOS || r->rec.model.n_mid>FCMI_MAX_SOS || r->rec.model.n_post>FCMI_MAX_SOS)return 0;
     return &r->rec.model;
 }
 FCMI_FN static FrostFcmWorkspace *setup(FrostFcm *s,const float *p)
 {
     FrostFcmWorkspace *w=(FrostFcmWorkspace *)(void *)&s->ring->line;unsigned idx=(unsigned)(p[0]+0.5f);
-    const FcmiModel *held=0;int reload=!s->ring->valid || w->loaded!=idx+1u;
+    const unsigned lite=p[6]>=0.5f,key=idx+1u+(lite<<8);   /* QUALITY is part of the loaded model (shelf) */
+    const FcmiModel *held=0;int reload=!s->ring->valid || w->loaded!=key;
     /* A new epoch matters only if it changes what this MODEL plays. */
     if(!reload && w->epoch!=frost_fcm_rx.epoch){held=held_model(idx);reload=w->from_rx || held;if(!reload)w->epoch=frost_fcm_rx.epoch;}
     if(reload){
@@ -48,9 +49,18 @@ FCMI_FN static FrostFcmWorkspace *setup(FrostFcm *s,const float *p)
         w->from_rx=src!=0;if(!src)src=&frost_fcm_default_model;
         a=(const uint32_t *)(const void *)src;d=(uint32_t *)(void *)&w->model;
         for(k=0;k<sizeof(FcmiModel)/4u;++k)d[k]=a[k];
-        fcmi_reset(&w->st,&w->model);w->tone[0]=w->tone[1]=0.0f;w->loaded=idx+1u;w->epoch=frost_fcm_rx.epoch;s->ring->valid=1u;
+        /* STANDARD treble shelf (2026-12-08): STANDARD's 1x stages lose top octave against
+         * ENHANCED by the same amount on every model tried (built-in and six converted
+         * captures; any drive or level): -0.7 dB at 4-6 kHz, -2.4 at 8-10, -4 at 10-12,
+         * -5.5 to -6 at 12-17 kHz, 0 at 20-22 kHz (ENHANCED's anti-alias filter). The
+         * biquad kept in the built-in model's spare post[3] (unity at DC, poles at radius
+         * 0.60) restores it to within 0.3 dB per band up to 16 kHz
+         * (local-build/fcm-spectra-20261208); STANDARD plays it as one more post section.
+         * A QUALITY change reloads the model, so the shelf starts from rest. */
+        if((key>>8) && w->model.n_post<FCMI_MAX_SOS)w->model.post[w->model.n_post++]=frost_fcm_default_model.post[FCMI_MAX_SOS-1u];
+        fcmi_reset(&w->st,&w->model);w->tone[0]=w->tone[1]=0.0f;w->loaded=key;w->epoch=frost_fcm_rx.epoch;s->ring->valid=1u;
     }
-    fcmi_set_lite(&w->st,p[6]>=0.5f);
+    fcmi_set_lite(&w->st,lite);
     return w;
 }
 FCMI_FN void frost_fcm_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start)
@@ -89,7 +99,8 @@ float frost_fcm_sample(FrostFcm *s,float x,const float *p)
 /* Layout gap (2026-12-07): STANDARD's ADAA code and the fused cascades made this
  * module larger; the gap after its end (.ovl_gap.fcm: not part of the module, not
  * copied into the pool) makes the shift of every later dsp-data module a multiple
- * of 512 bytes, so their alignment is the same as before: module +416, gap 96 (build). */
-__attribute__((section(".ovl_gap.fcm"),used,noinline,naked)) void frost_fcm_layout_gap(void){ __asm__ volatile(".space 96"); }   /* never called */
+ * of 512 bytes, so their alignment is the same as before: module +416, gap 96 (build).
+ * 2026-12-08: STANDARD shelf, module -40 net, gap 136 (later modules keep their addresses). */
+__attribute__((section(".ovl_gap.fcm"),used,noinline,naked)) void frost_fcm_layout_gap(void){ __asm__ volatile(".space 136"); }   /* never called */
 #endif
 #include "../../engine/overlay_far_off.h"
