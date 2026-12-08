@@ -8,7 +8,7 @@
 #define FZ_HALF (FROST_FREEZE_LEN/2u)
 #define FZ_B_AP1 (2u*FROST_FREEZE_LEN)
 #define FZ_B_AP2 (FZ_B_AP1+FROST_FREEZE_AP1)
-#define FZ_G 0.5f                       /* allpass coefficient */
+#define FZ_G 0.65f                      /* allpass coefficient: more diffusion hides the loop period */
 #define FZ_QUIET 1.0e-5f                /* an envelope under this is silent (-100 dB) */
 #define FZ_CLEAR 1024u                  /* samples to clear the workspace in after a reset */
 #define FZ_CLEAR_STEP 9u                /* 32-bit words a sample: 9 x 1,024 covers FROST_FREEZE_WORDS / 2 */
@@ -30,13 +30,18 @@ static inline __attribute__((always_inline)) void fz_wr(int16_t *b,unsigned at,f
 /* Short allpass on its own small ring (position *a, length len). */
 static inline __attribute__((always_inline)) float fz_ap(int16_t *b,unsigned base,unsigned *a,unsigned len,float x)
 {unsigned i=*a;float d=frost_unpcm16(b[base+i]),w=x+FZ_G*d;fz_wr(b,base+i,w);*a=i+1u==len?0u:i+1u;return d-FZ_G*w;}
-/* The frozen ring read by two heads half a ring apart. Each head's triangular window is zero
- * where it crosses the seam (index seam: newest and oldest samples side by side); the two
- * windows add to 1 at every phase. */
+/* The frozen ring read by two heads half a ring apart: head 1 forwards, head 2 backwards, so
+ * the decay (or attack) of the note inside the ring runs both ways and no slope repeats. Each
+ * head's window is zero where it crosses the seam (index seam: oldest; seam-1: newest): head 1
+ * at r=0, head 2 at r=FZ_HALF. The two heads are nearly uncorrelated, so the windows are
+ * equal power (parabolic approximation, wa^2+wb^2 within 1% of 1) instead of summing to 1,
+ * which dipped 3 dB in the middle and pulsed at the loop rate. */
 static inline __attribute__((always_inline)) float fz_heads(const int16_t *ring,unsigned seam,unsigned r)
 {
-    float w1=(float)(r<FZ_HALF?r:FROST_FREEZE_LEN-r)*(1.0f/(float)FZ_HALF);
-    return w1*frost_unpcm16(ring[(seam+r)&FZ_M])+(1.0f-w1)*frost_unpcm16(ring[(seam+r+FZ_HALF)&FZ_M]);
+    float w=(float)(r<FZ_HALF?r:FROST_FREEZE_LEN-r)*(1.0f/(float)FZ_HALF);
+    float wa=w*(1.8284f-0.8284f*w),wb=(1.0f-w)*(1.0f+0.8284f*w);
+    unsigned i1=(seam+r)&FZ_M,i2=(seam+FROST_FREEZE_LEN-1u-((r+FZ_HALF)&FZ_M))&FZ_M;
+    return wa*frost_unpcm16(ring[i1])+wb*frost_unpcm16(ring[i2]);
 }
 
 FROST_HOT FROST_NOINLINE FROST_OVL(freeze) void frost_freeze_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start)

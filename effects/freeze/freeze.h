@@ -6,9 +6,10 @@
  *  - Recording: the input goes into a ring of FROST_FREEZE_LEN (8,192) samples, 186 ms at
  *    44.1 kHz, in the chain's delay workspace (int16, as SHIMMER).
  *  - HOLD ON: that ring is frozen. Two read heads, half a ring (4,096) apart, loop over it,
- *    each under a triangular window that is zero at the ring's seam (where the newest and
- *    oldest samples meet). The two windows add to exactly 1, so the loop has no clicks.
- *  - Two short allpasses (487 and 751 samples, 11 and 17 ms, g = 0.5) diffuse the loop so
+ *    one forwards and one backwards, each under an equal-power window that is zero at the
+ *    ring's seam (where the newest and oldest samples meet), so the loop has no clicks and
+ *    no 3 dB dip (pulse) between the heads.
+ *  - Two short allpasses (487 and 751 samples, 11 and 17 ms, g = 0.65) diffuse the loop so
  *    its 186 ms period does not stand out; TONE is a one-pole low-pass (800 Hz .. 16 kHz)
  *    so the drone sits under a clean guitar.
  *  - Envelope: a one-pole follower; to 1 with HOLD ON at RISE (10 ms .. 2 s), to 0 with HOLD

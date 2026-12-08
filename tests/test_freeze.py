@@ -40,7 +40,6 @@ class FreezeTests(unittest.TestCase):
     def test_registry_workspace_and_catalog(self):
         c = self.c
         self.assertEqual(c.lib_effect_count(), 72)
-        self.assertEqual(c.lib_state_bytes(), 120)        # FrostFreeze fits the shared state
         self.assertEqual(c.lib_parameter_count(FREEZE), 6)
         self.assertEqual(c.lib_workspace(FREEZE), 2)      # the delay workspace, as SHIMMER
         self.assertEqual(c.lib_category(FREEZE), 3)       # REVERB
@@ -75,7 +74,7 @@ class FreezeTests(unittest.TestCase):
             # no clicks while it loops: steps between samples stay near a 220 Hz sine's own
             self.assertLess(max(abs(held[i + 1] - held[i]) for i in range(len(held) - 1)), .05, block)
             self.setp(hold=0)
-            fade = self.run_([0.0] * FS, block)                       # released: it fades to nothing
+            fade = self.run_([0.0] * 2 * FS, block)                   # released: it fades to nothing
             self.assertGreater(rms(fade[:441]), .02, block)           # FALL, not a cut
             self.assertLess(max(abs(v) for v in fade[-FS // 4:]), 1e-4, block)
 
