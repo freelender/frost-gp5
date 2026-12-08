@@ -8,6 +8,10 @@
 #include "effects/common/frost_dsp.c"
 #include "effects/tape/tape.c"
 #include "effects/shimmer/shimmer.c"
+/* engine/stereo.h state (engine/effect.c on the pedal); bench_stereo 1 renders the side too */
+static float bench_side[FROST_SIDE_BLOCK];
+float *frost_side=bench_side;
+unsigned frost_side_pos,frost_side_used,frost_stereo_output,frost_side_route_ok=1u,frost_side_slot=255u;
 static FrostDelay bench_ring;
 static FrostTape bench_tape;
 static FrostShimmer bench_shim;
@@ -36,6 +40,7 @@ void bench_fill(unsigned kind)
 }
 void bench_block(unsigned k)
 {
+    frost_stereo_output=k==2u;frost_side_begin();
     if(k==0)frost_tape_block(&bench_tape,bench_x,bench_y,64u,bench_p,0);
     else frost_shimmer_block(&bench_shim,bench_x,bench_y,64u,bench_p,0);
 }

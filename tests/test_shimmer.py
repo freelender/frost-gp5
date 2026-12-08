@@ -9,7 +9,7 @@ sys.path.insert(0,str(ROOT/'tools'))
 from host import build
 SHIMMER=68;TAPE=42;RV6=19
 FS=44100
-CLEAR=16*64            # the ring is cleared over the first 16 blocks (dry meanwhile)
+CLEAR=16*64            # the ring is cleared over the first 16 blocks (no wet meanwhile)
 def tone(x,f):
     s=sum(v*cmath.exp(-2j*math.pi*f*i/FS) for i,v in enumerate(x));return 2*abs(s)/len(x)
 def band(x,f):           # energy around f (+/- 6%), robust to the grains' spreading
@@ -21,6 +21,7 @@ class ShimmerTests(unittest.TestCase):
         c=cls.c=ct.CDLL(str(build(ROOT/('build/shimmer_tests.dll' if os.name=='nt' else 'build/shimmer_tests.so'),ROOT/'tests/new_effects_host.c')))
         c.ne_set.argtypes=[ct.c_uint,ct.c_float]
         for f in (c.ne_render,c.ne_render_shimmer_block):f.argtypes=[ct.POINTER(ct.c_float),ct.POINTER(ct.c_float),ct.c_uint]
+        c.ne_render_stereo.argtypes=[ct.POINTER(ct.c_float)]*3+[ct.c_uint]
         c.lib_name.restype=ct.c_char_p;c.lib_bound.restype=ct.c_float;c.lib_parameter_name.restype=ct.c_char_p
     def render(self,x,params=None,block=True):
         c=self.c;c.ne_reset(SHIMMER)
@@ -37,8 +38,8 @@ class ShimmerTests(unittest.TestCase):
     def test_dry_while_the_ring_clears_then_reverb(self):
         x=[.3*math.sin(2*math.pi*220*i/FS) for i in range(FS)]
         y=self.render(x,{2:100.})
-        for i in range(CLEAR):self.assertAlmostEqual(y[i],.5*x[i],places=6)
-        self.assertGreater(rms([a-.5*b for a,b in zip(y[FS//2:],x[FS//2:])]),.02)   # the reverb is there afterwards
+        for i in range(CLEAR):self.assertAlmostEqual(y[i],0.,places=6)            # MIX 100 is all wet
+        self.assertGreater(rms(y[FS//2:]),.02)   # the reverb is there afterwards
     def test_tail_climbs_an_octave(self):
         """A 330 Hz burst into the reverb: with SHIMMER 0 the tail stays at 330 Hz; with SHIMMER
         100 the octaves (660, 1320 Hz) grow over it, the plain tail still underneath."""
@@ -64,10 +65,26 @@ class ShimmerTests(unittest.TestCase):
         x=[.9 if (i//60)%2 else -.9 for i in range(20000)]+[0.]*int(14*FS)
         for decay,sh in ((60.,100.),(100.,100.),(100.,0.)):
             y=self.render(x,{0:decay,1:sh,2:100.,3:100.,4:100.})
-            self.assertLess(max(abs(v) for v in y),4.0)
+            self.assertLess(max(abs(v) for v in y),5.0)   # full-scale square, octave at full on top of the tank
             self.assertLess(rms(y[-FS:]),.25*rms(y[20000:20000+FS]),(decay,sh))
         y=self.render(x,{0:60.,1:100.,2:100.,3:100.,4:100.})
         self.assertLess(rms(y[-FS:]),1e-3)
+    def tearDown(self):self.c.ne_stereo(0,1)
+    def test_stereo_is_wide_and_sums_to_the_mono_output(self):
+        """OUTPUT MODE STEREO: left and right differ (the two tank branches) but their sum is
+        twice the mono output, sample for sample, so a mono amp loses nothing."""
+        c=self.c;x=[0.]*CLEAR+[.3*math.sin(2*math.pi*196*i/FS) for i in range(int(.3*FS))]+[0.]*FS
+        p={0:80.,1:70.,2:60.,3:60.,4:80.}
+        mono=self.render(x,p,False)
+        c.ne_stereo(1,1);c.ne_reset(SHIMMER)
+        for i,v in p.items():c.ne_set(i,v)
+        a=(ct.c_float*len(x))(*x);l=(ct.c_float*len(x))();r=(ct.c_float*len(x))()
+        c.ne_render_stereo(a,l,r,len(x));L,R=list(l),list(r)
+        self.assertLess(max(abs(u+v-2*m) for u,v,m in zip(L,R,mono)),1e-5)
+        tail=slice(int(.6*FS),int(1.2*FS))
+        side=rms([u-v for u,v in zip(L[tail],R[tail])]);mid=rms([u+v for u,v in zip(L[tail],R[tail])])
+        self.assertGreater(side,.3*mid)                       # wide, not a mono copy
+        self.assertEqual(L[:CLEAR],R[:CLEAR])                  # nothing on the side while the ring clears
     def test_dry_at_mix_zero(self):
         x=[.2*math.sin(2*math.pi*440*i/FS) for i in range(8192)]
         f32=[struct.unpack('f',struct.pack('f',v))[0] for v in x]

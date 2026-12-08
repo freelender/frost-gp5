@@ -122,9 +122,9 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA={
       * 100 messages a second). Costed +2%, rounded up. */
      13200,
      /* 68 SHIMMER (effects/shimmer): plate shimmer reverb, block entry on the delay ring (tank at quarter rate), like
-      * TAPE. Not yet measured on the pedal. ARM emulator (tools/shimmer_arm_bench.py, 2026-12-07): block
-      * maximum 7,113 instructions against TAPE's 8,256 (0.862), at any setting; costed at TAPE's measured
-      * 28,200 until the slot-load meter says otherwise. */
+      * TAPE. Not yet measured on the pedal. ARM emulator (tools/shimmer_arm_bench.py, 2026-12-08, octave
+      * at half rate): block maximum 8,060 instructions in MONO against TAPE's 8,266 (0.975), 9,168 in
+      * STEREO (1.11); costed at TAPE's measured 28,200 until the slot-load meter says otherwise. */
      28200,
      /* 69 BRTREM (effects/brownface): block entry, one TPT SVF and one LFO per sample. EMULATOR ESTIMATE, not yet
       * measured on the pedal: ARM emulator (tools/brownface_arm_bench.py, 2026-12-07) block maximum 3,844

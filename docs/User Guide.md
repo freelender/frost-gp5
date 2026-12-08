@@ -254,12 +254,17 @@ On a preset change, tails are cut and the output fades through a silent gap.
 **SHIMMER** (REVERB) is a shimmer reverb: a smooth, slowly moving plate whose
 tail climbs an octave each time it goes round, so a held chord blooms into a
 high, glassy pad.
-**DECAY** sets how long the tail rings, **SHIMMER** how much of it goes up an
-octave (0 = a plain plate, 100 = the octaves bloom over the tail), **MIX** the level of the
-reverb, **TONE** how bright the tail stays (lower keeps the rising octaves
+**DECAY** sets how long the tail rings (most of the knob is long, pad-like tails),
+**SHIMMER** how much of it goes up an octave (0 = a plain plate, 50 = the whole reverb an
+octave up, above 50 the octaves keep climbing over the tail), **MIX** the balance between
+the guitar and the reverb (100 = reverb only), **TONE** how bright the tail stays (lower keeps the rising octaves
 soft), **SIZE** the size of the room. It uses the delay memory, so it cannot
 share a chain with DIGI, BBD, DELAY, TAPE or PING; it costs no more DSP than
-TAPE (under a third of SPACE in SHIMMER mode). It starts about 23 ms after you switch it on (it clears its memory first).
+TAPE (under a third of SPACE in SHIMMER mode). It starts about 23 ms after you switch it on (it clears its memory first). The octave
+runs at twice the tank's rate, so the shimmer reaches up to 9 kHz (TONE sets how high).
+With OUTPUT MODE on STEREO the two halves of the tank and the octave's two grains are
+spread left and right; left plus right is exactly the mono sound, so a mono amp loses
+nothing. In STEREO it costs about a tenth more DSP than TAPE.
 
 ### Brownface tremolo
 
