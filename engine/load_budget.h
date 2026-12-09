@@ -156,8 +156,13 @@ typedef char FrostLoadCostTable[(sizeof frost_load_cost/sizeof frost_load_cost[0
  * (8) 64,375 -> 61,265 and SPRING (20) 56,072 -> 58,711 (slower: code
  * placement, not more work) scaled the same way. Re-measure while playing.
  * B1 (2026-12-01): ROOM/HALL/PLATE/MOD run at half rate; HALL measured 55,800 -> 42,300 in the
- * target chain, the other three scaled by the same ratio, rounded up; SHIMMER stays full rate. */
-static const uint32_t frost_load_rv6_mode[5] FROST_XDATA={40800,42300,53200,68300,91800};
+ * target chain, the other three scaled by the same ratio, rounded up; SHIMMER stays full rate.
+ * 2026-12-09: SHIMMER revoiced like the SHIMMER effect and moved to half rate (long grains, no
+ * splice search). ARM emulator (tools/space_arm_bench.py, block maximum): SHIMMER 30,856 ->
+ * 15,456 instructions, HALL 10,603. Until the slot-load meter says otherwise, costed at HALL's
+ * cycles per instruction (42,300 / 10,603 x 15,456 = 61,700), rounded up: the conservative
+ * one of the two ratios (old SHIMMER's would give 46,000). */
+static const uint32_t frost_load_rv6_mode[5] FROST_XDATA={40800,42300,53200,68300,61800};
 /* NAM (FCM) by QUALITY 0 = 2X (the table's 78,000), 1 = LITE: saturation at 1x
  * without the 20-tap anti-alias filters. Pedal 2026-12-01 (stage-b3, load meter,
  * NAM alone in slot 1, two runs each): process max empty 19,284, 2X 93,676, LITE
