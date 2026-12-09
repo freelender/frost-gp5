@@ -145,8 +145,8 @@ class PresetClientTests(unittest.TestCase):
         self.assertEqual(swap(7,42)-swap(7,17),28200-20100)
         self.assertLessEqual(swap(3,31),budget)                                           # EQ-7 block entry (222.0k measured)
         self.assertLessEqual(swap(8,19,2),budget)                                         # PLATE fits
-        # SHIMMER was refused here (251.8k); 2026-12-09 half-rate SHIMMER (estimate 61,800) fits (227.1k).
-        self.assertEqual(swap(8,19,4),227100);self.assertLessEqual(swap(8,19,4),budget)
+        # SHIMMER was refused here (251.8k); 2026-12-09 half-rate SHIMMER (56,000, pedal-measured 39.1k slot) fits (221.3k).
+        self.assertEqual(swap(8,19,4),221300);self.assertLessEqual(swap(8,19,4),budget)
     def test_space_mode_edit_is_refused_when_the_chain_would_not_fit(self):
         """beta.10: SPACE MODE costs 61-106k cycles (measured while playing). On a
         full chain a costlier MODE is refused with the DSP LIMIT popup and the
