@@ -142,10 +142,11 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA={
      26800,
      /* 70 FREEZE (effects/freeze): delay workspace rings. Per sample: one int16 write, two windowed
       * head reads (four during a crossfade), two short allpasses, a one-pole and the envelope; only
-      * the write and the dry copy while no pad sounds. NOT yet measured on the pedal: a
-      * conservative estimate from the operation count (about TAPESAT's, plus the crossfade's
-      * second pair of heads), to be replaced with the slot-load meter. */
-     16000
+      * the write and the dry copy while no pad sounds. Pedal 2026-12-09 (beta.5), alone in slot 1,
+      * ON, silent: slot-load meter max 10,546 idle, 19,909 with HOLD on (the old 16,000 operation-count
+      * estimate was low). Costed at the HOLD maximum +2%, rounded up, so a chain admitted with the pad
+      * idle still fits when it engages. Not yet re-measured while playing. */
+     20400
 };
 typedef char FrostLoadCostTable[(sizeof frost_load_cost/sizeof frost_load_cost[0]==FROST_EFFECTS)?1:-1];
 /* SPACE (RV-6) by MODE 0..4, measured while playing (2026-11-24): 61,400 63,500
