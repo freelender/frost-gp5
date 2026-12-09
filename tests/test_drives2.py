@@ -38,7 +38,7 @@ class Drives2Tests(unittest.TestCase):
         self.assertEqual([c.lib_category(t) for t in (SD1,MT2,HM2,FZ2)],[0,1,1,1])
         self.assertEqual([c.lib_workspace(t) for t in (SD1,MT2,HM2,FZ2)],[0]*4)
         self.assertEqual([c.lib_parameter_count(t) for t in (SD1,MT2,HM2,FZ2)],[3,6,4,5])
-        self.assertEqual(c.lib_state_bytes(),120)              # no slot grew
+        self.assertEqual(c.lib_state_bytes(),144)              # SHIMMER (2026-12-08) sets the size; nothing else grew
         self.assertEqual([c.lib_bound(MT2,3,i) for i in range(3)],[200.,5000.,1000.])
         for p in (1,2,4):self.assertEqual([c.lib_bound(MT2,p,i) for i in range(3)],[-15.,15.,0.])
         self.assertEqual([c.lib_bound(FZ2,4,i) for i in range(4)],[0.,2.,1.,1.])   # MODE stepped, I by default
