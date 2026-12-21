@@ -36,12 +36,21 @@ the visitor's IP address when the report arrives, as for any request; the sheet 
    "Frost usage collector: running".
 5. Put that URL in `TELEMETRY_URL` in `web/telemetry.js`, bump the site version and publish the
    website. Until then the website asks nobody and sends nothing.
+6. Check it: the URL with `?summary=1` at the end answers the counts as JSON
+   (`{"v":1,"people":0,...}` before any report). `stats.html` reads that, in one request.
+
+People who said yes on the public counters keep their yes: they start sending reports to the
+collector, once a week. The counters' last reading is kept in `web/stats_before_sheets.json` and
+shown at the bottom of `stats.html`; it cannot be added to the collector's counts (no ids).
 
 ## Reading it
 
 - Summary: people (browsers) in all and active in the last 30 days, people per firmware version,
   and the effects ranked by how many people have them in a preset (and switched on).
 - Reports: one row per browser, its newest report. File > Download > CSV gives the raw data.
+  The "effect ids" columns hold the effect numbers (names change between versions); `stats.html`
+  counts by them.
+- `stats.html` on the website: the same counts, from `?summary=1` (kept for a minute).
 
 A change to `Code.gs` needs Deploy > Manage deployments > Edit > New version, or the old code keeps
 answering. The URL is public: anyone could post made-up reports. The script accepts only

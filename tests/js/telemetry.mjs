@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { KEYS, EVERY, TELEMETRY_URL, consent, setConsent, installId, due, firmwareVersion, usageReport, reportLine, sendReport, afterConnect, COUNTER, FIRMWARE_VERSIONS, counterKeys, sendCounts, readCounts, countsCsv } from '../../web/telemetry.js?v=1.18.19';
+import { COLLECTOR, readSummary, KEYS, EVERY, TELEMETRY_URL, consent, setConsent, installId, due, firmwareVersion, usageReport, reportLine, sendReport, afterConnect, COUNTER, FIRMWARE_VERSIONS, counterKeys, sendCounts, readCounts, countsCsv } from '../../web/telemetry.js?v=1.18.19';
 import { buildPresetRecord } from '../../web/demo_store.js?v=1.18.19';
 const catalog = JSON.parse(readFileSync(new URL('../../web/effects.json', import.meta.url)));
 const E = 255;
@@ -72,6 +72,16 @@ const busy = await readCounts(catalog, { url: cu, fetchFn: busyFn, wait: async m
 assert.equal(busy.people, 4, 'retried after the 429s'); assert.equal(busyCalls, 3);
 assert.ok(waits.includes(2250), 'Retry-After in seconds is waited for');
 assert.equal(busy.unread, 1); assert.equal(busy.effects.find(e => e.type === 1).presets, null, 'never answered: null, not 0');
+// The Apps Script collector: the whole summary in one request.
+const exec = 'https://script.google.com/macros/s/AKfycbTEST_TEST_TEST_TEST_1234/exec', sumAsked = [];
+const sumFn = async (u, o) => { sumAsked.push(u); return { ok: true, status: 200, json: async () => ({ v: 1, people: 3, active30: 2, updated: '2026-12-21T10:00:00.000Z', firmware: [['0.3.0', 2], ['unknown', 1]], fx: { 1: [2, 1] } }) }; };
+const sum = await readSummary(catalog, { url: exec, fetchFn: sumFn });
+assert.deepEqual(sumAsked, [exec + '?summary=1']); assert.equal(sum.people, 3); assert.equal(sum.active30, 2);
+assert.deepEqual(sum.firmware, [['0.3.0', 2], ['unknown', 1]]); assert.equal(sum.effects[0].type, 1); assert.equal(sum.effects[0].presets, 2); assert.equal(sum.effects[0].on, 1);
+assert.ok(sum.effects.slice(1).every(e => e.presets === 0 && e.on === 0), 'an effect nobody reported is 0');
+await assert.rejects(readSummary(catalog, { url: exec, fetchFn: async () => ({ ok: false, status: 500 }) }));
+await assert.rejects(readSummary(catalog, { url: cu, fetchFn: sumFn }), /No collector/);
+assert.ok(COLLECTOR.test(exec) && !COLLECTOR.test(cu));
 const ca = mem(); hits.length = 0; ca.setItem(KEYS.consent, 'on');
 assert.equal(await afterConnect({ pedalAsk: reply('FROST_FW:0.2.1'), catalog, records, store: { slots: 6, layout: { storage: 4 } }, site: '1.18.19', url: cu, storage: ca, confirm: async () => true, fetchFn: hitFn, wait: nowait }), 'sent');
 assert.equal(hits[0], 'https://abacus.jasoncameron.dev/hit/frost-test/people'); assert.equal(hits[1], 'https://abacus.jasoncameron.dev/hit/frost-test/fw-0.2.1');

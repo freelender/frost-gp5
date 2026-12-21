@@ -44,6 +44,26 @@ export async function sendCounts(report, { url = TELEMETRY_URL, storage, fetchFn
   return true;
 }
 /** Read the counters back: { people, firmware: [[version, people]], effects: [{type, name, presets, on}] } (stats.html). */
+/** The Apps Script collector in tools/telemetry/ (Deploy > Web app): its address ends in /exec. */
+export const COLLECTOR = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,}\/exec$/;
+/**
+ * The collector's counts in one request (Code.gs doGet ?summary=1), in the shape readCounts gives:
+ * { people, active30, updated, unread: 0, firmware: [[version, people]], effects: [{ type, name, presets, on }] }.
+ */
+export async function readSummary(catalog, { url = TELEMETRY_URL, fetchFn = fetch } = {}) {
+  if (!COLLECTOR.test(url)) throw new Error('No collector address set.');
+  const r = await fetchFn(url + '?summary=1', { cache: 'no-store' });
+  if (!r || !r.ok) throw new Error(`the collector answered ${r ? r.status : 'nothing'}`);
+  const s = await r.json();
+  if (!s || s.v !== 1 || !s.fx) throw new Error('the collector sent something unexpected');
+  const num = v => Math.max(0, Number(v) || 0);
+  return {
+    people: num(s.people), active30: num(s.active30), updated: String(s.updated || ''), unread: 0,
+    firmware: (s.firmware || []).map(([v, c]) => [String(v), num(c)]).filter(([, c]) => c > 0).sort((a, b) => b[1] - a[1]),
+    effects: pickable(catalog).map(t => ({ type: t, name: catalog.effects?.[t]?.name || String(t), presets: num(s.fx[t]?.[0]), on: num(s.fx[t]?.[1]) }))
+      .sort((a, b) => b.presets - a.presets || b.on - a.on),
+  };
+}
 /** How long a 429 asks to wait: Retry-After (seconds or ms, as the service sends either), else RateLimit-Reset, else 10 s. */
 export function retryWait(r, now = Date.now()) {
   const h = k => { try { return r?.headers?.get?.(k); } catch { return null; } };
