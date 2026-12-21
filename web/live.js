@@ -801,7 +801,10 @@ export class LiveView extends EventTarget {
     if (!yes) return;
     const f = this.filledOrder(c), i = f.indexOf(s), next = f[i + 1] ?? f[i - 1];
     await this.loadInto(s, EMPTY);
-    if (workbench() && next != null && this.chainState?.types[s] === EMPTY && this.selected === s) await this.select(next);   // keep an effect selected
+    if (this.chainState?.types[s] !== EMPTY) return;   // the pedal did not take it
+    if (workbench() && next != null && this.selected === s) await this.select(next);   // keep an effect selected
+    this.announce(`${eff.name} removed`);
+    this.focusSlot(workbench() ? next : s);   // the neighbouring block, or the add tile when none is left
   }
   async renderOwned(c) { this.owned = true; try { return await this.render(c); } finally { this.owned = false; } }
   /** Draw the board again as it is (the tuner pedal came or went). */
@@ -1009,6 +1012,8 @@ export class LiveView extends EventTarget {
     this.joinLevels(s);
     if (placed) this.record({ kind: 'insert', s, p: 0, from: was, to, type: t });
     else { this.record({ kind: 'type', s, p: 0, from: EMPTY, to: t, before: null }); this.ui.refused?.('The effect was added, but the pedal did not move it into place. Drag it where you want it.'); }
+    this.announce(`${catalog.effects[t].name} added in block ${this.blockNumber(s)}`);
+    this.focusSlot(s);
     return true;
   }
   /** Skin · Frost: move loaded block `slot` to gap `k` of the loaded blocks (as dropTarget counts them). */
@@ -1033,7 +1038,14 @@ export class LiveView extends EventTarget {
     if (from === t) return;
     this.fxResults.setAttribute('aria-busy', 'true');
     const before = this.snap(s, from), no = refusal(catalog, this.chainState.types, this.vals, s, t);
-    try { if (await this.act(() => this.live.setType(s, t), 'effect', true, no && this.refusalText(no, t, undefined, s))) { this.record({ kind: 'type', s, p: 0, from, to: t, before }); this.joinLevels(s); } } finally { this.fxResults.removeAttribute('aria-busy'); }
+    try { if (await this.act(() => this.live.setType(s, t), 'effect', true, no && this.refusalText(no, t, undefined, s))) { this.record({ kind: 'type', s, p: 0, from, to: t, before }); this.joinLevels(s); this.announceLoad(from, t, s); } } finally { this.fxResults.removeAttribute('aria-busy'); }
+  }
+  /** Tell a screen reader what a library pick or a drop did, and keep the focus on the block (a removal says its own line). */
+  announceLoad(from, t, s) {
+    const was = catalog.effects[from], now = catalog.effects[t];
+    if (t === EMPTY || !now) return;
+    this.announce(was && from !== EMPTY ? `${was.name} replaced by ${now.name}` : `${now.name} added in block ${this.blockNumber(s)}`);
+    this.focusSlot(s);
   }
   /** A RAINSEL just put after an open SPLIT joins its two paths: DRY (path A) and WET (path B) go to 100, so joining keeps
    *  SPLIT's levels (the pedal does the same when the RAINSEL is picked on it). */
@@ -1063,7 +1075,12 @@ export class LiveView extends EventTarget {
     if (order.join() === was.join()) return;
     this.selected = slot;
     const done = this.act(() => this.live.setOrder(order), 'order', true);
-    done.then(ok => { if (ok) this.record({ kind: 'order', s: slot, p: 0, from: [...was], to: order }); });
+    const name = catalog?.effects[this.chainState.types[slot]]?.name;
+    done.then(ok => {
+      if (!ok) return;
+      this.record({ kind: 'order', s: slot, p: 0, from: [...was], to: order });
+      if (name) { this.announce(`${name} moved to block ${this.blockNumber(slot)}`); this.focusSlot(slot); }
+    });
     return done;
   }
   /**
@@ -1224,11 +1241,28 @@ export class LiveView extends EventTarget {
     e.preventDefault();
     this.select(order[next]).then(() => this.strip.querySelector(`[data-slot="${order[next]}"]`)?.focus());
   }
+  /** The block's number as the board shows it (Skin · Frost counts the loaded effects only). */
+  blockNumber(s, c = this.chainState) { return (workbench() ? this.filledOrder(c) : c?.order || []).indexOf(s) + 1; }
+  /** Say one short line to a screen reader through the page's #sr-announce region. It is emptied first, so the same line is read again. */
+  announce(text) {
+    const r = globalThis.document?.getElementById?.('sr-announce');
+    if (!r) return;
+    const n = this.said = (this.said || 0) + 1;
+    r.textContent = '';
+    setTimeout(() => { if (n === this.said) r.textContent = text; }, 60);
+  }
+  /** Keyboard focus on block `s` of the board, or on its last block (the add tile) when `s` is not shown. */
+  focusSlot(s) {
+    const b = (s != null && this.strip?.querySelector?.(`[data-slot="${s}"]`)) || [...(this.strip?.querySelectorAll?.('.block') || [])].pop();
+    b?.focus?.();
+  }
   async select(s) {
     this.selected = s;
     for (const b of this.strip.children) { const on = Number(b.dataset.slot) === s; b.classList.toggle('active', on); if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); }
     this.renderLibrary();
     if (this.stripSlot() !== this.stripShown) await this.renderInspector();   // Frost follows selection; the legacy strip keeps its amp/cabinet rule
+    const c = this.chainState, eff = c && catalog?.effects[c.types[s]];
+    if (eff) this.announce(`${eff.name}, block ${this.blockNumber(s)} of ${workbench() ? this.filledOrder(c).length : c.order.length}`);
   }
 
   renderLibrary() {
