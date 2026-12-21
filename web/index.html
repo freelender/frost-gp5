@@ -155,7 +155,7 @@
             </div>
           </div>
         </div>
-        <div class="inspector" id="inspector" aria-live="polite"></div>
+        <div class="inspector" id="inspector"></div>
         <aside class="fx-palette" id="fx-palette" aria-labelledby="fxp-title">
           <div class="fxp-head"><h2 id="fxp-title">Effects</h2><span class="fxp-count" id="fxp-count" role="status"></span></div>
           <input id="fxp-search" type="search" placeholder="⌕  Search effects…" aria-label="Search effects to add" autocomplete="off">
@@ -419,6 +419,7 @@
   </form>
 </dialog>
 <div class="toasts" id="toasts" aria-live="polite"></div>
+<div id="sr-announce" class="sr" aria-live="polite" aria-atomic="true"></div>
 <div class="limitpopup" id="limit-popup" role="alert" hidden>
   <div class="limittitle" id="limit-title">DSP LIMIT</div>
   <p id="limit-text"></p>
