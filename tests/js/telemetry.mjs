@@ -64,6 +64,14 @@ const cnt = await readCounts(catalog, { url: cu, fetchFn: getFn, wait: nowait })
 assert.equal(cnt.people, 4); assert.deepEqual(cnt.firmware, [['0.2.1', 3], ['unknown', 1]]);
 assert.equal(cnt.effects[0].type, 1); assert.equal(cnt.effects[0].presets, 2); assert.equal(cnt.effects[0].on, 1);
 assert.match(countsCsv(cnt), /^effect,people with it in a preset,people with it switched on\n/); assert.match(countsCsv(cnt), /\npeople,4\n$/);
+assert.equal(cnt.unread, 0, 'a 404 is a counter nobody hit yet: 0, not unread');
+// A busy service (429) is waited for and asked again; a counter that never answers is null (shown as ?), never 0.
+let busyCalls = 0; const waits = [];
+const busyFn = async u => { const k = u.split('/').pop(); if (k === 'people' && ++busyCalls < 3) return { ok: false, status: 429, headers: { get: h => h === 'Retry-After' ? '2' : null } }; if (k === 'fx-1') return { ok: false, status: 429, headers: { get: () => null } }; return getFn(u); };
+const busy = await readCounts(catalog, { url: cu, fetchFn: busyFn, wait: async ms => { waits.push(ms); } });
+assert.equal(busy.people, 4, 'retried after the 429s'); assert.equal(busyCalls, 3);
+assert.ok(waits.includes(2250), 'Retry-After in seconds is waited for');
+assert.equal(busy.unread, 1); assert.equal(busy.effects.find(e => e.type === 1).presets, null, 'never answered: null, not 0');
 const ca = mem(); hits.length = 0; ca.setItem(KEYS.consent, 'on');
 assert.equal(await afterConnect({ pedalAsk: reply('FROST_FW:0.2.1'), catalog, records, store: { slots: 6, layout: { storage: 4 } }, site: '1.18.19', url: cu, storage: ca, confirm: async () => true, fetchFn: hitFn, wait: nowait }), 'sent');
 assert.equal(hits[0], 'https://abacus.jasoncameron.dev/hit/frost-test/people'); assert.equal(hits[1], 'https://abacus.jasoncameron.dev/hit/frost-test/fw-0.2.1');

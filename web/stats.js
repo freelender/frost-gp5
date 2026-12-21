@@ -10,17 +10,19 @@ function table(head, rows, max) {
   head.forEach((x, i) => h.appendChild(el('th', x, i ? 'n' : ''))); if (max) h.appendChild(el('th'));
   for (const r of rows) {
     const tr = t.insertRow();
-    r.forEach((x, i) => { const c = tr.insertCell(); c.textContent = String(x); if (i) c.className = 'n'; });
-    if (max) { const c = tr.insertCell(), b = el('div', null, 'bar'); b.style.width = (100 * r[1] / max) + '%'; c.style.width = '30%'; c.appendChild(b); }
+    r.forEach((x, i) => { const c = tr.insertCell(); c.textContent = x == null ? '?' : String(x); if (i) c.className = 'n'; });
+    if (max) { const c = tr.insertCell(), b = el('div', null, 'bar'); b.style.width = (100 * (r[1] || 0) / max) + '%'; c.style.width = '30%'; c.appendChild(b); }
   }
   return t;
 }
 function render(c) {
-  out.replaceChildren(el('h2', 'People'), el('p', String(c.people), 'big'),
+  // ? = a counter the service did not answer (it allows 30 reads per 10 s); never shown as a zero
+  out.replaceChildren(...(c.unread ? [el('p', `${c.unread} counter${c.unread > 1 ? 's' : ''} could not be read: the counter service was busy. They show ? (not 0). Load again in a minute.`, 'warn')] : []),
+    el('h2', 'People'), el('p', c.people == null ? '?' : String(c.people), 'big'),
     el('h2', 'Firmware'), c.firmware.length ? table(['Version', 'People'], c.firmware) : el('p', 'No reports yet.', 'muted'),
     el('h2', 'Effects in presets'),
-    table(['Effect', 'In a preset', 'Switched on'], c.effects.filter(e => e.presets > 0).map(e => [e.name, e.presets, e.on]), Math.max(1, ...c.effects.map(e => e.presets))),
-    el('h2', 'In nobody\'s presets'), el('p', c.effects.filter(e => !e.presets).map(e => e.name).join(', ') || 'None.', 'muted'));
+    table(['Effect', 'In a preset', 'Switched on'], c.effects.filter(e => e.presets !== 0).map(e => [e.name, e.presets, e.on]), Math.max(1, ...c.effects.map(e => e.presets || 0))),
+    el('h2', 'In nobody\'s presets'), el('p', c.effects.filter(e => e.presets === 0).map(e => e.name).join(', ') || 'None.', 'muted'));
 }
 
 if (!COUNTER.test(TELEMETRY_URL)) { status.textContent = 'The counters are not set up on this website.'; $('load').disabled = true; }

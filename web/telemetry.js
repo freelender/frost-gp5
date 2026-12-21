@@ -44,29 +44,53 @@ export async function sendCounts(report, { url = TELEMETRY_URL, storage, fetchFn
   return true;
 }
 /** Read the counters back: { people, firmware: [[version, people]], effects: [{type, name, presets, on}] } (stats.html). */
-export async function readCounts(catalog, { url = TELEMETRY_URL, fetchFn = fetch, wait = pause, gap = 350, progress = () => {} } = {}) {
+/** How long a 429 asks to wait: Retry-After (seconds or ms, as the service sends either), else RateLimit-Reset, else 10 s. */
+export function retryWait(r, now = Date.now()) {
+  const h = k => { try { return r?.headers?.get?.(k); } catch { return null; } };
+  const after = Number(h('Retry-After'));
+  if (after > 0) return Math.min(30000, after > 100 ? after : after * 1000) + 250;
+  const reset = Number(h('RateLimit-Reset'));
+  if (reset > 0) { const ms = (reset > 1e11 ? reset : reset * 1000) - now; if (ms > 0) return Math.min(30000, ms) + 250; }
+  return 10000;
+}
+/**
+ * Every counter the stats page shows. The service allows 30 requests per 10 s per address (abacus docs), so the reads
+ * keep under that (gap) and a 429 waits as the reply asks and tries again, a few times. A counter that never answered
+ * is null, not 0, so the page can say so instead of showing a wrong zero; `unread` counts them. 404 is a counter
+ * nobody has hit yet: 0.
+ */
+export async function readCounts(catalog, { url = TELEMETRY_URL, fetchFn = fetch, wait = pause, gap = 420, tries = 5, progress = () => {} } = {}) {
   const m = COUNTER.exec(url); if (!m) throw new Error('No counter address set.');
   const ids = pickable(catalog);
   const keys = ['people', ...[...FIRMWARE_VERSIONS, 'other', 'unknown'].map(v => 'fw-' + v), ...ids.flatMap(t => ['fx-' + t, 'on-' + t])];
   const n = {};
   for (let i = 0; i < keys.length; i++) {
-    let r = await fetchFn(`${m[1]}/get/${m[2]}/${keys[i]}`, { cache: 'no-store' });
-    if (r && r.status === 429) { await wait(10000); r = await fetchFn(`${m[1]}/get/${m[2]}/${keys[i]}`, { cache: 'no-store' }); }
-    n[keys[i]] = r && r.ok ? Number((await r.json()).value) || 0 : 0;
+    let r = null;
+    for (let k = 0; k < tries; k++) {
+      try { r = await fetchFn(`${m[1]}/get/${m[2]}/${keys[i]}`, { cache: 'no-store' }); } catch { r = null; }
+      if (r && r.status !== 429 && r.status < 500) break;
+      if (k < tries - 1) await wait(r?.status === 429 ? retryWait(r) : 2000);
+    }
+    let v = null;
+    if (r?.ok) { try { v = Number((await r.json()).value) || 0; } catch { v = null; } }
+    else if (r?.status === 404) v = 0;
+    n[keys[i]] = v;
     progress(i + 1, keys.length);
     await wait(gap);
   }
+  const big = v => v ?? -1;   // an unread counter sorts last
   return {
     people: n.people,
-    firmware: [...FIRMWARE_VERSIONS, 'other', 'unknown'].map(v => [v, n['fw-' + v]]).filter(([, c]) => c > 0).sort((a, b) => b[1] - a[1]),
-    effects: ids.map(t => ({ type: t, name: catalog.effects?.[t]?.name || String(t), presets: n['fx-' + t], on: n['on-' + t] })).sort((a, b) => b.presets - a.presets || b.on - a.on),
+    unread: keys.filter(k => n[k] === null).length,
+    firmware: [...FIRMWARE_VERSIONS, 'other', 'unknown'].map(v => [v, n['fw-' + v]]).filter(([, c]) => c !== 0).sort((a, b) => big(b[1]) - big(a[1])),
+    effects: ids.map(t => ({ type: t, name: catalog.effects?.[t]?.name || String(t), presets: n['fx-' + t], on: n['on-' + t] })).sort((a, b) => big(b.presets) - big(a.presets) || big(b.on) - big(a.on)),
   };
 }
 /** The counters as CSV: effect, people with it in a preset, people with it switched on. */
 export function countsCsv(c) {
   const q = v => /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v);
   return ['effect,people with it in a preset,people with it switched on', ...c.effects.map(e => [q(e.name), e.presets, e.on].join(',')), '',
-    'firmware,people', ...c.firmware.map(([v, k]) => [q(v), k].join(',')), '', 'people,' + c.people].join('\n') + '\n';
+    'firmware,people', ...c.firmware.map(([v, k]) => [q(v), k ?? ''].join(',')), '', 'people,' + (c.people ?? '')].join('\n') + '\n';
 }
 export const EVERY = 7 * 24 * 3600 * 1000;
 
