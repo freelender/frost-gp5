@@ -350,6 +350,10 @@ export class LiveView extends EventTarget {
     const ids = [...new Set(catalog.picker.flat())].filter(t => { const e = catalog.effects[t]; return e && t !== EMPTY && (this.fxpCategory < 0 || e.category === this.fxpCategory) && findText(t).includes(q); });
     ids.sort((a, b) => catalog.effects[a].category - catalog.effects[b].category);
     const scroll = list.scrollTop; list.replaceChildren();
+    // Each effect shows its DSP cost, or why the pedal would refuse it where a click puts it: the free block it fills
+    // (the chain's first empty one), or, on a full chain, the selected block it would replace.
+    const into = full ? this.selected : c.order.find(s => !catalog.effects[c.types[s]]);
+    const room = into == null ? null : roomFor(catalog, c.types, this.vals, into);
     let group = null;
     for (const t of ids) {
       const e = catalog.effects[t];
@@ -361,11 +365,16 @@ export class LiveView extends EventTarget {
       b.style.setProperty('--effect-color', effectColor(catalog, e.category));
       b.disabled = !c.editable; b.draggable = c.editable;
       const icon = el('span', 'fxp-icon'); icon.innerHTML = workbenchIcon(e);
-      const info = el('span', 'fxp-info'); info.append(el('strong', '', niceName(e.name)), el('small', '', catalog.categories[e.category]));
+      const cost = costText(catalog, e), no = into == null ? null : refusal(catalog, c.types, this.vals, into, t), why = no && this.refusalText(no, t, room, into);
+      const load = el('small', 'fxp-load', !no ? cost || catalog.categories[e.category]
+        : (no.kind === 'shared' || no.kind === 'tail') && Number(no.with) === Number(t) ? 'Already in the chain'
+        : no.kind === 'shared' || no.kind === 'tail' ? `Shares with ${catalog.effects[no.with].short}` : no.kind === 'memory' ? 'No memory left' : 'Too heavy');
+      if (no) { load.classList.add('tight'); b.classList.add('wontfit'); }
+      const info = el('span', 'fxp-info'); info.append(el('strong', '', niceName(e.name)), load);
       const about = infoButton(t, catalog);
-      b.append(el('span', 'fxp-grip'), icon, info, ...(about ? [about] : []), el('span', 'fxp-add', '+'));
-      b.title = full ? `${niceName(e.name)}: drag onto a block to replace it` : `${niceName(e.name)}: drag into the chain, or click to add it after the selected block`;
-      b.setAttribute('aria-label', `Add ${e.name}`);
+      b.append(el('span', 'fxp-grip'), icon, info, ...(about ? [about] : []));
+      b.title = no ? `${e.name}, does not fit: ${why}` : full ? `${niceName(e.name)}: drag onto a block to replace it` : `${niceName(e.name)}: drag into the chain, or click to add it after the selected block`;
+      b.setAttribute('aria-label', no ? `${e.name}, does not fit: ${why}` : cost ? `Add ${e.name}, ${cost}` : `Add ${e.name}`);
       b.ondragstart = ev => { this.dragEffect = t; this.dragging = null; b.classList.add('dragging'); ev.dataTransfer.effectAllowed = 'copy'; ev.dataTransfer.setData('text/plain', e.name); };
       b.ondragend = () => this.clearDrag();
       b.onclick = () => {
@@ -407,6 +416,14 @@ export class LiveView extends EventTarget {
     store.subscribeSend(on => { send.checked = on; });
     if (host === bar) bar.append(box); else host.prepend(box);
     this._edTempo = box;
+    // A skin change moves the pill to that skin's place (it is built once, for the skin the page opened with).
+    if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('skinchange', () => this.placeTempoControl());
+  }
+  placeTempoControl() {
+    const box = this._edTempo, bar = document.querySelector('#view-live .editor-heading .headingbuttons');
+    const host = isPoster() ? document.querySelector('.topright') : bar;
+    if (!box || !host || box.parentElement === host) return;
+    if (host === bar) bar.append(box); else host.prepend(box);
   }
   /** Blocks in the board, sized from the room in it: every block, the amp and the cabinet included, is a pedal (a tall 100 x 175
    *  box; the Color skins have three widths). Under the minimum the row scrolls sideways inside the board instead of squeezing the pedals. */
@@ -1135,7 +1152,7 @@ export class LiveView extends EventTarget {
       b.classList.toggle('off', !on);
       b.querySelector('.block-sw')?.setAttribute('aria-checked', on);
       const t = b.querySelector('.block-state-text'); if (t && eff) t.textContent = stateText(eff, on);
-      if (eff) b.setAttribute('aria-label', `Block ${this.chainState.order.indexOf(s) + 1}: ${eff.name}, ${on ? 'on' : 'off'}`);
+      if (eff) b.setAttribute('aria-label', `Block ${(workbench() && this.shownOrder ? this.shownOrder : this.chainState.order).indexOf(s) + 1}: ${eff.name}, ${on ? 'on' : 'off'}`);   // the place the board shows, as render() numbers it
     }
     if (this.stripSlot() === s) this.paintStrip(on);
   }

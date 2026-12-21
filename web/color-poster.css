@@ -357,6 +357,12 @@ html[data-palette="poster"]:has(#view-live:not([hidden]) > #live-panel:not([hidd
   & .topright .edtempo input[type="number"] { background: none; box-shadow: none; color: inherit; font-size: 13px; width: 30px; border: 0; outline: none; }
   & .topright .edtempo input[type="number"]:focus-visible { outline: none; }
   & .topright .edtempo input[type="checkbox"] { width: 12px; height: 12px; }
+  /* a narrow window: the pills never run off the left edge; the search keeps only its icon, and the row wraps if still too long */
+  & .topright { max-width: calc(100vw - 180px); flex-wrap: wrap; justify-content: flex-end; row-gap: 6px; }
+  @media (max-width: 1240px) {
+    & .topright .studiosearch { width: 32px; padding: 0; justify-content: center; }
+    & .topright .studiosearch :is(span, kbd) { display: none; }
+  }
   & .topright :is(#skin, .lang select) { appearance: base-select; }
   & .topright :is(#skin, .lang select)::picker-icon { color: #fff; }
   /* their lists like the preset list (see .presetpick below): paper panel, ink picked bar, thin ink scrollbar */

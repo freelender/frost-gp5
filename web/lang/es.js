@@ -1627,6 +1627,8 @@ export default {
     "The LINE SELECTOR's send straight to the output (OUT LEVEL)": "El envío del LINE SELECTOR directo a la salida (OUT LEVEL)",
     "CTL: the footswitch switches this pedal with the rest of the CTL group (GLOBAL SETTINGS > FOOTSWITCH: CTL)": "CTL: el footswitch enciende y apaga este pedal junto con el resto del grupo CTL (GLOBAL SETTINGS > FOOTSWITCH: CTL)",
     "CTL from the website needs a newer Frost firmware. On the pedal: open the block, CTL, ON.": "El CTL desde la web necesita un firmware Frost más nuevo. En el pedal: abre el bloque, CTL, ON.",
+    "Already in the chain": "Ya está en la cadena",
+    "Too heavy": "Muy pesado",
   },
 
   patterns: {
@@ -1933,5 +1935,7 @@ export default {
     "{} removed": "{0} quitado",
     "{} moved to block {}": "{0} movido al bloque {1}",
     "{} replaced by {}": "{0} reemplazado por {1}",
+    "Add {}, {}": "Agregar {0}, {1}",
+    "{}, does not fit: {text}": "{0}, no entra: {1}",
   },
 };

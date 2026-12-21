@@ -237,7 +237,7 @@
 :root[data-skin="frost"] .fxp-filter[aria-pressed="true"] { border-color: var(--blue); color: var(--blue); background: var(--surface3); }
 :root[data-skin="frost"] .fxp-list { flex: 1 1 0; min-height: 200px; overflow: auto; display: flex; flex-direction: column; gap: 5px; margin: 0 -4px; padding: 0 4px 4px; scrollbar-width: thin; }
 :root[data-skin="frost"] .fxp-group { position: sticky; top: 0; z-index: 1; padding: 8px 2px 4px; background: var(--surface2); color: color-mix(in srgb, var(--effect-color) 75%, var(--txt)); font: 600 10px/1.2 var(--head); letter-spacing: .08em; text-transform: uppercase; }
-:root[data-skin="frost"] .fxp-item { display: grid; grid-template-columns: 8px 30px minmax(0, 1fr) 22px; align-items: center; gap: 8px; width: 100%; min-height: 46px; padding: 6px 8px 6px 6px; border: 1px solid var(--stroke); border-left: 3px solid var(--effect-color); border-radius: 8px; background: linear-gradient(90deg, color-mix(in srgb, var(--effect-color) 10%, var(--surface)), var(--surface)); color: var(--txt); text-align: left; cursor: grab; }
+:root[data-skin="frost"] .fxp-item { display: grid; grid-template-columns: 8px 30px minmax(0, 1fr); align-items: center; gap: 8px; width: 100%; min-height: 46px; padding: 6px 8px 6px 6px; border: 1px solid var(--stroke); border-left: 3px solid var(--effect-color); border-radius: 8px; background: linear-gradient(90deg, color-mix(in srgb, var(--effect-color) 10%, var(--surface)), var(--surface)); color: var(--txt); text-align: left; cursor: grab; }
 :root[data-skin="frost"] .fxp-item:hover:not(:disabled) { border-color: var(--stroke2); border-left-color: var(--effect-color); background: var(--surface3); }
 :root[data-skin="frost"] .fxp-item:focus-visible { outline: 2px solid var(--ice); outline-offset: 1px; }
 :root[data-skin="frost"] .fxp-item:active:not(:disabled) { cursor: grabbing; }
@@ -249,8 +249,12 @@
 :root[data-skin="frost"] .fxp-info { display: grid; min-width: 0; gap: 2px; }
 :root[data-skin="frost"] .fxp-info strong { font: 600 12px/1.25 var(--head); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :root[data-skin="frost"] .fxp-info small { font-size: 10px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-:root[data-skin="frost"] .fxp-add { display: grid; place-items: center; width: 22px; height: 22px; border: 1px solid var(--stroke2); border-radius: 6px; color: var(--muted); font: 400 16px/1 var(--head); }
-:root[data-skin="frost"] .fxp-item:hover:not(:disabled) .fxp-add { border-color: var(--blue); color: var(--blue); }
+:root[data-skin="frost"] .fxp-info .fxp-load { font-variant-numeric: tabular-nums; }
+/* an effect the pedal would refuse here: dimmed, its reason in red instead of the cost (the title tells the whole reason) */
+:root[data-skin="frost"] .fxp-info .fxp-load.tight { color: #ff7b72; font-weight: 700; }
+:root[data-skin="frost"] .fxp-info .fxp-load.tight::before { content: "⚠ " / ""; }
+:root[data-skin="frost"] .fxp-item.wontfit { border-left-color: color-mix(in srgb, var(--effect-color) 40%, transparent); }
+:root[data-skin="frost"] .fxp-item.wontfit :is(.fxp-icon, .fxp-info strong) { opacity: .45; }
 :root[data-skin="frost"] .fxp-hint { margin: 0; padding: 9px 2px 0; border-top: 1px solid var(--stroke); font-size: 11px; line-height: 1.5; color: var(--muted); }
 /* Where a dragged effect or block lands: a glowing line between blocks, or the block it would replace. */
 :root[data-skin="frost"] #view-live .rig .signal { position: relative; }
@@ -385,7 +389,7 @@
 :root[data-skin="frost"] .workbench-about .fx-about-likelabel::after { content: ': '; white-space: pre; }
 :root[data-skin="frost"] .workbench-about .fx-about-name { color: var(--txt); }
 :root[data-skin="frost"] .workbench-aboutbtn { position: absolute; top: 10px; right: 12px; width: 26px; height: 26px; }
-:root[data-skin="frost"] .fxp-item:has(.fx-infobtn) { grid-template-columns: 8px 30px minmax(0, 1fr) 22px 22px; }
+:root[data-skin="frost"] .fxp-item:has(.fx-infobtn) { grid-template-columns: 8px 30px minmax(0, 1fr) 22px; }
 @media (max-width: 760px) {
   :root[data-skin="frost"] .rig .workbench-about { margin: 0 10px 12px; padding: 10px 44px 10px 12px; }
 }
