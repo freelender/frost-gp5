@@ -876,7 +876,13 @@ export class LiveView extends EventTarget {
           ctl.onclick = e => { e.stopPropagation(); this.toggleCtl(s); };
           meta.append(ctl);
         } else meta.append(el('span', '', `${filled.length} / ${c.order.length}`));
-        meta.append(el('span', '', family));
+        if (eff) {   // the corner X removes the block (it asks first; Delete on a focused block does the same)
+          const x = el('button', 'block-x'); x.type = 'button'; x.disabled = !c.editable; x.title = 'Remove this block';
+          x.setAttribute('aria-label', `Remove ${eff.name}`);
+          x.innerHTML = '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg>';
+          x.onclick = e => { e.stopPropagation(); this.removeBlock(this.chainState, s, eff); };
+          meta.append(x);
+        } else meta.append(el('span', '', family));
         const name = el('strong', 'workbench-name', empty ? 'Add effect' : shownName);
         if (!empty) keepName(name);
         b.title = empty ? 'Add an effect at the end of the chain (or drag one here from the effects list)' : join ? `${eff.name}: joins the two paths of the SPLIT before it` : eff.name;
@@ -1243,6 +1249,9 @@ export class LiveView extends EventTarget {
       return;
     }
     if (e.key === 'Enter' && t === blk) { e.preventDefault(); blk.click(); return; }
+    if ((e.key === 'Delete' || e.key === 'Backspace') && t === blk && this.chainState?.editable && catalog?.effects[this.chainState.types[slot]]) {
+      e.preventDefault(); this.removeBlock(this.chainState, slot, catalog.effects[this.chainState.types[slot]]); return;
+    }
     if ((e.key === 'm' || e.key === 'M') && !e.altKey && this.chainState && slot != null && !t.closest?.('dialog')) {   // M: the model picker
       e.preventDefault(); this.select(slot).then(() => this.openLibrary(!catalog.effects[this.chainState.types[slot]])); return;
     }
@@ -1518,20 +1527,9 @@ export class LiveView extends EventTarget {
     const action = (text, label, fn, disabled = false, className = 'btn ghost small') => {
       const b = el('button', className, text); b.type = 'button'; b.title = label; b.setAttribute('aria-label', label); b.disabled = !c.editable || disabled; b.onclick = fn; actions.append(b); return b;
     };
-    const moveEarlier = action('', 'Move block earlier', () => this.nudge(s, -1), pos <= 0, 'btn ghost small move-block');
-    const moveLater = action('', 'Move block later', () => this.nudge(s, 1), pos < 0 || pos === list.length - 1, 'btn ghost small move-block');
-    const arrow = path => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
-    moveEarlier.innerHTML = arrow('m10 6-6 6 6 6M4 12h16'); moveLater.innerHTML = arrow('m14 6 6 6-6 6M4 12h16');
-    if (eff) {
-      const ctl = action('CTL', 'Include this block in the CTL group', () => this.toggleCtl(s), false, 'btn ghost small block-tagsw');
-      ctl.dataset.slot = s; ctl.setAttribute('role', 'switch'); this.paintCtl(ctl, c);
-      const sw = action('', `${eff.name} on`, () => this.toggle(s, this.switchEl.getAttribute('aria-checked') !== 'true'), false, 'btn ghost small workbench-power');
-      sw.setAttribute('role', 'switch'); sw.setAttribute('aria-checked', d.enabled);
-      this.switchText = el('span', '', d.enabled ? 'ON' : 'OFF'); sw.append(el('span', 'stripled' + (d.enabled ? ' lit' : '')), this.switchText); this.switchEl = sw;
-    }
-    action(eff ? 'Replace effect' : 'Add effect', eff ? 'Replace effect' : 'Add effect', () => this.openLibrary(!eff), false, 'btn primary small');
-    if (eff) action('Remove', 'Remove this block', () => this.removeBlock(this.chainState, s, eff), false, 'btn ghost small danger');
-    head.append(title, actions);
+    // Skin Frost keeps a loaded block's controls on the block itself (CTL, ON, the X; Alt+arrows move it, M changes it).
+    if (!eff) action('Add effect', 'Add effect', () => this.openLibrary(true), false, 'btn primary small');
+    head.append(title, ...(actions.children.length ? [actions] : []));
     const box = el('fieldset', 'pedalface workbench-controls' + (d.enabled ? '' : ' bypassed')); box.disabled = !c.editable;
     box.setAttribute('aria-label', eff ? `${eff.name} controls` : 'Empty slot');
     if (eff) {
@@ -1555,7 +1553,6 @@ export class LiveView extends EventTarget {
       if (!eff.params.length) box.append(el('p', 'noparams', 'This effect has no settings.'));
     } else box.append(el('p', 'noparams', 'Choose an effect to fill this block. A new block starts switched off.'));
     this.inspector.append(head);
-    if (eff && effectInfo(d.type)) this.inspector.append(this.aboutBlock(d.type));
     this.inspector.append(box);
     if (eff?.params.length) this.inspector.append(el('p', 'workbench-help', 'Drag a knob up or down or scroll on it (Shift: fine), double-click for the default, or use the arrow keys.'));
   }

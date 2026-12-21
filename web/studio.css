@@ -281,7 +281,27 @@
 :root[data-skin="frost"] .block.tail .workbench-name { margin: 0; color: var(--txt); }
 :root[data-skin="frost"] .workbench-drophint { font-size: 10px; color: var(--muted); }
 :root[data-skin="frost"] #view-live .rig .chainstrip .block.tail:hover { border-color: var(--blue); }
-@container (max-width: 118px) { :root[data-skin="frost"] .block:not(.empty) .workbench-meta > :last-child { display: none; } }
+@container (max-width: 118px) { :root[data-skin="frost"] .block:not(.empty) .workbench-meta > :last-child:not(.block-x) { display: none; } }
+/* The whole chain fits in the board, nine blocks included: the cards narrow down to 72px (the CTL tag and the X shrink with them)
+   and the "Add effect" card narrows too, instead of the row scrolling sideways. Under 860px the row scrolls again (see below). */
+@media (min-width: 861px) {
+  :root[data-skin="frost"] #view-live .rig .chainstrip .block { min-width: 72px; }
+  :root[data-skin="frost"] #view-live .rig .chainstrip .block.tail { flex: 1 1 0; min-width: 72px; max-width: 120px; }
+  :root[data-skin="frost"] #view-live .rig .chainstrip .block.tail:only-child { flex-basis: 220px; max-width: 260px; }
+  :root[data-skin="frost"] .rig .signal:has(.chainstrip > .block:nth-child(8)) { gap: 10px; padding-inline: 10px; }
+  :root[data-skin="frost"] .rig .signal:has(.chainstrip > .block:nth-child(8)) .chainstrip { gap: 10px; }
+  :root[data-skin="frost"] .rig .signal:has(.chainstrip > .block:nth-child(8)) .block:not(:last-child)::after { right: -11px; width: 10px; }
+}
+@container (max-width: 92px) {
+  :root[data-skin="frost"] .rig .chainstrip .chain-ctl { width: 28px; height: 20px; min-height: 20px; padding: 0 2px; font-size: 9px; }
+  :root[data-skin="frost"] .workbench-meta .block-x { width: 20px; height: 20px; }
+  :root[data-skin="frost"] .block .workbench-name { font-size: 10px; letter-spacing: -.02em; }
+}
+/* the X in a block's corner (where its family tag was): removes the block, after the usual question */
+:root[data-skin="frost"] .workbench-meta .block-x { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; }
+:root[data-skin="frost"] .workbench-meta .block-x:hover:not(:disabled) { border-color: #ff7b7266; color: #ff7b72; background: #ff7b7214; }
+:root[data-skin="frost"] .workbench-meta .block-x:focus-visible { outline: 2px solid var(--ice); outline-offset: 1px; }
+:root[data-skin="frost"] .workbench-meta .block-x:disabled { opacity: .4; cursor: default; }
 @media (max-width: 1180px) {
   :root[data-skin="frost"] #view-live .rig { grid-template-columns: minmax(0, 1fr); }
   :root[data-skin="frost"] .fx-palette { grid-column: 1; grid-row: 2; max-height: 340px; }
