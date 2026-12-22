@@ -1154,3 +1154,18 @@ button.ghlink { padding: 0; font: inherit; background: none; cursor: pointer; }
 .mtsettings .mtloopcontrols { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--stroke, #0003); gap: 6px 18px; }
 .mtsettings .mtloopcontrols .mtloopvol { flex: 1 1 100%; margin: 0; }
 .mtsettings .mtloopcontrols ~ .ctlnote:empty { display: none; }
+
+/* Effect usage (community_view.js): people, firmware and effects from everyone sharing, side by side on wide screens */
+.community .cvbar-row { display: flex; align-items: center; gap: 12px; min-height: 30px; margin: 0 0 10px; }
+.community .cvstatus { margin: 0; }
+.community .cvout { display: grid; gap: 18px; align-items: start; }
+@media (min-width: 901px) { .community .cvout { grid-template-columns: minmax(0, .7fr) minmax(0, 1fr) minmax(0, 2fr); } }
+.community .cvcard { padding: 16px; border: 1px solid var(--stroke); border-radius: 12px; background: var(--surface2); min-width: 0; }
+.community .cvcard h2 { margin: 0 0 10px; font: 700 13px var(--head); letter-spacing: .06em; text-transform: uppercase; }
+.community .cvbig { margin: 0 0 6px; font: 800 64px/1 var(--head); }
+.community .cvtable { width: 100%; border-collapse: collapse; font-size: 13px; }
+.community .cvtable :is(th, td) { padding: 6px 8px 6px 0; border-bottom: 1px solid var(--stroke); text-align: left; }
+.community .cvtable th { font-size: 11px; letter-spacing: .05em; text-transform: uppercase; }
+.community .cvtable .n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.community .cvbarcell { width: 30%; }
+.community .cvbar { display: block; height: 8px; border-radius: 4px; background: var(--blue, #398DFF); }

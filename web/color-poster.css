@@ -69,9 +69,10 @@ html[data-palette="poster"] {
   &:has(#view-controller:not([hidden])) { --pp-band: #BDDE29; --pp-band2: #AFCF1E; }   /* the pitch green */
   &:has(#view-firmware:not([hidden])) { --pp-band: #C6BDF0; --pp-band2: #B2AAD8; }     /* the reverb violet, lightened */
   &:has(#view-about:not([hidden])) { --pp-band: #F0B8D8; --pp-band2: #D8A6C2; }        /* the modulation pink, lightened */
+  &:has(#view-usage:not([hidden])) { --pp-band: #F6A9A0; --pp-band2: #DE978F; }        /* the drive red, lightened */
   &:has(#view-live:not([hidden]) > #live-panel[hidden]) { --pp-band: #99B9ED; --pp-band2: #8AA7D5; }   /* the dynamics / EQ blue (compressor #398DFF, lightened) */
 }
-html[data-palette="poster"]:has(:is(#view-models, #view-presets, #view-setlists, #view-controller, #view-looper, #view-metronome, #view-firmware, #view-about):not([hidden]), #view-live:not([hidden]) > #live-panel[hidden]) .main > .container { max-width: none; padding: 0; }
+html[data-palette="poster"]:has(:is(#view-models, #view-presets, #view-setlists, #view-controller, #view-looper, #view-metronome, #view-firmware, #view-about, #view-usage):not([hidden]), #view-live:not([hidden]) > #live-panel[hidden]) .main > .container { max-width: none; padding: 0; }
 /* with no pedal the sheet is the headline alone (no edit tools): FROST GP-5, as with no preset loaded; the pages keep their
    names (below) */
 html[data-palette="poster"]:not(:has(#live-panel:not([hidden]))) #view-live .editor-heading { grid-template-columns: minmax(0, 1fr); }
@@ -84,14 +85,15 @@ html[data-palette="poster"]:has(#view-setlists:not([hidden])) #view-live .editor
 html[data-palette="poster"]:has(#view-controller:not([hidden])) #view-live .editor-heading .studiotitle { & > .stname { display: none; } &::before { content: attr(data-p-controller); } &::after { content: "®"; } }
 html[data-palette="poster"]:has(#view-firmware:not([hidden])) #view-live .editor-heading .studiotitle { & > .stname { display: none; } &::before { content: attr(data-p-firmware); } &::after { content: "®"; } }
 html[data-palette="poster"]:has(#view-about:not([hidden])) #view-live .editor-heading .studiotitle { & > .stname { display: none; } &::before { content: attr(data-p-about); } &::after { content: "®"; } }
+html[data-palette="poster"]:has(#view-usage:not([hidden])) #view-live .editor-heading .studiotitle { & > .stname { display: none; } &::before { content: attr(data-p-usage); } &::after { content: "®"; } }
 html[data-palette="poster"] #view-live .editor-heading .studiotitle::before { color: var(--pp-ink); font-weight: 800; white-space: nowrap; text-transform: uppercase; }
 html[data-palette="poster"] #view-live .editor-heading .studiotitle::after { align-self: flex-start; color: var(--pp-ink); font-size: .3em; font-weight: 700; line-height: 1; position: relative; top: .15em; margin-left: .06em; letter-spacing: 0; }
-html[data-palette="poster"]:has(:is(#view-models, #view-presets, #view-setlists, #view-controller, #view-looper, #view-metronome, #view-firmware, #view-about):not([hidden]), #view-live:not([hidden]) > #live-panel[hidden]) .main {
+html[data-palette="poster"]:has(:is(#view-models, #view-presets, #view-setlists, #view-controller, #view-looper, #view-metronome, #view-firmware, #view-about, #view-usage):not([hidden]), #view-live:not([hidden]) > #live-panel[hidden]) .main {
   --pp-cream: var(--pp-band); --pp-cream2: var(--pp-band2); --pp-ink: #0E0E0E; --pp-ink2: #0E0E0EB3; --pp-line: #0E0E0E33;
   background: var(--pp-band); color: var(--pp-ink);
 }
-html[data-palette="poster"]:has(:is(#view-models, #view-presets, #view-setlists, #view-controller, #view-looper, #view-metronome, #view-firmware, #view-about):not([hidden]), #view-live:not([hidden]) > #live-panel[hidden]) .main :is(#view-live, .container > .footer) { --pp-cream: #ECE6D6; --pp-cream2: #E2DBC8; --pp-ink: #0E0E0E; --pp-ink2: #0E0E0EB3; --pp-line: #0E0E0E2E; }
-html[data-palette="poster"][data-tone="dark"]:has(:is(#view-models, #view-presets, #view-setlists, #view-controller, #view-looper, #view-metronome, #view-firmware, #view-about):not([hidden]), #view-live:not([hidden]) > #live-panel[hidden]) .main :is(#view-live, .container > .footer) { --pp-cream: #111111; --pp-cream2: #1f1f1f; --pp-ink: #ECE6D6; --pp-ink2: #ECE6D6B3; --pp-line: #ECE6D62E; }
+html[data-palette="poster"]:has(:is(#view-models, #view-presets, #view-setlists, #view-controller, #view-looper, #view-metronome, #view-firmware, #view-about, #view-usage):not([hidden]), #view-live:not([hidden]) > #live-panel[hidden]) .main :is(#view-live, .container > .footer) { --pp-cream: #ECE6D6; --pp-cream2: #E2DBC8; --pp-ink: #0E0E0E; --pp-ink2: #0E0E0EB3; --pp-line: #0E0E0E2E; }
+html[data-palette="poster"][data-tone="dark"]:has(:is(#view-models, #view-presets, #view-setlists, #view-controller, #view-looper, #view-metronome, #view-firmware, #view-about, #view-usage):not([hidden]), #view-live:not([hidden]) > #live-panel[hidden]) .main :is(#view-live, .container > .footer) { --pp-cream: #111111; --pp-cream2: #1f1f1f; --pp-ink: #ECE6D6; --pp-ink2: #ECE6D6B3; --pp-line: #ECE6D62E; }
 html[data-palette="poster"][data-gear] #view-models:not([hidden]) {
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: clamp(28px, 4vw, 72px); row-gap: 0; align-content: start;
   max-width: none; margin: 0; padding: 4px 28px 44px; color: var(--pp-ink); font-family: var(--pp-head);
@@ -440,7 +442,7 @@ html[data-palette="poster"] :is(.topright, .posternav) :is(*, select, option) { 
 /* ---- the other pages on their colour, in the NAMs & IRs page's manner: black print, capitals, no boxes (rules
    instead), outlined pills, the black button filled. The Color skin's colours are variables (color-ui.css), so the page
    takes the band's: its panels go clear, its lines and text black. ---- */
-html[data-palette="poster"][data-gear] .main > .container > :is(#view-presets, #view-setlists, #view-controller, #view-looper, #view-metronome, #view-firmware, #view-about):not([hidden]),
+html[data-palette="poster"][data-gear] .main > .container > :is(#view-presets, #view-setlists, #view-controller, #view-looper, #view-metronome, #view-firmware, #view-about, #view-usage):not([hidden]),
 html[data-palette="poster"][data-gear] .main > .container > #view-live:not([hidden]):has(> #live-panel[hidden]) {
   --c-bg: var(--pp-band); --c-panel: transparent; --c-panel2: #0E0E0E14; --c-panel3: transparent; --c-line: #0E0E0E; --c-line2: #0E0E0E;
   --c-ink: #0E0E0E; --c-ink2: #0E0E0EB3; --c-steel: #0E0E0E; --c-steel-d: #0E0E0E; --c-ring: 0 0 0 2px #0E0E0E;
@@ -488,7 +490,7 @@ html[data-palette="poster"][data-gear] .main > .container > #view-live:not([hidd
   & .libtable tbody tr:is(.sel, .selected, [aria-selected="true"]) td { background: #0E0E0E1F; }
 }
 /* the docked headline always names the page: the page's own title goes (its buttons stay) */
-html[data-palette="poster"][data-gear] .main > .container > :is(#view-presets, #view-setlists, #view-controller, #view-looper, #view-metronome, #view-firmware, #view-about):not([hidden]) {
+html[data-palette="poster"][data-gear] .main > .container > :is(#view-presets, #view-setlists, #view-controller, #view-looper, #view-metronome, #view-firmware, #view-about, #view-usage):not([hidden]) {
   & > .heading > div:has(> h1), & > .libhead > h1 { display: none; }
   & > .heading:not(:has(> :not(div:has(> h1)))) { display: none; }
 }
@@ -505,7 +507,7 @@ html[data-palette="poster"][data-gear] .main > .container > #view-presets:not([h
   & .libcard svg { color: #0E0E0E; }
   & .libcard { padding-left: 0; }
 }
-html[data-palette="poster"][data-gear] .main > .container > :is(#view-presets, #view-setlists, #view-controller, #view-looper, #view-metronome, #view-firmware, #view-about):not([hidden]) {
+html[data-palette="poster"][data-gear] .main > .container > :is(#view-presets, #view-setlists, #view-controller, #view-looper, #view-metronome, #view-firmware, #view-about, #view-usage):not([hidden]) {
   /* a box's title is its column's headline, as on NAMs & IRs */
   & :is(.panel > h2, .panel > .paneltitle, .panel .panelhead > h2) { margin: 12px 0 14px; font: 800 clamp(26px, 4vh, 44px)/1 var(--pp-head); letter-spacing: -.035em; color: #0E0E0E; }
   & .btn.danger { background: none; color: #0E0E0E; box-shadow: inset 0 0 0 1.5px #0E0E0E; }
@@ -545,7 +547,7 @@ html[data-palette="poster"] #view-live .editor-heading .stname::first-letter { t
 
 /* the colour pages print in black only: no greys, no dimmed text, the chain's squares and lamps in ink (filled when
    the block plays, outlined when it is off or empty) */
-html[data-palette="poster"][data-gear] .main > .container > :is(#view-presets, #view-setlists, #view-controller, #view-looper, #view-metronome, #view-firmware, #view-about):not([hidden]) {
+html[data-palette="poster"][data-gear] .main > .container > :is(#view-presets, #view-setlists, #view-controller, #view-looper, #view-metronome, #view-firmware, #view-about, #view-usage):not([hidden]) {
   & :is(.liblast, .libdsub, .libicon, .libsub, .inputlabel, .why, .hint, .libnote, small, .libcardtext, .libcardtext *) { color: #0E0E0E !important; opacity: 1; }
   & :is(.libcard, .libcard.disabled, li.off) { opacity: 1 !important; }
   & .btn:disabled { opacity: .5; }
@@ -575,7 +577,7 @@ html[data-palette="poster"][data-gear] .main > .container > #view-firmware:not([
   & .help { margin-top: 12px; padding-top: 8px; border-top-width: 2px !important; }
   & .why { margin: 6px 0 0; }
 }
-html[data-palette="poster"][data-gear] .main > .container > :is(#view-presets, #view-setlists, #view-controller, #view-looper, #view-metronome, #view-firmware, #view-about):not([hidden]) :is(.help, .help *, .banner *, .paneltitle, .step *, .drop *, .credits *) { color: #0E0E0E !important; opacity: 1; }
+html[data-palette="poster"][data-gear] .main > .container > :is(#view-presets, #view-setlists, #view-controller, #view-looper, #view-metronome, #view-firmware, #view-about, #view-usage):not([hidden]) :is(.help, .help *, .banner *, .paneltitle, .step *, .drop *, .credits *) { color: #0E0E0E !important; opacity: 1; }
 html[data-palette="poster"][data-gear] .main > .container > #view-firmware:not([hidden]) { & .paneltitle { margin: 16px 0 10px; } & .step { padding: 8px 0; } & > .banner { margin-bottom: 20px; } }
 html[data-palette="poster"] #view-live .editor-heading .studiotitle .posterstep { display: none !important; }
 html[data-palette="poster"] #view-live:not([hidden]):has(> #live-panel[hidden]) > #live-empty :is(.onboarding-existing, #onboarding-existing) { margin-left: 0; margin-right: 0; padding-left: 0; padding-right: 0; text-align: left; max-width: 640px; }
@@ -812,7 +814,7 @@ html[data-palette="poster"][data-gear] .main > .container > #view-presets:not([h
 }
 /* no greys on any colour page: what cannot be used yet stays full black, its pills dashed instead of dimmed (the
    Controller before a controller is found, the Looper before audio starts) */
-html[data-palette="poster"][data-gear] .main > .container > :is(#view-presets, #view-setlists, #view-controller, #view-looper, #view-metronome, #view-firmware, #view-about):not([hidden]) {
+html[data-palette="poster"][data-gear] .main > .container > :is(#view-presets, #view-setlists, #view-controller, #view-looper, #view-metronome, #view-firmware, #view-about, #view-usage):not([hidden]) {
   & :is(.ctlpanel, .ctlswatch, .ctlnote, .ctlglow, .ctlhelp) { opacity: 1 !important; }
   & :is(.btn, .libact, .ctlswatch, select, input:not([type="checkbox"], [type="radio"], [type="range"])):disabled { opacity: 1 !important; color: #0E0E0E !important; background: none !important; box-shadow: none !important; border: 1.5px dashed #0E0E0E !important; cursor: not-allowed; }
   & .ctlglow .ctlswatch.ctlswatch:disabled { background: var(--c) !important; border: 0 !important; box-shadow: inset 0 0 0 1.5px #0E0E0E !important; }
@@ -843,7 +845,7 @@ html[data-palette="poster"]:has(#live-panel:not([hidden])) .studiopreset #preset
 
 /* the lower margin stays clean: a strip of the page's colour, 28px tall, rides over the content just above the docked
    sheet, so text scrolls under it and never touches the sheet (on the Controller, over the right column only) */
-html[data-palette="poster"]:has(:is(#view-models, #view-presets, #view-setlists, #view-controller, #view-looper, #view-metronome, #view-firmware, #view-about):not([hidden])) .main {
+html[data-palette="poster"]:has(:is(#view-models, #view-presets, #view-setlists, #view-controller, #view-looper, #view-metronome, #view-firmware, #view-about, #view-usage):not([hidden])) .main {
   padding-bottom: calc(var(--pp-foot, 134px) + var(--pp-sheet, 128px) + 28px);
   &::after { content: ""; position: fixed; left: 0; right: 0; bottom: calc(var(--pp-foot, 134px) + var(--pp-sheet, 128px)); height: 28px; z-index: 29; background: var(--pp-band); pointer-events: none; }
 }
@@ -928,7 +930,7 @@ html[data-palette="poster"] #view-live .editor-heading .saveas.saveas {
    cuts their tops) */
 html[data-palette="poster"][data-gear] .main > .container > #view-looper:not([hidden]) .lptabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 12px; padding: 2px 0; overflow: visible; }
 html[data-palette="poster"][data-gear] .main > .container > #view-looper:not([hidden]) .lptabs button { flex: 1 1 0; min-height: 32px; }
-html[data-palette="poster"][data-gear] .main > .container > :is(#view-presets, #view-setlists, #view-looper, #view-metronome, #view-firmware, #view-about):not([hidden]) legend { background: #0E0E0E !important; color: var(--pp-band) !important; border: 0 !important; box-shadow: none !important; border-radius: 999px; padding: 3px 12px; font-weight: 800; }
+html[data-palette="poster"][data-gear] .main > .container > :is(#view-presets, #view-setlists, #view-looper, #view-metronome, #view-firmware, #view-about, #view-usage):not([hidden]) legend { background: #0E0E0E !important; color: var(--pp-band) !important; border: 0 !important; box-shadow: none !important; border-radius: 999px; padding: 3px 12px; font-weight: 800; }
 
 /* ---- Controller, right column: two colours (black, and the page's green on black) and two sizes: 15px for what is
    pressed or names a part (buttons, lists, the footswitch's tag), 13px for every line of text ---- */
@@ -1028,3 +1030,14 @@ html[data-palette="poster"][data-gear] .main > .container > #view-looper:not([hi
 /* Drums: the patterns fieldset draws its top rule through the middle of its legend pill; lift it so that rule lines up
    with the rule over the tempo on the left */
 @media (min-width: 901px) { html[data-palette="poster"][data-gear] #view-metronome:not([hidden]) .mtlibrary { margin-top: -7.5px; } }
+
+/* Effect usage: three columns (people, firmware, effects), black ink, rows between hairlines */
+html[data-palette="poster"][data-gear] .main > .container > #view-usage:not([hidden]) {
+  & .cvout { grid-template-columns: minmax(0, .7fr) minmax(0, 1fr) minmax(0, 2fr); }
+  & .cvcard { border: 0; border-top: 6px solid #0E0E0E; border-radius: 0; background: none; box-shadow: none; padding: 12px 0 0; }
+  & .cvcard h2 { color: #0E0E0E; font: 800 clamp(20px, 2.6vh, 28px)/1 var(--pp-head); letter-spacing: -.02em; text-transform: uppercase; }
+  & .cvbig { color: #0E0E0E; font: 800 clamp(64px, 12vh, 140px)/.9 var(--pp-head); letter-spacing: -.05em; }
+  & :is(.cvtable th, .cvtable td, .muted, .cvstatus) { color: #0E0E0E; }
+  & .cvtable :is(th, td) { border-bottom: 1.5px solid #0E0E0E; text-transform: uppercase; }
+  & .cvbar { background: #0E0E0E; }
+}
