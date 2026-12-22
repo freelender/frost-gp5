@@ -1149,3 +1149,8 @@ button.ghlink { padding: 0; font: inherit; background: none; cursor: pointer; }
 
 /* the duplicates hidden in the markup (Back up now, Import preset + Import into, the slot count) stay hidden in every skin */
 #view-presets [hidden] { display: none !important; }
+
+/* the drum pattern settings sit at the end of the Metronome panel (the patterns column keeps only the lists) */
+.mtsettings .mtloopcontrols { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--stroke, #0003); gap: 6px 18px; }
+.mtsettings .mtloopcontrols .mtloopvol { flex: 1 1 100%; margin: 0; }
+.mtsettings .mtloopcontrols ~ .ctlnote:empty { display: none; }

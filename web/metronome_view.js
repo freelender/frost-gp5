@@ -86,8 +86,6 @@ export class MetronomeView {
         <label data-role="outrow" hidden><span class="ctllabel">Click output</span><select data-role="out"></select></label>
         <label class="lpcheck mtcheck"><input type="checkbox" data-role="sendpedal"> Send tempo to pedal</label>
         <p class="ctlnote">On: a tempo change is tapped to the pedal (two taps), setting every delay and modulation rate to the tap note. Clicks keep playing on other pages; hear them through the GP-5 by choosing its USB output above.</p>
-      </fieldset>
-      <fieldset class="ctlpanel mtlibrary"><legend>Built-in drum patterns</legend>
         <div class="mtloopcontrols">
           <div class="mtloopmodes" role="group" aria-label="Loop tempo mode">
             <label class="lpcheck mtcheck"><input type="radio" name="mtloopmode" value="follow-loop" data-role="modefollowloop"> Follow the loop</label>
@@ -97,6 +95,8 @@ export class MetronomeView {
           <label class="mtvol mtloopvol"><span class="ctllabel">Loop volume</span><input type="range" min="0" max="1" step="0.05" data-role="loopvolume"><output data-role="loopvolv"></output></label>
         </div>
         <p class="ctlnote" data-role="loopnote"></p>
+      </fieldset>
+      <fieldset class="ctlpanel mtlibrary"><legend>Built-in drum patterns</legend>
         <div class="mtlibgroups" data-role="libgroups"></div>
       </fieldset>`;
     const beats = this.q('beats');
@@ -413,7 +413,7 @@ export class MetronomeView {
     if (!note) return;
     const rec = this.selectedLoop();
     let text = '';
-    if (!rec) text = 'Pick a pattern to play it in time with the click.';
+    if (!rec) text = '';   // no pattern picked: no note
     else if (this.loopMode === LOOP_MODE_FOLLOW_LOOP) text = `Follow the loop: the tempo is this loop's ${rec.bpm} BPM, played at its natural speed.`;
     else {
       const t = effectiveLoopTiming({ mode: this.loopMode, metronomeBpm: this.settings.bpm, loopBpm: rec.bpm, durationSeconds: rec.duration || 0 });

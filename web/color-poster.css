@@ -1024,3 +1024,7 @@ html[data-palette="poster"][data-gear] .main > .container > #view-looper:not([hi
   & > #looper { flex: 0 0 auto; min-height: 420px; }
   & > #di-player { flex: none; margin-top: 18px; }
 }
+
+/* Drums: the patterns fieldset draws its top rule through the middle of its legend pill; lift it so that rule lines up
+   with the rule over the tempo on the left */
+@media (min-width: 901px) { html[data-palette="poster"][data-gear] #view-metronome:not([hidden]) .mtlibrary { margin-top: -7.5px; } }
