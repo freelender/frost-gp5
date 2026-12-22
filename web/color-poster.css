@@ -1041,3 +1041,18 @@ html[data-palette="poster"][data-gear] .main > .container > #view-usage:not([hid
   & .cvtable :is(th, td) { border-bottom: 1.5px solid #0E0E0E; text-transform: uppercase; }
   & .cvbar { background: #0E0E0E; }
 }
+
+/* Effect usage (wide windows): the page stays put and only the effects table scrolls, inside its column */
+@media (min-width: 901px) {
+  html[data-palette="poster"][data-gear]:has(#view-usage:not([hidden])) .main { height: 100dvh; min-height: 0; overflow: hidden; }
+  html[data-palette="poster"][data-gear]:has(#view-usage:not([hidden])) .main > .container { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+  html[data-palette="poster"][data-gear] .main > .container > #view-usage:not([hidden]) {
+    flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; padding-bottom: 0;
+    & > .community { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+    & .cvout { flex: 1 1 0; min-height: 0; align-items: stretch; }
+    & .cvpeople, & .cvfirmware { align-self: start; }
+    & .cveffects { min-height: 0; display: flex; flex-direction: column; }
+    & .cvscroll { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: 6px; scrollbar-width: thin; scrollbar-color: #0E0E0E transparent; }
+    & .cvscroll thead th { position: sticky; top: 0; background: var(--pp-band); z-index: 1; }
+  }
+}

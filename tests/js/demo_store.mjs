@@ -8,7 +8,7 @@ const store = new DemoStore(catalog);
 // seeds
 const list = await store.presets();
 assert.deepEqual(Object.keys(list).map(Number), [...Array(13).keys()]);
-assert.equal(list[0].name, 'CLEAN SPARKLE'); assert.equal(list[7].name, 'ACOUSTIC SHEEN');
+assert.equal(list[0].name, 'FROST GP-5'); assert.equal(list[7].name, 'ACOUSTIC SHEEN');
 for (let i = 0; i < 13; i++) assert.equal((await store.presetGet(i)).length, 436);   // nine-slot (version 2) records, like the demo pedal
 assert.equal(readPresetRecord(await store.presetGet(0)).types.length, 9);
 assert.equal(await store.presetGet(13), null);

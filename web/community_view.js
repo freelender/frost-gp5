@@ -87,7 +87,8 @@ export class CommunityView {
     fw.append(el('h2', 'Firmware version'), c.firmware.length ? table(['Version', 'People'], c.firmware, Math.max(1, ...c.firmware.map(r => r[1])), 'Firmware version') : el('p', 'No reports yet.', 'muted'));
     const fx = el('section', null, 'cvcard cveffects');
     fx.append(el('h2', 'Effects in their presets'),
-      used.length ? table(['Effect', 'People', 'Switched on'], used.map(e => [e.name, e.presets, e.on]), Math.max(1, ...used.map(e => e.presets || 0)), 'Effects in their presets') : el('p', 'No reports yet.', 'muted'));
+      used.length ? Object.assign(el('div', null, 'cvscroll'), { tabIndex: 0 }) : el('p', 'No reports yet.', 'muted'));
+    if (used.length) { const box = fx.lastChild; box.setAttribute('aria-label', 'Effects in their presets'); box.append(table(['Effect', 'People', 'Switched on'], used.map(e => [e.name, e.presets, e.on]), Math.max(1, ...used.map(e => e.presets || 0)), 'Effects in their presets')); }
     this.out.replaceChildren(people, fw, fx);
   }
 }
