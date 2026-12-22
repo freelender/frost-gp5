@@ -586,12 +586,20 @@ html[data-palette="poster"] #view-live:not([hidden]):has(> #live-panel[hidden]) 
 html[data-palette="poster"][data-gear] .main > .container > #view-presets:not([hidden]) {
   & .libbackup { justify-content: flex-start; text-align: left; }
   & .libbackup > #backup { order: -1; }
-  & .libacts { display: grid; grid-template-columns: auto minmax(0, 1fr) 36px 36px; gap: 8px; margin-top: auto; }
-  & .libacts > .btn { grid-column: 1 / 4; grid-row: 1; width: auto; height: 42px; }
+  & .libacts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 36px 36px 36px; gap: 8px; margin-top: auto; }
+  & .libacts > .btn { grid-column: 1 / 3; grid-row: 1; width: auto; height: 42px; }
+  & .libacts:not(:has(.libacts2)) > .btn { grid-column: 1 / -1; }   /* an empty slot: Import preset here, alone */
   & .libacts2 { display: contents; }
   & .libacts2 .btn { height: 36px; min-width: 0; }
-  & .libacts2 .btn.danger { grid-column: 4; grid-row: 1; align-self: center; width: 36px; height: 36px; }
+  & .libacts2 .btn.danger { grid-column: 5; grid-row: 1; align-self: center; width: 36px; height: 36px; }
   & .libacts2 .btn.narrow:not(.danger) { width: 36px; padding: 0; }
+  /* Open in Editor + up, down, delete / Export + Duplicate to… / Replace from file (the long one) */
+  & .libacts2 > .btn:nth-child(4) { grid-column: 3; grid-row: 1; align-self: center; }
+  & .libacts2 > .btn:nth-child(5) { grid-column: 4; grid-row: 1; align-self: center; }
+  & .libacts2 > .btn:nth-child(1) { grid-column: 1; grid-row: 2; }
+  & .libacts2 > .btn:nth-child(3) { grid-column: 2 / -1; grid-row: 2; }
+  & .libacts2 > .btn:nth-child(2) { grid-column: 1 / -1; grid-row: 3; }
+  & .libacts2 .btn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 6px; letter-spacing: 0; }
 }
 /* NAMs & IRs: Import file did what Add model and Add cabinet do (and dropping a file anywhere): it goes */
 html[data-palette="poster"] #view-models #model-import { display: none; }

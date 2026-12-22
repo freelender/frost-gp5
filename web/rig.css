@@ -1146,3 +1146,6 @@ button.ghlink { padding: 0; font: inherit; background: none; cursor: pointer; }
 .inputseg button.on { background: var(--blue); color: #fff; }
 .inputseg button:disabled { cursor: default; opacity: .55; }
 .inputseg button:focus-visible { outline: 2px solid var(--focus, var(--blue)); outline-offset: -3px; }
+
+/* the duplicates hidden in the markup (Back up now, Import preset + Import into, the slot count) stay hidden in every skin */
+#view-presets [hidden] { display: none !important; }
