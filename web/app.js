@@ -212,7 +212,7 @@ function renderEditTools() {
 }
 function setLivePanel() {
   const on = live.attached;
-  $('live-empty').hidden = on; $('live-panel').hidden = !on;
+  $('live-panel').hidden = !on;
   renderDirty();
 }
 // Input and output level meters on the board's title line (level_meter.js): USB only, while nothing else is running.
@@ -304,7 +304,7 @@ async function connect(link) {
     await refreshAll();
   } catch (e) {
     disconnect(); status('error', 'Connection failed'); notice(e.message || String(e));
-  } finally { if (state.mode === 'connecting') state.mode = 'off'; showStatus(); updateButtons(); }
+  } finally { if (state.mode === 'connecting') state.mode = 'off'; showStatus(); updateButtons(); backToDemo(); }
 }
 function disconnect() {
   meters.stop(); live.detach(); if (state.pedal) state.pedal.close();
@@ -320,22 +320,23 @@ function lost() {
   const wasBusy = state.op; disconnect(); status('error', 'Pedal disconnected'); showStatus();
   // the status pill already says the pedal is disconnected: a red notice only when a transfer was cut short
   if (wasBusy) notice(`The pedal stopped answering during "${wasBusy}". The transfer did not finish: reconnect and try again.`);
+  backToDemo();
 }
-async function demo(open = true) {
+/** No start page: with no pedal connected (never, lost, or the connection failed) the editor runs the demo. */
+function backToDemo() { if (state.mode === 'off' && !state.op && !isBusy()) demo(false, true); }
+async function demo(open = true, quiet = false) {
   if (state.op || isBusy()) return;
-  disconnect(); notice('');
+  disconnect(); if (!quiet) notice('');
   const catalog = await loadCatalog(); wholeCatalog(catalog);
   const store = new DemoStore(catalog), sim = simulatedPedal(catalog, store);
   state.mode = 'demo'; state.store = store;   // presets in memory only (demo_store.js): the preset header, list and Save work, nothing reaches a pedal
   await live.attach(q => sim.ask(q));
   await refreshAll();
   setLivePanel(); renderLists(); showStatus(); updateButtons(); if (open) go('live');
-  toast('Demo: a simulated pedal. Presets stay in this page only; nothing is sent to a real GP-5.');
+  if (!quiet) toast('Demo: a simulated pedal. Presets stay in this page only; nothing is sent to a real GP-5.');
 }
 $('connect').onclick = () => connect(state.mode === 'frost' ? state.link : 'usb');   // Reconnect keeps the link
 for (const b of document.querySelectorAll('[data-connect-ble]')) b.onclick = () => connect('ble');
-document.querySelector('[data-connect]').onclick = connect;
-$('demo').onclick = () => demo();
 
 /** Run a device operation exclusively: other writes, connect and firmware installs wait for it. */
 /** refresh: what to read back afterwards (default everything; preset work reads only the presets). */
@@ -1847,15 +1848,6 @@ function updateButtons() {
     b.hidden = !BlePedal.supported() || state.mode === 'frost';
     b.disabled = $('connect').disabled;
   }
-  $('onboarding-title').textContent = returning ? 'Frost detected on your GP-5' : 'Start by installing Frost';
-  $('onboarding-install').hidden = $('onboarding-install-note').hidden = returning;
-  $('onboarding-intro').hidden = returning;
-  $('onboarding-existing').classList.toggle('onboarding-existing', !returning);
-  const welcomeConnect = document.querySelector('[data-connect]');
-  welcomeConnect.disabled = $('connect').disabled;
-  welcomeConnect.textContent = returning ? 'Connect GP-5' : 'Already installed? Connect GP-5';
-  welcomeConnect.className = 'btn ' + (returning ? 'primary' : 'ghost');
-  $('demo').disabled = !!op || state.checking;
   const single = conv && !queueBusy(), formIdle = !state.nam && !state.record && queue.length > 0;   // the form's own conversion; the form unused beside a queue
   $('amp-convert').disabled = !state.nam || conv || !!state.record; $('amp-cancel').hidden = !single;
   $('amp-download').hidden = !(state.converted && state.record) || single;
@@ -1888,8 +1880,7 @@ function updateButtons() {
   renderPresetNav();
 }
 renderLists(); setLivePanel(); updateButtons();
-if (new URLSearchParams(location.search).has('demo')) demo(false);
-else detectInstalledFrost();
+demo(false);   // the editor opens on the demo; Connect GP-5 / Bluetooth at the top switch to the pedal
 addEventListener('focus', () => detectInstalledFrost());
 
 // ---------- Color skins: title bar, heading title and status bar wiring ----------
