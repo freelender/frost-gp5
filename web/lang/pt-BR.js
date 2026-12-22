@@ -1970,5 +1970,7 @@ export default {
     "{} replaced by {}": "{0} substituído por {1}",
     "Add {}, {}": "Adicionar {0}, {1}",
     "{}, does not fit: {text}": "{0}, não cabe: {1}",
+    '{} examples in the demo · MODEL 00 is the built-in amp': '{0} exemplos na demo · o MODEL 00 é o amp embutido',
+    '{} examples in the demo · CAB 00 is the built-in cabinet': '{0} exemplos na demo · o CAB 00 é o gabinete embutido',
   },
 };

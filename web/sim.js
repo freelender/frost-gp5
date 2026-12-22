@@ -35,7 +35,7 @@ export function simulatedPedal(catalog, store = null) {
         for (let i = 0; i < Math.max(8, v.length); i++) { const x = v[i] ?? 0; out.push(x & 255, (x >> 8) & 255); }
         return Uint8Array.from(out);
       }
-      if(op===0x19 && ok && types[s]===3){const out=[0x7e,0x19,1,s,cabs[s],0,0,cabs[s]===0?1:0];const name=new TextEncoder().encode(cabs[s]?'EMPTY':'BUILT IN');for(let i=0;i<16;i++)out.push(name[i]||0);out.push(0);return Uint8Array.from(out);}
+      if(op===0x19 && ok && types[s]===3){const ir=cabs[s]?store?.irName?.(cabs[s]-1):null;const out=[0x7e,0x19,1,s,cabs[s],0,0,cabs[s]===0||ir?1:0];const name=new TextEncoder().encode(cabs[s]?(ir||'EMPTY'):'BUILT IN');for(let i=0;i<16;i++)out.push(name[i]||0);out.push(0);return Uint8Array.from(out);}
       if(op===0x19)return Uint8Array.from([0x7e,0x19,0]);
       if(op===0x1a){const accepted=ok && types[s]===3 && Number.isInteger(a) && a>=0 && a<=42;if(accepted)cabs[s]=a;return Uint8Array.from([0x7e,op,accepted?1:0]);}
       if ((op === 0x15 || op === 0x16) && ok && busy) return Uint8Array.from([0x7e, op, 0]);
