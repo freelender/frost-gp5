@@ -1056,3 +1056,7 @@ html[data-palette="poster"][data-gear] .main > .container > #view-usage:not([hid
     & .cvscroll thead th { position: sticky; top: 0; background: var(--pp-band); z-index: 1; }
   }
 }
+
+/* Drums (wide windows): more room between the metronome column and the patterns, so the beat circles and the
+   percentages never touch the patterns' checkboxes */
+@media (min-width: 901px) { html[data-palette="poster"][data-gear] #view-metronome:not([hidden]) .mt { column-gap: clamp(28px, 3vw, 56px); } }
