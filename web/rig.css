@@ -517,6 +517,11 @@
   #view-looper .lpbar, #view-looper .lpfeet2 { grid-column: 1 / -1; }
   #view-looper .lpstage { grid-column: 1; grid-row: 3; min-height: 0; overflow: hidden; align-content: center; padding: 12px; gap: 10px; container-type: size; }
   #view-looper .lpside { grid-column: 2; grid-row: 3; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+  /* the DI riff player sits under the looper: the looper keeps a window's height and the page scrolls down to the player
+     (before, the player took the room and squeezed the tracks to nothing) */
+  .main:has(#view-looper:not([hidden]) > #di-player) { height: auto; min-height: max(100dvh, 640px); }
+  #view-looper:not([hidden]) > #di-player ~ .lp, #view-looper:not([hidden]):has(> #di-player) > .lp { flex: none; height: max(520px, calc(100dvh - 190px)); }
+  #view-looper:not([hidden]) > #di-player { flex: none; }
   #view-looper .lptabs { display: flex; gap: 4px; padding: 3px; border-radius: 10px; background: #0005; border: 1px solid var(--rig-line); }
   #view-looper .lptabs button { all: unset; cursor: pointer; flex: 1; text-align: center; padding: 6px 8px; border-radius: 7px; font: 700 11px var(--head); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
   #view-looper .lptabs button[aria-selected="true"] { background: var(--surface3); color: var(--txt); box-shadow: inset 0 0 0 1px var(--stroke2); }
@@ -588,7 +593,7 @@
 .mtloopmodes { display: flex; flex-wrap: wrap; gap: 6px 16px; }
 .mtdrumloops.dragging { outline: 2px dashed var(--blue); outline-offset: -6px; }
 .mtdrumloops label[hidden] { display: none; }
-.mtlooplist { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; }
+.mtlooplist { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; align-content: start; }   /* a short list (3/4) keeps its rows tight, not stretched to the tall one's height */
 .mtloop { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 10px; border: 1px solid var(--rig-line); border-radius: 10px; }
 .mtloop.on { border-color: var(--blue); box-shadow: inset 4px 0 0 var(--blue); }
 .mtloopselect { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 220px; cursor: pointer; }

@@ -995,3 +995,24 @@ html[data-palette="poster"] .topright .ghlink:hover { background: var(--pp-ink);
 html[data-palette="poster"] .topright .ghlink:focus-visible { outline: 2px solid var(--pp-ink); outline-offset: 2px; }
 html[data-palette="poster"]:has(#view-live:not([hidden]) > #live-panel:not([hidden])) .topright .ghlink { color: #fff; background: #ffffff12; box-shadow: 0 0 0 1px #ffffff3d; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
 html[data-palette="poster"]:has(#view-live:not([hidden]) > #live-panel:not([hidden])) .topright .ghlink:hover { background: #ffffff2e; color: #fff; }
+
+/* NAMs & IRs: the page stays put and only the two lists scroll, each on its own (wide windows; narrow ones keep the
+   page scroll, one column under the other) */
+@media (min-width: 861px) {
+  html[data-palette="poster"][data-gear]:has(#view-models:not([hidden])) .main { height: 100dvh; min-height: 0; overflow: hidden; }
+  html[data-palette="poster"][data-gear]:has(#view-models:not([hidden])) .main > .container { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+  html[data-palette="poster"][data-gear] #view-models:not([hidden]) {
+    flex: 1 1 0; min-height: 0; grid-template-rows: auto auto auto minmax(0, 1fr); padding-bottom: 0;
+    & > .model-pane, & > .model-pane[hidden] { display: flex !important; flex-direction: column; min-height: 0; }
+    & > .model-pane > .panel.pad:not(.import-panel) { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+    & > .model-pane > .import-panel { flex: none; max-height: 45%; overflow-y: auto; }
+    & .model-pane > .panel > .library { flex: 1 1 0; min-height: 96px; overflow-y: auto; overscroll-behavior: contain; padding-right: 6px; scrollbar-width: thin; scrollbar-color: var(--pp-ink) transparent; }
+  }
+}
+
+/* Looper: the riff player under the looper took the room and squeezed the looper to nothing; the looper keeps its own
+   height and the page scrolls to the player */
+html[data-palette="poster"][data-gear] .main > .container > #view-looper:not([hidden]) {
+  & > #looper { flex: 0 0 auto; min-height: 420px; }
+  & > #di-player { flex: none; margin-top: 18px; }
+}

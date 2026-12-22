@@ -1268,6 +1268,7 @@ dialog p {
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+#sr-announce { position: fixed; top: 0; left: 0; }   /* the announcer sits after the page: fixed, so its 1px never adds a scroll */
 .library li.current .libicon {
   box-shadow: 0 0 0 2px var(--focus);
 }
