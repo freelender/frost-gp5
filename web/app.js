@@ -68,8 +68,7 @@ function showStatus() {
   status($('status').dataset.kind === 'error' ? 'error' : 'off', $('status').dataset.kind === 'error' ? $('status-text').textContent : 'Not connected');
 }
 // Unsaved edits kept so they can be put back (see "unsaved edits" below); declared here because renderDirty reads them.
-const DRAFT_KEY = 'frost-live-draft';
-let draft = null, draftTimer = 0, offered = null;
+try { localStorage.removeItem('frost-live-draft'); } catch {}   // left by the old "restore unsaved edits" banner
 function toast(text, kind = '') {
   const t = document.createElement('div'); t.className = 'toast ' + kind; t.textContent = text; t.setAttribute('role', kind === 'bad' ? 'alert' : 'status');
   $('toasts').appendChild(t); setTimeout(() => t.remove(), kind === 'bad' ? 7000 : 4200);
@@ -167,7 +166,7 @@ const live = new LiveView($('chain-strip'), $('inspector'), {
   cabs: () => state.cabs,
   addFile: (kind, slot) => openImport(kind, slot),
   state: t => { $('live-state').textContent = t; },
-  edited: () => { if (state.partial) clearPartial(); if (!state.dirty) { state.dirty = true; renderDirty(); } keepDraft(); },
+  edited: () => { if (state.partial) clearPartial(); if (!state.dirty) { state.dirty = true; renderDirty(); } },
   refused: t => toast(t, 'bad'),
   limit: kind => limitPopup(kind),
   changed: () => { if (!state.op) refreshCurrent(); },   // the chain changed (maybe a preset switched on the pedal)
@@ -186,8 +185,6 @@ function renderDirty() {
   $('preset-dirty').hidden = !(shown && state.dirty);
   const dot = $('live-dirty-dot'); if (dot) { dot.hidden = !shown || cmp; dot.classList.toggle('dirty', state.dirty); dot.title = state.dirty ? 'Unsaved changes' : 'All changes saved'; }
   $('view-live').classList.toggle('comparing', cmp);
-  if (!state.dirty && draft) forgetDraft();
-  const db = $('draft-banner'); if (db) { db.hidden = !(offered && shown && !cmp && !state.dirty); if (!db.hidden) offerDraft(offered); }
   renderEditTools();
 }
 /** Undo, Redo, Compare and the save buttons: what each can do right now. */
@@ -395,7 +392,7 @@ async function readCurrent() { try { state.current = (await live.live?.presetSta
 async function refreshCurrent() {
   const was = state.current; await readCurrent();
   if (state.compare && state.current != null && state.compare.index !== state.current) { dropCompare(); updateButtons(); }   // the pedal moved to another preset: the comparison is over
-  if (was != null && state.current != null && state.current !== was) { const lost = state.dirty ? takeDraft() : null; dropCompare(); state.dirty = false; clearPartial(); live.clearHistory?.(); renderDirty(); if (lost) offerDraft(lost); }   // another preset is playing: the old edits are not its edits (kept to restore)
+  if (was != null && state.current != null && state.current !== was) { dropCompare(); state.dirty = false; clearPartial(); live.clearHistory?.(); renderDirty(); }   // another preset is playing: the old edits are not its edits
   if (state.current !== was) { renderPresets(); fillPresetSlots(); renderPresetNav(); }
 }
 /** The pedal's own refusal popup, mirrored (slot_editor.h popup: CHAIN TOO BIG / DSP LIMIT). */
@@ -1085,54 +1082,10 @@ async function loadPreset(i) {
 async function pedalCurrent() { try { return (await live.live?.presetStatus())?.current ?? null; } catch { return null; } }
 /** The pedal moved to another preset (footswitch) while the page still showed the old one: nothing here belongs to it any more. */
 function pedalSwitched(now) {
-  const lost = state.dirty ? takeDraft() : null;
   if (live.live) { live.live.cabSeen = {}; live.live.ctlSeen = undefined; }   // what was seen belonged to the old preset
   dropCompare(); state.dirty = false; state.fresh = false; clearPartial(); live.clearHistory?.(); renderDirty(); updateButtons();
   toast(`The pedal switched to ${now != null ? 'preset ' + pad2(now + 1) : 'another preset'}. Your edits to the previous preset are no longer shown here, and nothing was written.`, 'bad');
-  if (lost) offerDraft(lost);
 }
-// ---------- unsaved edits: kept so they can be put back ----------
-// While a preset has unsaved edits, the chain as edited (what the Editor shows: order, effects, switches, knob values)
-// is kept in memory and in this browser. If the pedal switches away (from its own footswitch or another page), or the
-// tab is closed, the edits can be put back on that preset with one press; nothing is written until it is saved.
-function snapshotDraft() {
-  const c = live.chainState; if (!c || state.current == null) return null;
-  const slots = c.types.map((type, s) => { const v = live.vals?.[s]; return { type, enabled: v?.enabled ?? !!c.enabled?.[s], values: v && v.type === type ? [...v.values] : [], cab: type === 3 ? live.live?.cabSeen?.[s] ?? null : null }; });
-  return { index: state.current, at: Date.now(), order: [...c.order], slots, ctl: live.live?.ctlSeen ?? null };
-}
-function keepDraft() {
-  clearTimeout(draftTimer);
-  draftTimer = setTimeout(() => {
-    if (!state.dirty) return;
-    draft = snapshotDraft(); if (draft) offered = null;   // new edits replace an older offer
-    try { if (draft) localStorage.setItem(DRAFT_KEY, JSON.stringify(draft)); } catch {}
-  }, 400);
-}
-/** The edits as last kept, and forgotten here (the chain shown may already be the new preset's, so it is not read again). */
-function takeDraft() { clearTimeout(draftTimer); const d = draft; draft = null; return d; }
-function forgetDraft() { clearTimeout(draftTimer); draft = null; try { localStorage.removeItem(DRAFT_KEY); } catch {} }
-function offerDraft(d) {
-  offered = d; const b = $('draft-banner'); if (!b) return;
-  b.hidden = false;
-  $('draft-text').textContent = `Your edits to preset ${pad2(d.index + 1)} were not saved. Restore them to keep working, then save.`;
-}
-function hideDraft() { offered = null; $('draft-banner').hidden = true; }
-$('draft-drop').onclick = () => { hideDraft(); forgetDraft(); };
-$('draft-restore').onclick = async () => {
-  const d = offered; if (!d || !live.attached || state.op || isBusy()) { if (!live.attached) toast('Connect the pedal to restore the edits.', 'bad'); return; }
-  if (!(await ask(`Restore your edits to preset ${pad2(d.index + 1)}?`, `The pedal goes to preset ${pad2(d.index + 1)} and your edits are put back on it. Nothing is saved until you press Save.`, 'Restore'))) return;
-  let failed = 0;
-  const ok = await exclusive('Restoring your edits', async () => {
-    try { await live.live.loadPreset(d.index); } finally { await live.ackRefusals(); }
-    failed = await restoreChain(d);
-  });
-  if (!ok) return;
-  hideDraft(); await refreshCurrent();
-  state.dirty = true; renderDirty(); keepDraft();
-  toast(failed ? `Edits restored, but the pedal refused ${failed} step${failed > 1 ? 's' : ''}. Check the preset before saving.` : `Your edits to preset ${pad2(d.index + 1)} are back. Save to keep them.`, failed ? 'bad' : 'ok');
-};
-// Edits left from a closed tab: offered once the pedal is connected.
-try { const old = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); if (old && Array.isArray(old.slots) && Number.isInteger(old.index)) offered = old; } catch {}
 /** A comparison or restore that did not fully reach the pedal: a persistent warning, and no quick save until a reload or a new edit. */
 function setPartial() {
   state.partial = true;
