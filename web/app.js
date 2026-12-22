@@ -1302,6 +1302,7 @@ $('preset-next').onclick = () => { const i = presetStep(1); if (i != null) loadP
 /* ---------- Presets: the Library (table of all slots, detail of the selected one) ---------- */
 community = new CommunityView($('community'), { catalog: loadCatalog });   // the Effect usage page: what everyone sharing runs
 if (!$('view-usage').hidden) community.open();
+else setTimeout(() => community.open(), 15000);   // a day-old reading updates in the background while you play, so the page opens ready
 const lib = { sel: null, anchor: null, checked: new Set(), filter: 'all', recs: new Map(), seen: null, token: 0, catalog: null, reading: null, pending: null };
 // A new order being made by dragging the rows (lib.pending[position] = the slot whose preset goes there): the list shows it
 // at once, the pedal gets it only on "Send to pedal" (sendOrder), "Discard" drops it.

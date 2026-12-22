@@ -1645,6 +1645,7 @@ export default {
     "No reports yet.": "Todavía no hay reportes.",
     "Effects in their presets": "Efectos en sus presets",
     "Switched on": "Encendido",
+    "Updating…": "Actualizando…",
   },
 
   patterns: {
@@ -1959,5 +1960,8 @@ export default {
     "{} active in the last 30 days": "{0} activos en los últimos 30 días",
     "Could not load the counts: {}": "No se pudieron cargar los conteos: {0}",
     "{} counts could not be read (the service was busy): they show ?. Load again in a minute.": "{0} conteos no se pudieron leer (el servicio estaba ocupado): muestran ?. Cargá de nuevo en un minuto.",
+    "Updated {}": "Actualizado {0}",
+    "Updating… {}%": "Actualizando… {0}%",
+    "Could not update the counts: {}": "No se pudieron actualizar los conteos: {0}",
   },
 };
