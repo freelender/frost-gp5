@@ -2059,11 +2059,12 @@ int fw_draw(unsigned knob,int force)
 #endif
         return 0;
     }
-    /* One band a call, as before (the main loop runs between bands); a band that did not change is skipped. */
+    /* The whole picture in one go (2026-12-24): a picture that is replaced halfway never stays half drawn. With the NAM
+     * playing all ten bands take some 27 ms, so a band that did not change is skipped. */
     while(band<80){
         const uint16_t *b=framebuffer+band*160;const uint32_t h=band_hash(b);const unsigned k=band>>3;
+        if(band_full || h!=band_sent[k]){band_sent[k]=h;gp5_blit(0,band,160,8,b);}
         band+=8;
-        if(band_full || h!=band_sent[k]){band_sent[k]=h;gp5_blit(0,band-8,160,8,b);if(band>=80)band_full=0;return band<80;}
     }
     band_full=0;return 0;
 }
