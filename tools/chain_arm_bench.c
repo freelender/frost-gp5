@@ -41,6 +41,16 @@ void bench_setup(unsigned type)
     for(i=0;i<bench_np;++i)(void)frost_chain_set(&cb_chain,0,i,bench_p[i]);
     if(type!=FROST_EMPTY)(void)frost_chain_enable(&cb_chain,0,1);
 }
+/* A chain of n slots: bench_types[i] with bench_cp[i][0..bench_cnp[i]) as its knobs, all switched on (a preset). */
+unsigned bench_types[FROST_SLOT_COUNT],bench_cnp[FROST_SLOT_COUNT];float bench_cp[FROST_SLOT_COUNT][16];
+void bench_setup_chain(unsigned n)
+{
+    unsigned i,j;
+    cb_map();frost_chain_init(&cb_chain);
+    (void)frost_chain_bind_delay(&cb_chain,&cb_delay);(void)frost_chain_bind_modulation(&cb_chain,cb_mod);(void)frost_chain_bind_reverb(&cb_chain,&cb_reverb);
+    bench_blocks=0;bench_ok=frost_chain_configure(&cb_chain,bench_types,n);
+    for(i=0;i<n;++i){for(j=0;j<bench_cnp[i];++j)(void)frost_chain_set(&cb_chain,i,j,bench_cp[i][j]);(void)frost_chain_enable(&cb_chain,i,1);}
+}
 /* White noise: mode 0 at 0.3, 1 at 0.003, 2 loud and near-silent bursts, 3 hot bursts and true silence. */
 void bench_fill(unsigned on)
 {

@@ -12,7 +12,12 @@ EMULATOR NUMBERS, NOT pedal cycles (the pedal's are about 2.5 to 3.5 times these
 their files and 38, 57 never reach the DSP: they are skipped.
 
   <emu python> tools/chain_arm_bench.py --toolchain <dir with arm-none-eabi-gcc> [--base REV] [--types 9,13,49]
-      [--params 50,50,50] [--input 0..3] [--json out.json]
+      [--params 50,50,50] [--input 0..4] [--presets] [--json out.json]
+
+--input 4 plays a plucked guitar phrase (a strummed E chord, then a single B3 pluck just before the measured blocks)
+instead of white noise: drives then see the small sample-to-sample steps of a real string. --presets runs every
+factory preset's whole chain (presets/factory.json, knobs as stored; IR and NAM slots left out) instead of one type
+at a time.
 
 Needs the unicorn and pyelftools Python packages. Never accesses hardware.
 """
@@ -80,14 +85,38 @@ class Emu:
         s.n=s.d=s.f=0;s.u.emu_start(s.sym[name]|1,0x01000000)
         return s.n+13*s.d+2*s.f
     def w32(s,name,v):s.u.mem_write(s.sym[name],struct.pack('<I',v))
-def run(e,t,params,mode,warm=300,blocks=32):
+def phrase(n):
+    """Karplus-Strong guitar phrase, deterministic: E2 B2 E3 G#3 strummed 12 ms apart at 0, B3 at 290 blocks."""
+    x=[0.0]*n;seed=[22222]
+    def rnd():
+        seed[0]=(seed[0]*1664525+1013904223)&0xffffffff;return ((seed[0]>>8)/8388608.0)-1.0
+    def pluck(start,f0,amp):
+        L=max(2,int(48000.0/f0+0.5));line=[];lp=0.0
+        for i in range(L):lp+=0.5*(amp*rnd()-lp);line.append(lp)
+        k=0;prev=0.0
+        for i in range(start,n):
+            v=line[k];line[k]=0.998*0.5*(v+prev);prev=v;x[i]+=v;k=k+1 if k+1<L else 0
+    for j,f in enumerate((82.41,123.47,164.81,207.65)):pluck(576*j,f,0.3)
+    pluck(290*64,246.94,0.4)
+    return x
+PHRASE=None
+def run(e,t,params,mode,warm=300,blocks=32,chain=None):
     """Mean estimated cycles of settled blocks and the output samples, or None if the chain refuses the type."""
     e.u.mem_write(e.sym['bench_p'],struct.pack('<16f',*(list(params)+[0.]*16)[:16]));e.w32('bench_np',len(params))
-    e.w32('bench_amp_mode',mode);e.w32('bench_rng',12345);e.call('bench_setup',t)
+    e.w32('bench_amp_mode',mode if mode<4 else 0);e.w32('bench_rng',12345)
+    if chain is None:e.call('bench_setup',t)
+    else:
+        for i,(ty,kn) in enumerate(chain):
+            e.u.mem_write(e.sym['bench_types']+4*i,struct.pack('<I',ty));e.u.mem_write(e.sym['bench_cnp']+4*i,struct.pack('<I',len(kn)))
+            e.u.mem_write(e.sym['bench_cp']+64*i,struct.pack('<16f',*(list(kn)+[0.]*16)[:16]))
+        e.call('bench_setup_chain',len(chain))
     if not struct.unpack('<i',e.u.mem_read(e.sym['bench_ok'],4))[0]:return None
+    global PHRASE
+    if mode==4 and (PHRASE is None or len(PHRASE)<64*(warm+blocks)):PHRASE=struct.pack('<%df'%(64*(warm+blocks)),*phrase(64*(warm+blocks)))
     out=bytearray();c=[]
     for b in range(warm+blocks):
-        e.call('bench_fill',1)
+        if mode==4:e.u.mem_write(e.sym['bench_in'],PHRASE[256*b:256*b+256]);e.w32('bench_blocks',b+1)
+        else:e.call('bench_fill',1)
         if b<warm:e.call('bench_block')
         else:c.append(e.call('bench_block',count=True))
         out+=e.u.mem_read(e.sym['bench_out'],256)
@@ -100,10 +129,30 @@ def names():
         if '=' in k:k,val=(x.strip() for x in k.split('='));v=int(val)
         out.append((v,k[6:]));v+=1
     return out
+def compare(t,n,rb,rw,empty):
+    cb,cw=rb[0]-empty['base'],rw[0]-empty['work']
+    fa=struct.unpack('<%df'%(len(rb[1])//4),rb[1]);fb=struct.unpack('<%df'%(len(rw[1])//4),rw[1])
+    es=sum(x*x for x in fa);ed=sum((x-y)**2 for x,y in zip(fa,fb))
+    snr=None if not ed else 10*math.log10(es/ed) if es else 0.0
+    print('%3d %-16s %8.0f -> %8.0f  (%+6.1f%%)  %s'%(t,n,cb,cw,100.0*(cw/cb-1.0) if cb else 0.0,'bit for bit' if not ed else 'error %.0f dB under the signal'%snr),flush=True)
+    return dict(type=t,name=n,before=round(cb),after=round(cw),identical=not ed,snr_db=snr)
+def factory_chains():
+    """(name, [(type, knobs)]) of every factory preset, knobs in effects.json order divided by their scale; IR and NAM
+    slots (types 3 and 33: they need files) left out."""
+    meta=json.loads((ROOT/'web/effects.json').read_text(encoding='utf-8'))['effects']
+    out=[]
+    for p in json.loads((ROOT/'presets/factory.json').read_text(encoding='utf-8'))['presets']:
+        chain=[]
+        for b in p['chain']:
+            if b['type'] in SKIP:continue
+            ps=meta[str(b['type'])]['params']
+            chain.append((b['type'],[float(b['params'].get(q['name'],q['initial']))/q.get('scale',1) for q in ps]))
+        out.append(('%02d %s'%(p['number'],p['name'][:12]),chain))
+    return out
 def main():
     a=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument('--toolchain',required=True);a.add_argument('--base',default='HEAD');a.add_argument('--types',default='')
-    a.add_argument('--params',default='');a.add_argument('--input',type=int,default=0,choices=range(4));a.add_argument('--json')
+    a.add_argument('--params',default='');a.add_argument('--input',type=int,default=0,choices=range(5));a.add_argument('--json');a.add_argument('--presets',action='store_true')
     o=a.parse_args()
     from pitch_harness import export_tree
     base=export_tree(o.base,ROOT/'build/chain_arm/base-src')
@@ -111,16 +160,15 @@ def main():
     emus={tag:Emu(elf) for tag,(elf,_) in built.items()};empty={tag:run(e,255,(),o.input,8,8)[0] for tag,e in emus.items()}
     params=[float(x) for x in o.params.split(',') if x];want={int(x) for x in o.types.split(',') if x}
     rows=[]
-    for t,n in names():
+    for name,chain in (factory_chains() if o.presets else ()):
+        rb,rw=run(emus['base'],0,(),o.input,chain=chain),run(emus['work'],0,(),o.input,chain=chain)
+        if rb is None or rw is None:print('%-16s refused'%name);continue
+        rows.append(compare(0,name,rb,rw,empty))
+    for t,n in (() if o.presets else names()):
         if t in SKIP or (want and t not in want):continue
         rb,rw=run(emus['base'],t,params,o.input),run(emus['work'],t,params,o.input)
         if rb is None or rw is None:print('%3d %-12s refused'%(t,n));continue
-        cb,cw=rb[0]-empty['base'],rw[0]-empty['work']
-        fa=struct.unpack('<%df'%(len(rb[1])//4),rb[1]);fb=struct.unpack('<%df'%(len(rw[1])//4),rw[1])
-        es=sum(x*x for x in fa);ed=sum((x-y)**2 for x,y in zip(fa,fb))
-        snr=None if not ed else 10*math.log10(es/ed) if es else 0.0
-        rows.append(dict(type=t,name=n,before=round(cb),after=round(cw),identical=not ed,snr_db=snr))
-        print('%3d %-12s %8.0f -> %8.0f  (%+6.1f%%)  %s'%(t,n,cb,cw,100.0*(cw/cb-1.0) if cb else 0.0,'bit for bit' if not ed else 'error %.0f dB under the signal'%snr),flush=True)
+        rows.append(compare(t,n,rb,rw,empty))
     sb,sw=built['base'][1],built['work'][1]
     for m in sorted(set(sb)|set(sw)):
         if sb.get(m)!=sw.get(m):print('overlay %-14s %5s -> %5s bytes'%(m,sb.get(m),sw.get(m)))
