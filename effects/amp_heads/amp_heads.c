@@ -114,18 +114,7 @@ FROST_FINLINE FROST_AMP_CLIP_OPT void frost_head_adaa2(float *u,float *v,float *
     }else{mu=frost_head_mean_slow(t0,t1);mv=frost_head_mean_slow(t1,t2);}
     *u=mu-cb;*v=mv-cb;
 }
-/* Power stage with the sag (2026-12-24): the stage plays clip(P u / den), den = 1 + sag*envelope >= 1, and its divide
- * also does the sag's, so a sample has one divide fewer. Same curve and means as clip(c u) with c = P/den, in other
- * float roundings.
- * Clean: with U = P u, clip(U/den) = U (27 den^2 + U^2) / (den (27 den^2 + 9 U^2)), a rail when |U| > 3 den; the two
- * substeps share the reciprocal as frost_amp_clip2 does (denominators below 2e3 for den < 2). */
-FROST_FINLINE FROST_AMP_CLIP_OPT void frost_amp_clip2_sag(float *u,float *v,float power,float den)
-{
-    float x=*u*power,y=*v*power,d2=27.0f*den*den,lim=3.0f*den,nx,dx,ny,dy,r;
-    if(x>lim){nx=1.0f;dx=1.0f;}else if(x< -lim){nx=-1.0f;dx=1.0f;}else{float x2=x*x;nx=x*(d2+x2);dx=den*(d2+9.0f*x2);}
-    if(y>lim){ny=1.0f;dy=1.0f;}else if(y< -lim){ny=-1.0f;dy=1.0f;}else{float y2=y*y;ny=y*(d2+y2);dy=den*(d2+9.0f*y2);}
-    r=1.0f/(dx*dy);*u=nx*dy*r;*v=ny*dx*r;
-}
+/* Power stage with the sag (2026-12-24): frost_amp_clip2_sag (amp_clip.h) for the clean voices. */
 /* Lead: the power ADAA (frost_head_adaa2, bias 0) of t1 = U/den, t2 = V/den with t0 = *last. Scaled by den inside the
  * knees: Su = su den^2, Sv = sv den^2, R = 1/(den Su Sv), so 1/den = Su Sv R, ru = (8/3) den^3 Sv R,
  * zu = (U^2 - (t0 den)^2) den Sv R (and the same for v). Beyond a knee (cold): 1/den on its own and the slow means. */

@@ -61,16 +61,22 @@ FROST_HOT FROST_NOINLINE FROST_OVL(wah) void frost_wah_block(void *state,const f
     if(frost_bass_on(p[4])){
         const float gx=frost_onepole(150.0f),lows=WAH_BASS_LOWS*frost_level(p[2]);float sub=z[8];
         g0=wah_g(p0,WAH_BASS_HEEL_HZ,WAH_BASS_OCTAVES);g1=wah_g(p1,WAH_BASS_HEEL_HZ,WAH_BASS_OCTAVES);dg=(g1-g0)/(float)n;lv=WAH_PEAK*k*frost_level(p[2]);
+        float gl=-1.0f,a1=0.0f,a2=0.0f,a3=0.0f;   /* g >= 0: the first sample always computes */
         for(i=0;i<n;++i){
-            float g=g0+dg*(float)(i+1u),a1=1.0f/(1.0f+g*(g+k)),a2=g*a1,a3=g*a2,v3=x[i]-c2,v1=a1*c1+a2*v3,v2=c2+a2*c1+a3*v3;
+            float g=g0+dg*(float)(i+1u),v3,v1,v2;
+            if(g!=gl){gl=g;a1=1.0f/(1.0f+g*(g+k));a2=g*a1;a3=g*a2;}   /* a parked pedal: one divide a block (2026-12-24) */
+            v3=x[i]-c2;v1=a1*c1+a2*v3;v2=c2+a2*c1+a3*v3;
             c1=2.0f*v1-c1;c2=2.0f*v2-c2;sub+=gx*(x[i]-sub);
             y[i]=frost_rail(lv*v1+lows*sub,8.0f);
         }
         z[8]=sub;
     }else{
     g0=wah_g(p0,WAH_HEEL_HZ,WAH_OCTAVES);g1=wah_g(p1,WAH_HEEL_HZ,WAH_OCTAVES);dg=(g1-g0)/(float)n;lv=WAH_PEAK*k*frost_level(p[2]);
+    float gl=-1.0f,a1=0.0f,a2=0.0f,a3=0.0f;
     for(i=0;i<n;++i){
-        float g=g0+dg*(float)(i+1u),a1=1.0f/(1.0f+g*(g+k)),a2=g*a1,a3=g*a2,v3=x[i]-c2,v1=a1*c1+a2*v3,v2=c2+a2*c1+a3*v3;
+        float g=g0+dg*(float)(i+1u),v3,v1,v2;
+        if(g!=gl){gl=g;a1=1.0f/(1.0f+g*(g+k));a2=g*a1;a3=g*a2;}   /* the same coefficients while g holds: bit for bit */
+        v3=x[i]-c2;v1=a1*c1+a2*v3;v2=c2+a2*c1+a3*v3;
         c1=2.0f*v1-c1;c2=2.0f*v2-c2;
         y[i]=frost_rail(lv*v1,8.0f);
     }
