@@ -8,7 +8,8 @@
  * modulation, reverb) and an effect's "room" is its class. "ringTail" marks ANT DELAY, which takes the delay
  * ring's tail, and "leavesTail" the delay-class effects that leave it free (it may join one of them). "tailDelay" marks the
  * delays that can run in the ring's free end beside one "tailOwner" (2026-12-20, metadata.h frost_ring_step); "duckMoves"
- * marks DUCKVERB, which may play from the reverb workspace instead (metadata.h frost_ring_duck_moves). Built and run by
+ * marks DUCKVERB, which may play from the reverb workspace instead (metadata.h frost_ring_duck_moves); "ringHavoc",
+ * "leavesEnd" and "ringRoom" (2026-12-24) the rest of metadata.h frost_ring_front's rule. Built and run by
  * tools/export_effects.py. */
 #define FROST_MOD_WORKSPACES 3u   /* as the release build (--ir-link) */
 #include <stdint.h>
@@ -37,7 +38,7 @@ API int export_effects(const char *path)
         for(k=frost_picker_start[c];k<frost_picker_start[c+1];++k)fprintf(f,"%s%u",k>frost_picker_start[c]?",":"",(unsigned)frost_picker_types[k]);
         fputc(']',f);
     }
-    fprintf(f,"],\n \"dsp\": {\"block\": %u, \"base\": %lu, \"limit\": %lu},\n \"rooms\": [0, %u, %u, %u, %u],\n \"effects\": {\n",BLOCK_CYCLES,(unsigned long)FROST_LOAD_BASE_CYCLES,(unsigned long)FROST_LOAD_BUDGET_CYCLES,(unsigned)FROST_IR_WORKSPACES,(unsigned)FROST_DELAY_WORKSPACES,(unsigned)FROST_MOD_WORKSPACES,(unsigned)FROST_REVERB_WORKSPACES);
+    fprintf(f,"],\n \"dsp\": {\"block\": %u, \"base\": %lu, \"limit\": %lu},\n \"rooms\": [0, %u, %u, %u, %u],\n \"ringFront\": 1,\n \"effects\": {\n",BLOCK_CYCLES,(unsigned long)FROST_LOAD_BASE_CYCLES,(unsigned long)FROST_LOAD_BUDGET_CYCLES,(unsigned)FROST_IR_WORKSPACES,(unsigned)FROST_DELAY_WORKSPACES,(unsigned)FROST_MOD_WORKSPACES,(unsigned)FROST_REVERB_WORKSPACES);
     for(t=0;t<FROST_EFFECTS;++t){
         const FrostControlEffect *e=&frost_control_effects[t];
         fprintf(f,"  \"%u\": {\"short\": ",t);str(f,e->short_name);fprintf(f,", \"name\": ");str(f,e->name);
@@ -48,6 +49,13 @@ API int export_effects(const char *path)
         if(frost_ring_tail_ok(t))fprintf(f,", \"tailDelay\": true");        /* 2026-12-20: runs in the ring's free end beside an owner */
         else if(frost_ring_owner_ok(t))fprintf(f,", \"tailOwner\": true");  /* leaves room for a tail delay (metadata.h frost_ring_step) */
         if(t==FROST_DUCKVERB)fprintf(f,", \"duckMoves\": true");   /* 2026-12-20 (option 2): may play from the reverb workspace (metadata.h frost_ring_duck_moves) */
+        /* 2026-12-24 (delay memory round): HAVOC's 4,096 words go to the ring's start, its end or the reverb workspace;
+         * "leavesEnd" marks the blocks that leave the ring's last 4,096 words to it; "ringRoom" is an owner's room word
+         * as numbers (metadata.h frost_ring_room): the first ring word a tail delay may use with QUALITY at 0 and at 1,
+         * and that QUALITY parameter (7: none), so the website reads the firmware's own room. */
+        if(t==FROST_HAVOC)fprintf(f,", \"ringHavoc\": true");
+        if(frost_ring_leaves_end(t))fprintf(f,", \"leavesEnd\": true");
+        if(frost_ring_owner_ok(t)){unsigned r=frost_ring_room(t);fprintf(f,", \"ringRoom\": [%u, %u, %u]",frost_ring_room_start(r,0.0f),frost_ring_room_start(r,1.0f),r>>28);}
         p=frost_load_mode_param(t);
         if(p<e->count && e->p[p].labels){
             fprintf(f,", \"loadBy\": {\"param\": %u, \"costs\": [",p);

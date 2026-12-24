@@ -131,18 +131,19 @@ static int editor_queue_enable(FrostEditor *e,unsigned slot,unsigned value)
  * slot whose type differs from the live chain. */
 static unsigned editor_holder(const FrostEditor *e,const uint8_t *types)
 {
-    unsigned i,n,t,c,u,ring,alt=FROST_EMPTY;
+    unsigned i,n,t,c,u,ring,rev=0,alt=FROST_EMPTY;
     for(n=0;n<FROST_SLOT_COUNT && (types[n]==e->types[n] || types[n]==FROST_EMPTY);++n){}
     if(n==FROST_SLOT_COUNT)return FROST_EMPTY;
     t=types[n];c=frost_type_workspace(t);ring=c==FROST_WORKSPACE_DELAY || t==FROST_ANTDLY;
+    for(i=0;i<FROST_SLOT_COUNT;++i)if(i!=n && frost_type_is_reverb(types[i]))rev=512u;   /* frost_ring_step's reverb bit */
     if(c==FROST_WORKSPACE_IR || c==FROST_WORKSPACE_MODULATION)return FROST_EMPTY;
     for(i=0;i<FROST_SLOT_COUNT;++i){
         u=types[i];if(i==n || u==FROST_EMPTY)continue;
         if(!ring){if(c!=FROST_WORKSPACE_NONE && frost_type_workspace(u)==c)return u;
-                  if(c==FROST_WORKSPACE_REVERB && u==FROST_DUCKVERB && alt==FROST_EMPTY)alt=u;   /* option 2: it plays from the reverb memory */
+                  if(c==FROST_WORKSPACE_REVERB && (u==FROST_DUCKVERB || u==FROST_HAVOC || u==FROST_ANTDLY) && alt==FROST_EMPTY)alt=u;   /* option 2 (2026-12-24: HAVOC, ANT DELAY): it plays from the reverb memory */
                   continue;}
         if(!frost_type_is_delay(u) && u!=FROST_ANTDLY)continue;
-        if(!frost_ring_admits(frost_ring_step(frost_ring_step(0u,t),u)))return u;   /* the two cannot share the ring */
+        if(!frost_ring_admits(frost_ring_step(frost_ring_step(rev,t),u)))return u;   /* the two cannot share the ring (2026-12-24: beside the board's reverb) */
         if(alt==FROST_EMPTY)alt=u;   /* only all three together refuse: name the first */
     }
     return alt;

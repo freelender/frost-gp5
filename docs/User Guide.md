@@ -278,19 +278,20 @@ On a preset change, tails are cut and the output fades through a silent gap.
 
 ### A delay beside a reverb that uses the delay memory
 
-SHIMMER, FREEZE, REVERSE, LOFI, VERBITY2, DUCKVERB, CLEARCOAT and PITCHDLY use the
+SHIMMER, FREEZE, REVERSE, LOFI, VERBITY2, DUCKVERB, CLEARCOAT, PAD and PITCHDLY use the
 delay memory, which holds one effect. One **DIGI, TAPE, BBD or PING** can still share
 the chain with one of them: the delay plays in the part of the memory the other
 effect leaves free, so its longest TIME depends on that effect:
 
 | Beside | Longest TIME (DIGI, TAPE) |
 |---|---|
-| DUCKVERB | about 750 ms |
+| DUCKVERB, HAVOC | about 750 ms |
 | LOFI, REVERSE in QUALITY STD | about 575 ms |
 | VERBITY2 / CLEARCOAT in QUALITY STD | about 555 / 480 ms |
 | SHIMMER in QUALITY STD | about 280 ms |
 | REVERSE in QUALITY HQ, PITCHDLY | about 235 ms |
 | FREEZE | about 185 ms |
+| PAD | about 210 ms |
 | SHIMMER in QUALITY HQ | about 150 ms |
 | CLEARCOAT / VERBITY2 in QUALITY HQ | about 39 / 65 ms |
 
@@ -302,7 +303,7 @@ is set past the room, the screen shows the longest time with MAX (for example
 time again. A tap tempo that does not fit is halved (a quarter becomes an eighth) so
 the echoes stay on the beat. Switching VERBITY2, CLEARCOAT, SHIMMER or REVERSE between STD and HQ
 changes the room and restarts the delay empty, and the effect itself starts empty when a
-delay joins or leaves it. ANT DELAY cannot join such a pair,
+delay joins or leaves it. With REVERB, SPACE or SPRING in the chain ANT DELAY cannot join such a pair,
 and two delays still do not share the memory. A block the pedal refuses for this
 shows **MEMORY IN USE** with the block in the way (SHARES WITH SHIMMER).
 
@@ -313,6 +314,17 @@ LOFI, VERBITY2, CLEARCOAT and the others, and beside a pair such as SHIMMER and 
 It starts empty (about 12 ms of dry) when it moves. With DIGI, TAPE, BBD or PING alone it
 stays in the delay memory as before. Adding REVERB, SPACE or SPRING to such a chain is
 refused with MEMORY IN USE (SHARES WITH DUCKVERB), because DUCKVERB needs that memory.
+
+**ANT DELAY and HAVOC** can use the reverb memory the same way. When no REVERB, SPACE or
+SPRING is in the chain, ANT DELAY plays from the reverb memory beside any effect that uses
+the delay memory, or beside a pair such as SHIMMER and DIGI, with the same sound. HAVOC
+does too, so HAVOC (the modulation) fits beside a delay and a reverb that share the delay
+memory. With REVERB, SPACE or SPRING in the chain, HAVOC stays in the delay memory: at its
+end beside FREEZE, PITCHDLY, PAD, REVERSE, LOFI or DUCKVERB, or at its start beside DIGI,
+TAPE, BBD or PING (their longest TIME is then about 750 ms) or ANT DELAY. PAD leaves the
+end of the delay memory free, so ANT DELAY fits after it, and a DIGI, TAPE, BBD or PING
+plays after it as after FREEZE. Adding REVERB, SPACE or SPRING to a chain where ANT DELAY
+or HAVOC plays from the reverb memory is refused with MEMORY IN USE, naming that block.
 
 Only a delay and a reverb that share the memory load the larger code that lets
 them share it (BBD, TAPE, PING, CLEARCOAT, VERBITY2, SHIMMER and REVERSE have two sizes),

@@ -58,6 +58,20 @@ API unsigned chain_tail_start(unsigned owner,float q){return frost_ring_tail_sta
 /* 2026-12-20 (option 2): the chain's ring layout, and whether a DUCKVERB plays from the reverb workspace. */
 API unsigned chain_ring_layout(const unsigned *types,unsigned n){return frost_ring_layout(types,n);}
 API int chain_duck_rev(void){return frost_duckverb_rev==(int16_t *)(void *)&reverb_workspace;}
+/* 2026-12-24 (delay memory round): where a slot's ring words are: 0 none, 1 the ring's start, 2 the reverb workspace,
+ * 3 the ring's last 4,096 words (HAVOC), 4 ANT DELAY's tail in the reverb workspace; 5 anything else. And the frontmost
+ * block (engine/metadata.h frost_ring_front) the rule picks for these types. */
+API int chain_slot_where(unsigned slot)
+{
+    const char *r=slot<FROST_SLOTS?*(const char *const *)(const void *)&state.slots[slot].state:0,*w=(const char *)(const void *)&delay_workspace,*v=(const char *)(const void *)&reverb_workspace;
+    if(!r)return 0;if(r==w)return 1;if(r==v)return 2;
+    if(r==(const char *)(const void *)(delay_workspace.line.pcm+FROST_RING_WORDS-FROST_RING_HAVOC_WORDS))return 3;
+    if(r+2u*FROST_ANTDLY_OFF==v)return 4;
+    return 5;
+}
+API unsigned chain_ring_front(const unsigned *types,unsigned n){unsigned i,st=0;for(i=0;i<n;++i)st=frost_ring_step(st,types[i]);return frost_ring_front(st);}
+API void chain_reverb_fill(int v){unsigned i;int16_t *w=(int16_t *)(void *)&reverb_workspace;for(i=0;i<sizeof(reverb_workspace)/2u;++i)w[i]=(int16_t)v;}
+API int chain_reverb_count(int v,unsigned from,unsigned to){unsigned i;int n=0;const int16_t *w=(const int16_t *)(const void *)&reverb_workspace;for(i=from;i<to && i<sizeof(reverb_workspace)/2u;++i)n+=w[i]==(int16_t)v;return n;}
 API unsigned chain_tail_most(unsigned tail,unsigned start){return frost_ring_tail_most(tail,frost_ring_tail_len(tail,start));}
 API int chain_route(const unsigned *types,const unsigned *order,unsigned pre){return frost_chain_request_route(&state,types,order,pre);}
 API unsigned chain_transition(void){return state.transition;}

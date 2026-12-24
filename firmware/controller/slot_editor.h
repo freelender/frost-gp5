@@ -361,11 +361,12 @@ static unsigned tail_cap_ms(unsigned slot)
 {
     unsigned i,t=editor.types[slot],o=FROST_SLOT_COUNT,delays=0,q,most,ms,st=0,duck=0;float qv=0.0f;const FrostControlEffect *e;
     if(slot>=FROST_SLOT_COUNT || !frost_ring_tail_ok(t))return 0;
-    /* option 2: a DUCKVERB that plays from the reverb memory is not on the ring (engine/chain.h frost_ring_bind) */
+    /* option 2: a DUCKVERB that plays from the reverb memory is not on the ring (engine/chain.h frost_ring_bind);
+     * 2026-12-24: nor HAVOC there (engine/metadata.h frost_ring_front) */
     for(i=0;i<FROST_SLOT_COUNT;++i)st=frost_ring_step(st,editor.types[i]);
-    duck=frost_ring_duck_moves(st);
+    st=frost_ring_front(st);duck=st==1u?FROST_DUCKVERB:st==3u?FROST_HAVOC:FROST_EMPTY;
     for(i=0;i<FROST_SLOT_COUNT;++i)if(frost_type_is_delay(editor.types[i])){
-        if(duck && editor.types[i]==FROST_DUCKVERB){duck=0;continue;}
+        if(editor.types[i]==duck){duck=FROST_EMPTY;continue;}
         ++delays;if(i!=slot)o=i;}
     if(delays!=2u || o==FROST_SLOT_COUNT || !frost_ring_owner_ok(editor.types[o]))return 0;
     q=frost_ring_owner_q(editor.types[o]);if(q<FROST_PARAMETERS)qv=(float)editor_integer(&editor,o,q);
