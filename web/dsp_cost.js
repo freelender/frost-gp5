@@ -58,7 +58,7 @@ export function roomFor(catalog, types, vals, s) {
  * DUCKVERB may play from the reverb memory instead (front: 1 DUCKVERB, 2 ANT DELAY, 3 HAVOC, 0 none).
  */
 export function ringRule(catalog, types) {
-  let a = 0, d = 0, k = 0, h = 0, tail = false, owner = false, fills = false, blocksEnd = false, rev = false;
+  let a = 0, d = 0, k = 0, h = 0, pd = 0, lf = 0, tail = false, owner = false, fills = false, blocksEnd = false, rev = false;
   for (const t of types) {
     const e = catalog.effects[t];
     if (!e) continue;
@@ -68,6 +68,8 @@ export function ringRule(catalog, types) {
     if (e.duckMoves) { k++; continue; }
     if (e.ringHavoc) { h++; continue; }
     d++;
+    if (e.ringPair === 1) pd++;
+    if (e.ringPair === 2) lf++;
     if (e.tailDelay) tail = true;
     if (e.tailOwner) owner = true;
     if (!e.leavesTail) fills = true;
@@ -88,6 +90,7 @@ export function ringRule(catalog, types) {
   else if (more && a === 1 && fits(0, k, h)) front = 2;
   else if (more && h && fits(a, k, h - 1)) front = 3;
   else if (more && k && fits(a, k - 1, h)) front = 1;
+  else if (!rev && catalog.ringPair && d === 2 && !a && !k && !h && pd === 1 && lf === 1) front = 4;   // option A: PITCHDLY and LOFI side by side
   const ok = front >= 0, users = d + k - (front === 1) + h - (front === 3);
   return { ok, pair: ok && users === 2 && tail, moved: front === 1, front: Math.max(front, 0) };
 }
@@ -115,6 +118,7 @@ const onRing = e => e?.room === 2 || !!e?.ringTail;
  * from its memory.
  */
 function ringHolder(catalog, others, type) {
+  if (!onRing(catalog.effects[type]) && ringRule(catalog, others).front === 4) return others.find(t => catalog.effects[t]?.ringPair);   // option A: the pair holds it
   if (!onRing(catalog.effects[type])) return others.find(t => catalog.effects[t]?.duckMoves || catalog.effects[t]?.ringHavoc || catalog.effects[t]?.ringTail);   // 2026-12-24: they may play from it
   const on = others.filter(t => onRing(catalog.effects[t])), rev = others.filter(t => catalog.effects[t]?.room === 4);
   return on.find(u => !ringAdmits(catalog, [type, u, ...rev])) ?? on[0];   // 2026-12-24: with the reverbs on the board

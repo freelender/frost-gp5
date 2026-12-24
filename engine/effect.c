@@ -447,7 +447,12 @@ FROST_XCODE float frost_x_autopan_sample(FrostEffectState *s,float x,const float
 #endif
 /* effects/pitchdly (Airwindows PitchDelay port): its own overlay module, the same wrapper pattern; the ring is the delay workspace. */
 FROST_XCODE void frost_x_pitchdly_reset(FrostEffectState *s);
-FROST_XCODE void frost_x_pitchdly_reset(FrostEffectState *s){frost_pitchdly_reset(&s->pitchdly);}
+/* 2026-12-24 (option A): beside LOFI the ring pointer has bit 0 set and the rate sits after the words (effects/delay/
+ * delay.h FROST_RING_RATE_AFTER); the resident reset then runs without the ring (no header write), and the rate is reset
+ * here, in dsp-data flash, so the resident code keeps its size. */
+FROST_XCODE void frost_x_pitchdly_reset(FrostEffectState *s)
+{FrostDelay *r=s->pitchdly.ring;if(!((uintptr_t)r&FROST_RING_RATE_AFTER)){frost_pitchdly_reset(&s->pitchdly);return;}
+ s->pitchdly.ring=0;frost_pitchdly_reset(&s->pitchdly);s->pitchdly.ring=r;frost_dr_reset(frost_ring_rate(r,FROST_PITCHDLY_WORDS));}
 FROST_XCODE float frost_x_pitchdly_sample(FrostEffectState *s,float x,const float *p);
 #ifdef FROST_OVERLAYS
 FROST_XCODE float frost_x_pitchdly_sample(FrostEffectState *s,float x,const float *p){return frost_ovl_call(&s->pitchdly,x,p,FROST_PITCHDLY);}
@@ -636,7 +641,9 @@ FROST_XCODE float frost_x_basseq_sample(FrostEffectState *s,float x,const float 
 #endif
 /* effects/lofi: its own overlay module, the same wrapper pattern; the ring is the delay workspace. */
 FROST_XCODE void frost_x_lofi_reset(FrostEffectState *s);
-FROST_XCODE void frost_x_lofi_reset(FrostEffectState *s){frost_lofi_reset(&s->lofi);}
+FROST_XCODE void frost_x_lofi_reset(FrostEffectState *s)   /* 2026-12-24 (option A): as PITCHDLY's */
+{FrostDelay *r=s->lofi.ring;if(!((uintptr_t)r&FROST_RING_RATE_AFTER)){frost_lofi_reset(&s->lofi);return;}
+ s->lofi.ring=0;frost_lofi_reset(&s->lofi);s->lofi.ring=r;frost_dr_reset(frost_ring_rate(r,FROST_LOFI_WORDS));}
 FROST_XCODE float frost_x_lofi_sample(FrostEffectState *s,float x,const float *p);
 #ifdef FROST_OVERLAYS
 FROST_XCODE float frost_x_lofi_sample(FrostEffectState *s,float x,const float *p){return frost_ovl_call(&s->lofi,x,p,FROST_LOFI);}

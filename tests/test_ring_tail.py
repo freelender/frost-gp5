@@ -66,6 +66,49 @@ class RingTailTests(unittest.TestCase):
         self.assertEqual(front(DUCKVERB,DELAY),1);self.assertEqual(front(DUCKVERB,SHIMMER,ANTDLY),1)   # as before
 
     def where(self,slot):return self.c.chain_slot_where(slot)
+    def test_option_a_pitchdly_and_lofi_share_bit_exact(self):
+        """2026-12-24 (option A): with no REVERB, SPACE or SPRING, one PITCH DELAY and one LOFI play side by side over the
+        reverb memory and the ring, each bit for bit as alone, and the reverb memory's first words stay untouched."""
+        c=self.c;front=lambda *t:c.chain_ring_front((ct.c_uint*len(t))(*t),len(t))
+        for ok in ((PITCHDLY,LOFI),(LOFI,PITCHDLY),(PITCHDLY,GAIN,LOFI)):
+            self.assertEqual(self.admits(*ok),1,ok);self.assertEqual(front(*ok),4,ok);self.assertEqual(self.layout(*ok),0,ok)
+        for no in ((PITCHDLY,LOFI,REVERB),(PITCHDLY,LOFI,SPACE),(PITCHDLY,LOFI,SPRING),(PITCHDLY,LOFI,DIGI),(PITCHDLY,LOFI,ANTDLY),
+                   (PITCHDLY,LOFI,HAVOC),(PITCHDLY,LOFI,DUCKVERB),(PITCHDLY,LOFI,LOFI),(PITCHDLY,PITCHDLY,LOFI),(PITCHDLY,REVERSE),
+                   (LOFI,FREEZE),(PITCHDLY,PITCHDLY),(LOFI,LOFI)):
+            self.assertEqual(self.admits(*no),0,no)
+        top=lambda t,n:c.chain_parameter_bound(t,[c.chain_parameter_name(t,i) for i in range(c.chain_parameter_count(t))].index(n),1)
+        def pd(s):
+            for n,v in ((b'TIME',.7),(b'REGEN',.6),(b'PITCH',.7),(b'MIX',.6)):self.param(s,PITCHDLY,n,v*top(PITCHDLY,n))
+        def lf(s):
+            for n,v in ((b'DECAY',.8),(b'WEAR',.5),(b'MIX',.6),(b'SIZE',1.0)):self.param(s,LOFI,n,v*top(LOFI,n))
+        x=[0.0]*(3*SR)
+        for i in range(0,len(x),5000):x[i]=0.6
+        for i in range(SR,2*SR):x[i]+=0.2*((i*7919)%200-100)/100.0   # one second of noise: every word written
+        def run(types,setup,check=None,inp=None):
+            self.configure(*types);setup();self.play([0.0]*4096);y=self.play(x if inp is None else inp)
+            if check:check()
+            self.assertEqual(c.chain_faults(),0);return y
+        a=run((PITCHDLY,),lambda:pd(0),lambda:self.assertEqual(self.where(0),1))
+        ab=run((LOFI,),lambda:lf(0),lambda:self.assertEqual(self.where(0),1),inp=a)
+        n=c.chain_reverb_words()-2506
+        def both():
+            pd(0);lf(1);c.chain_reverb_fill(777)
+        y=run((PITCHDLY,LOFI),both,lambda:[self.assertEqual(self.where(0),7),self.assertEqual(self.where(1),6),
+                                            self.assertEqual(c.chain_reverb_count(777,0,n),n)])
+        self.assertEqual(y,ab)                                                   # PITCH DELAY alone, then LOFI alone
+        self.assertGreater(max(abs(u-v) for u,v in zip(a,x)),0.05);self.assertGreater(max(abs(u-v) for u,v in zip(ab,a)),0.05)   # both wet
+        b=run((LOFI,),lambda:lf(0));ba=run((PITCHDLY,),lambda:pd(0),inp=b)
+        self.assertEqual(run((LOFI,PITCHDLY),lambda:[lf(0),pd(1)],lambda:[self.assertEqual(self.where(0),6),self.assertEqual(self.where(1),7)]),ba)
+        # route changes: LOFI leaves (PITCH DELAY back on the ring), comes back (side by side again), a reverb is refused
+        types=(ct.c_uint*9)(PITCHDLY,LOFI,*[EMPTY]*7);order=(ct.c_uint*9)(*range(9))
+        self.configure(PITCHDLY,LOFI);self.assertEqual((self.where(0),self.where(1)),(7,6))
+        types[1]=EMPTY;self.assertEqual(c.chain_route(types,order,9),1);self.play([0.0]*4096);self.assertEqual(self.where(0),1)
+        types[1]=LOFI;self.assertEqual(c.chain_route(types,order,9),1);self.play([0.0]*4096);self.assertEqual((self.where(0),self.where(1)),(7,6))
+        types[2]=REVERB;self.assertEqual(c.chain_route(types,order,9),0)
+        types[2]=EMPTY;types[1]=DIGI;self.assertEqual(c.chain_route(types,order,9),1);self.play([0.0]*4096)
+        self.assertEqual(c.chain_transition(),0);self.assertEqual(self.where(0),1)
+        self.assertEqual(c.chain_faults(),0)
+
     def test_havoc_and_antdly_places_are_bit_exact(self):
         """HAVOC and ANT DELAY play the same samples wherever the binder puts them, and leave the others' words alone."""
         c=self.c;x=[0.0]*(SR//2)

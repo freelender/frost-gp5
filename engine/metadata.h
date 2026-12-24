@@ -163,6 +163,11 @@ FROST_META_INLINE unsigned frost_ring_owner_ok(unsigned type)
  * ring's start (an owner beside a tail delay or ANT DELAY), at its end beside one delay-class block that leaves the last
  * 4,096 words free (frost_ring_leaves_end), or in the reverb workspace (frost_ring_front). */
 #define FROST_RING_HAVOC_WORDS 4096u
+/* 2026-12-24 (option A, frost_ring_front 4): ring-relative starts of LOFI's and PITCHDLY's words (PITCHDLY's below 0:
+ * in the reverb workspace before the ring); each one's rate (FrostDelayRate, 36 bytes) right after its words. */
+#define FROST_RING_PAIR_RATE 18u
+#define FROST_RING_PAIR_LOFI (FROST_RING_WORDS-8192u)
+#define FROST_RING_PAIR_BEFORE (16384u+FROST_RING_PAIR_RATE-FROST_RING_PAIR_LOFI)   /* PITCHDLY's words in the reverb workspace */
 FROST_META_INLINE unsigned frost_ring_leaves_end(unsigned type)
 {return type==FROST_FREEZE || type==FROST_PITCHDLY || type==FROST_PAD || type==FROST_REVERSE || type==FROST_LOFI || type==FROST_DUCKVERB;}
 /* An owner whose pedal kernel has two parts (effects/delay/delay.h FROST_RING_PARTS): it starts empty when a tail delay
@@ -230,7 +235,8 @@ FROST_META_INLINE unsigned frost_ring_tail_time_p(unsigned tail){return tail==FR
  * (a second sets bit 1), bits 2..3: delay-class blocks other than DUCKVERB and HAVOC (up to 3), bit 4: a tail delay,
  * bit 5: an owner that leaves room (DUCKVERB and HAVOC aside), bit 6: a delay-class block that fills ANT DELAY's tail,
  * bits 7..8: DUCKVERBs (up to 3), bit 9: a reverb-class block (REVERB, SPACE, SPRING), bits 10..11: HAVOCs (up to 3),
- * bit 12: a delay-class block (DUCKVERB and HAVOC aside) that does not leave the ring's last 4,096 words free. */
+ * bit 12: a delay-class block (DUCKVERB and HAVOC aside) that does not leave the ring's last 4,096 words free,
+ * bit 13: a PITCHDLY, bit 14: a LOFI (2026-12-24, option A: the pair frost_ring_front 4). */
 FROST_META_INLINE unsigned frost_ring_step(unsigned st,unsigned type)
 {
     if(type==FROST_ANTDLY)return (st&3u)?st|2u:st|1u;
@@ -243,6 +249,8 @@ FROST_META_INLINE unsigned frost_ring_step(unsigned st,unsigned type)
         if(frost_ring_owner_ok(type))st|=32u;
         if(!frost_antdly_partner_ok(type))st|=64u;
         if(!frost_ring_leaves_end(type))st|=4096u;
+        if(type==FROST_PITCHDLY)st|=8192u;
+        if(type==FROST_LOFI)st|=16384u;
     }
     return st;
 }
@@ -267,8 +275,14 @@ FROST_META_INLINE unsigned frost_ring_fits(unsigned st,unsigned a,unsigned k,uns
 }
 /* 2026-12-24 (delay memory round): the block that plays from the reverb workspace (11,292 bytes, free when no
  * reverb-class block is in the chain) instead of the ring: 0 none, 1 a DUCKVERB (option 2, as before), 2 ANT DELAY
- * (its 3,656 words), 3 HAVOC (its 4,096 words); FROST_RING_REFUSED when no layout holds the chain. The layout of every
- * chain admitted before comes first, so it keeps its layout; then ANT DELAY, HAVOC and a DUCKVERB, in that order. */
+ * (its 3,656 words), 3 HAVOC (its 4,096 words), 4 PITCHDLY and LOFI side by side over the reverb workspace and the
+ * ring (option A, below); FROST_RING_REFUSED when no layout holds the chain. The layout of every chain admitted before
+ * comes first, so it keeps its layout; then ANT DELAY, HAVOC, a DUCKVERB and the pair, in that order.
+ * 2026-12-24 (option A): the reverb workspace sits right before the ring (firmware, LARGE), 27,734 words with it, and
+ * the ring's 24-word header after them. One PITCHDLY (16,384 words and its 18-word rate) and one LOFI (8,192 and 18)
+ * fit there, with nothing else on either: LOFI's words end where the ring's do, its rate in the header, and
+ * PITCHDLY's words and rate end right before LOFI's words, 2,506 words into the reverb workspace (FROST_RING_PAIR_*).
+ * Neither changes a word it reads or writes (effects/delay/delay.h FROST_RING_RATE_AFTER), so both play as alone. */
 #define FROST_RING_REFUSED 7u
 FROST_META_INLINE unsigned frost_ring_front(unsigned st)
 {
@@ -277,6 +291,7 @@ FROST_META_INLINE unsigned frost_ring_front(unsigned st)
     if(free && a==1u && frost_ring_fits(st,0u,k,h))return 2u;
     if(free && h && frost_ring_fits(st,a,k,h-1u))return 3u;
     if(free && k && frost_ring_fits(st,a,k-1u,h))return 1u;
+    if(free && (st&24576u)==24576u && ((st>>2)&3u)==2u && !a && !k && !h)return 4u;
     return FROST_RING_REFUSED;
 }
 FROST_META_INLINE unsigned frost_ring_duck_moves(unsigned st){return frost_ring_front(st)==1u;}

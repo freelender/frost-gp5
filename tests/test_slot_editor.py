@@ -422,6 +422,12 @@ class SlotEditorTests(unittest.TestCase):
         before=c.ge_mutations();self.assertEqual(c.ge_type_change(5,8),0)
         c.ge_pump(10);self.assertEqual(c.ge_mutations(),before);self.assertEqual(c.ge_error(),6);self.assertEqual(c.ge_clash(),8)   # MEMORY IN USE, REVERB holds it
         self.assertEqual([c.ge_type(i) for i in range(6)],[0,1,2,3,8,255])
+    def test_option_a_pair_holds_the_reverb_memory(self):
+        """2026-12-24 (option A): PITCH DELAY and LOFI side by side; a reverb then finds its memory in use by the pair."""
+        c=self.lib;self.settle();self.assertEqual(c.ge_type_change(4,96),1);self.settle()
+        self.assertEqual(c.ge_type_change(5,72),1);self.settle();self.assertEqual([c.ge_type(i) for i in (4,5)],[96,72])
+        before=c.ge_mutations();self.assertEqual(c.ge_type_change(3,8),0)
+        c.ge_pump(10);self.assertEqual(c.ge_mutations(),before);self.assertEqual(c.ge_error(),6);self.assertEqual(c.ge_clash(),96)   # MEMORY IN USE, PITCH DELAY holds it
     def test_reconnect_imports_actual_state_and_ui_bounds_are_safe(self):
         c=self.lib;self.settle();c.ge_queue_raw(0,0,1750);self.settle()
         c.ge_dsp_reset();self.settle();self.assertEqual(c.ge_value_raw(0,0),0)

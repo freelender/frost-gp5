@@ -326,6 +326,12 @@ end of the delay memory free, so ANT DELAY fits after it, and a DIGI, TAPE, BBD 
 plays after it as after FREEZE. Adding REVERB, SPACE or SPRING to a chain where ANT DELAY
 or HAVOC plays from the reverb memory is refused with MEMORY IN USE, naming that block.
 
+**PITCHDLY and LOFI** can play together. With no REVERB, SPACE or SPRING and no other
+effect that uses the delay memory in the chain, one PITCHDLY and one LOFI share the delay
+memory and the reverb memory between them, each with the same sound as alone. Adding
+REVERB, SPACE or SPRING, or a third block that uses the delay memory, to such a chain is
+refused with MEMORY IN USE, naming PITCHDLY or LOFI.
+
 Only a delay and a reverb that share the memory load the larger code that lets
 them share it (BBD, TAPE, PING, CLEARCOAT, VERBITY2, SHIMMER and REVERSE have two sizes),
 and only a DUCKVERB on the reverb memory loads its larger code. Any other chain

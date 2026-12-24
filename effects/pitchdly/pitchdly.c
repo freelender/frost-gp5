@@ -52,7 +52,7 @@ static inline __attribute__((always_inline)) float pd_bq(const PdBq *f,float *z,
 
 FROST_HOT FROST_NOINLINE FROST_OVL(pitchdly) void frost_pitchdly_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start)
 {
-    FrostPitchdly *s=(FrostPitchdly *)state;FrostDelay *m=s->ring;unsigned i;
+    FrostPitchdly *s=(FrostPitchdly *)state;FrostDelay *m=frost_ring_words(s->ring);unsigned i;
     if(!m){for(i=0;i<n;++i)y[i]=x[i];return;}
     const float tk=1.0f-frost_clampf(p[0]*0.01f,0.0f,1.0f),t2=tk*tk,speed=frost_clampf(0.91875f+18.375f*t2*t2,1.0f,21.0f),inv=1.0f/speed;
     const float B=frost_clampf(p[1]*0.01f,0.0f,1.0f),C=frost_clampf(p[2]*0.01f,0.0f,1.0f),D=frost_clampf(p[3]*0.01f,0.0f,1.0f);
@@ -78,7 +78,7 @@ FROST_HOT FROST_NOINLINE FROST_OVL(pitchdly) void frost_pitchdly_block(void *sta
         if(e>=n)return;
         x+=e;y+=e;n-=e;
     }
-    {int16_t *b=m->line.pcm;FrostDelayRate rt=m->rate;
+    {int16_t *b=m->line.pcm;FrostDelayRate *rp=frost_ring_rate(s->ring,PD_N),rt=*rp;   /* 2026-12-24: delay.h FROST_RING_RATE_AFTER */
      float head=s->head,prev=s->prev,regen=s->regen,ph=s->phase,rz[2],oz[2];
      const float fb=B;
      rz[0]=s->rz[0];rz[1]=s->rz[1];oz[0]=s->oz[0];oz[1]=s->oz[1];
@@ -113,7 +113,7 @@ FROST_HOT FROST_NOINLINE FROST_OVL(pitchdly) void frost_pitchdly_block(void *sta
         }
         y[i]=dry*xi+wet*w;
     }
-    m->rate=rt;s->head=head;s->prev=prev;s->regen=regen;s->phase=ph;
+    *rp=rt;s->head=head;s->prev=prev;s->regen=regen;s->phase=ph;
     s->rz[0]=rz[0];s->rz[1]=rz[1];s->oz[0]=oz[0];s->oz[1]=oz[1];}
 }
 FROST_NOINLINE FROST_OVL(pitchdly) float frost_pitchdly_sample(FrostPitchdly *s,float x,const float *p)

@@ -172,7 +172,8 @@ console.log(`${Object.keys(cat.effects).length} effects carry a DSP cost; limit 
   for (const a of ring) for (const b of ring) {
     const ant = [a, b].filter(t => t === A).length, other = [a, b].find(t => t !== A), hav = [a, b].filter(t => t === H).length;
     const pair = (tails.has(a) && owners.has(b)) || (tails.has(b) && owners.has(a));
-    const free = ant === 2 ? false : ant === 1 || hav > 0 || [a, b].includes(D) || pair;
+    const side = a !== b && [a, b].every(t => t === id('PITCHDLY') || t === id('LOFI'));   // option A
+    const free = ant === 2 ? false : ant === 1 || hav > 0 || [a, b].includes(D) || pair || side;
     const kept = ant === 2 ? false : ant === 1 ? !!c48.effects[other].leavesTail
       : pair || (hav === 1 && ends.has(a === H ? b : a)) || (a === D && tails.has(b)) || (b === D && tails.has(a));
     assert.equal(ringAdmits(c48, [a, b]), free, `${c48.effects[a].short} + ${c48.effects[b].short}`);
@@ -186,6 +187,15 @@ console.log(`${Object.keys(cat.effects).length} effects carry a DSP cost; limit 
   assert.deepEqual(ringRule(c48, ch('ANTDLY', 'DELAY')), { ok: true, pair: false, moved: false, front: 2 });
   assert.deepEqual(ringRule(c48, chR('HAVOC', 'PITCHDLY')), { ok: true, pair: false, moved: false, front: 0 });
   assert.deepEqual(ringRule(c48, chR('HAVOC', 'DIGI')), { ok: true, pair: true, moved: false, front: 0 });
+  // option A: one PITCHDLY and one LOFI side by side over the reverb memory and the ring, nothing else on either
+  assert.deepEqual(ringRule(c48, ch('PITCHDLY', 'LOFI')), { ok: true, pair: false, moved: false, front: 4 });
+  assert.deepEqual(ringRule(c48, ch('LOFI', 'GAIN', 'PITCHDLY')), { ok: true, pair: false, moved: false, front: 4 });
+  for (const more of ['DIGI', 'ANTDLY', 'HAVOC', 'DUCKVERB', 'LOFI', 'PITCHDLY', 'REVERB', 'SPRING'])
+    assert.equal(ringAdmits(c48, ch('PITCHDLY', 'LOFI', more)), false, more);
+  assert.deepEqual(refusal(c48, ch('PITCHDLY', 'LOFI'), {}, 2, id('SPACE')), { kind: 'shared', with: id('PITCHDLY') }, 'the pair holds the reverb memory');
+  assert.deepEqual(refusal(c48, ch('LOFI', 'PITCHDLY'), {}, 2, id('DIGI')), { kind: 'shared', with: id('LOFI') });
+  assert.deepEqual(refusal(c48, chR('PITCHDLY'), {}, 1, id('LOFI')), { kind: 'shared', with: id('PITCHDLY') });
+  assert.equal(refusal(c48, ch('PITCHDLY'), {}, 1, id('LOFI')), null);
   // MEMORY IN USE names the block that cannot share with the new one beside the board's reverb (editor_client.h editor_holder)
   assert.deepEqual(refusal(c48, chR('SHIMMER', 'ANTDLY'), {}, 2, id('DIGI')), { kind: 'tail', with: id('ANTDLY') });
   assert.equal(refusal(c48, ch('SHIMMER', 'ANTDLY'), {}, 2, id('DIGI')), null);

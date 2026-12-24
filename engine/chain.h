@@ -53,16 +53,23 @@ typedef struct {
  * that leaves the end free (no tail delay then). A block that changes role or place starts empty (its reset).
  * Admission has already checked the chain. Called from frost_ovl_plan_load (release, dsp-data flash) or the route
  * commit (other builds). bind_slots: the slots whose type is a tail delay (frost_ring_tail_ok), DUCKVERB, ANT DELAY or
- * HAVOC, the only blocks whose ring this changes; the release planner collects them in its scan. */
+ * HAVOC, the only blocks whose ring this changes; the release planner collects them in its scan. 2026-12-24 (option A,
+ * frost_ring_front 4): PITCHDLY and LOFI too; side by side, each gets a ring pointer with bit 0 set (effects/delay/
+ * delay.h FROST_RING_RATE_AFTER): LOFI's words are the ring's last 8,192, PITCHDLY's end right before them, 2,506 words
+ * into the reverb workspace (its fields included: each reverb-class reset sets what it reads, and no reverb-class block
+ * plays beside the pair). Without the reverb workspace right before the ring (a host fixture) PITCHDLY plays dry. */
 /* DUCKVERB's and HAVOC's 4,096 int16 words (and ANT DELAY's 3,656) fit the reverb workspace's samples (int16 on the
  * pedal, float on the host), its first member, so they are aligned and never reach the reverb's positions. */
 typedef char FrostDuckverbFitsReverb[(sizeof(((FrostReverbWorkspace *)0)->samples)>=2u*FROST_DUCKVERB_WORDS && __builtin_offsetof(FrostReverbWorkspace,samples)==0u)?1:-1];
+typedef char FrostRingPairFits[(FROST_RING_PAIR_LOFI+8192u==FROST_DELAY_WORDS && 2u*FROST_RING_PAIR_BEFORE<=sizeof(FrostReverbWorkspace)
+                                && FROST_RING_PAIR_BEFORE%2u==0u && FROST_RING_PAIR_LOFI%2u==0u && 2u*FROST_RING_PAIR_RATE>=sizeof(FrostDelayRate)
+                                && 16384u==FROST_PITCHDLY_WORDS && 8192u==FROST_LOFI_WORDS)?1:-1];
 typedef char FrostHavocFitsReverb[(sizeof(((FrostReverbWorkspace *)0)->samples)>=2u*FROST_RING_HAVOC_WORDS && FROST_DUCKVERB_WORDS>=FROST_DELAY_WORDS-FROST_ANTDLY_OFF)?1:-1];
 static inline __attribute__((always_inline)) unsigned frost_ring_bind_slot(unsigned type)
-{return frost_ring_tail_ok(type) || type==FROST_DUCKVERB || type==FROST_ANTDLY || type==FROST_HAVOC;}
+{return frost_ring_tail_ok(type) || type==FROST_DUCKVERB || type==FROST_ANTDLY || type==FROST_HAVOC || type==FROST_PITCHDLY || type==FROST_LOFI;}
 static inline __attribute__((always_inline)) void frost_ring_bind_tails(FrostChain *s,unsigned bind_slots)
 {
-    unsigned i,owner=FROST_SLOTS,tail=FROST_SLOTS,front=FROST_SLOTS,delays=0,st=0,f=0;const unsigned *was=frost_ring_owner;
+    unsigned i,owner=FROST_SLOTS,tail=FROST_SLOTS,front=FROST_SLOTS,delays=0,st=0,f=0,pd=1u;const unsigned *was=frost_ring_owner;
     int16_t *rev=(int16_t *)(void *)s->reverb_workspace;
     /* Without such a block, no previous owner and no moved DUCKVERB, there is nothing to bind.
      * A previous owner still needs its role reset if it lost its tail. */
@@ -71,7 +78,9 @@ static inline __attribute__((always_inline)) void frost_ring_bind_tails(FrostCha
         for(i=0;i<FROST_SLOTS;++i)st=frost_ring_step(st,s->slots[i].type);
         f=frost_ring_front(st);
         if(f==FROST_RING_REFUSED || !rev)f=0;
-        if(f){unsigned want=f==1u?FROST_DUCKVERB:f==2u?FROST_ANTDLY:FROST_HAVOC;
+        if(f==4u && (!s->delay_workspace || (int16_t *)(void *)((char *)rev+sizeof(FrostReverbWorkspace))!=s->delay_workspace->line.pcm))
+            pd=0;   /* option A needs the reverb workspace right before the ring (the pedal's LARGE; tools/prepare_gp5.py checks) */
+        if(f>0u && f<4u){unsigned want=f==1u?FROST_DUCKVERB:f==2u?FROST_ANTDLY:FROST_HAVOC;
             for(i=0;i<FROST_SLOTS;++i)if(s->slots[i].type==want){front=i;break;}}
         for(i=0;i<FROST_SLOTS;++i){unsigned t=s->slots[i].type;
             if(!frost_type_is_delay(t) || i==front)continue;++delays;
@@ -85,6 +94,9 @@ static inline __attribute__((always_inline)) void frost_ring_bind_tails(FrostCha
         if(!(bind_slots&1u) || !(d=frost_effect_find(x->type)))continue;
         if(x->type==FROST_ANTDLY)
             want=i==front?(FrostDelay *)(uintptr_t)((uintptr_t)rev-2u*FROST_ANTDLY_OFF):s->delay_workspace;
+        else if(f==4u && (x->type==FROST_PITCHDLY || x->type==FROST_LOFI))   /* option A: words and rate side by side (delay.h) */
+            want=x->type==FROST_LOFI?(FrostDelay *)(void *)((uintptr_t)(s->delay_workspace->line.pcm+FROST_RING_PAIR_LOFI)|FROST_RING_RATE_AFTER):
+                 pd?(FrostDelay *)(void *)((uintptr_t)(s->delay_workspace->line.pcm-FROST_RING_PAIR_BEFORE)|FROST_RING_RATE_AFTER):0;
         else if(x->type==FROST_HAVOC)
             want=i==front?(FrostDelay *)(void *)rev:
                  delays==2u && tail==FROST_SLOTS && s->delay_workspace?(FrostDelay *)(void *)(s->delay_workspace->line.pcm+FROST_RING_WORDS-FROST_RING_HAVOC_WORDS):
