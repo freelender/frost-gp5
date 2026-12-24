@@ -121,6 +121,152 @@ FROST_HOT FROST_LARGE_ONLY FROST_NOFMA float frost_reverb16_sample(FrostReverb16
     {float y;float pp[4]={p[0],p[1],p[2],0.0f};reverb16_block_half(s,&input,&y,1u,(const float (*)[4])pp);return y;}
 }
 #endif
+/* 2026-12-24 (third efficiency round): the network once it has filled (every line's valid count at its length, so no
+ * read is skipped) and the chunk's DECAY, DAMP and MIX rows hold the same bits (a settled knob), for both qualities.
+ * Each sample is the same arithmetic in the same order as the loops of reverb16_block_hq and reverb16_block_half
+ * (where the two differ, the difference is a value in R16Net: lengths, tap offsets, modulation step and depth, send
+ * and shelf coefficients, gains, mix), the knob values are worked out once (the gain caches change nothing when
+ * called again with the same DECAY), the filter and modulation states stay in locals and the lines run in stretches
+ * without a wrap. Same samples and state bit for bit (tests/test_effect_library.py, block against sample). The
+ * lengths (r16_net_lengths) are frost_reverb_lengths (effects/reverb/reverb.c) and the half-rate ones of
+ * effects/reverb/voicing.h. */
+typedef struct { unsigned short len[FROST_REVERB_LINES]; float tap0,tap2,mod_step,mod_depth,send,shelf,a,mix; const float *g; } R16Net;
+FROST_VOICE_INLINE uint32_t r16_bits(float v){union {float f;uint32_t u;} b;b.f=v;return b.u;}
+/* Whether every line has filled (lengths len) and rows 0..n-1 of p hold the same DECAY, DAMP and MIX bits. */
+/* The lengths, one assignment each (no table: placement). */
+FROST_VOICE_INLINE void r16_net_lengths(R16Net *c,unsigned half)
+{
+    if(half){c->len[0]=547u;c->len[1]=631u;c->len[2]=701u;c->len[3]=743u;c->len[4]=79u;c->len[5]=113u;}
+    else{c->len[0]=1009u;c->len[1]=1153u;c->len[2]=1289u;c->len[3]=1423u;c->len[4]=149u;c->len[5]=211u;}
+}
+FROST_VOICE_INLINE int r16_steady(const unsigned *valid,const unsigned short *len,const float (*p)[4],unsigned n)
+{
+    unsigned k;const uint32_t d=r16_bits(p[0][0]),a=r16_bits(p[0][1]),m=r16_bits(p[0][2]);
+    for(k=0;k<FROST_REVERB_LINES;++k)if(valid[k]!=len[k])return 0;
+    for(k=1;k<n;++k)if(r16_bits(p[k][0])!=d || r16_bits(p[k][1])!=a || r16_bits(p[k][2])!=m)return 0;
+    return 1;
+}
+/* reverb16_read_frac with valid == length and 1 <= delay < length - 1, so both reads happen. */
+FROST_VOICE_INLINE float r16_frac_steady(const int16_t *line,unsigned length,unsigned position,float delay)
+{
+    unsigned d=(unsigned)delay,index=position>=d?position-d:position+length-d;
+    float frac=delay-(float)d;
+    float a=frost_rv16f_get(line[index]);
+    float b=frost_rv16f_get(line[index?index-1u:length-1u]);
+    return a+frac*(b-a);
+}
+/* frost_reverb_mod (step 5e-5) and frost_reverb_mod_half (1e-4) with the step as a value. */
+FROST_VOICE_INLINE float r16_mod(float *z,float step)
+{float l=z[0],dir=z[1];
+if(!(dir==1.0f||dir==-1.0f))dir=1.0f;
+if(l>1.0f)l=1.0f;else if(l<-1.0f)l=-1.0f;
+{float shaped=l*(1.5f-0.5f*l*l);
+l+=dir*step;
+if(l>1.0f){l=2.0f-l;dir=-1.0f;}else if(l<-1.0f){l=-2.0f-l;dir=1.0f;}
+z[0]=l;z[1]=dir;return shaped;}}
+#if defined(__arm__) && defined(GP5_FIRMWARE) && defined(__GNUC__)
+/* One optimize attribute (a second would replace the first): no fused multiply-adds and no library calls. The network
+ * is speed-optimized; FROST_R16_NET_OS makes it size-optimized (about 240 bytes less with GCC 13.2, and slower) if it
+ * does not fit the room below. */
+#ifdef FROST_R16_NET_OS
+#define R16_NET_OPT __attribute__((optimize("Os","fp-contract=off","no-tree-loop-distribute-patterns")))
+#else
+#define R16_NET_OPT __attribute__((optimize("O2","fp-contract=off","no-tree-loop-distribute-patterns")))
+#endif
+#define R16_NET_SETUP __attribute__((optimize("Os","fp-contract=off","no-tree-loop-distribute-patterns")))
+#else
+#define R16_NET_OPT
+#define R16_NET_SETUP
+#endif
+/* The network in the free LARGE room after the release profile's cold code (.frost_gap_code, copied there at reset);
+ * the two entries that check and set it up in LARGE, in the room frost_reverb16_block's padding kept,
+ * so no other LARGE function moves. Other builds: LARGE. */
+#ifdef FROST_GAP_CODE_ON
+#define R16_NET_PLACE __attribute__((section(".frost_gap_code.r16_net"),noinline))   /* after the cold code there, which keeps its addresses */
+#else
+#define R16_NET_PLACE FROST_LARGE_ONLY
+#endif
+#define R16_TRY_PLACE FROST_LARGE_ONLY
+FROST_HOT R16_NET_PLACE R16_NET_OPT FROST_NOINLINE void r16_net_steady(FrostReverb16 *s,int16_t *const *line,unsigned *position,
+        float *damped,const float *x,float *y,unsigned m,const R16Net *c);
+FROST_HOT R16_NET_PLACE R16_NET_OPT FROST_NOINLINE void r16_net_steady(FrostReverb16 *s,int16_t *const *line,unsigned *position,
+        float *damped,const float *x,float *y,unsigned m,const R16Net *c)
+{
+    float *z=s->model.z;const unsigned short *len=c->len;   /* the network's lengths */unsigned i,k=0;
+    const float a=c->a,mix=c->mix,snd=c->send,shelf=c->shelf,step=c->mod_step,depth=c->mod_depth,t0=c->tap0,t2=c->tap2;
+    const float g0=c->g[0],g1=c->g[1],g2=c->g[2],g3=c->g[3];
+    float hp0=z[0],hp1=z[1],b0=z[2],b1=z[3],b2=z[4],b3=z[5],lfo[2];
+    float d0=damped[0],d1=damped[1],d2=damped[2],d3=damped[3];
+    lfo[0]=z[11];lfo[1]=z[12];
+    while(k<m){
+        unsigned n=m-k,j;
+        for(i=0;i<FROST_REVERB_LINES;++i)if(len[i]-position[i]<n)n=len[i]-position[i];   /* >= 1 */
+        {int16_t *w0=line[0]+position[0],*w1=line[1]+position[1],*w2=line[2]+position[2],*w3=line[3]+position[3];
+         int16_t *w4=line[4]+position[4],*w5=line[5]+position[5];const int16_t *l0=line[0],*l2=line[2];
+         const unsigned q0=position[0],q2=position[2],n0=len[0],n2=len[2];
+         for(j=0;j<n;++j,++k){
+            float dry=x[k],input=dry,wet,fb[4],f[4],d,o,mod;
+            input=frost_hp(&hp1,frost_hp(&hp0,input,snd),snd);   /* frost_reverb_send(_a) */
+            d=frost_rv16f_get(w4[j]);o=d-0.6f*input;
+            w4[j]=frost_rv16f_put(reverb16_limit_inline(input+0.6f*o),&s->error[4]);input=o;
+            d=frost_rv16f_get(w5[j]);o=d-(-0.6f)*input;
+            w5[j]=frost_rv16f_put(reverb16_limit_inline(input+(-0.6f)*o),&s->error[5]);input=o;
+            mod=r16_mod(lfo,step)*depth;
+            d=r16_frac_steady(l0,n0,q0+j,t0+mod);
+            d0+=a*(d-d0);fb[0]=frost_reverb_bass_a(&b0,d0,1.0f-g0,shelf);f[0]=g0*fb[0];
+            d=frost_rv16f_get(w1[j]);
+            d1+=a*(d-d1);fb[1]=frost_reverb_bass_a(&b1,d1,1.0f-g1,shelf);f[1]=g1*fb[1];
+            d=r16_frac_steady(l2,n2,q2+j,t2-mod);
+            d2+=a*(d-d2);fb[2]=frost_reverb_bass_a(&b2,d2,1.0f-g2,shelf);f[2]=g2*fb[2];
+            d=frost_rv16f_get(w3[j]);
+            d3+=a*(d-d3);fb[3]=frost_reverb_bass_a(&b3,d3,1.0f-g3,shelf);f[3]=g3*fb[3];
+            frost_reverb_hadamard(f,0.25f*input);
+            w0[j]=frost_rv16f_put(reverb16_limit_inline(f[0]),&s->error[0]);
+            w1[j]=frost_rv16f_put(reverb16_limit_inline(f[1]),&s->error[1]);
+            w2[j]=frost_rv16f_put(reverb16_limit_inline(f[2]),&s->error[2]);
+            w3[j]=frost_rv16f_put(reverb16_limit_inline(f[3]),&s->error[3]);
+            wet=0.25f*(fb[0]-fb[1]+fb[2]-fb[3]);
+            wet=reverb16_limit_inline(wet);
+            y[k]=dry+mix*(wet-dry);
+         }}
+        for(i=0;i<FROST_REVERB_LINES;++i){position[i]+=n;if(position[i]==len[i])position[i]=0;}
+    }
+    z[0]=hp0;z[1]=hp1;z[2]=b0;z[3]=b1;z[4]=b2;z[5]=b3;z[11]=lfo[0];z[12]=lfo[1];
+    damped[0]=d0;damped[1]=d1;damped[2]=d2;damped[3]=d3;
+}
+/* Whether DECAY's gain cache (frost_reverb_comb_gains' z[0] anchor) needs no update for decay: then calling it, as the
+ * per-sample loops do, changes nothing. Else the per-sample loop runs this chunk and updates it. */
+FROST_VOICE_INLINE int r16_gains_settled(const float *z,float decay)
+{float step=decay-z[0];if(step<0.0f)step=-step;return step<=0.001f;}
+/* STD, from reverb16_block_half: m decimated samples xd -> od with the network's locals, if steady (else 0). */
+FROST_HOT R16_TRY_PLACE R16_NET_SETUP FROST_NOINLINE int r16_std_try(FrostReverb16 *s,int16_t *const *line,unsigned *position,
+        const unsigned *valid,float *damped,const float *xd,float *od,unsigned m,const float (*p)[4],unsigned n,float shelf);
+FROST_HOT R16_TRY_PLACE R16_NET_SETUP FROST_NOINLINE int r16_std_try(FrostReverb16 *s,int16_t *const *line,unsigned *position,
+        const unsigned *valid,float *damped,const float *xd,float *od,unsigned m,const float (*p)[4],unsigned n,float shelf)
+{
+    R16Net c;const float *q=p[s->model.z[24]!=0.0f?0u:1u];
+    r16_net_lengths(&c,1u);
+    if(!r16_steady(valid,c.len,p,n) || !r16_gains_settled(&s->model.z[6],q[0]) || !r16_gains_settled(&s->model.z[13],q[0]))return 0;
+    {const float a0=1.0f-0.95f*q[1];c.a=1.0f-(1.0f-a0)*(0.13f+0.87f*(1.0f-a0));}
+    c.tap0=(float)547u-6.0f;c.tap2=(float)701u-6.0f;c.mod_step=0.0001f;c.mod_depth=5.44f;
+    c.send=frost_reverb_half_coeff(180.0f);c.shelf=shelf;c.mix=1.0f;c.g=&s->model.z[14];
+    r16_net_steady(s,line,position,damped,xd,od,m,&c);
+    return 1;
+}
+/* HQ, from frost_reverb16_block: the whole chunk, if steady (else 0). */
+FROST_HOT R16_TRY_PLACE R16_NET_SETUP FROST_NOINLINE int r16_hq_try(FrostReverb16 *s,const float *in,float *out,unsigned n,const float (*p)[4]);
+FROST_HOT R16_TRY_PLACE R16_NET_SETUP FROST_NOINLINE int r16_hq_try(FrostReverb16 *s,const float *in,float *out,unsigned n,const float (*p)[4])
+{
+    R16Net c;int16_t *line[FROST_REVERB_LINES];unsigned i,offset=0;
+    r16_net_lengths(&c,0u);
+    if(!r16_steady(s->valid,c.len,p,n) || !r16_gains_settled(&s->model.z[6],p[0][0]))return 0;
+    c.a=1.0f-0.95f*p[0][1];c.a-=0.09f*c.a*(1.0f-c.a); /* pole^(44.1/48) */
+    c.tap0=(float)1009u-12.0f;c.tap2=(float)1289u-12.0f;c.mod_step=5.0e-05f;c.mod_depth=10.0f;
+    c.send=frost_onepole(180.0f);c.shelf=frost_onepole(300.0f);c.mix=p[0][2];c.g=&s->model.z[7];
+    for(i=0;i<FROST_REVERB_LINES;++i){line[i]=s->samples+offset;offset+=c.len[i];}
+    r16_net_steady(s,line,s->position,s->damped,in,out,n,&c);
+    return 1;
+}
 /* QUALITY STD block form (half rate, 24,000 Hz): the FDN runs in the first
  * half of each existing line partition; diffusers and send HP stay at full
  * rate. The decimated excitation feeds the network (run with dry =
@@ -144,8 +290,8 @@ FROST_HOT FROST_LARGE_ONLY FROST_NOFMA FROST_COLD FROST_NOINLINE static void rev
     /* decimate: u = 0.25 x[n-2] + 0.5 x[n-1] + 0.25 x[n] on odd phases */
     if(fast){for(k=0;k<n>>1;++k){xd[k]=0.25f*x1+0.5f*in[2u*k]+0.25f*in[2u*k+1u];x1=in[2u*k+1u];}x2=n>=2u?in[n-2u]:x2;m=n>>1;}
     else{for(i=0;i<n;++i){if(ph)xd[m++]=0.25f*x2+0.5f*x1+0.25f*in[i];x2=x1;x1=in[i];ph^=1u;}}
-    if(m){
-        const float bass_coeff=frost_reverb_bass_half_coeff();
+    const float bass_coeff=m?frost_reverb_bass_half_coeff():0.0f;
+    if(m && !r16_std_try(s,line,position,valid,damped,xd,od,m,p,n,bass_coeff)){
         /* Gain caches are refreshed per decimated sample below (same call
          * sequence as the per-sample form), so block == sample even while
          * DECAY glides across the anchored 0.001 steps. */
@@ -269,9 +415,9 @@ FROST_HOT FROST_AUDIO_RAM_NOFMA FROST_COLD void frost_reverb16_block(FrostReverb
 #if defined(__arm__) && defined(GP5_FIRMWARE) && defined(FROST_LARGE_CODE)
     /* Leave the following LARGE code at its established addresses. Keep
      * the padding here so it cannot separate the tank from its literals. */
-    __asm__ volatile("b.w 1f\n\t.space 1900\n1:");
+    __asm__ volatile("b.w 1f\n\t.space 776\n1:");
 #endif
     if(!n)return;
-    if(p[0][3]>0.5f){reverb16_block_hq(s,in,out,n,p);return;}
+    if(p[0][3]>0.5f){if(!r16_hq_try(s,in,out,n,p))reverb16_block_hq(s,in,out,n,p);return;}
     reverb16_block_half(s,in,out,n,p);
 }
