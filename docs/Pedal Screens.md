@@ -106,8 +106,8 @@ at the top of the list, saves the current sound in the current preset. **BACK**,
 <td align="center"><img src="../assets/docs/screen-list-song.png" alt="LIST screen with a song" width="330"><br><sub>The song card: song NIGHT RIDE, part INTRO</sub></td>
 <td align="center"><img src="../assets/docs/screen-list-song-part-2.png" alt="The next part of the song" width="330"><br><sub>Push the footswitch: the next part (SOLO)</sub></td>
 </tr><tr>
-<td align="center"><img src="../assets/docs/screen-list-song-next.png" alt="The next song" width="330"><br><sub>Push PARA: the next song (SLOW BURN, VERSE)</sub></td>
-<td></td>
+<td align="center"><img src="../assets/docs/screen-list-song-pick.png" alt="A picked song" width="330"><br><sub>Turn PARA: pick a song (SLOW BURN); the sound stays</sub></td>
+<td align="center"><img src="../assets/docs/screen-list-song-next.png" alt="The picked song started" width="330"><br><sub>Push the footswitch or PARA: the song starts</sub></td>
 </tr></table>
 
 The song card shows the song name in a band at the top and the current part below it. Both are as large as
@@ -124,10 +124,10 @@ The colours tell you where you are:
 
 | Control | Action |
 |---|---|
-| Push the footswitch | Go to the next part. After the last part of a song, the next song starts. |
-| Push and hold the footswitch | Open the tuner, or go to the previous part. GLOBAL SETTINGS → FOOTSWITCH → **HOLD** sets this (**TUNER** or **BACK**). |
-| Push PARA | Go to the next song. |
-| Turn PARA | Go back to the blocks of the chain. |
+| Push the footswitch | Go to the next part. After the last part, the song starts again (DISPLAY → **LOOP** = **SONG**, the default) or the next song starts (**SETLIST**). If a song is picked, start that song. |
+| Push and hold the footswitch | Open the tuner, go to the previous part or start the next song. GLOBAL SETTINGS → FOOTSWITCH → **HOLD** sets this (**TUNER**, **BACK** or **SONG**). |
+| Turn PARA | Pick a song. The sound does not change until you start the song. |
+| Push PARA | Start the picked song. If no song is picked, go to the blocks of the chain. |
 
 You make the songs and the setlist on the website. You cannot make them on the pedal. Refer to
 [Songs and setlists](User%20Guide.md#7-songs-and-setlists) in the User Guide.
@@ -278,6 +278,7 @@ The **DISPLAY** menu has these settings:
 | **HOME** | CHAIN, STOMP | The home screen. |
 | **LIST** | PRESETS, SETLIST | What the LIST screen shows (refer to [section 3](#3-the-list-screen-presets-or-songs)). |
 | **CHAIN** | SMALL, MEDIUM, LARGE | The size of the signal chain. |
+| **LOOP** | SONG, SETLIST | What comes after the last part of a song: its first part (**SONG**, the default) or the next song (**SETLIST**). |
 | **BRIGHT** | 0% to 100% | The brightness of the screen. |
 
 The **FOOTSWITCH** menu has these settings:
@@ -285,7 +286,7 @@ The **FOOTSWITCH** menu has these settings:
 | Setting | Values | Use |
 |---|---|---|
 | **FOOTSW** | BLOCK, CTL, A/B | What the footswitch switches on the chain: the selected block (**BLOCK**, the default), the CTL group, or **A/B**: the current preset and the one before it, in turn. This row shows only when HOME is CHAIN. On STOMP it always switches the selected block. |
-| **HOLD** | TUNER, BACK | What a footswitch hold does on every home screen: the chain, STOMP and the LIST screen. **TUNER** (default) opens the tuner. **BACK** loads the previous preset, or goes to the previous song part when LIST is SETLIST; the screen stays. |
+| **HOLD** | TUNER, BACK, SONG | What a footswitch hold does on every home screen: the chain, STOMP and the LIST screen. **TUNER** (default) opens the tuner. **BACK** loads the previous preset, or goes to the previous song part when LIST is SETLIST; the screen stays. **SONG** starts the next song, or opens the tuner when LIST is PRESETS. |
 | **LED ON** | EFFECT, a colour | The footswitch light when the block is on. **EFFECT** (the default) uses the colour of the effect. |
 | **LED OFF** | DARK, a dim colour | The footswitch light when the block is off. **DARK** is the default; RED, BLUE, WHITE and EFFECT are dim. |
 

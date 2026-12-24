@@ -3,10 +3,10 @@
 // any effect, presets, raw MIDI), write it into the controller (it keeps the setup when plugged straight into the GP-5
 // by its USB HOST port), watch each press light its switch and, while both are on this computer, pass the presses on
 // to the GP-5.
-import { CHOC, SWITCH_MIDI_BYTES, SWITCH_NAMES, SINGLE, ALTERNATE, HOLD, REPEAT, SHORT_LONG, KINDS, QUICK, QUICK_DEFAULTS, quickSetup, recognize, toMessage, setupOfRecord, recordOfSetup, parseRecord, buildRecord, describe, switchFor, recordAddress, pedalValue, usesRawValues, choiceValue, ChocolateLink, SimulatedChocolate, GESTURE_KINDS, gestureRecord, gesturesOf, actionOfQuick, describeAction, PairGate } from './chocolate.js?v=1.19.0';
-import { loadCatalog, formatValue } from './live.js?v=1.19.0';
-import { Tour } from './tour.js?v=1.19.0';
-import { keepName } from './i18n.js?v=1.19.0';
+import { CHOC, SWITCH_MIDI_BYTES, SWITCH_NAMES, SINGLE, ALTERNATE, HOLD, REPEAT, SHORT_LONG, KINDS, QUICK, QUICK_DEFAULTS, quickSetup, recognize, toMessage, setupOfRecord, recordOfSetup, parseRecord, buildRecord, describe, switchFor, recordAddress, pedalValue, usesRawValues, choiceValue, ChocolateLink, SimulatedChocolate, GESTURE_KINDS, gestureRecord, gesturesOf, actionOfQuick, describeAction, PairGate } from './chocolate.js?v=1.20.0';
+import { loadCatalog, formatValue } from './live.js?v=1.20.0';
+import { Tour } from './tour.js?v=1.20.0';
+import { keepName } from './i18n.js?v=1.20.0';
 
 // Pairs offered on this page (p: footswitches p and p+1 together). The Chocolate Plus keeps A+B and C+D for itself (its
 // E and F keys, which change its group) and sends nothing for them, so only B+C reaches Frost.
@@ -17,10 +17,10 @@ const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const STATUS = [0xc0, 0xb0, 0x90, 0x80];                         // PC, CC, note on, note off
 const raw = m => m.type === 0 ? [STATUS[0] | (m.channel - 1), m.d1] : [STATUS[m.type] | (m.channel - 1), m.d1, m.d2];
-const QUICK_LABELS = { prev: 'Previous preset', next: 'Next preset', tap: 'Tap tempo', tuner: 'Tuner on/off', bypass: 'Bypass all on/off', block: 'Effect on/off', param: 'Change a control of an effect', scene: 'Scene (several effects at once)', preset: 'Load a preset', shortlong: 'Two functions: short and long press', custom: 'Custom: lists of commands' };
-const GESTURE_LABELS = { none: 'Nothing', prev: 'Previous preset', next: 'Next preset', tap: 'Tap tempo', tuner: 'Tuner', bypass: 'Bypass all', block: 'Effect on/off', ctl: 'CTL effects of the preset (on/off)', scene: 'Scene', param: 'Effect control', preset: 'Load a preset', midi: 'Other MIDI message' };
-const KIND_LABELS = { prev: 'Previous preset', next: 'Next preset', tap: 'Tap tempo', tuner: 'Tuner', bypass: 'Bypass all', block: 'Effect on/off', scene: 'Scene', param: 'Effect control', preset: 'Load a preset', midi: 'Other MIDI message' };
-const NEW_COMMAND = { prev: {}, next: {}, tap: { on: true }, tuner: { on: true }, bypass: { on: true }, block: { block: 1, on: true }, scene: { blocks: [1, 2, 3, 4, 5, 6] }, param: { block: 1, knob: 1, value: 127 }, preset: { preset: 1 }, midi: { channel: 1, type: 1, d1: 0, d2: 127 } };
+const QUICK_LABELS = { prev: 'Previous preset', next: 'Next preset', tap: 'Tap tempo', tuner: 'Tuner on/off', bypass: 'Bypass all on/off', block: 'Effect on/off', param: 'Change a control of an effect', scene: 'Scene (several effects at once)', preset: 'Load a preset', prevpart: 'Previous song part', nextpart: 'Next song part', prevsong: 'Previous song', nextsong: 'Next song', song: 'Go to a song', shortlong: 'Two functions: short and long press', custom: 'Custom: lists of commands' };
+const GESTURE_LABELS = { none: 'Nothing', prev: 'Previous preset', next: 'Next preset', tap: 'Tap tempo', tuner: 'Tuner', bypass: 'Bypass all', block: 'Effect on/off', ctl: 'CTL effects of the preset (on/off)', scene: 'Scene', param: 'Effect control', preset: 'Load a preset', prevpart: 'Previous song part', nextpart: 'Next song part', prevsong: 'Previous song', nextsong: 'Next song', song: 'Go to a song', midi: 'Other MIDI message' };
+const KIND_LABELS = { prev: 'Previous preset', next: 'Next preset', tap: 'Tap tempo', tuner: 'Tuner', bypass: 'Bypass all', block: 'Effect on/off', scene: 'Scene', param: 'Effect control', preset: 'Load a preset', prevpart: 'Previous song part', nextpart: 'Next song part', prevsong: 'Previous song', nextsong: 'Next song', song: 'Go to a song', midi: 'Other MIDI message' };
+const NEW_COMMAND = { prev: {}, next: {}, tap: { on: true }, tuner: { on: true }, bypass: { on: true }, block: { block: 1, on: true }, scene: { blocks: [1, 2, 3, 4, 5, 6] }, param: { block: 1, knob: 1, value: 127 }, preset: { preset: 1 }, prevpart: { on: true }, nextpart: { on: true }, prevsong: { on: true }, nextsong: { on: true }, song: { song: 1 }, midi: { channel: 1, type: 1, d1: 0, d2: 127 } };
 // What each behaviour is called, and the names of its two lists (null: the controller does not use that list).
 const MODES = { [ALTERNATE]: ['Alternate: 1st press, 2nd press', '1st press', '2nd press'], [HOLD]: ['Press and release', 'On press', 'On release'],
   [SHORT_LONG]: ['Short press, long press', 'Short press', 'Long press'], [SINGLE]: ['The same at every press', 'Each press', null], [REPEAT]: ['Repeats while held', 'While held (repeats)', null] };
@@ -452,6 +452,11 @@ export class ControllerView {
       case 'scene': return c.upper ? 'SCENE 7-9' : 'SCENE';
       case 'param': { const p = this.control(c.block, c.knob); return p ? p.name : `KNOB ${c.knob}`; }
       case 'preset': return `PRESET ${pad2(c.preset)}`;
+      case 'prevpart': return '◀ PART';
+      case 'nextpart': return 'PART ▶';
+      case 'prevsong': return '◀ SONG';
+      case 'nextsong': return 'SONG ▶';
+      case 'song': return `SONG ${c.song}`;
     }
     return 'MIDI';
   }
@@ -463,7 +468,7 @@ export class ControllerView {
     }
     const q = this.custom[i] ? { id: 'custom' } : recognize(s);
     switch (q.id) {
-      case 'prev': case 'next': case 'tap': return [this.commandLabel({ kind: q.id }), ''];
+      case 'prev': case 'next': case 'tap': case 'prevpart': case 'nextpart': case 'prevsong': case 'nextsong': case 'song': return [this.commandLabel({ kind: q.id, song: q.song }), ''];
       case 'tuner': return ['TUNER', q.hold ? 'while held' : 'on / off'];
       case 'bypass': return ['BYPASS', q.hold ? 'while held' : 'on / off'];
       case 'block': { const e = this.effect(q.block); return [`BLOCK ${q.block}`, e && !e.empty ? e.name : q.hold ? 'while held' : 'on / off']; }
@@ -560,6 +565,7 @@ export class ControllerView {
         row.append(labeled('Effects that stay on', this.sceneBoxes(q.blocks, q.upper, v => set({ blocks: v }))));
       }
       if (q.id === 'preset') row.append(labeled('Preset', this.presetSelect(q.preset, v => set({ preset: v }))));
+      if (q.id === 'song') row.append(labeled('Place in the setlist', this.songInput(q.song, v => set({ song: v }))));
       if (['tuner', 'bypass', 'block', 'param'].includes(q.id)) row.append(labeled('Behaviour', select([['0', 'Alternates at each press'], ['1', 'Only while held']], q.hold ? '1' : '0', v => set({ hold: v === '1' }))));
     }
     adv.append(row);
@@ -622,12 +628,12 @@ export class ControllerView {
       case 'midi': return 'MIDI';
       case 'ctl': return 'CTL';
     }
-    return this.commandLabel({ kind: x.kind, preset: x.preset, block: x.block });
+    return this.commandLabel({ kind: x.kind, preset: x.preset, block: x.block, song: x.song });
   }
   /** One gesture's action: what it does and its settings. */
   gestureRow(x, set, key) {
     const row = el('div', 'ctlcmd'), patch = p => set({ ...x, ...p });
-    const fresh = { none: {}, prev: {}, next: {}, tap: {}, tuner: { mode: 'toggle' }, bypass: { mode: 'toggle' }, block: { block: 1, mode: 'toggle' }, ctl: {}, scene: { blocks: [1, 2, 3, 4, 5, 6] }, param: { block: 1, knob: 1, value: 127, value2: 0 }, preset: { preset: 1 }, midi: { type: 1, d1: 0, d2: 127 } };
+    const fresh = { none: {}, prev: {}, next: {}, tap: {}, tuner: { mode: 'toggle' }, bypass: { mode: 'toggle' }, block: { block: 1, mode: 'toggle' }, ctl: {}, scene: { blocks: [1, 2, 3, 4, 5, 6] }, param: { block: 1, knob: 1, value: 127, value2: 0 }, preset: { preset: 1 }, prevpart: {}, nextpart: {}, prevsong: {}, nextsong: {}, song: { song: 1 }, midi: { type: 1, d1: 0, d2: 127 } };
     const kind = select(GESTURE_KINDS.map(k => [k, GESTURE_LABELS[k]]), x.kind, k => set({ kind: k, ...fresh[k] }));
     kind.dataset.key = 'g-' + key; row.append(kind);
     const mode = () => select([['toggle', 'On / off (toggles)'], ['on', 'On'], ['off', 'Off']], x.mode, v => patch({ mode: v }));
@@ -644,6 +650,7 @@ export class ControllerView {
       if (x.value2 != null) row.append(this.valueInput(x.block, x.knob, x.value2, v => patch({ value2: v })));
     }
     if (x.kind === 'preset') row.append(this.presetSelect(x.preset, v => patch({ preset: v })));
+    if (x.kind === 'song') row.append(this.songInput(x.song, v => patch({ song: v })));
     if (x.kind === 'midi') {
       const num = (v, k) => { const n = el('input', 'ctlnum'); n.type = 'number'; n.min = 0; n.max = 127; n.value = v; n.onchange = () => patch({ [k]: Math.max(0, Math.min(127, Number(n.value) || 0)) }); return n; };
       row.append(select([[1, 'CC'], [0, 'PC']], x.type, v => patch({ type: Number(v) })), num(x.d1, 'd1'));
@@ -715,17 +722,24 @@ export class ControllerView {
     }
     box.append(lists); return box;
   }
+  /** A song by its place in the pedal's setlist (CC 118). */
+  songInput(value, set) {
+    const n = el('input', 'ctlnum'); n.type = 'number'; n.min = 1; n.max = 64; n.value = value;
+    n.setAttribute('aria-label', 'Place in the setlist'); n.onchange = () => set(Math.max(1, Math.min(64, Math.round(Number(n.value)) || 1)));
+    return n;
+  }
   /** One command: what it is and its settings. remove: a ✕ button that drops it from its list (omitted: no button). */
   commandRow(c, set, remove = null) {
     const row = el('div', 'ctlcmd'), patch = p => set({ ...c, ...p });
     row.append(select(KINDS.map(k => [k, KIND_LABELS[k]]), c.kind, k => set({ kind: k, ...NEW_COMMAND[k] })));
     const onoff = () => select([['1', 'on'], ['0', 'off']], c.on ? '1' : '0', v => patch({ on: v === '1' }));
-    if (c.kind === 'tap' && c.on === false) row.append(el('span', 'ctlhint', '(value 0: Frost ignores it)'));
+    if ('on' in c && !['tuner', 'bypass', 'block'].includes(c.kind) && !c.on) row.append(el('span', 'ctlhint', '(value 0: Frost ignores it)'));
     if (c.kind === 'tuner' || c.kind === 'bypass') row.append(onoff());
     if (c.kind === 'block') row.append(this.blockSelect(c.block, v => patch({ block: v })), onoff());
     if (c.kind === 'scene') row.append(this.sceneBoxes(c.blocks, v => patch({ blocks: v })));
     if (c.kind === 'param') row.append(this.blockSelect(c.block, v => patch({ block: v, knob: 1 })), this.knobSelect(c.block, c.knob, v => patch({ knob: v })), this.valueInput(c.block, c.knob, c.value, v => patch({ value: v })));
     if (c.kind === 'preset') row.append(this.presetSelect(c.preset, v => patch({ preset: v })));
+    if (c.kind === 'song') row.append(this.songInput(c.song, v => patch({ song: v })));
     if (c.kind === 'midi') {
       const num = (v, max, key) => { const i = el('input', 'ctlnum'); i.type = 'number'; i.min = key === 'channel' ? 1 : 0; i.max = max; i.value = v; i.onchange = () => patch({ [key]: Math.max(Number(i.min), Math.min(max, Number(i.value) || 0)) }); return i; };
       row.append(select([[0, 'PC'], [1, 'CC'], [2, 'Note on'], [3, 'Note off']], c.type, v => patch({ type: Number(v) })), labeled('ch', num(c.channel, 16, 'channel'), 'ctlmini'), num(c.d1, 127, 'd1'));

@@ -197,13 +197,36 @@ Choose **CC**, channel **1**:
 | Tap note 1/4 / dotted 1/8 / 1/8 | **110** | **0** / **1** / **2** |
 | Footswitch tap target | **111** | **0** SELECTED / **127** GLOBAL |
 | Relative preset step | **113** | **1** Next / **127** Previous |
+| Setlist: previous part / next part | **114** / **115** | **127** once per press |
+| Setlist: previous song / next song | **116** / **117** | **127** once per press |
+| Setlist: go to a song | **118** | **1–64**, its place in the setlist |
 | Utility CC range | **100–127** | Assigned actions as listed above |
-| Unassigned utilities | **112**, **114–127** | Ignored |
+| Unassigned utilities | **112**, **119–127** | Ignored |
 
 Set tuner toggle buttons to alternate **127 / 0**.
 Set tap tempo buttons to send **127 on press** and nothing, or **0**, on
 release. Preset-navigation buttons send **PC 100** or **PC 101** once per press,
 with no release message.
+
+## Setlist: songs and parts
+
+CC 114 to 118 on channel 1 move through the setlist stored on the pedal:
+
+- **CC 114 / 115** go to the previous / next part. After a song's last part, GLOBAL
+  SETTINGS → DISPLAY → **LOOP** decides, as for the footswitch: the same song again
+  (SONG) or the next song (SETLIST).
+- **CC 116 / 117** start the previous / next song at its first part. They go round the
+  ends of the setlist.
+- **CC 118** goes straight to a song: value **6** starts the sixth song of the setlist.
+
+Send **127** once per press for CC 114 to 117; values under 64, a button release of 0
+too, are ignored. CC 118 ignores 0 and numbers past the end of the setlist.
+
+The part loads at once, with no confirmation, and the pedal shows the song card, also
+when LIST is PRESETS. A preset command (PC, CC 113) goes back to the chain and leaves
+the place in the setlist as it was, so one pair of footswitches can step through presets
+and another through songs. The first step after power-on starts the first song, unless
+one already plays. Without a setlist these commands do nothing.
 
 ## Assign an expression pedal
 
@@ -212,8 +235,8 @@ and **CC 103** (zero-based parameter index), then send **CC 101** from the pedal
 CC 101 always scales 0–127 across the target's full range, including controls
 that use raw values through their direct CCs. The target remains until
 reassigned or restarted and follows chain position across patch changes.
-Until a target is assigned, expression controls input volume while no WAH
-with EXP ON is switched on. See [Expression pedal as input volume](#expression-pedal-as-input-volume).
+Until a target is assigned, expression controls input volume while no WAH or
+WHAMMY with EXP ON is switched on. See [Expression pedal as input volume](#expression-pedal-as-input-volume).
 
 Example: sweep **DELAY MIX in block 1**: send **CC 102 = 0**, **CC 103 = 2**,
 then configure the expression pedal for **CC 101**, heel **0**, toe **127**.
@@ -240,10 +263,10 @@ when you swell down. Like the WAH, each new pedal value is reached in a
 straight glide lasting about as long as the gap since the previous one (6 to
 40 ms), so a 128-step pedal swells smoothly instead of stepping. Until the pedal first moves after start-up the volume is full.
 
-While a **WAH** block with **EXP ON** is switched on, the pedal drives the
-WAH instead and the input volume returns to full. Switch the WAH off and the
+While a **WAH** or **WHAMMY** block with **EXP ON** is switched on, the pedal drives
+that block instead and the input volume returns to full. Switch the block off and the
 volume follows the pedal again from where it rests, so rock the pedal toward
-the toe before switching the WAH off if you want full volume straight away.
+the toe before switching it off if you want full volume straight away.
 Sending CC 102 or CC 103 (above) replaces the input volume with that target
 until restart. CC 100 is a separate overall output volume.
 
@@ -255,12 +278,15 @@ is in, while that WAH is switched on. Each new pedal value is reached in a strai
 long as the gap since the previous one (5 to 40 ms), so a pedal that sends
 128 steps sweeps smoothly instead of stepping. A pedal flickering between two
 neighbouring values at rest is ignored. While a WAH with EXP ON is switched
-on, CC 101 goes only to it, not to the input volume or the CC 102/81 target. A
+on, CC 101 goes only to it, not to the input volume or the CC 102/103 target. A
 switched-off WAH keeps tracking the pedal, so it starts where your foot is
 when you switch it on. Until the pedal first moves after start-up,
 and with **EXP OFF**, the WAH stays where its **PEDAL** control is set (a fixed
 "cocked" wah). The pedal's position is not stored in presets, and moving the
 pedal does not change the PEDAL control.
+
+**WHAMMY** with **EXP ON** (the default) follows the same pedal on **CC 101** in the
+same way: heel is no shift, toe is the full INTERVAL.
 
 The pedal position (and the input volume) travels on its own light command to the audio processor,
 not as a parameter write, so sweeping it costs almost nothing even on a full

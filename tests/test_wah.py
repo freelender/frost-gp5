@@ -8,6 +8,7 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
 from host import build
 WAH=67
+WHAMMY=112
 FS=48000
 def sine(f,n,a=.2):return [a*math.sin(2*math.pi*f*i/FS) for i in range(n)]
 def tone(x,f):
@@ -107,6 +108,14 @@ class WahExpressionControllerTests(unittest.TestCase):
         self.assertEqual(c.ge_expression(),60);self.assertEqual(c.ge_value(0,0),50)
         self.assertAlmostEqual(c.ge_input_volume(),1.0)
         c.ge_midi(11,0xb0,101,0);self.settle();self.assertEqual(c.ge_input_volume(),0.0)
+    def test_cc101_follows_the_whammy(self):
+        """WHAMMY with EXP ON takes the pedal without a WAH in the chain; with EXP OFF it is the input volume again."""
+        c=self.c;self.assertEqual(c.ge_type_change(0,WHAMMY),1);self.settle()
+        self.assertEqual(c.ge_enable(0,1),1);self.settle();self.assertEqual(c.ge_value(0,2),1);pedal=c.ge_value(0,1)
+        c.ge_midi(11,0xb0,101,100);self.settle()
+        self.assertEqual(c.ge_expression(),101);self.assertEqual(c.ge_value(0,1),pedal);self.assertAlmostEqual(c.ge_input_volume(),1.0)
+        self.assertEqual(c.ge_queue(0,2,0),1);self.settle();c.ge_midi(11,0xb0,101,0);self.settle()
+        self.assertEqual(c.ge_expression(),101);self.assertEqual(c.ge_input_volume(),0.0)
     def test_cc101_is_the_input_volume_while_no_wah_is_on(self):
         c=self.c;vol=c.ge_input_volume
         self.assertEqual(c.ge_type_change(0,WAH),1);self.settle()

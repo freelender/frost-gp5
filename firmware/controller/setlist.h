@@ -9,6 +9,12 @@
 static uint32_t set_addr,set_epoch,set_crc;
 static uint16_t set_songs[64];
 static unsigned set_count,set_order,set_part,set_loaded,set_pending,set_prev_order,set_prev_part,set_error;
+/* PARA on the song card picks a song without loading it (set_picking, set_pick: its place in the order); a tap or a
+ * PARA press starts it. set_pick_error: the picked song's first preset is missing. */
+static unsigned set_picking,set_pick,set_pick_error;
+/* The song and part MIDI asked for (midi_control.h), until it can load: latest wins. 255 = none. */
+static unsigned set_want_order=255u,set_want_part;
+static void setlist_unpick(void){set_picking=set_pick_error=0;}
 static int setlist_updating(void)
 {return files_host_written && (uint32_t)(gp5_ms()-files_host_write_ms)<FROST_STORE_GUARD_MS;}
 static int set_name_valid(uint32_t a)
@@ -21,7 +27,7 @@ static void setlist_refresh(void)
      * Drop every flash pointer during the write burst; validate only when idle.
      * Leave the epoch invalid so the idle transition is retried without reboot. */
     if(setlist_updating()){
-        set_epoch=UINT32_MAX;set_addr=set_crc=0;set_count=set_loaded=set_pending=0;return;
+        set_epoch=UINT32_MAX;set_addr=set_crc=0;set_count=set_loaded=set_pending=0;setlist_unpick();set_want_order=255u;return;
     }
     set_epoch=files_epoch;d=store_group(FROST_GLB_FIRM,"glb-0",FROST_GLOBAL_GROUP_BYTES);a=d?d+64u:0;
     for(i=0;i<64u;++i)offsets[i]=0;
@@ -40,10 +46,10 @@ static void setlist_refresh(void)
         pos+=18u+17u*n;
     }
     for(i=0;i<orders;++i)if(FROST_FILE_AT(a)[32u+i]>=64u || !offsets[FROST_FILE_AT(a)[32u+i]])goto invalid;
-    if(!set_addr || crc!=set_crc){set_order=set_part=set_loaded=set_pending=set_error=0;}
+    if(!set_addr || crc!=set_crc){set_order=set_part=set_loaded=set_pending=set_error=0;setlist_unpick();set_want_order=255u;}
     set_addr=a;set_crc=crc;set_count=orders;for(i=0;i<64u;++i)set_songs[i]=offsets[i];return;
 invalid:
-    set_addr=set_crc=0;set_count=set_loaded=set_pending=0;
+    set_addr=set_crc=0;set_count=set_loaded=set_pending=0;setlist_unpick();set_want_order=255u;
 }
 static uint32_t setlist_song(unsigned order)
 {unsigned id,offset;if(!set_addr || order>=set_count)return 0;
@@ -54,5 +60,19 @@ static uint32_t setlist_part(unsigned order,unsigned part)
 static void setlist_name(uint32_t a,char out[17])
 {unsigned i;for(i=0;i<16u && a && FROST_FILE_AT(a)[i];++i){char c=(char)FROST_FILE_AT(a)[i];out[i]=c>='a' && c<='z'?(char)(c-32):c;}out[i]=0;}
 static void setlist_init(void)
-{set_epoch=UINT32_MAX;set_addr=set_crc=0;set_count=set_order=set_part=set_loaded=set_pending=set_error=0;setlist_refresh();}
+{set_epoch=UINT32_MAX;set_addr=set_crc=0;set_count=set_order=set_part=set_loaded=set_pending=set_error=0;setlist_unpick();set_want_order=255u;setlist_refresh();}
+/* The place beside (order, part): the song before or after (its first part), or the part. The songs go round; the parts
+ * go round their song, or run on through the setlist with loop_setlist (LOOP = SETLIST). 0 = no such song. */
+static int setlist_beside(unsigned *order,unsigned *part,int dir,int song,unsigned loop_setlist)
+{
+    unsigned o=*order,p=*part,n;uint32_t s=setlist_song(o);
+    if(!s)return 0;
+    n=FROST_FILE_AT(s)[1];
+    if(song){o=dir>0?(o+1u)%set_count:(o+set_count-1u)%set_count;p=0;}
+    else if(dir>0){if(p+1u<n)++p;else {p=0;if(loop_setlist)o=(o+1u)%set_count;}}
+    else if(p)--p;
+    else {if(loop_setlist)o=(o+set_count-1u)%set_count;
+        s=setlist_song(o);if(!s)return 0;p=FROST_FILE_AT(s)[1]-1u;}
+    *order=o;*part=p;return 1;
+}
 #endif

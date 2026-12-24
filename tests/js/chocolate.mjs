@@ -46,7 +46,8 @@ assert.equal(C.recognize(setupA).id, 'tap');                 // the maker's way 
 const commands = [{ kind: 'next' }, { kind: 'tap', on: false }, { kind: 'tuner', on: true }, { kind: 'bypass', on: false },
   { kind: 'block', block: 6, on: true }, { kind: 'scene', blocks: [1, 3, 6] }, { kind: 'param', block: 5, knob: 3, value: 32 },
   { kind: 'preset', preset: 60 }, { kind: 'midi', channel: 2, type: 1, d1: 7, d2: 100 }, { kind: 'midi', channel: 1, type: 1, d1: 105, d2: 100 },
-  { kind: 'midi', channel: 1, type: 2, d1: 60, d2: 90 }];
+  { kind: 'midi', channel: 1, type: 2, d1: 60, d2: 90 }, { kind: 'nextpart', on: true }, { kind: 'prevsong', on: false }, { kind: 'song', song: 64 },
+  { kind: 'midi', channel: 1, type: 1, d1: 118, d2: 0 }];
 for (const c of commands) assert.deepEqual(C.fromMessage(C.toMessage(c)), c, JSON.stringify(c));
 // Direct values: DELAY MIX 25 in block 5 is CC 52 = 25; the lower scene uses CC 106 = 37.
 assert.deepEqual(C.toMessage({ kind: 'param', block: 5, knob: 3, value: 25 }), { channel: 1, type: 1, d1: 52, d2: 25 });
@@ -56,6 +57,11 @@ for (const [kind, program] of [['prev', 100], ['next', 101]]) {
   assert.deepEqual(C.toMessage({ kind }), { channel: 1, type: 0, d1: program, d2: 0 });
   assert.deepEqual(C.actionBytes({ kind }), [2, program, 0, 0]);
 }
+for (const [kind, n] of [['prevpart', 114], ['nextpart', 115], ['prevsong', 116], ['nextsong', 117]]) {
+  assert.deepEqual(C.toMessage({ kind, on: true }), { channel: 1, type: 1, d1: n, d2: 127 });
+  assert.deepEqual(C.actionBytes({ kind }), [1, n, 127, 0]);
+}
+assert.deepEqual(C.toMessage({ kind: 'song', song: 6 }), { channel: 1, type: 1, d1: 118, d2: 6 });
 assert.equal(C.fromMessage({ channel: 1, type: 1, d1: 106, d2: 127 }).kind, 'midi');
 assert.equal(C.fromMessage({ channel: 1, type: 1, d1: 107, d2: 127 }).kind, 'midi');
 assert.equal(C.recognize({ mode: C.HOLD, a: [{ kind: 'next' }], b: [{ kind: 'next' }] }).id, 'custom');
@@ -93,7 +99,7 @@ for (const [p, m, raw, expression] of [
 const D = C.QUICK_DEFAULTS;
 for (const q of [{ id: 'next' }, { id: 'tap' }, { id: 'tuner' }, { id: 'tuner', hold: true }, { id: 'bypass' }, { id: 'block', block: 3 },
   { id: 'param', block: 5, knob: 3, value: 90, value2: 10 }, { id: 'param', block: 2, knob: 1, value: 0, value2: 127, hold: true },
-  { id: 'scene', blocks: [2, 4] }, { id: 'preset', preset: 12 },
+  { id: 'scene', blocks: [2, 4] }, { id: 'preset', preset: 12 }, { id: 'nextsong' }, { id: 'prevpart' }, { id: 'song', song: 6 },
   { id: 'shortlong', short: { kind: 'next' }, long: { kind: 'tuner', on: true } },
   { id: 'shortlong', short: { kind: 'block', block: 2, on: true }, long: { kind: 'preset', preset: 7 } }]) {
   const s = C.quickSetup({ ...D, ...q });
@@ -123,7 +129,8 @@ assert.deepEqual(C.buildRecord(recC, C.parseRecord(recC)).subarray(0, 16), recC.
 const actions = [{ kind: 'none' }, { kind: 'prev' }, { kind: 'next' }, { kind: 'tap' }, { kind: 'tuner', mode: 'toggle' }, { kind: 'tuner', mode: 'on' },
   { kind: 'bypass', mode: 'off' }, { kind: 'block', block: 4, mode: 'toggle' }, { kind: 'block', block: 6, mode: 'on' }, { kind: 'scene', blocks: [1, 3, 6] },
   { kind: 'param', block: 5, knob: 3, value: 90, value2: 10 }, { kind: 'param', block: 2, knob: 8, value: 64, value2: null }, { kind: 'preset', preset: 12 },
-  { kind: 'midi', type: 1, d1: 7, d2: 100 }, { kind: 'midi', type: 0, d1: 99, d2: 0 }, { kind: 'ctl' }];
+  { kind: 'midi', type: 1, d1: 7, d2: 100 }, { kind: 'midi', type: 0, d1: 99, d2: 0 }, { kind: 'ctl' },
+  { kind: 'prevpart' }, { kind: 'nextpart' }, { kind: 'prevsong' }, { kind: 'nextsong' }, { kind: 'song', song: 64 }];
 assert.deepEqual(C.actionBytes({ kind: 'ctl' }), [5, 0, 0, 0]);                    // the preset's CTL effects (kind 5)
 for (const x of actions) assert.deepEqual(C.actionOf(C.actionBytes(x)), x, JSON.stringify(x));
 assert.deepEqual(C.actionBytes({ kind: 'tap' }), [1, 104, 127, 0]);                 // a tap tempo tap: CC 85, timed on the press
