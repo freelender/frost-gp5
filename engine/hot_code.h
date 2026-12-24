@@ -134,14 +134,65 @@
  * overlay module <id>, linked in dsp-data flash and copied into the LARGE
  * overlay pool when a route uses it. Placement only. Else empty. */
 #if defined(FROST_OVERLAYS) && defined(FROST_LARGE_CODE) && defined(__arm__) && defined(GP5_FIRMWARE)
-/* 2026-12-24 efficiency round: module code has no fused multiply-adds. On the Cortex-M4 a VFMA takes 3 cycles and a
+/* 2026-12-24 efficiency round: module code has no fused multiply-adds, except in the modules listed below. On the Cortex-M4 a VFMA takes 3 cycles and a
  * VMUL plus a VADD 2; the samples then round as in the host build (-ffp-contract=off). An optimize attribute starts
  * again from the command line's options, so it restates no-tree-loop-distribute-patterns (no memset/memcpy call out of
  * a module), and size-optimized module functions take FROST_OVL_OS(id), which also keeps Os. FROST_OVL_KEEP_FMA: as
  * before. */
 #ifndef FROST_OVL_KEEP_FMA
-#define FROST_OVL(id) __attribute__((section(".ovl." #id),optimize("fp-contract=off","no-tree-loop-distribute-patterns")))
-#define FROST_OVL_OS(id) __attribute__((section(".ovl." #id),optimize("Os","fp-contract=off","no-tree-loop-distribute-patterns")))
+/* Measured on the pedal on 2026-12-24, every effect alone with and without FMA: these modules were more than 400 cycles a
+ * block cheaper with it (MB-CMP 5,500, SAW 3,400, FRACTURE 2,700), the rest without or the same. A tail delay's ring part
+ * follows its module. A name defined below puts an empty argument second, which FROST_OVL_2ND picks. */
+#define FROST_OVL_FMA_bd2 ~,
+#define FROST_OVL_FMA_klon ~,
+#define FROST_OVL_FMA_bb ~,
+#define FROST_OVL_FMA_ocd ~,
+#define FROST_OVL_FMA_rat ~,
+#define FROST_OVL_FMA_distplus ~,
+#define FROST_OVL_FMA_tr2 ~,
+#define FROST_OVL_FMA_dd3 ~,
+#define FROST_OVL_FMA_pog ~,
+#define FROST_OVL_FMA_ns1x ~,
+#define FROST_OVL_FMA_multiband ~,
+#define FROST_OVL_FMA_autowah ~,
+#define FROST_OVL_FMA_foxx ~,
+#define FROST_OVL_FMA_rotary ~,
+#define FROST_OVL_FMA_crusher ~,
+#define FROST_OVL_FMA_harmtrem ~,
+#define FROST_OVL_FMA_muff ~,
+#define FROST_OVL_FMA_hm2 ~,
+#define FROST_OVL_FMA_fz2 ~,
+#define FROST_OVL_FMA_wah ~,
+#define FROST_OVL_FMA_shimmer ~,
+#define FROST_OVL_FMA_tapesat ~,
+#define FROST_OVL_FMA_reverse ~,
+#define FROST_OVL_FMA_lofi ~,
+#define FROST_OVL_FMA_verbity2 ~,
+#define FROST_OVL_FMA_duckverb ~,
+#define FROST_OVL_FMA_clipper ~,
+#define FROST_OVL_FMA_doubler ~,
+#define FROST_OVL_FMA_opto ~,
+#define FROST_OVL_FMA_timmy ~,
+#define FROST_OVL_FMA_fracture ~,
+#define FROST_OVL_FMA_nasty ~,
+#define FROST_OVL_FMA_ensemble ~,
+#define FROST_OVL_FMA_formant ~,
+#define FROST_OVL_FMA_bassamp ~,
+#define FROST_OVL_FMA_basswah ~,
+#define FROST_OVL_FMA_synth ~,
+#define FROST_OVL_FMA_whammy ~,
+#define FROST_OVL_FMA_grain ~,
+#define FROST_OVL_FMA_pad ~,
+#define FROST_OVL_FMA_shimmer_ring ~,
+#define FROST_OVL_FMA_reverse_ring ~,
+#define FROST_OVL_FMA_verbity2_ring ~,
+#define FROST_OVL_FMA_duckverb_ring ~,
+#define FROST_OVL_2ND(a,b,...) b
+#define FROST_OVL_PICK(...) FROST_OVL_2ND(__VA_ARGS__)
+#define FROST_OVL_OPT(id) FROST_OVL_PICK(FROST_OVL_FMA_##id,__attribute__((optimize("fp-contract=off","no-tree-loop-distribute-patterns"))),~)
+#define FROST_OVL_OPT_OS(id) FROST_OVL_PICK(FROST_OVL_FMA_##id,__attribute__((optimize("fp-contract=off"))),~)
+#define FROST_OVL(id) __attribute__((section(".ovl." #id))) FROST_OVL_OPT(id)
+#define FROST_OVL_OS(id) __attribute__((section(".ovl." #id),optimize("Os","no-tree-loop-distribute-patterns"))) FROST_OVL_OPT_OS(id)
 #else
 #define FROST_OVL(id) __attribute__((section(".ovl." #id)))
 #define FROST_OVL_OS(id) __attribute__((section(".ovl." #id),optimize("Os","no-tree-loop-distribute-patterns")))
