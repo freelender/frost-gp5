@@ -12,10 +12,12 @@
 #include "../../engine/overlay_far_on.h"
 #if FROST_RING_PARTS   /* the pedal: from here to the small module, this is module verbity2_ring (see below) */
 #define VERBITY2_OVL FROST_OVL(verbity2_ring)
+#define VERBITY2_OVL_OS FROST_OVL_OS(verbity2_ring)   /* size-optimized, one optimize attribute (engine/hot_code.h) */
 #define frost_verbity2_block frost_verbity2_ring_block
 #define frost_verbity2_sample frost_verbity2_ring_sample
 #else
 #define VERBITY2_OVL FROST_OVL(verbity2)
+#define VERBITY2_OVL_OS FROST_OVL_OS(verbity2)
 #endif
 
 /* Line maxima (SIZE=100, HQ rate), descending: the original 44.1 kHz primes
@@ -126,12 +128,8 @@ static inline __attribute__((always_inline)) unsigned vb_at(unsigned base,unsign
 
 /* After a reset or a QUALITY change: clear the ring in pieces (dry only meanwhile).
  * Runs from the pool copy: the zero loops must not become a (relative) memset call. */
-#if defined(__arm__) && defined(GP5_FIRMWARE) && defined(__GNUC__)
-#define VB_COLD __attribute__((optimize("Os","no-tree-loop-distribute-patterns")))   /* FROST_COLD, in one attribute: a second one undoes the first */
-#else
-#define VB_COLD
-#endif
-FROST_HOT FROST_NOINLINE VB_COLD VERBITY2_OVL static void vb_wipe(FrostVerbity2 *s,int16_t *b,unsigned n)
+/* vb_wipe: size-optimized in one optimize attribute (VERBITY2_OVL_OS, engine/hot_code.h FROST_OVL_OS). */
+FROST_HOT FROST_NOINLINE VERBITY2_OVL_OS static void vb_wipe(FrostVerbity2 *s,int16_t *b,unsigned n)
 {
     uint32_t *w=(uint32_t *)(void *)b;unsigned i,c=s->clear+n,to;
     if(!s->clear){ /* first clear block: fresh filter/feedback state */
@@ -247,6 +245,7 @@ FROST_HOT FROST_NOINLINE VERBITY2_OVL float frost_verbity2_sample(FrostVerbity2 
 {float y;frost_verbity2_block(s,&x,&y,1u,p,0);return y;}
 
 #undef VERBITY2_OVL
+#undef VERBITY2_OVL_OS
 #undef frost_verbity2_block
 #undef frost_verbity2_sample
 #undef VB_STD_LINE
@@ -257,7 +256,7 @@ FROST_HOT FROST_NOINLINE VERBITY2_OVL float frost_verbity2_sample(FrostVerbity2 
  * main's whatever the compiler. Host builds have only the code above (tests/test_ring_parts.py compares the two). */
 #if FROST_RING_PARTS
 #define VB_SM 0x3FFFu   /* main's masked STD window */
-FROST_HOT FROST_NOINLINE VB_COLD FROST_OVL(verbity2) static void vb_wipe_small(FrostVerbity2 *s,int16_t *b,unsigned n)
+FROST_HOT FROST_NOINLINE FROST_OVL_OS(verbity2) static void vb_wipe_small(FrostVerbity2 *s,int16_t *b,unsigned n)
 {
     uint32_t *w=(uint32_t *)(void *)b;unsigned i,c=s->clear+n,to;
     if(!s->clear){ /* first clear block: fresh filter/feedback state */

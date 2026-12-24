@@ -71,12 +71,12 @@ static inline __attribute__((always_inline)) int16_t *frost_ring_view(FrostRingV
 /* One copy per kernel module, out of line and size-optimized (it runs once a block; inlined, GCC copied its tail into
  * every case): FROST_RING_VIEW_FN(dd3,FROST_DD3) defines frost_ring_view_dd3 in DIGI's overlay module. */
 #if defined(__arm__) && defined(GP5_FIRMWARE) && defined(__GNUC__)
-#define FROST_RING_COLD __attribute__((optimize("Os","no-tree-loop-distribute-patterns")))   /* one attribute: a second undoes the first */
+#define FROST_RING_COLD __attribute__((optimize("Os","no-tree-loop-distribute-patterns")))   /* one attribute: a second undoes the first (the ring views take FROST_OVL_OS, engine/hot_code.h) */
 #else
 #define FROST_RING_COLD
 #endif
 #define FROST_RING_VIEW_FN(mod,tail) \
-    FROST_HOT FROST_NOINLINE FROST_RING_COLD FROST_OVL(mod) static int16_t *frost_ring_view_##mod(FrostRingView *v,unsigned fresh,unsigned *len) \
+    FROST_HOT FROST_NOINLINE FROST_OVL_OS(mod) static int16_t *frost_ring_view_##mod(FrostRingView *v,unsigned fresh,unsigned *len) \
     {return frost_ring_view(v,(tail),fresh,len);}
 /* 2026-12-20 (ring parts): on the pedal BBD, TAPE, PING, CLEARCOAT, VERBITY2, SHIMMER, REVERSE and DUCKVERB come twice. Module <mod> is main's
  * code from before tail delays, text unchanged, so it keeps main's size with any compiler (a chain that fitted still

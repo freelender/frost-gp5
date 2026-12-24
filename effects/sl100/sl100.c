@@ -54,7 +54,7 @@ FROST_HOT FROST_NOINLINE FROST_OVL(sl100) float frost_sl100_sample(FrostSl100 *s
  * two samples in order. Knob values and state histories stay in locals for
  * the block. Tests retain the old scalar implementation as an independent
  * rounding reference. No filter, state or latency change. */
-FROST_HOT FROST_NOINLINE FROST_OVL(sl100) FROST_AMP_CLIP_OPT void frost_sl100_block(void *state,const float *x,float *out,unsigned n,const float *p,const float *p_start)
+FROST_HOT FROST_NOINLINE FROST_OVL_SECTION(sl100) FROST_AMP_CLIP_OPT void frost_sl100_block(void *state,const float *x,float *out,unsigned n,const float *p,const float *p_start)
 {
     FrostSl100 *s=(FrostSl100 *)state;
     unsigned mode=(unsigned)(p[0]+.5f),ch=mode<2u?0u:mode<4u?1u:2u,bright=mode==1u||mode==3u,i,j;

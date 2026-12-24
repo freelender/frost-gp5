@@ -86,7 +86,7 @@ FROST_FINLINE FROST_AMP_CLIP_OPT void frost_head_clip2b(float *u,float *v,float 
  * 0.2 dB. */
 #define FROST_HEAD_A1(z) ((z)*(0.33509916f+(z)*(0.1721681f+(z)*0.26165375f)))
 /* Mean over [t0,t1] when an end is beyond a knee (cold: rails, knee crossings). */
-FROST_NOINLINE FROST_OVL(ampleads) FROST_AMP_CLIP_OPT static float frost_head_mean_slow(float t0,float t1)
+FROST_NOINLINE FROST_OVL_SECTION(ampleads) FROST_AMP_CLIP_OPT static float frost_head_mean_slow(float t0,float t1)
 {
     float c0,c1,q0,q1,r,z,m,d,l;
     if(t0>3.0f && t1>3.0f)return 1.0f;             /* both on one rail */
@@ -203,13 +203,13 @@ FROST_NOINLINE FROST_OVL(ampleads) static void frost_amphead_to_clean(void *stat
 /* The hand-over is a call of its own and the clean block is built without tree-PRE: alone in its function the clean loop otherwise
  * kept more on the stack than in the old shared block (ARM, 64 samples: 12,207 instructions shared, 12,317
  * split, 12,126 now; lead 28,284 -> 28,068; same arithmetic, output bit for bit as before). */
-FROST_NOINLINE FROST_OVL(ampheads) __attribute__((optimize("fp-contract=off","no-tree-pre"))) void frost_amphead_block(void *state,const float *x,float *out,unsigned n,const float *p,const float *p_start)
+FROST_NOINLINE FROST_OVL_SECTION(ampheads) __attribute__((optimize("fp-contract=off","no-tree-pre"))) void frost_amphead_block(void *state,const float *x,float *out,unsigned n,const float *p,const float *p_start)
 {
     FrostAmpHead *s=(FrostAmpHead *)state;
     if(s->voice<4u){frost_amphead_run(s,x,out,n,p,0u);return;}
     frost_amphead_to_lead(state,x,out,n,p,p_start);
 }
-FROST_NOINLINE FROST_OVL(ampleads) FROST_AMP_CLIP_OPT void frost_amplead_block(void *state,const float *x,float *out,unsigned n,const float *p,const float *p_start)
+FROST_NOINLINE FROST_OVL_SECTION(ampleads) FROST_AMP_CLIP_OPT void frost_amplead_block(void *state,const float *x,float *out,unsigned n,const float *p,const float *p_start)
 {
     FrostAmpHead *s=(FrostAmpHead *)state;
     if(s->voice<4u){frost_amphead_to_clean(state,x,out,n,p,p_start);return;}
@@ -222,7 +222,7 @@ FROST_NOINLINE FROST_OVL(ampheads) float frost_amphead_sample(FrostAmpHead *s,fl
 FROST_NOINLINE FROST_OVL(ampleads) float frost_amplead_sample(FrostAmpHead *s,float x,const float *p)
 {float y;frost_amplead_block(s,&x,&y,1u,p,0);return y;}
 #else
-FROST_NOINLINE FROST_OVL(ampheads) FROST_AMP_CLIP_OPT void frost_amphead_block(void *state,const float *x,float *out,unsigned n,const float *p,const float *p_start)
+FROST_NOINLINE FROST_OVL_SECTION(ampheads) FROST_AMP_CLIP_OPT void frost_amphead_block(void *state,const float *x,float *out,unsigned n,const float *p,const float *p_start)
 {
     FrostAmpHead *s=(FrostAmpHead *)state;(void)p_start;
     /* Lead and clean get their own loop (2026-12-08): no per-sample voice

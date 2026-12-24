@@ -134,9 +134,23 @@
  * overlay module <id>, linked in dsp-data flash and copied into the LARGE
  * overlay pool when a route uses it. Placement only. Else empty. */
 #if defined(FROST_OVERLAYS) && defined(FROST_LARGE_CODE) && defined(__arm__) && defined(GP5_FIRMWARE)
+/* 2026-12-24 efficiency round: module code has no fused multiply-adds. On the Cortex-M4 a VFMA takes 3 cycles and a
+ * VMUL plus a VADD 2; the samples then round as in the host build (-ffp-contract=off). An optimize attribute starts
+ * again from the command line's options, so it restates no-tree-loop-distribute-patterns (no memset/memcpy call out of
+ * a module), and size-optimized module functions take FROST_OVL_OS(id), which also keeps Os. FROST_OVL_KEEP_FMA: as
+ * before. */
+#ifndef FROST_OVL_KEEP_FMA
+#define FROST_OVL(id) __attribute__((section(".ovl." #id),optimize("fp-contract=off","no-tree-loop-distribute-patterns")))
+#define FROST_OVL_OS(id) __attribute__((section(".ovl." #id),optimize("Os","fp-contract=off","no-tree-loop-distribute-patterns")))
+#else
 #define FROST_OVL(id) __attribute__((section(".ovl." #id)))
+#define FROST_OVL_OS(id) __attribute__((section(".ovl." #id),optimize("Os","no-tree-loop-distribute-patterns")))
+#endif
+#define FROST_OVL_SECTION(id) __attribute__((section(".ovl." #id)))   /* placement only: for functions with optimize options of their own */
 #else
 #define FROST_OVL(id)
+#define FROST_OVL_OS(id) FROST_COLD
+#define FROST_OVL_SECTION(id)
 #endif
 /* FROST_XCODE (32a, FROST_OVERLAYS staged target): rarely run code executes
  * directly from dsp-data flash, beside the global EQ, instead of occupying
