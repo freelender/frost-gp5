@@ -5,7 +5,7 @@
 #include "../../engine/overlay_far_on.h"
 #define FROST_PS_PREFIX pog
 #define FROST_PS_FN FROST_HOT FROST_NOINLINE FROST_OVL(pog) static
-#define FROST_PS_SMALL FROST_COLD
+#define FROST_PS_FN_SMALL FROST_HOT FROST_NOINLINE FROST_OVL_OS(pog) static   /* size-optimized (was FROST_PS_SMALL FROST_COLD) */
 #define FROST_PS_LINEAR 1
 #ifndef FROST_OCT_COARSE_W
 #define FROST_OCT_COARSE_W 32u   /* 256 samples: as good as 40 here (harness), cheaper */
@@ -46,7 +46,9 @@ void frost_octave_reset(FrostOctave *s)
  * code flash has no room for const tables). */
 static inline __attribute__((always_inline)) void oct_config(FrostPsConfig *c,float ratio,float dmin,float dmax,unsigned jmax,unsigned every,unsigned phase,unsigned fade_min,unsigned fade_max)
 {c->ratio=ratio;c->dmin=dmin;c->dmax=dmax;c->jmin=64u;c->jmax=jmax;c->good=FROST_OCT_GOOD;c->every=every;c->phase=phase;c->refresh=0u;c->fade_min=fade_min;c->fade_max=fade_max;}
-FROST_HOT FROST_NOINLINE FROST_COLD FROST_OVL(pog) void frost_octave_block(void *state,const float *x,float *y,unsigned count,const float *p,const float *p_start)
+/* 2026-12-24: speed-optimized (was FROST_OVL_OS). Under Os GCC used VMLA (3 cycles on the M4) where O2 uses
+ * VMUL+VADD (2), among other speed choices; output bit for bit. */
+FROST_HOT FROST_NOINLINE FROST_OVL(pog) void frost_octave_block(void *state,const float *x,float *y,unsigned count,const float *p,const float *p_start)
 {
     FrostOctave *s=(FrostOctave *)state;FrostPsHistory *h=(FrostPsHistory *)(void *)s->ring;FrostPsConfig down,up;unsigned i;
     const float dry=p[0]*0.01f,sub_level=p[1]*0.01f,up_level=p[2]*0.01f;const unsigned sub_on=p[1]!=0.0f,up_on=p[2]!=0.0f;

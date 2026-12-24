@@ -5,14 +5,24 @@
 #include "../../engine/overlay_far_on.h"
 
 void frost_treble_boost_reset(FrostTrebleBoost *s){memset(s,0,sizeof(*s));}
-FROST_NOINLINE FROST_OVL(treble_boost) float frost_treble_boost_sample(FrostTrebleBoost *s,float x,const float *p)
+/* 2026-12-24: a block entry, the knob-derived values (and their divides) once a block, the state in locals; the sample
+ * entry is a one-sample block. Same arithmetic per sample, the same samples bit for bit. */
+FROST_NOINLINE FROST_OVL(treble_boost) void frost_treble_boost_block(void *state,const float *x,float *out,unsigned n,const float *p,const float *p_start)
 {
-    float cutoff=350.0f+5.5f*p[1],drive=1.0f+0.35f*p[0],bias=0.15f,y;
-    y=frost_hp(&s->hp,x,frost_onepole(cutoff));
-    y=frost_germanium_clip(drive*y+bias)-frost_germanium_clip(bias);
-    y=frost_hp(&s->dc,y,frost_onepole(25.0f));
-    y=frost_lp(&s->lp,y,frost_onepole(12000.0f));
-    return y*frost_level(p[2]);
+    FrostTrebleBoost *s=(FrostTrebleBoost *)state;unsigned i;
+    const float cutoff=350.0f+5.5f*p[1],drive=1.0f+0.35f*p[0],bias=0.15f,a=frost_onepole(cutoff),rest=frost_germanium_clip(bias),level=frost_level(p[2]);
+    float hp=s->hp,dc=s->dc,lp=s->lp;
+    (void)p_start;
+    for(i=0;i<n;++i){
+        float y=frost_hp(&hp,x[i],a);
+        y=frost_germanium_clip(drive*y+bias)-rest;
+        y=frost_hp(&dc,y,frost_onepole(25.0f));
+        y=frost_lp(&lp,y,frost_onepole(12000.0f));
+        out[i]=y*level;
+    }
+    s->hp=hp;s->dc=dc;s->lp=lp;
 }
+FROST_NOINLINE FROST_OVL(treble_boost) float frost_treble_boost_sample(FrostTrebleBoost *s,float x,const float *p)
+{float y;frost_treble_boost_block(s,&x,&y,1u,p,0);return y;}
 
 #include "../../engine/overlay_far_off.h"

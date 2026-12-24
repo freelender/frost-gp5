@@ -1,10 +1,13 @@
 #include "havoc.h"
 #include "../common/frost_dsp.h"
+#include "../../engine/metadata.h"
 #include "../../engine/hot_code.h"
 #include "../../engine/overlay_far_on.h"
 
 static inline __attribute__((always_inline)) float hv_flush(float v){return (v<1e-20f && v>-1e-20f)?0.0f:v;}
 #define HV_MASK 4095u
+/* engine/metadata.h places these 4,096 words on the ring, at its end or in the reverb workspace (2026-12-24). */
+typedef char HvRingWords[(HV_MASK+1u==FROST_RING_HAVOC_WORDS)?1:-1];
 
 void frost_havoc_reset(FrostHavoc *s)
 {

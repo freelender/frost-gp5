@@ -49,14 +49,16 @@ export function roomFor(catalog, types, vals, s) {
     fits: (type, eff) => addCost(type, eff) <= left };
 }
 /**
- * The delay memory's rule for a whole chain, as engine/metadata.h frost_ring_step / frost_ring_admits /
- * frost_ring_layout_of: { ok, pair, moved }. Two delay-memory effects (room 2) share it only as a tail delay (DIGI,
- * TAPE, BBD, PING) beside an owner that leaves room, and without ANT DELAY; ANT DELAY (ringTail) joins at most one
- * that leaves its tail free. 2026-12-20 (option 2): one DUCKVERB (duckMoves) plays from the reverb memory instead when
- * no reverb (room 4) is on the board, beside another delay-memory effect, unless it is the owner beside one tail delay.
+ * The delay memory's rule for a whole chain, as engine/metadata.h frost_ring_step / frost_ring_front /
+ * frost_ring_layout_of: { ok, pair, moved, front }. Two delay-class effects (room 2) share the ring only as a tail delay
+ * (DIGI, TAPE, BBD, PING) beside an owner that leaves room, and without ANT DELAY; ANT DELAY (ringTail) joins at most
+ * one that leaves its tail free. 2026-12-20 (option 2): one DUCKVERB (duckMoves) plays from the reverb memory when no
+ * reverb (room 4) is on the board. 2026-12-24 (delay memory round): HAVOC (ringHavoc) is an owner and a partner, or sits
+ * at the ring's end beside one effect that leaves it (leavesEnd); with no reverb on the board ANT DELAY, HAVOC or a
+ * DUCKVERB may play from the reverb memory instead (front: 1 DUCKVERB, 2 ANT DELAY, 3 HAVOC, 0 none).
  */
 export function ringRule(catalog, types) {
-  let a = 0, d = 0, k = 0, tail = false, owner = false, fills = false, rev = false;
+  let a = 0, d = 0, k = 0, h = 0, pd = 0, lf = 0, tail = false, owner = false, fills = false, blocksEnd = false, rev = false;
   for (const t of types) {
     const e = catalog.effects[t];
     if (!e) continue;
@@ -64,14 +66,33 @@ export function ringRule(catalog, types) {
     if (e.room === 4) rev = true;
     if (e.room !== 2) continue;
     if (e.duckMoves) { k++; continue; }
+    if (e.ringHavoc) { h++; continue; }
     d++;
+    if (e.ringPair === 1) pd++;
+    if (e.ringPair === 2) lf++;
     if (e.tailDelay) tail = true;
     if (e.tailOwner) owner = true;
     if (!e.leavesTail) fills = true;
+    if (!e.leavesEnd) blocksEnd = true;
   }
-  const moved = k > 0 && !rev && d + k >= 2 && !(k === 1 && d === 1 && tail) ? 1 : 0, users = d + k - moved;
-  const ok = a <= 1 && (users <= 1 ? !(a && fills) : users === 2 && !a && tail && (owner || k > moved));
-  return { ok, pair: users === 2, moved: moved === 1 };
+  const fits = (a, k, h) => {
+    const users = d + k + h;
+    if (a > 1 || h > 1) return false;
+    if (a) return users <= 1 && !(d && fills);
+    if (users <= 1) return true;
+    if (users !== 2) return false;
+    if (tail) return d === 2 ? owner : true;
+    return h === 1 && !blocksEnd;
+  };
+  const moved = k > 0 && !rev && d + h + k >= 2 && !(k === 1 && d + h === 1 && tail) ? 1 : 0, more = !rev && catalog.ringFront;
+  let front = -1;   // catalog.ringFront: a firmware with this round's rule (the 44.1 kHz catalog has only option 2)
+  if (fits(a, k - moved, h)) front = moved;
+  else if (more && a === 1 && fits(0, k, h)) front = 2;
+  else if (more && h && fits(a, k, h - 1)) front = 3;
+  else if (more && k && fits(a, k - 1, h)) front = 1;
+  else if (!rev && catalog.ringPair && d === 2 && !a && !k && !h && pd === 1 && lf === 1) front = 4;   // option A: PITCHDLY and LOFI side by side
+  const ok = front >= 0, users = d + k - (front === 1) + h - (front === 3);
+  return { ok, pair: ok && users === 2 && tail, moved: front === 1, front: Math.max(front, 0) };
 }
 /**
  * Whether the types' code fits the pedal's effect memory: effects with the same code (the amp heads) are counted once.
@@ -97,9 +118,10 @@ const onRing = e => e?.room === 2 || !!e?.ringTail;
  * from its memory.
  */
 function ringHolder(catalog, others, type) {
-  if (!onRing(catalog.effects[type])) return others.find(t => catalog.effects[t]?.duckMoves);
-  const on = others.filter(t => onRing(catalog.effects[t]));
-  return on.find(u => !ringAdmits(catalog, [type, u])) ?? on[0];
+  if (!onRing(catalog.effects[type]) && ringRule(catalog, others).front === 4) return others.find(t => catalog.effects[t]?.ringPair);   // option A: the pair holds it
+  if (!onRing(catalog.effects[type])) return others.find(t => catalog.effects[t]?.duckMoves || catalog.effects[t]?.ringHavoc || catalog.effects[t]?.ringTail);   // 2026-12-24: they may play from it
+  const on = others.filter(t => onRing(catalog.effects[t])), rev = others.filter(t => catalog.effects[t]?.room === 4);
+  return on.find(u => !ringAdmits(catalog, [type, u, ...rev])) ?? on[0];   // 2026-12-24: with the reverbs on the board
 }
 /**
  * Why the pedal would refuse effect `type` in slot s, or null. The same checks as the firmware's route admission
@@ -141,7 +163,7 @@ export function pairOrder(catalog, types, order) {
 }
 export const RING = {
   words: 22088, tails: { 17: 2, 18: 0, 42: 0, 60: 0 },   // DIGI, BBD, TAPE, PING: the TIME parameter
-  start: { 70: 17634, 96: 16384, 72: 8192, 74: 4096 },   // FREEZE, PITCHDLY, LOFI, DUCKVERB
+  start: { 70: 17634, 96: 16384, 72: 8192, 74: 4096, 114: 17006, 99: 4096 },   // FREEZE, PITCHDLY, LOFI, DUCKVERB, PAD, HAVOC
   byQuality: { 68: [6, 15360, 18432], 71: [4, 8192, 16384], 73: [5, 20520, 8736], 75: [3, 9728, 19424] },   // SHIMMER, REVERSE (0 STD, 1 HQ), VERBITY2 (0 HQ, 1 STD), CLEARCOAT (0 STD, 1 HQ)
 };
 const BBD = 18, TAPE = 42, PING = 60;
@@ -154,12 +176,14 @@ export function tailCap(catalog, types, vals, s) {
   const t = types?.[s], p = RING.tails[t];
   if (p === undefined || !catalog?.effects[t]) return null;
   let ring = types.map((u, i) => [u, i]).filter(([u]) => catalog.effects[u]?.room === 2);
-  if (ringRule(catalog, types).moved) { const d = ring.find(([u]) => catalog.effects[u].duckMoves); ring = ring.filter(r => r !== d); }   // it plays from the reverb memory
+  const { front } = ringRule(catalog, types), off = front === 1 ? 'duckMoves' : front === 3 ? 'ringHavoc' : null;
+  if (off) { const d = ring.find(([u]) => catalog.effects[u][off]); ring = ring.filter(r => r !== d); }   // it plays from the reverb memory
   if (ring.length !== 2) return null;
   const [owner, o] = ring.find(([, i]) => i !== s) ?? [];
   const value = (slot, type, k) => (vals?.[slot]?.type === type ? vals[slot].values?.[k] : undefined) ?? catalog.effects[type]?.params[k]?.initial ?? 0;
-  const at48 = catalog.rate === 48000, q = at48 && owner === 75 ? CLEARCOAT_48K : RING.byQuality[owner];
-  const start = q ? (value(o, owner, q[0]) > 0.5 ? q[2] : q[1]) : RING.start[owner];
+  const at48 = catalog.rate === 48000, room = catalog.effects[owner]?.ringRoom;   // 2026-12-24: the firmware's own room
+  const q = room ? [room[2], room[0], room[1]] : at48 && owner === 75 ? CLEARCOAT_48K : RING.byQuality[owner];
+  const start = q && q[0] < 7 ? (value(o, owner, q[0]) > 0.5 ? q[2] : q[1]) : q ? q[1] : RING.start[owner];
   if (start === undefined) return null;
   let len = Math.max(0, RING.words - start);
   if (t === BBD) { let m = 8192; while (m > len) m >>= 1; len = m; }

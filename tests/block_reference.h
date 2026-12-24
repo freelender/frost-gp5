@@ -239,5 +239,109 @@ static float ref_cali_eq_sample(FrostCaliEq *s,float x,const float *p)
     }
     return frost_rail(x*s->k[FROST_CALI_EQ_BANDS],12.0f);
 }
+/* 2026-12-24 efficiency round: verbatim copies of the per-sample kernels that block entries replaced (974a78f):
+ * DYNACOMP, COMPPLUS, NS2, TREBLE BOOST, CRUSHER and BASS. */
+#include "../effects/dynamics/dynamics.h"
+#include "../effects/treble_boost/treble_boost.h"
+#include "../effects/bass/bass.h"
+static float ref_time_coef(float ms){return 1.0f/(1.0f+ms*0.001f*FROST_FS);}
+#define REF_BASS_UNSET (-1000.0f)
+#define REF_BASS_RELEASE 0.999586555f      /* peak followers: ~50 ms */
+#define REF_BASS_FLOOR 0.004f          /* below this input peak (about -48 dBFS) the sub fades out */
+#define REF_BASS_ARM (-0.25f)          /* the fundamental must swing this far below zero before the next cycle counts */
+static float ref_dynacomp_sample(FrostDynaComp *s,float x,const float *p)
+{
+    float sens=p[1]*0.01f,k=6.0f*s->env,y,r;
+    if(frost_bass_on(p[2])){
+        k=6.0f*s->sm;y=x*(1.0f+15.0f*sens*sens)/(1.0f+k*k);
+        r=frost_absf(frost_bass_split(&s->sc,y,frost_onepole(100.0f)));
+        s->env+=(r-s->env)*(r>s->env?ref_time_coef(15.0f):ref_time_coef(500.0f));
+        s->sm+=(s->env-s->sm)*ref_time_coef(20.0f);
+    }else{
+    y=x*(1.0f+15.0f*sens*sens)/(1.0f+k*k);
+    r=frost_absf(y);s->env+=(r-s->env)*(r>s->env?ref_time_coef(2.0f):ref_time_coef(500.0f));
+    }
+    y=frost_lp(&s->lp,y,frost_onepole(8000.0f));
+    return frost_rail(0.8f*y*frost_level(p[0]),8.0f);
+}
+
+static float ref_compplus_sample(FrostCompPlus *s,float x,const float *p)
+{
+    float blend=p[2]*0.01f,c,hi;
+    unsigned mode=p[4]>1.5f?2u:p[4]>0.5f?1u:0u;float in=mode==1u?0.7f*x:x,r=mode==2u?frost_absf(frost_bass_split(&s->sc,in,frost_onepole(100.0f))):frost_absf(in);
+    s->env+=(r-s->env)*(r>s->env?(mode==2u?ref_time_coef(20.0f):mode==1u?ref_time_coef(8.0f):ref_time_coef(3.0f))
+                                 :(mode==2u?ref_time_coef(600.0f):mode==1u?ref_time_coef(400.0f):ref_time_coef(250.0f)));
+    /* Gain computer and shelf factor at a 4-sample control rate. */
+    if(!(s->n++&3u)){
+        float sus=p[0]*0.01f,thr=-12.0f-30.0f*sus,ratio=2.0f+8.0f*sus,over=frost_gain_to_db(s->env)-thr,gdb;
+        if(over<=-3.0f)gdb=0.0f;
+        else if(over<3.0f){float q=over+3.0f;gdb=(1.0f/ratio-1.0f)*q*q*(1.0f/12.0f);}
+        else gdb=(1.0f/ratio-1.0f)*over;
+        gdb+=-thr*(1.0f-1.0f/ratio)*0.35f;
+        s->gain=frost_db_to_gain(gdb);s->shelf=frost_db_to_gain(18.0f*(p[3]*0.01f-0.5f))-1.0f;
+    }
+    c=in*s->gain;
+    hi=c-frost_lp(&s->tone,c,frost_onepole(2000.0f));
+    c+=s->shelf*hi;
+    return frost_rail(((1.0f-blend)*x+blend*c)*frost_level(p[1]),8.0f);
+}
+
+static float ref_ns2_sample(FrostNS2 *s,float x,const float *p)
+{
+    float sc=frost_absf(frost_hp(&s->hp,x,frost_onepole(100.0f))),thr,target,close;
+    if(p[2]>0.5f)return 0.0f;
+    /* 9-slot work: threshold and release follow THRESH/DECAY only (cached). */
+    if(frost_knobs_changed(&s->kc,p,2u)){s->thr=frost_db_to_gain(-80.0f+0.6f*p[0]);s->close=0.6f*s->thr;s->rel=ref_time_coef(5.0f*frost_exp2(p[1]*0.0864f));}
+    s->env+=(sc-s->env)*(sc>s->env?0.5f:ref_time_coef(15.0f));
+    thr=s->thr;close=s->close;
+    if(s->open){if(s->env<close)s->open=0;}else if(s->env>thr)s->open=1;
+    if(s->open)target=1.0f;else{float r=s->env/close;r*=r;target=r*r;if(target>1.0f)target=1.0f;}
+    s->gain+=(target-s->gain)*(target>s->gain?ref_time_coef(0.5f):s->rel);
+    return x*s->gain;
+}
+
+static float ref_treble_boost_sample(FrostTrebleBoost *s,float x,const float *p)
+{
+    float cutoff=350.0f+5.5f*p[1],drive=1.0f+0.35f*p[0],bias=0.15f,y;
+    y=frost_hp(&s->hp,x,frost_onepole(cutoff));
+    y=frost_germanium_clip(drive*y+bias)-frost_germanium_clip(bias);
+    y=frost_hp(&s->dc,y,frost_onepole(25.0f));
+    y=frost_lp(&s->lp,y,frost_onepole(12000.0f));
+    return y*frost_level(p[2]);
+}
+
+static float ref_crusher_sample(FrostCrusher *s,float x,const float *p)
+{
+    s->acc+=p[1]*(1000.0f/FROST_FS);                        /* RATE in kHz */
+    if(s->acc>=1.0f){
+        float q=frost_exp2(p[0]-1.0f),v=frost_clampf(x,-1.0f,1.0f)*q;
+        int n=(int)(v<0.0f?v-0.5f:v+0.5f);
+        s->held=(float)n/q;s->acc-=(float)(int)s->acc;
+    }
+    return x+p[2]*0.01f*(s->held-x);
+}
+
+static float ref_bass_sample(FrostBass *s,float x,const float *p)
+{
+    float *z=s->z,h,f,a,u,sub,y,ef,ei;
+    const float lp70=0.00907978074f;  /* frost_onepole(70 Hz) */
+    h=frost_hp(&z[0],x,0.00520871499f);   /* 40 Hz: hum and thumps out of the tracker */
+    f=frost_lp(&z[1],h,lp70);f=frost_lp(&z[2],f,lp70);f=frost_lp(&z[3],f,lp70);f=frost_lp(&z[4],f,lp70);
+    a=frost_absf(f);ef=z[5]*REF_BASS_RELEASE;if(a>ef)ef=a;z[5]=ef;
+    a=frost_absf(h);ei=z[6]*REF_BASS_RELEASE;if(a>ei)ei=a;z[6]=ei;
+    /* The fundamental, normalized to about +/-1 whatever the note's level, so
+     * the same thresholds work on a soft high note and a hard low one. */
+    u=ef>1e-7f?f/ef:0.0f;
+    if(u<REF_BASS_ARM)z[8]=1.0f;
+    else if(z[8]!=0.0f && u>=0.0f){z[8]=0.0f;z[7]=-z[7];}   /* upward zero crossing: one more cycle */
+    /* Every other cycle inverted: half the frequency, joined at the zero crossings;
+     * 0.75 below brings it back to about the input level (Node model, 30/11). */
+    sub=z[7]*u*ei;
+    z[9]+=0.00413513204f*((ei>REF_BASS_FLOOR?1.0f:0.0f)-z[9]);   /* gate, ~5 ms */
+    if(p[2]!=z[12]){z[12]=p[2];z[13]=frost_onepole(frost_taper_log(p[2],100.0f,4.32192809f));}   /* TONE 100 Hz .. 2 kHz */
+    sub=frost_lp(&z[10],sub*z[9],z[13]);sub=frost_lp(&z[11],sub,z[13]);
+    y=0.75f*p[0]*0.01f*sub+p[1]*0.01f*x;
+    return frost_rail(y*frost_level(p[3]),8.0f);
+}
 #undef MS
 #endif

@@ -7,7 +7,7 @@
 #include "../../engine/overlay_far_on.h"
 #define FROST_PS_PREFIX harmny
 #define FROST_PS_FN FROST_HOT FROST_NOINLINE FROST_OVL(harmny) static
-#define FROST_PS_SMALL FROST_COLD
+#define FROST_PS_FN_SMALL FROST_HOT FROST_NOINLINE FROST_OVL_OS(harmny) static   /* size-optimized (was FROST_PS_SMALL FROST_COLD) */
 #include "../common/pitch_shift_impl.h"
 #undef FROST_PS_PREFIX
 #undef FROST_PS_FN
@@ -84,7 +84,7 @@ FROST_XCODE_TAIL_APPEND FROST_COLD void frost_harmny_reset(FrostHarmny *s)
     s->head.d=s->head.d_old=HA_DOWN_MIN;s->ratio=1.0f;
     ha_track_reset(&s->lo);ha_track_reset(&s->hi);
 }
-FROST_HOT FROST_NOINLINE FROST_COLD FROST_OVL(harmny) void frost_harmny_block(void *state,const float *x,float *y,unsigned count,const float *p,const float *p_start)
+FROST_HOT FROST_NOINLINE FROST_OVL_OS(harmny) void frost_harmny_block(void *state,const float *x,float *y,unsigned count,const float *p,const float *p_start)
 {
     FrostHarmny *s=(FrostHarmny *)state;FrostPsHistory *h=(FrostPsHistory *)(void *)s->ring;FrostPsConfig down,up;unsigned i;
     const unsigned key=p[0]<=0.0f?0u:p[0]>=11.0f?11u:(unsigned)(p[0]+0.5f),

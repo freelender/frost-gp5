@@ -30,6 +30,12 @@ void frost_tape_reset(FrostTape *s)
  * samples; a: AGE pole (7 kHz .. 1.5 kHz) at the core rate; hpa: 80 Hz pole; fb: (0.95 F.BACK)
  * / 100; drive, idrive: tape compression and its inverse (no divide per sample). */
 typedef struct { float desired,w,a,hpa,fb,drive,idrive,slew,slmax,maxd,wow,flut,ww,wf; unsigned poles; } TapeK;
+/* 2026-12-24: the wow/flutter sines and the tape clip inside the module (one copy each, a near call) instead of a far
+ * pointer call to the shared helpers each echo step. Same expressions, same samples bit for bit. */
+#define TAPE_HELPERS(name,ovl) \
+FROST_NOINLINE ovl static float name##_sin(float ph){return frost_sin01_inl(ph);} \
+FROST_NOINLINE ovl static float name##_clip(float x){return frost_soft_clip_inl(x);}
+TAPE_HELPERS(tape_part,TAPE_OVL)
 /* One echo step at the core rate (HQ 24,000 Hz, STD 12,000 Hz): read, filter, record u. */
 static inline __attribute__((always_inline)) float tape_echo(FrostTape *s,FrostRingRun *m,float u,const TapeK *k)
 {
@@ -37,7 +43,7 @@ static inline __attribute__((always_inline)) float tape_echo(FrostTape *s,FrostR
     if(!s->distance)s->distance=k->desired;
     diff=k->desired-s->distance;s->distance+=frost_clampf(diff*k->slew,-k->slmax,k->slmax);
     s->phase=frost_phase_advance(s->phase,k->wow);s->flutter=frost_phase_advance(s->flutter,k->flut);
-    read=s->distance+k->w*(k->ww*frost_sin01(s->phase)+k->wf*frost_sin01(s->flutter));
+    read=s->distance+k->w*(k->ww*tape_part_sin(s->phase)+k->wf*tape_part_sin(s->flutter));
     read=frost_clampf(read,1.0f,k->maxd);d=(unsigned)read;
     if(d<=m->valid){float older;
         i=m->pos>=d?m->pos-d:m->pos+m->len-d;j=i?i-1u:m->len-1u;
@@ -48,7 +54,7 @@ static inline __attribute__((always_inline)) float tape_echo(FrostTape *s,FrostR
     echo=frost_hp(&s->hp,echo,k->hpa);
     /* Tape compression belongs to the recording path, including first repeat. */
     {float v=u+k->fb*echo;
-        m->pcm[m->pos]=frost_pcm16(frost_soft_clip(v*k->drive)*k->idrive);}
+        m->pcm[m->pos]=frost_pcm16(tape_part_clip(v*k->drive)*k->idrive);}
     if(++m->pos==m->len)m->pos=0;if(m->valid<m->len)++m->valid;
     return echo;
 }
@@ -116,13 +122,14 @@ FROST_NOINLINE TAPE_OVL float frost_tape_sample(FrostTape *s,float x,const float
  * main's code before tail delays, text unchanged but for the names in brackets [tape_echo_small], so its size stays
  * main's whatever the compiler. Host builds have only the code above (tests/test_ring_parts.py compares the two). */
 #if FROST_RING_PARTS
+TAPE_HELPERS(tape_small,FROST_OVL(tape))
 static inline __attribute__((always_inline)) float tape_echo_small(FrostTape *s,FrostDelay *m,float u,const TapeK *k)
 {
     float diff,read,echo=0.0f;unsigned d,i,j;
     if(!s->distance)s->distance=k->desired;
     diff=k->desired-s->distance;s->distance+=frost_clampf(diff*k->slew,-k->slmax,k->slmax);
     s->phase=frost_phase_advance(s->phase,k->wow);s->flutter=frost_phase_advance(s->flutter,k->flut);
-    read=s->distance+k->w*(k->ww*frost_sin01(s->phase)+k->wf*frost_sin01(s->flutter));
+    read=s->distance+k->w*(k->ww*tape_small_sin(s->phase)+k->wf*tape_small_sin(s->flutter));
     read=frost_clampf(read,1.0f,k->maxd);d=(unsigned)read;
     if(d<=m->valid){float older;
         i=m->position>=d?m->position-d:m->position+FROST_DELAY_PCM-d;j=i?i-1u:FROST_DELAY_PCM-1u;
@@ -133,7 +140,7 @@ static inline __attribute__((always_inline)) float tape_echo_small(FrostTape *s,
     echo=frost_hp(&s->hp,echo,k->hpa);
     /* Tape compression belongs to the recording path, including first repeat. */
     {float v=u+k->fb*echo;
-        m->line.pcm[m->position]=frost_pcm16(frost_soft_clip(v*k->drive)*k->idrive);}
+        m->line.pcm[m->position]=frost_pcm16(tape_small_clip(v*k->drive)*k->idrive);}
     if(++m->position==FROST_DELAY_PCM)m->position=0;if(m->valid<FROST_DELAY_PCM)++m->valid;
     return echo;
 }

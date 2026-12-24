@@ -69,6 +69,14 @@ class SlotEditorTests(unittest.TestCase):
         self.assertEqual(c.ge_actual_revision(),1);self.assertEqual(c.ge_mutations(),0)
         self.assertEqual(c.ge_selected(),1);self.assertEqual(c.ge_view(),0)
         self.assertEqual(c.ge_paint(),0)
+    def test_a_value_edit_sends_only_the_bands_that_changed(self):
+        """Round 4 (partial redraw): after a render only the 8-row bands whose pixels changed go to the panel; a new
+        page sends all ten. The panel always ends up showing the whole render."""
+        c=self.lib;self.settle();c.ge_press();c.ge_press();c.ge_paint();c.ge_blits()   # a parameter's edit page
+        c.ge_turn(1);self.assertEqual(c.ge_paint(),0);n=c.ge_blits()
+        self.assertTrue(c.ge_screen_is_frame());self.assertLess(n,10);self.assertGreater(n,0)
+        c.ge_paint();self.assertEqual(c.ge_blits(),0)                                  # nothing new: nothing sent
+        c.ge_foot();self.settle();c.ge_paint();self.assertTrue(c.ge_screen_is_frame())
     def test_para_parameter_edit_and_foot_only_selected_slot(self):
         c=self.lib;self.settle();c.ge_press();c.ge_press();c.ge_turn(3)
         self.settle();self.assertAlmostEqual(c.ge_actual_value(1,0),10**(-5+4*.53),places=9)
@@ -422,6 +430,12 @@ class SlotEditorTests(unittest.TestCase):
         before=c.ge_mutations();self.assertEqual(c.ge_type_change(5,8),0)
         c.ge_pump(10);self.assertEqual(c.ge_mutations(),before);self.assertEqual(c.ge_error(),6);self.assertEqual(c.ge_clash(),8)   # MEMORY IN USE, REVERB holds it
         self.assertEqual([c.ge_type(i) for i in range(6)],[0,1,2,3,8,255])
+    def test_option_a_pair_holds_the_reverb_memory(self):
+        """2026-12-24 (option A): PITCH DELAY and LOFI side by side; a reverb then finds its memory in use by the pair."""
+        c=self.lib;self.settle();self.assertEqual(c.ge_type_change(4,96),1);self.settle()
+        self.assertEqual(c.ge_type_change(5,72),1);self.settle();self.assertEqual([c.ge_type(i) for i in (4,5)],[96,72])
+        before=c.ge_mutations();self.assertEqual(c.ge_type_change(3,8),0)
+        c.ge_pump(10);self.assertEqual(c.ge_mutations(),before);self.assertEqual(c.ge_error(),6);self.assertEqual(c.ge_clash(),96)   # MEMORY IN USE, PITCH DELAY holds it
     def test_reconnect_imports_actual_state_and_ui_bounds_are_safe(self):
         c=self.lib;self.settle();c.ge_queue_raw(0,0,1750);self.settle()
         c.ge_dsp_reset();self.settle();self.assertEqual(c.ge_value_raw(0,0),0)
