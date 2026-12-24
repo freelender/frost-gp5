@@ -415,7 +415,7 @@ FROST_HOT FROST_AUDIO_RAM_NOFMA FROST_COLD void frost_reverb16_block(FrostReverb
 #if defined(__arm__) && defined(GP5_FIRMWARE) && defined(FROST_LARGE_CODE)
     /* Leave the following LARGE code at its established addresses. Keep
      * the padding here so it cannot separate the tank from its literals. */
-    __asm__ volatile("b.w 1f\n\t.space 776\n1:");
+    __asm__ volatile("b.w 1f\n\t.space 764\n1:");
 #endif
     if(!n)return;
     if(p[0][3]>0.5f){if(!r16_hq_try(s,in,out,n,p))reverb16_block_hq(s,in,out,n,p);return;}

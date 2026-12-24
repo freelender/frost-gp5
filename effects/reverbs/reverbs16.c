@@ -291,7 +291,7 @@ FROST_HOT FROST_LARGE_ONLY FROST_NOFMA FROST_CORE FROST_NOINLINE void frost_16_r
     for(i=0;i<8u;++i){m->position[i]=pos[i];R16_RV6_KEEP_LOOP();}
     for(i=0;i<22u;++i){m->z[i]=z[i];R16_RV6_KEEP_LOOP();}
 }
-R16_LAYOUT_GAP(r16_rv6_gap_block,40)   /* 220 until SPRING needed 48 of it (2026-12-12): only frost_16_rv6_sample moves */
+R16_LAYOUT_GAP(r16_rv6_gap_block,48)   /* 220 until SPRING needed 48 of it (2026-12-12): only frost_16_rv6_sample moves */
 FROST_HOT FROST_LARGE_ONLY FROST_NOFMA FROST_CORE float frost_16_rv6_sample(FrostReverbModel16 *s,float x,const float *p)
 {float y;frost_16_rv6_block(s,&x,&y,1u,p);return y;}
 #if defined(__arm__) && defined(GP5_FIRMWARE) && defined(__GNUC__)
