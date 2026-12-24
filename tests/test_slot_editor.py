@@ -69,6 +69,14 @@ class SlotEditorTests(unittest.TestCase):
         self.assertEqual(c.ge_actual_revision(),1);self.assertEqual(c.ge_mutations(),0)
         self.assertEqual(c.ge_selected(),1);self.assertEqual(c.ge_view(),0)
         self.assertEqual(c.ge_paint(),0)
+    def test_a_value_edit_sends_only_the_bands_that_changed(self):
+        """Round 4 (partial redraw): after a render only the 8-row bands whose pixels changed go to the panel; a new
+        page sends all ten. The panel always ends up showing the whole render."""
+        c=self.lib;self.settle();c.ge_press();c.ge_press();c.ge_paint();c.ge_blits()   # a parameter's edit page
+        c.ge_turn(1);self.assertEqual(c.ge_paint(),0);n=c.ge_blits()
+        self.assertTrue(c.ge_screen_is_frame());self.assertLess(n,10);self.assertGreater(n,0)
+        c.ge_paint();self.assertEqual(c.ge_blits(),0)                                  # nothing new: nothing sent
+        c.ge_foot();self.settle();c.ge_paint();self.assertTrue(c.ge_screen_is_frame())
     def test_para_parameter_edit_and_foot_only_selected_slot(self):
         c=self.lib;self.settle();c.ge_press();c.ge_press();c.ge_turn(3)
         self.settle();self.assertAlmostEqual(c.ge_actual_value(1,0),10**(-5+4*.53),places=9)
