@@ -76,16 +76,28 @@ FROST_HOT FROST_NOINLINE FROST_OVL(ringmod) float frost_ringmod_sample(FrostRing
 /* CRUSH: bit crusher. BITS sets the amplitude resolution (2..16 bits over
  * the +-1 range), RATE the sample-and-hold rate in kHz, MIX the wet share. */
 void frost_crusher_reset(FrostCrusher *s){s->held=0.0f;s->acc=1.0f;}
-FROST_HOT FROST_NOINLINE FROST_OVL(crusher) float frost_crusher_sample(FrostCrusher *s,float x,const float *p)
+/* 2026-12-24: a block entry (state in locals, the knob values once); the sample entry is a one-sample block. frost_exp2 is
+ * pure, so taking q once a block gives the values each hold took. Same samples bit for bit. */
+FROST_HOT FROST_NOINLINE FROST_OVL(crusher) void frost_crusher_block(void *state,const float *x,float *out,unsigned n,const float *p,const float *p_start)
 {
-    s->acc+=p[1]*(1000.0f/FROST_FS);                        /* RATE in kHz */
-    if(s->acc>=1.0f){
-        float q=frost_exp2(p[0]-1.0f),v=frost_clampf(x,-1.0f,1.0f)*q;
-        int n=(int)(v<0.0f?v-0.5f:v+0.5f);
-        s->held=(float)n/q;s->acc-=(float)(int)s->acc;
+    FrostCrusher *s=(FrostCrusher *)state;unsigned i;
+    const float inc=p[1]*(1000.0f/FROST_FS),q=frost_exp2(p[0]-1.0f),mix=p[2]*0.01f;   /* RATE in kHz */
+    float acc=s->acc,held=s->held;
+    (void)p_start;
+    for(i=0;i<n;++i){
+        const float xi=x[i];
+        acc+=inc;
+        if(acc>=1.0f){
+            float v=frost_clampf(xi,-1.0f,1.0f)*q;
+            int k=(int)(v<0.0f?v-0.5f:v+0.5f);
+            held=(float)k/q;acc-=(float)(int)acc;
+        }
+        out[i]=xi+mix*(held-xi);
     }
-    return x+p[2]*0.01f*(s->held-x);
+    s->acc=acc;s->held=held;
 }
+FROST_HOT FROST_NOINLINE FROST_OVL(crusher) float frost_crusher_sample(FrostCrusher *s,float x,const float *p)
+{float y;frost_crusher_block(s,&x,&y,1u,p,0);return y;}
 
 /* H-TREM: harmonic tremolo. A ~650 Hz two-pole split; lows and highs are
  * amplitude-modulated in opposite phase, giving the phasey "brownface" pulse.

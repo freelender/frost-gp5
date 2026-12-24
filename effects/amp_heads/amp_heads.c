@@ -86,7 +86,7 @@ FROST_FINLINE FROST_AMP_CLIP_OPT void frost_head_clip2b(float *u,float *v,float 
  * 0.2 dB. */
 #define FROST_HEAD_A1(z) ((z)*(0.33509916f+(z)*(0.1721681f+(z)*0.26165375f)))
 /* Mean over [t0,t1] when an end is beyond a knee (cold: rails, knee crossings). */
-FROST_NOINLINE FROST_OVL(ampleads) FROST_AMP_CLIP_OPT static float frost_head_mean_slow(float t0,float t1)
+FROST_NOINLINE FROST_OVL_SECTION(ampleads) FROST_AMP_CLIP_OPT static float frost_head_mean_slow(float t0,float t1)
 {
     float c0,c1,q0,q1,r,z,m,d,l;
     if(t0>3.0f && t1>3.0f)return 1.0f;             /* both on one rail */
@@ -113,6 +113,26 @@ FROST_FINLINE FROST_AMP_CLIP_OPT void frost_head_adaa2(float *u,float *v,float *
         mv=(t1+t2)*(1.0f/18.0f+(1.0f+FROST_HEAD_A1(zv))*rv);
     }else{mu=frost_head_mean_slow(t0,t1);mv=frost_head_mean_slow(t1,t2);}
     *u=mu-cb;*v=mv-cb;
+}
+/* Power stage with the sag (2026-12-24): frost_amp_clip2_sag (amp_clip.h) for the clean voices. */
+/* Lead: the power ADAA (frost_head_adaa2, bias 0) of t1 = U/den, t2 = V/den with t0 = *last. Scaled by den inside the
+ * knees: Su = su den^2, Sv = sv den^2, R = 1/(den Su Sv), so 1/den = Su Sv R, ru = (8/3) den^3 Sv R,
+ * zu = (U^2 - (t0 den)^2) den Sv R (and the same for v). Beyond a knee (cold): 1/den on its own and the slow means. */
+FROST_FINLINE FROST_AMP_CLIP_OPT void frost_head_adaa2_sag(float *u,float *v,float *last,float power,float den)
+{
+    float t0=*last,uu=*u*power,vv=*v*power,lim=3.0f*den,mu,mv;
+    if(__builtin_fabsf(t0)<=3.0f && __builtin_fabsf(uu)<=lim && __builtin_fabsf(vv)<=lim){
+        float d2=den*den,tt=t0*den,q0=tt*tt,q1=uu*uu,q2=vv*vv,six=6.0f*d2,su=q0+q1+six,sv=q1+q2+six,r=1.0f/(den*su*sv);
+        float id=su*sv*r,k=(8.0f/3.0f)*d2*den*r,ru=k*sv,rv=k*su,zu=(q1-q0)*den*sv*r,zv=(q2-q1)*den*su*r;
+        zu*=zu;zv*=zv;
+        mu=(tt+uu)*id*(1.0f/18.0f+(1.0f+FROST_HEAD_A1(zu))*ru);
+        mv=(uu+vv)*id*(1.0f/18.0f+(1.0f+FROST_HEAD_A1(zv))*rv);
+        *last=vv*id;
+    }else{
+        float id=1.0f/den,t1=uu*id,t2=vv*id;
+        mu=frost_head_mean_slow(t0,t1);mv=frost_head_mean_slow(t1,t2);*last=t2;
+    }
+    *u=mu;*v=mv;
 }
 /* 9-slot work (2026-11-30): the block path runs both 2x substeps of a sample
  * side by side, stage by stage. Every filter still sees the same inputs in
@@ -145,10 +165,14 @@ FROST_FINLINE FROST_AMP_CLIP_OPT void frost_amphead_run(FrostAmpHead *s,const fl
     float lo_hz=s->low_hz,hi_hz=s->high_hz,sag=s->sag;
     float zt=s->tight,h0=s->hp[0],h1=s->hp[1],h2=s->hp[2],m0=s->miller[0],m1=s->miller[1],m2=s->miller[2];
     float zl=s->low,zm=s->mid,zp=s->presence,zb=s->bass,a0=s->aa[0],a1=s->aa[1],zd=s->dc,env=s->envelope,prev=s->previous;
-    unsigned i;
+    float vb[64];unsigned i;
     if(lead){float a=0.0f,b2=0.0f,l=0.0f;frost_head_adaa2(&a,&b2,&l,bias,0.0f);cb=a;}   /* the mean at t = bias */
+    /* Two passes (2026-12-24): everything before the power stage depends only on the input, so it runs first over the
+     * block (u in out[], v in vb[]), then the power stage, whose sag follows the output envelope. Each loop keeps its
+     * own states in registers; same operations in the same order per filter. At most 64 samples (the block entries
+     * split longer calls). */
     for(i=0;i<n;++i){
-        float in=x[i],u,v,lu,lv,ru,rv,mu,mv,c,w;
+        float in=x[i],u,v,lu,lv,ru,rv,mu,mv;
         if(lead){zt+=tight*(in-zt);in-=zt;}
         u=.5f*(prev+in);v=in;
         h0+=ihp*(u-h0);u-=h0;u*=drive;
@@ -169,16 +193,19 @@ FROST_FINLINE FROST_AMP_CLIP_OPT void frost_amphead_run(FrostAmpHead *s,const fl
         }
         zl+=lo_hz*(u-zl);lu=zl;ru=u-lu;zm+=hi_hz*(ru-zm);mu=zm;
         zl+=lo_hz*(v-zl);lv=zl;rv=v-lv;zm+=hi_hz*(rv-zm);mv=zm;
-        u=u*ht+lu*lt+mu*mt;
-        v=v*ht+lv*lt+mv*mt;
-        c=power/(1.0f+sag*env);u*=c;v*=c;
+        out[i]=u*ht+lu*lt+mu*mt;
+        vb[i]=v*ht+lv*lt+mv*mt;
+        prev=in;
+    }
+    for(i=0;i<n;++i){
+        float u=out[i],v=vb[i],c,w,den=1.0f+sag*env;
         /* Presence, bass and reduction are linear: normalize once after
          * reduction, rather than multiplying both oversampled values. Their
          * histories use raw power-stage units; envelope/DC stay normalized. */
-        if(lead)frost_head_adaa2(&u,&v,&pl,0.0f,0.0f);else frost_amp_clip2(&u,&v);
+        if(lead)frost_head_adaa2_sag(&u,&v,&pl,power,den);else frost_amp_clip2_sag(&u,&v,power,den);
         zp+=pc*(u-zp);u+=(u-zp)*presence;zb+=bc*(u-zb);u+=bass_mix*zb;if(lead){c=ab*u;w=c+a0;a0=c+c-ac1*w+a1;a1=c-ac2*w;}else{a0+=aa*(u-a0);a1+=aa*(a0-a1);w=a1;}
         zp+=pc*(v-zp);v+=(v-zp)*presence;zb+=bc*(v-zb);v+=bass_mix*zb;if(lead){float y;c=ab*v;y=c+a0;a0=c+c-ac1*y+a1;a1=c-ac2*y;w+=y;}else{a0+=aa*(v-a0);a1+=aa*(a0-a1);w+=a1;}
-        prev=in;w*=.5f*inv_power;
+        w*=.5f*inv_power;
         c=frost_absf(w);env+=(c-env)*(c>env?attack:release);
         zd+=dcc*(w-zd);out[i]=(w-zd)*out_gain;
     }
@@ -203,15 +230,17 @@ FROST_NOINLINE FROST_OVL(ampleads) static void frost_amphead_to_clean(void *stat
 /* The hand-over is a call of its own and the clean block is built without tree-PRE: alone in its function the clean loop otherwise
  * kept more on the stack than in the old shared block (ARM, 64 samples: 12,207 instructions shared, 12,317
  * split, 12,126 now; lead 28,284 -> 28,068; same arithmetic, output bit for bit as before). */
-FROST_NOINLINE FROST_OVL(ampheads) __attribute__((optimize("fp-contract=off","no-tree-pre"))) void frost_amphead_block(void *state,const float *x,float *out,unsigned n,const float *p,const float *p_start)
+FROST_NOINLINE FROST_OVL_SECTION(ampheads) __attribute__((optimize("fp-contract=off","no-tree-pre"))) void frost_amphead_block(void *state,const float *x,float *out,unsigned n,const float *p,const float *p_start)
 {
     FrostAmpHead *s=(FrostAmpHead *)state;
+    if(n>64u){frost_amphead_block(state,x,out,64u,p,p_start);frost_amphead_block(state,x+64,out+64,n-64u,p,p_start);return;}   /* two-pass run: 64 at a time */
     if(s->voice<4u){frost_amphead_run(s,x,out,n,p,0u);return;}
     frost_amphead_to_lead(state,x,out,n,p,p_start);
 }
-FROST_NOINLINE FROST_OVL(ampleads) FROST_AMP_CLIP_OPT void frost_amplead_block(void *state,const float *x,float *out,unsigned n,const float *p,const float *p_start)
+FROST_NOINLINE FROST_OVL_SECTION(ampleads) FROST_AMP_CLIP_OPT void frost_amplead_block(void *state,const float *x,float *out,unsigned n,const float *p,const float *p_start)
 {
     FrostAmpHead *s=(FrostAmpHead *)state;
+    if(n>64u){frost_amplead_block(state,x,out,64u,p,p_start);frost_amplead_block(state,x+64,out+64,n-64u,p,p_start);return;}   /* two-pass run: 64 at a time */
     if(s->voice<4u){frost_amphead_to_clean(state,x,out,n,p,p_start);return;}
     frost_amphead_run(s,x,out,n,p,1u);
 }
@@ -222,9 +251,10 @@ FROST_NOINLINE FROST_OVL(ampheads) float frost_amphead_sample(FrostAmpHead *s,fl
 FROST_NOINLINE FROST_OVL(ampleads) float frost_amplead_sample(FrostAmpHead *s,float x,const float *p)
 {float y;frost_amplead_block(s,&x,&y,1u,p,0);return y;}
 #else
-FROST_NOINLINE FROST_OVL(ampheads) FROST_AMP_CLIP_OPT void frost_amphead_block(void *state,const float *x,float *out,unsigned n,const float *p,const float *p_start)
+FROST_NOINLINE FROST_OVL_SECTION(ampheads) FROST_AMP_CLIP_OPT void frost_amphead_block(void *state,const float *x,float *out,unsigned n,const float *p,const float *p_start)
 {
-    FrostAmpHead *s=(FrostAmpHead *)state;(void)p_start;
+    FrostAmpHead *s=(FrostAmpHead *)state;
+    if(n>64u){frost_amphead_block(state,x,out,64u,p,p_start);frost_amphead_block(state,x+64,out+64,n-64u,p,p_start);return;}   /* two-pass run: 64 at a time */
     /* Lead and clean get their own loop (2026-12-08): no per-sample voice
      * branches; the clean loop is about 7% cheaper (emulator), same output. */
     if(s->voice>=4u)frost_amphead_run(s,x,out,n,p,1u);else frost_amphead_run(s,x,out,n,p,0u);

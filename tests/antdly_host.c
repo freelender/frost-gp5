@@ -43,7 +43,7 @@ API void sl_render(const float *x,float *y,unsigned n,unsigned mode)
     }
 }
 /* Effect IDs by index: the partners first, then delay-class types that fill the ring. */
-static const unsigned sl_types[]={FROST_SHIMMER,FROST_FREEZE,FROST_REVERSE,FROST_LOFI,FROST_DUCKVERB,FROST_PITCHDLY,
-    FROST_DELAY,FROST_DD3,FROST_DM2,FROST_TAPE,FROST_PINGPONG,FROST_VERBITY2,FROST_CLEARCOAT,FROST_DUALECHO,FROST_TAPESTOP,FROST_HAVOC};
+static const unsigned sl_types[]={FROST_SHIMMER,FROST_FREEZE,FROST_REVERSE,FROST_LOFI,FROST_DUCKVERB,FROST_PITCHDLY,FROST_PAD,FROST_HAVOC,
+    FROST_DELAY,FROST_DD3,FROST_DM2,FROST_TAPE,FROST_PINGPONG,FROST_VERBITY2,FROST_CLEARCOAT,FROST_DUALECHO,FROST_TAPESTOP};   /* 2026-12-24: PAD and HAVOC are partners */
 API unsigned sl_type(unsigned k){return k<sizeof sl_types/sizeof *sl_types?sl_types[k]:FROST_EMPTY;}
 API unsigned sl_empty(void){return FROST_EMPTY;}

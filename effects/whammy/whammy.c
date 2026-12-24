@@ -7,7 +7,7 @@
 #include "../../engine/overlay_far_on.h"
 #define FROST_PS_PREFIX whammy
 #define FROST_PS_FN FROST_HOT FROST_NOINLINE FROST_OVL(whammy) static
-#define FROST_PS_SMALL FROST_COLD
+#define FROST_PS_FN_SMALL FROST_HOT FROST_NOINLINE FROST_OVL_OS(whammy) static   /* size-optimized (was FROST_PS_SMALL FROST_COLD) */
 #include "../common/pitch_shift_impl.h"
 #undef FROST_PS_PREFIX
 #undef FROST_PS_FN
@@ -35,7 +35,9 @@ void frost_whammy_reset(FrostWhammy *s)
     frost_ps_zero(&s->in,sizeof *s-offsetof(FrostWhammy,in));
     s->head.d=s->head.d_old=WH_DOWN_MIN;s->ratio=1.0f;
 }
-FROST_HOT FROST_NOINLINE FROST_COLD FROST_OVL(whammy) void frost_whammy_block(void *state,const float *x,float *y,unsigned count,const float *p,const float *p_start)
+/* 2026-12-24: speed-optimized (was FROST_OVL_OS). Under Os GCC used VMLA (3 cycles on the M4) where O2 uses
+ * VMUL+VADD (2), among other speed choices; output bit for bit. */
+FROST_HOT FROST_NOINLINE FROST_OVL(whammy) void frost_whammy_block(void *state,const float *x,float *y,unsigned count,const float *p,const float *p_start)
 {
     FrostWhammy *s=(FrostWhammy *)state;FrostPsHistory *h=(FrostPsHistory *)(void *)s->ring;FrostPsConfig down,up;unsigned i;
     const unsigned k=p[0]<=0.0f?0u:p[0]>=6.0f?6u:(unsigned)(p[0]+0.5f);

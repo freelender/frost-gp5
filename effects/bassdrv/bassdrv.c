@@ -61,12 +61,35 @@ typedef char bd_states_in_a_row[offsetof(FrostBassdrv,count)==36u*sizeof(float)?
 static FROST_NOINLINE FROST_OVL(bassdrv) void bd_flush_all(FrostBassdrv *s)
 {float *v=&s->pres[0][0][0];unsigned i;   /* pres, high, mid, low: 36 floats in a row */
  for(i=0;i<36u;++i)v[i]=bd_flush(v[i]);}
-static inline __attribute__((always_inline)) float bd_step(FrostBassdrv *s,unsigned fl,float xi,float presence,float high,float mid,float low,float drive,float level)
-{float sum=bd_clip(bd_presence(s->pres[fl],xi*presence));
- sum+=bd_clip(bd_high(s->high[fl],bd_clip(xi*high)*high));
- sum+=bd_mid(s->mid,bd_clip(xi*mid)*mid);
- sum+=bd_low(s->low,bd_clip(xi*low)*low);
- return level*bd_clip_out(sum*drive);}
+/* 2026-12-24 (round 4): one pass over the samples per band, then one for the drive (each band's sections are independent
+ * until the sum), so each loop keeps its band's states and constants in registers instead of loading and storing the 36
+ * states every sample. The two banks of PRESENCE and HIGH take turns by the sample count, so each bank is its own filter
+ * on every other sample: one run over the even samples, one over the odd ones, through one out-of-line copy of the band
+ * (twice a block, not per sample). The sum is built in y[] in the same order, (PRESENCE + HIGH) + MID + LOW, so the output
+ * is the same bit for bit; a run ends where the 64th sample clears the tiny states. y must not be x (the engine's settled
+ * loops pass their own y). */
+static FROST_NOINLINE FROST_OVL(bassdrv) void bd_pres_run(float (*zs)[2],const float *x,float *y,unsigned n,float g)
+{float z[3][2];unsigned i,j;for(j=0;j<3u;++j){z[j][0]=zs[j][0];z[j][1]=zs[j][1];}
+ for(i=0;i<n;i+=2u)y[i]=bd_clip(bd_presence(z,x[i]*g));
+ for(j=0;j<3u;++j){zs[j][0]=z[j][0];zs[j][1]=z[j][1];}}
+static FROST_NOINLINE FROST_OVL(bassdrv) void bd_high_run(float (*zs)[2],const float *x,float *y,unsigned n,float g)
+{float z[3][2];unsigned i,j;for(j=0;j<3u;++j){z[j][0]=zs[j][0];z[j][1]=zs[j][1];}
+ for(i=0;i<n;i+=2u)y[i]+=bd_clip(bd_high(z,bd_clip(x[i]*g)*g));
+ for(j=0;j<3u;++j){zs[j][0]=z[j][0];zs[j][1]=z[j][1];}}
+static inline __attribute__((always_inline)) void bd_run(FrostBassdrv *s,const float *x,float *y,unsigned n,unsigned par,
+    float presence,float high,float mid,float low,float drive,float level)
+{
+    unsigned i,j;
+    bd_pres_run(s->pres[par],x,y,n,presence);if(n>1u)bd_pres_run(s->pres[par^1u],x+1,y+1,n-1u,presence);
+    bd_high_run(s->high[par],x,y,n,high);if(n>1u)bd_high_run(s->high[par^1u],x+1,y+1,n-1u,high);
+    {float z[3][2];for(j=0;j<3u;++j){z[j][0]=s->mid[j][0];z[j][1]=s->mid[j][1];}
+     for(i=0;i<n;++i)y[i]+=bd_mid(z,bd_clip(x[i]*mid)*mid);
+     for(j=0;j<3u;++j){s->mid[j][0]=z[j][0];s->mid[j][1]=z[j][1];}}
+    {float z[3][2];for(j=0;j<3u;++j){z[j][0]=s->low[j][0];z[j][1]=s->low[j][1];}
+     for(i=0;i<n;++i)y[i]+=bd_low(z,bd_clip(x[i]*low)*low);
+     for(j=0;j<3u;++j){s->low[j][0]=z[j][0];s->low[j][1]=z[j][1];}}
+    for(i=0;i<n;++i)y[i]=level*bd_clip_out(y[i]*drive);
+}
 
 FROST_HOT FROST_NOINLINE FROST_OVL(bassdrv) void frost_bassdrv_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start)
 {
@@ -75,9 +98,11 @@ FROST_HOT FROST_NOINLINE FROST_OVL(bassdrv) void frost_bassdrv_block(void *state
         D=frost_clampf(p[3]*0.01f,0.0f,1.0f),E=frost_clampf(p[4]*0.01f,0.0f,1.0f);
     const float presence=A*A*A*A*A*8.0f,high=B*B*B*4.0f,mid=C*C,low=D*0.25f,drive=E*2.0f,level=frost_clampf(p[5]*0.02f,0.0f,2.0f);
     (void)p_start;
-    for(;i<n;++i){
-        y[i]=bd_step(s,cnt&1u,x[i],presence,high,mid,low,drive,level);
-        if(!(++cnt&63u))bd_flush_all(s);
+    while(i<n){
+        unsigned len=64u-(cnt&63u);if(len>n-i)len=n-i;
+        bd_run(s,x+i,y+i,len,cnt&1u,presence,high,mid,low,drive,level);
+        cnt+=len;i+=len;
+        if(!(cnt&63u))bd_flush_all(s);
     }
     s->count=cnt;
 }

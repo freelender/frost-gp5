@@ -180,6 +180,13 @@ static unsigned pick_category,pick_model,foot_held;
 static uint32_t last_para,foot_edge_ms,foot_raw_ms;
 static unsigned foot_raw,foot_state;   /* footswitch debounce (foot_debounce) */
 static uint16_t framebuffer[160*80];
+/* 2026-12-24 (round 4, partial redraw): a hash of each 8-row band as last sent to the screen. After a render only the
+ * bands whose hash changed go out (a knob edit changes two or three of the ten), so a page with one moving value sends
+ * a fraction of the 25.6 KB over SPI; a new view or a forced draw sends all ten. The hash is a rotate-xor over the
+ * band's pixels: any one changed pixel changes it. 40 bytes of RAM. */
+static uint32_t band_sent[10];
+static unsigned band_view=0xFFu,band_full=1u;
+static uint32_t band_hash(const uint16_t *p){uint32_t h=0;unsigned i;for(i=0;i<160u*8u;++i)h=((h<<5)|(h>>27))^p[i];return h;}
 #include "draw.h"
 static unsigned title_wide;   /* the home title bar shows a message too long to share it with the DSP meter */
 #ifdef FROST_DSP_USAGE
@@ -361,11 +368,12 @@ static unsigned tail_cap_ms(unsigned slot)
 {
     unsigned i,t=editor.types[slot],o=FROST_SLOT_COUNT,delays=0,q,most,ms,st=0,duck=0;float qv=0.0f;const FrostControlEffect *e;
     if(slot>=FROST_SLOT_COUNT || !frost_ring_tail_ok(t))return 0;
-    /* option 2: a DUCKVERB that plays from the reverb memory is not on the ring (engine/chain.h frost_ring_bind) */
+    /* option 2: a DUCKVERB that plays from the reverb memory is not on the ring (engine/chain.h frost_ring_bind);
+     * 2026-12-24: nor HAVOC there (engine/metadata.h frost_ring_front) */
     for(i=0;i<FROST_SLOT_COUNT;++i)st=frost_ring_step(st,editor.types[i]);
-    duck=frost_ring_duck_moves(st);
+    st=frost_ring_front(st);duck=st==1u?FROST_DUCKVERB:st==3u?FROST_HAVOC:FROST_EMPTY;
     for(i=0;i<FROST_SLOT_COUNT;++i)if(frost_type_is_delay(editor.types[i])){
-        if(duck && editor.types[i]==FROST_DUCKVERB){duck=0;continue;}
+        if(editor.types[i]==duck){duck=FROST_EMPTY;continue;}
         ++delays;if(i!=slot)o=i;}
     if(delays!=2u || o==FROST_SLOT_COUNT || !frost_ring_owner_ok(editor.types[o]))return 0;
     q=frost_ring_owner_q(editor.types[o]);if(q<FROST_PARAMETERS)qv=(float)editor_integer(&editor,o,q);
@@ -1063,7 +1071,7 @@ void fw_init(void)
     preset_client_init(&preset_client);preset_choice=preset_action=0;
     ram_bank_init();capture_client_init(&capture_client);
     {unsigned i;for(i=0;i<FROST_SLOT_COUNT;++i)ir_cabs[i]=0;}ir_file_client_init(&editor);
-    generation=1;draw_generation=0;band=80;last_para=gp5_ms()-50u;foot_raw=foot_state=0;foot_edge_ms=foot_raw_ms=gp5_ms()-50u;popup_kind=0;popup_seen=editor.refusals;popup_until=0;tap_mode=tap_count=tap_pending=0;tap_mark=0;{unsigned k;for(k=0;k<FROST_SLOT_COUNT;++k){tap_beat[k]=0;tap_value[k]=0;tap_phase[k]=0;}}
+    generation=1;draw_generation=0;band=80;band_full=1u;band_view=0xFFu;last_para=gp5_ms()-50u;foot_raw=foot_state=0;foot_edge_ms=foot_raw_ms=gp5_ms()-50u;popup_kind=0;popup_seen=editor.refusals;popup_until=0;tap_mode=tap_count=tap_pending=0;tap_mark=0;{unsigned k;for(k=0;k<FROST_SLOT_COUNT;++k){tap_beat[k]=0;tap_value[k]=0;tap_phase[k]=0;}}
 #ifdef FROST_IR_LINK
     if(!irl.started){nam_start();irl_start();}
 #endif
@@ -2074,6 +2082,7 @@ int fw_draw(unsigned knob,int force)
 #endif
     popup_tick(gp5_ms());
     if(force || draw_generation!=generation){render();render_popup();draw_generation=generation;band=0;
+        if(force || view!=band_view){band_view=view;band_full=1u;}   /* a new page: every band */
 #ifdef FROST_DSP_USAGE
         dsp_usage_dirty=0;dsp_usage_band=16;
 #endif
@@ -2082,11 +2091,19 @@ int fw_draw(unsigned knob,int force)
 #ifdef FROST_DSP_USAGE
         if(dsp_usage_dirty){if(view==PRESET_HOME)++generation;dsp_usage_dirty=0;}   /* the load shows only on the preset LIST card */
         if(view==CHAIN && dsp_usage_band<16){
+            band_sent[dsp_usage_band>>3]=band_hash(framebuffer+dsp_usage_band*160);
             gp5_blit(0,dsp_usage_band,160,8,framebuffer+dsp_usage_band*160);
             dsp_usage_band+=8;return dsp_usage_band<16;
         }
 #endif
         return 0;
     }
-    gp5_blit(0,band,160,8,framebuffer+band*160);band+=8;return band<80;
+    /* The whole picture in one go (2026-12-24): a picture that is replaced halfway never stays half drawn. With the NAM
+     * playing all ten bands take some 27 ms, so a band that did not change is skipped. */
+    while(band<80){
+        const uint16_t *b=framebuffer+band*160;const uint32_t h=band_hash(b);const unsigned k=band>>3;
+        if(band_full || h!=band_sent[k]){band_sent[k]=h;gp5_blit(0,band,160,8,b);}
+        band+=8;
+    }
+    band_full=0;return 0;
 }

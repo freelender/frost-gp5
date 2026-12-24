@@ -6,6 +6,8 @@
  *   FROST_PS_LINEAR  (optional) 1: linear instead of Hermite interpolation
  *   FROST_PS_LOWER_ONLY (optional) 1 when every ratio is < 1: the raising
  *                    paths compile out
+ *   FROST_PS_FN_SMALL (optional) storage/placement of the control-heavy functions (default FROST_PS_FN FROST_PS_SMALL):
+ *                    one attribute list, e.g. with FROST_OVL_OS (a function takes one optimize attribute)
  *   FROST_PS_SMALL   (optional) extra attribute for the control-heavy functions,
  *                    e.g. FROST_COLD (size-optimized: bounds the overlay module)
  * Deliberately no include guard: every module gets its own copy in its own
@@ -19,6 +21,9 @@
 #endif
 #ifndef FROST_PS_SMALL
 #define FROST_PS_SMALL
+#endif
+#ifndef FROST_PS_FN_SMALL
+#define FROST_PS_FN_SMALL FROST_PS_FN FROST_PS_SMALL
 #endif
 #ifndef FROST_PS_COARSE_W
 #define FROST_PS_COARSE_W FROST_PS_CW   /* coarse window: decimated points (even) */
@@ -131,7 +136,7 @@ FROST_PS_INLINE unsigned FROST_PSF(_ps_input)(FrostPsInput *s,FrostPsHistory *h,
  * the new head is j*8 newer (smaller distance); raising: older. */
 /* fine: 0 = coarse window, 1 = fine window, 2 = long coarse window (768
  * samples, clipped to the history) used once to confirm a match. */
-FROST_PS_FN FROST_PS_SMALL float FROST_PSF(_ps_score)(const FrostPsHistory *h,float d,unsigned J,int up,unsigned fine)
+FROST_PS_FN_SMALL float FROST_PSF(_ps_score)(const FrostPsHistory *h,float d,unsigned J,int up,unsigned fine)
 {
     unsigned near=up?(unsigned)d:(unsigned)d-J,lim=fine==1u?128u:160u,ahead=near>lim+16u?lim:near>16u?near-16u:0u;
     unsigned a=(unsigned)d-ahead,b=up?a+J:a-J,w=FROST_PS_COARSE_W;
@@ -167,7 +172,7 @@ FROST_PS_INLINE void FROST_PSF(_ps_to_coarse)(FrostPsSplicer *s,const FrostPsCon
  * runs at most once per sample. _ps_splice calls it on the samples with a step
  * to do only: a coarse slot (every c->every samples) or the band limit, and a
  * fine slot (every 2nd or 4th sample) once a raising head is near its limit. */
-FROST_PS_FN FROST_PS_SMALL void FROST_PSF(_ps_search)(FrostPsSplicer *s,const FrostPsHistory *h,const FrostPsConfig *c,int up)
+FROST_PS_FN_SMALL void FROST_PSF(_ps_search)(FrostPsSplicer *s,const FrostPsHistory *h,const FrostPsConfig *c,int up)
 {
     const unsigned slot=h->pos+c->phase;
     if(s->state==FROST_PS_COARSE){
@@ -226,7 +231,7 @@ FROST_PS_FN FROST_PS_SMALL void FROST_PSF(_ps_search)(FrostPsSplicer *s,const Fr
 }
 /* One sample (after _ps_input): read (and crossfade), advance, and run the
  * search; a new search starts only when allow is non-zero. */
-FROST_PS_FN FROST_PS_SMALL float FROST_PSF(_ps_splice)(FrostPsSplicer *s,const FrostPsHistory *h,const FrostPsConfig *c,unsigned allow)
+FROST_PS_FN_SMALL float FROST_PSF(_ps_splice)(FrostPsSplicer *s,const FrostPsHistory *h,const FrostPsConfig *c,unsigned allow)
 {
 #if defined(FROST_PS_LOWER_ONLY) && FROST_PS_LOWER_ONLY
     const int up=0;
@@ -270,6 +275,7 @@ FROST_PS_FN FROST_PS_SMALL float FROST_PSF(_ps_splice)(FrostPsSplicer *s,const F
 #undef FROST_PS_NCC_FINE
 #undef FROST_PSF
 #undef FROST_PS_SMALL
+#undef FROST_PS_FN_SMALL
 #undef FROST_PS_FINE_W
 #undef FROST_PS_COARSE_W
 #undef FROST_PS_FINE_S

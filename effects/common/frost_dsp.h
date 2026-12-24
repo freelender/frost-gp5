@@ -28,6 +28,13 @@ static inline __attribute__((always_inline)) float frost_sin01_inl(float phase)
     float t=phase<0.25f?4.0f*phase:phase<0.75f?2.0f-4.0f*phase:4.0f*phase-4.0f,t2=t*t;
     return t*(1.57079633f+t2*(-0.64596409f+t2*(0.07969262f+t2*(-0.00468175f+t2*0.00015957f))));
 }
+/* frost_soft_clip (frost_dsp.c) inlined, for overlay modules where the shared helper is a far pointer call: the same
+ * expression, the same result bit for bit (2026-12-24, TAPE's record path). */
+static inline __attribute__((always_inline)) float frost_soft_clip_inl(float x)
+{
+    if(x>3.0f)return 1.0f;if(x< -3.0f)return -1.0f;
+    {float x2=x*x;return x*(27.0f+x2)/(27.0f+9.0f*x2);}
+}
 static inline float frost_triangle01(float phase)
 {return phase<0.5f?4.0f*phase-1.0f:3.0f-4.0f*phase;}
 static inline float frost_phase_advance(float phase,float hz)

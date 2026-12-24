@@ -447,7 +447,12 @@ FROST_XCODE float frost_x_autopan_sample(FrostEffectState *s,float x,const float
 #endif
 /* effects/pitchdly (Airwindows PitchDelay port): its own overlay module, the same wrapper pattern; the ring is the delay workspace. */
 FROST_XCODE void frost_x_pitchdly_reset(FrostEffectState *s);
-FROST_XCODE void frost_x_pitchdly_reset(FrostEffectState *s){frost_pitchdly_reset(&s->pitchdly);}
+/* 2026-12-24 (option A): beside LOFI the ring pointer has bit 0 set and the rate sits after the words (effects/delay/
+ * delay.h FROST_RING_RATE_AFTER); the resident reset then runs without the ring (no header write), and the rate is reset
+ * here, in dsp-data flash, so the resident code keeps its size. */
+FROST_XCODE void frost_x_pitchdly_reset(FrostEffectState *s)
+{FrostDelay *r=s->pitchdly.ring;if(!((uintptr_t)r&FROST_RING_RATE_AFTER)){frost_pitchdly_reset(&s->pitchdly);return;}
+ s->pitchdly.ring=0;frost_pitchdly_reset(&s->pitchdly);s->pitchdly.ring=r;frost_dr_reset(frost_ring_rate(r,FROST_PITCHDLY_WORDS));}
 FROST_XCODE float frost_x_pitchdly_sample(FrostEffectState *s,float x,const float *p);
 #ifdef FROST_OVERLAYS
 FROST_XCODE float frost_x_pitchdly_sample(FrostEffectState *s,float x,const float *p){return frost_ovl_call(&s->pitchdly,x,p,FROST_PITCHDLY);}
@@ -636,7 +641,9 @@ FROST_XCODE float frost_x_basseq_sample(FrostEffectState *s,float x,const float 
 #endif
 /* effects/lofi: its own overlay module, the same wrapper pattern; the ring is the delay workspace. */
 FROST_XCODE void frost_x_lofi_reset(FrostEffectState *s);
-FROST_XCODE void frost_x_lofi_reset(FrostEffectState *s){frost_lofi_reset(&s->lofi);}
+FROST_XCODE void frost_x_lofi_reset(FrostEffectState *s)   /* 2026-12-24 (option A): as PITCHDLY's */
+{FrostDelay *r=s->lofi.ring;if(!((uintptr_t)r&FROST_RING_RATE_AFTER)){frost_lofi_reset(&s->lofi);return;}
+ s->lofi.ring=0;frost_lofi_reset(&s->lofi);s->lofi.ring=r;frost_dr_reset(frost_ring_rate(r,FROST_LOFI_WORDS));}
 FROST_XCODE float frost_x_lofi_sample(FrostEffectState *s,float x,const float *p);
 #ifdef FROST_OVERLAYS
 FROST_XCODE float frost_x_lofi_sample(FrostEffectState *s,float x,const float *p){return frost_ovl_call(&s->lofi,x,p,FROST_LOFI);}
@@ -1312,15 +1319,35 @@ FROST_NOINLINE FROST_HOT FROST_CORE FROST_AUDIO_RAM static unsigned gain_settled
     return n;
 }
 #if defined(FROST_OVERLAYS) && defined(FROST_LARGE_CODE) && defined(__arm__) && defined(GP5_FIRMWARE)
-FROST_NOINLINE FROST_HOT FROST_CORE FROST_AUDIO_RAM static unsigned gain_settled(FrostInstance *s,float *x,unsigned count,float wet)
+FROST_NOINLINE FROST_HOT FROST_CORE __attribute__((section(".lcode"),optimize("Os","no-tree-loop-distribute-patterns"))) static unsigned gain_settled(FrostInstance *s,float *x,unsigned count,float wet)
 {
-    if(!count){
-        /* Keep the previous LARGE footprint. The dispatcher handles empty
-         * blocks before selecting this path. */
-        __asm__ volatile(".rept 40\n\tnop\n\t.endr");
-        return 0;
+    /* BRIGHT at 0, the usual case, plays from RAM; the same loop in serial
+     * flash cost up to 4,000 cycles a block more when its cache lines were
+     * taken (2026-12-24). Any other BRIGHT stays in flash. This function has
+     * exactly the 92 bytes it always had, so nothing after it moves: wet
+     * waits in an integer register because saving d8 would not fit. */
+    union {float f;uint32_t u;} bright,mix;
+    float gain;
+    unsigned n=0;
+    bright.f=s->current[1];
+    if(__builtin_expect(bright.u!=0u,0))return gain_settled_block(s,x,count,wet);
+    mix.f=wet;
+    __asm__("":"+l"(mix.u));
+    gain=frost_db_to_gain(s->current[0]);
+    __asm__("":"+l"(mix.u));
+    {
+        const float w=mix.f;
+        for(;n<count;++n){
+            const float in=*x;
+            float y=in*gain;
+            union {float f;uint32_t u;} z;
+            FROST_OPAQUE(y);
+            z.f=in+w*(y-in);
+            *x++=z.f;
+            if((z.u<<1)>0x83000000u)break;   /* settled_valid, two bytes shorter */
+        }
     }
-    return gain_settled_block(s,x,count,wet);
+    return n;
 }
 #endif
 #define FROST_SETTLED_LOOP(name,expr) \

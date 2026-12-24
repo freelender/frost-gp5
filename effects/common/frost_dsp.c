@@ -58,15 +58,47 @@ float (*volatile frost_far_allpass_coef)(float)=frost_ovl_allpass_coef;
  * always-inline helpers handle the common cases themselves. TS and KLON call
  * these on most driven blocks, so they run from LARGE: in dsp-data flash their
  * cost followed the link layout and caused late blocks on route adds. */
+/* 2026-12-24 (second efficiency round): both slow paths without logarithms. atanh(t)/t = S(z), z = t^2, |t| <= 0.6:
+ * degree-5 fit in z, relative error 3e-7 (the inline paths keep their |t| <= 1/3 series). The old F(x)-F(p)
+ * differences took two frost_log2 calls each (series error about 1e-5) divided by the step, so a step near the 1e-2
+ * threshold carried errors up to 1.6e-3; float model of the new forms against the exact mean, random steps: soft
+ * clip 1.6e-3 -> 9e-7 worst, germanium 5.1e-3 -> 1.9e-6. With a plucked phrase about a third of a driven OCD's or
+ * TS's ADAA steps land here (bigger steps than |t| <= 1/3, knee and zero crossings), not only rare large jumps. */
+static inline __attribute__((always_inline)) float frost_aa_atanh_s6(float z)
+{return 1.0f+z*(0.333369863f+z*(0.198628926f+z*(0.159256891f+z*(0.0287551441f+z*0.260679529f))));}
+/* Soft clip: the mean over the part of [p,x] inside the knees, (c0+c1)/18 + (8/3) S(t^2) (c0+c1)/(6+c0^2+c1^2) with
+ * t = (c1^2-c0^2)/(6+c0^2+c1^2) (|t| <= 9/15 inside), plus the flat rails, over the step. Inside, the step cancels:
+ * no threshold and no cancellation. */
+static inline __attribute__((always_inline)) float frost_soft_mean_in(float c0,float c1)
+{float q0=c0*c0,q1=c1*c1,q=1.0f/(6.0f+q0+q1),t=(q1-q0)*q;return (c0+c1)*(0.0555555556f+2.66666667f*frost_aa_atanh_s6(t*t)*q);}
 FROST_LARGE_ONLY FROST_NOINLINE FROST_COLD float frost_soft_clip_aa_slow(float x,float p)
 {
-    float d=x-p;
-    if(d>1e-2f || d< -1e-2f)return (frost_soft_clip_af(x)-frost_soft_clip_af(p))/d;
-    return frost_soft_clip(0.5f*(x+p));
+    float c0,c1,q0,q1,d,rails,e,r,t;
+    if(x>=-3.0f && x<=3.0f && p>=-3.0f && p<=3.0f)return frost_soft_mean_in(p,x);   /* inside: the step cancels */
+    if(x>3.0f && p>3.0f)return 1.0f;
+    if(x< -3.0f && p< -3.0f)return -1.0f;
+    c0=frost_clampf(p,-3.0f,3.0f);c1=frost_clampf(x,-3.0f,3.0f);d=x-p;
+    if(d<1e-3f && d> -1e-3f)return frost_soft_mean_in(c0,c1);   /* a tiny span across a knee */
+    rails=((x>3.0f?x:3.0f)-(p>3.0f?p:3.0f))-((x< -3.0f?x:-3.0f)-(p< -3.0f?p:-3.0f));
+    if(c0==-c1)return rails/d;   /* rail to rail: the odd curve's integral over [-3,3] is 0 */
+    if(d<0.1f && d> -0.1f)return ((c1-c0)*frost_soft_mean_in(c0,c1)+rails)/d;   /* short: no cancellation over d */
+    /* Across a knee: the integral inside is (c1^2-c0^2)/18 + (8/3) S(t^2) t, t = (c1^2-c0^2)/e, e = 6+c0^2+c1^2;
+     * one divide gives 1/e and 1/d: r = 1/(e d). */
+    q0=c0*c0;q1=c1*c1;e=6.0f+q0+q1;r=1.0f/(e*d);t=(q1-q0)*d*r;
+    return ((q1-q0)*0.0555555556f+2.66666667f*frost_aa_atanh_s6(t*t)*t+rails)*(e*r);
 }
+/* Germanium x/(1+|x|), G = |x| - ln(1+|x|), even. With a = |x|, b = |p|, t = (a-b)/(2+a+b):
+ * G(x)-G(p) = (a-b)(a+b-2(S(t^2)-1))/(2+a+b). Same sign: the step is +-(a-b); opposite signs (a zero crossing): it is
+ * +-(a+b). |t| > 0.6 (a jump of several units) keeps the logarithms. */
 FROST_LARGE_ONLY FROST_NOINLINE FROST_COLD float frost_germanium_clip_aa_slow(float x,float p)
 {
-    float d=x-p,a=x<0.0f?-x:x;
+    float d=x-p,a=x<0.0f?-x:x,b=p<0.0f?-p:p,s=2.0f+a+b,e=a-b;
+    if(e<=0.6f*s && e>= -0.6f*s){   /* |t| <= 0.6 tested before the divide, so a large jump pays none */
+        float q=1.0f/s,t=e*q,k=a+b-2.0f*(frost_aa_atanh_s6(t*t)-1.0f),y;
+        if((x>=0.0f)==(p>=0.0f))y=k*q;
+        else y=e*k*q/(a+b);   /* a+b > 0: p < 0 <= x or x < 0 <= p */
+        return x>=0.0f?y:-y;
+    }
     if(d>1e-3f*(1.0f+a) || d< -1e-3f*(1.0f+a))return (frost_germanium_clip_af(x)-frost_germanium_clip_af(p))/d;
     return frost_germanium_clip(0.5f*(x+p));
 }

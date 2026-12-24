@@ -259,7 +259,16 @@ def stage(platform,destination,controller='generic',bank=None,audio_input='synth
             '            if len(f) == 3 and f[2] in pinned: seen.setdefault(f[2], []).append(int(f[0], 16))\n'
             '        moved = {n: [hex(x) for x in seen.get(n, [])] for n, a in pinned.items() if seen.get(n) != [a]}\n'
             '        if moved: raise SystemExit(f"pinned LARGE addresses moved (FrostOvlPlanCache, FROST_OVL_POOL): {moved}")\n'
-            '        print("DSP pinned LARGE addresses: %%d OK" %% len(pinned))\n'%pinned+needle))
+            '        print("DSP pinned LARGE addresses: %%d OK" %% len(pinned))\n'
+            # 2026-12-24 (option A): PITCHDLY and LOFI side by side need the reverb workspace right before the ring
+            # (engine/chain.h frost_ring_bind_tails; without it PITCHDLY would play dry beside LOFI).
+            '        frost_ws = {}\n'
+            '        for frost_l in subprocess.check_output([tool("arm-none-eabi-nm"), "-S", str(elf)]).decode().splitlines():\n'
+            '            frost_f = frost_l.split()\n'
+            '            if len(frost_f) == 4 and frost_f[3] in ("frost_reverb_workspace", "frost_delay_workspace"): frost_ws.setdefault(frost_f[3], []).append((int(frost_f[0], 16), int(frost_f[1], 16)))\n'
+            '        frost_rv, frost_dl = frost_ws.get("frost_reverb_workspace", []), frost_ws.get("frost_delay_workspace", [])\n'
+            '        if len(frost_rv) != 1 or len(frost_dl) != 1 or frost_rv[0][0] + frost_rv[0][1] != frost_dl[0][0]: raise SystemExit(f"reverb workspace not right before the delay ring: {frost_ws}")\n'
+            '        print("DSP reverb workspace right before the delay ring: OK")\n'%pinned+needle))
     if overlays:
         # 2026-12-19: a module runs from its copy in the LARGE pool, so a PC-relative branch out of it (VERBITY2's
         # memset) jumps to a wrong address and hangs the DSP. The build stops on one (tools/check_overlay_calls.py).

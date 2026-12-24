@@ -44,6 +44,16 @@ extern const unsigned *frost_ring_owner;   /* the owner's FrostInstance (its typ
 typedef struct { int16_t *pcm; unsigned pos,valid,len; } FrostRingRun;
 #include "../../engine/metadata.h"
 typedef char FrostRingWords[(FROST_RING_WORDS==FROST_DELAY_WORDS)?1:-1];
+/* 2026-12-24 (option A): PITCHDLY and LOFI share the delay memory with no reverb-class block (engine/metadata.h
+ * frost_ring_front 4). The binder (engine/chain.h) then hands each a ring pointer with bit 0 set: its words start at the
+ * pointer (bit 0 cleared) and its FrostDelayRate sits right after its own words, because the ring header at word 22,088
+ * lies in the other one's words. Any other ring pointer is plain (the header holds the rate, as before), so a chain
+ * that plays today keeps every word where it is. */
+#define FROST_RING_RATE_AFTER 1u
+static inline __attribute__((always_inline)) FrostDelay *frost_ring_words(FrostDelay *r)
+{return (FrostDelay *)(void *)((uintptr_t)r&~(uintptr_t)FROST_RING_RATE_AFTER);}
+static inline __attribute__((always_inline)) FrostDelayRate *frost_ring_rate(FrostDelay *r,unsigned words)
+{FrostDelay *m=frost_ring_words(r);return ((uintptr_t)r&FROST_RING_RATE_AFTER)?(FrostDelayRate *)(void *)(m->line.pcm+words):&m->rate;}
 
 /* One full-rate sample in: on odd phases returns 1 with the decimated input
  * u = 0.25 x[n-2] + 0.5 x[n-1] + 0.25 x[n] (one half-rate step to run). */
@@ -71,12 +81,12 @@ static inline __attribute__((always_inline)) int16_t *frost_ring_view(FrostRingV
 /* One copy per kernel module, out of line and size-optimized (it runs once a block; inlined, GCC copied its tail into
  * every case): FROST_RING_VIEW_FN(dd3,FROST_DD3) defines frost_ring_view_dd3 in DIGI's overlay module. */
 #if defined(__arm__) && defined(GP5_FIRMWARE) && defined(__GNUC__)
-#define FROST_RING_COLD __attribute__((optimize("Os","no-tree-loop-distribute-patterns")))   /* one attribute: a second undoes the first */
+#define FROST_RING_COLD __attribute__((optimize("Os","no-tree-loop-distribute-patterns")))   /* one attribute: a second undoes the first (the ring views take FROST_OVL_OS, engine/hot_code.h) */
 #else
 #define FROST_RING_COLD
 #endif
 #define FROST_RING_VIEW_FN(mod,tail) \
-    FROST_HOT FROST_NOINLINE FROST_RING_COLD FROST_OVL(mod) static int16_t *frost_ring_view_##mod(FrostRingView *v,unsigned fresh,unsigned *len) \
+    FROST_HOT FROST_NOINLINE FROST_OVL_OS(mod) static int16_t *frost_ring_view_##mod(FrostRingView *v,unsigned fresh,unsigned *len) \
     {return frost_ring_view(v,(tail),fresh,len);}
 /* 2026-12-20 (ring parts): on the pedal BBD, TAPE, PING, CLEARCOAT, VERBITY2, SHIMMER, REVERSE and DUCKVERB come twice. Module <mod> is main's
  * code from before tail delays, text unchanged, so it keeps main's size with any compiler (a chain that fitted still

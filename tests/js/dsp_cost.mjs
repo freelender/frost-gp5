@@ -84,8 +84,8 @@ for (const s of ['DELAY', 'SHIMMER', 'FREEZE', 'LOFI', 'VERBITY2', 'CLEARCOAT', 
 }
 assert.equal(refusal(cat, chain('SHIMMER', 'DIGI'), {}, 2, id('DUCKVERB')), null, 'a pair and DUCKVERB');
 assert.equal(refusal(cat, chain('DUCKVERB', 'DIGI'), {}, 2, id('SPRING')), null, 'the old pair keeps the reverb memory free');
-assert.deepEqual(ringRule(cat, chain('DUCKVERB', 'DIGI')), { ok: true, pair: true, moved: false });
-assert.deepEqual(ringRule(cat, chain('DUCKVERB', 'SHIMMER', 'DIGI')), { ok: true, pair: true, moved: true });
+assert.deepEqual(ringRule(cat, chain('DUCKVERB', 'DIGI')), { ok: true, pair: true, moved: false, front: 0 });
+assert.deepEqual(ringRule(cat, chain('DUCKVERB', 'SHIMMER', 'DIGI')), { ok: true, pair: true, moved: true, front: 1 });
 // ANT DELAY (109) takes the delay memory's free end: beside SHIMMER and the reverbs that leave it, never beside one that fills it, one at a time.
 for (const s of ['SHIMMER', 'FREEZE', 'REVERSE', 'LOFI', 'DUCKVERB', 'PITCHDLY']) {
   assert.equal(refusal(cat, chain(s), {}, 1, id('ANTDLY')), null, s);
@@ -145,15 +145,68 @@ console.log(`${Object.keys(cat.effects).length} effects carry a DSP cost; limit 
 { const h = readFileSync(new URL('../../engine/metadata.h', import.meta.url), 'utf8');
   assert.equal(Number(h.match(/#define FROST_RING_WORDS (\d+)u/)[1]), RING.words);
   const body = h.slice(h.indexOf('unsigned frost_ring_room('), h.indexOf('unsigned frost_ring_owner_q('));
-  const word = { FROST_SHIMMER: 'SHIMMER', FROST_FREEZE: 'FREEZE', FROST_REVERSE: 'REVERSE', FROST_PITCHDLY: 'PITCHDLY', FROST_LOFI: 'LOFI', FROST_DUCKVERB: 'DUCKVERB', FROST_VERBITY2: 'VERBITY2', FROST_CLEARCOAT: 'CLEARCOAT' };
+  const word = { FROST_SHIMMER: 'SHIMMER', FROST_FREEZE: 'FREEZE', FROST_REVERSE: 'REVERSE', FROST_PITCHDLY: 'PITCHDLY', FROST_LOFI: 'LOFI', FROST_DUCKVERB: 'DUCKVERB', FROST_VERBITY2: 'VERBITY2', FROST_CLEARCOAT: 'CLEARCOAT', FROST_PAD: 114, FROST_HAVOC: 99 };   // 2026-12-24: PAD, HAVOC (not in regular Frost's catalog)
   const words = v => Number(/^FROST/.test(v) ? h.match(new RegExp(`#define ${v} (\\d+)u`))[1] : v.replace('u', ''));
   let seen = 0;
-  for (const m of body.matchAll(/case (FROST_\w+):return FROST_RING_ROOM\((\w+),(\w+),(\d)u\)/g)) {
-    const t = id(word[m[1]]), q0 = words(m[2]), q1 = words(m[3]), k = Number(m[4]); seen++;
+  for (const m of body.matchAll(/(?:case (FROST_\w+):return |owner==(FROST_\w+)\?)FROST_RING_ROOM\((\w+),(\w+),(\d)u\)/g).map(m => [m[0], m[1] ?? m[2], m[3], m[4], m[5]])) {   // 2026-12-24: PAD, HAVOC before the switch
+    const t = typeof word[m[1]] === 'number' ? word[m[1]] : id(word[m[1]]), q0 = words(m[2]), q1 = words(m[3]), k = Number(m[4]); seen++;
     if (k === 7) { assert.equal(q0, q1); assert.equal(RING.start[t], q0, m[1]); } else assert.deepEqual(t === 75 ? CLEARCOAT_48K : RING.byQuality[t], [k, q0, q1], m[1]);   // regular Frost's CLEARCOAT keeps its own words
   }
-  assert.equal(seen, 8); assert.equal(seen, Object.keys(RING.start).length + Object.keys(RING.byQuality).length);
+  assert.equal(seen, 10); assert.equal(seen, Object.keys(RING.start).length + Object.keys(RING.byQuality).length);
   assert.match(h, /frost_ring_tail_time_p\(unsigned tail\)\{return tail==FROST_DD3\?2u:0u;\}/);
   assert.deepEqual(Object.keys(RING.tails).map(Number).sort((a, b) => a - b), [...tails].sort((a, b) => a - b));
   for (const t of tails) assert.ok(['TIME', 'RATE'].includes(cat.effects[t].params[RING.tails[t]].name) && cat.effects[t].params[RING.tails[t]].unit === 'MS', cat.effects[t].short);
   for (const [t, e] of Object.entries(cat.effects)) { assert.equal(!!e.tailDelay, tails.has(Number(t)), e.short); assert.equal(!!e.tailOwner, owners.has(Number(t)), e.short); } }
+
+// 2026-12-24 (delay memory round), the 48 kHz firmware's catalog (ringFront): PAD and HAVOC are owners and ANT DELAY's
+// partners, HAVOC also sits at the ring's end beside a block that leaves it, and with no reverb on the board ANT DELAY,
+// HAVOC or a DUCKVERB may play from the reverb memory. Every pair, with SPACE on the board and without.
+{
+  const c48 = JSON.parse(readFileSync(new URL('../../web/effects-48k.json', import.meta.url)));
+  const id = s => Number(Object.entries(c48.effects).find(([, e]) => e.short === s)[0]);
+  const ch = (...s) => [...s.map(id), ...Array(9 - s.length).fill(E)], chR = (...s) => { const c = ch(...s); c[8] = id('SPACE'); return c; };
+  const ring = Object.entries(c48.effects).filter(([, e]) => e.room === 2 || e.ringTail).map(([t]) => Number(t));
+  const tails = new Set(['DIGI', 'TAPE', 'BBD', 'PING'].map(id));
+  const owners = new Set(['SHIMMER', 'FREEZE', 'REVERSE', 'LOFI', 'DUCKVERB', 'PITCHDLY', 'VERBITY2', 'CLEARCOAT', 'PAD', 'HAVOC'].map(id));
+  const ends = new Set(['FREEZE', 'PITCHDLY', 'PAD', 'REVERSE', 'LOFI', 'DUCKVERB'].map(id)), A = id('ANTDLY'), H = id('HAVOC'), D = id('DUCKVERB');
+  for (const a of ring) for (const b of ring) {
+    const ant = [a, b].filter(t => t === A).length, other = [a, b].find(t => t !== A), hav = [a, b].filter(t => t === H).length;
+    const pair = (tails.has(a) && owners.has(b)) || (tails.has(b) && owners.has(a));
+    const side = a !== b && [a, b].every(t => t === id('PITCHDLY') || t === id('LOFI'));   // option A
+    const free = ant === 2 ? false : ant === 1 || hav > 0 || [a, b].includes(D) || pair || side;
+    const kept = ant === 2 ? false : ant === 1 ? !!c48.effects[other].leavesTail
+      : pair || (hav === 1 && ends.has(a === H ? b : a)) || (a === D && tails.has(b)) || (b === D && tails.has(a));
+    assert.equal(ringAdmits(c48, [a, b]), free, `${c48.effects[a].short} + ${c48.effects[b].short}`);
+    assert.equal(ringAdmits(c48, [a, b, id('SPACE')]), kept, `${c48.effects[a].short} + ${c48.effects[b].short} + SPACE`);
+  }
+  assert.equal(ringAdmits(c48, [id('SHIMMER'), id('DIGI'), id('ANTDLY')]), true, 'ANT DELAY in the reverb memory');
+  assert.equal(ringAdmits(c48, [id('SHIMMER'), id('DIGI'), id('ANTDLY'), id('REVERB')]), false);
+  assert.equal(ringAdmits(c48, [id('HAVOC'), id('DELAY'), id('SHIMMER')]), false, 'DELAY and SHIMMER still cannot share');
+  assert.equal(ringAdmits(c48, [id('HAVOC'), id('DIGI'), id('SHIMMER')]), true, 'HAVOC in the reverb memory');
+  assert.deepEqual(ringRule(c48, ch('HAVOC', 'SHIMMER', 'DIGI')), { ok: true, pair: true, moved: false, front: 3 });
+  assert.deepEqual(ringRule(c48, ch('ANTDLY', 'DELAY')), { ok: true, pair: false, moved: false, front: 2 });
+  assert.deepEqual(ringRule(c48, chR('HAVOC', 'PITCHDLY')), { ok: true, pair: false, moved: false, front: 0 });
+  assert.deepEqual(ringRule(c48, chR('HAVOC', 'DIGI')), { ok: true, pair: true, moved: false, front: 0 });
+  // option A: one PITCHDLY and one LOFI side by side over the reverb memory and the ring, nothing else on either
+  assert.deepEqual(ringRule(c48, ch('PITCHDLY', 'LOFI')), { ok: true, pair: false, moved: false, front: 4 });
+  assert.deepEqual(ringRule(c48, ch('LOFI', 'GAIN', 'PITCHDLY')), { ok: true, pair: false, moved: false, front: 4 });
+  for (const more of ['DIGI', 'ANTDLY', 'HAVOC', 'DUCKVERB', 'LOFI', 'PITCHDLY', 'REVERB', 'SPRING'])
+    assert.equal(ringAdmits(c48, ch('PITCHDLY', 'LOFI', more)), false, more);
+  assert.deepEqual(refusal(c48, ch('PITCHDLY', 'LOFI'), {}, 2, id('SPACE')), { kind: 'shared', with: id('PITCHDLY') }, 'the pair holds the reverb memory');
+  assert.deepEqual(refusal(c48, ch('LOFI', 'PITCHDLY'), {}, 2, id('DIGI')), { kind: 'shared', with: id('LOFI') });
+  assert.deepEqual(refusal(c48, chR('PITCHDLY'), {}, 1, id('LOFI')), { kind: 'shared', with: id('PITCHDLY') });
+  assert.equal(refusal(c48, ch('PITCHDLY'), {}, 1, id('LOFI')), null);
+  // MEMORY IN USE names the block that cannot share with the new one beside the board's reverb (editor_client.h editor_holder)
+  assert.deepEqual(refusal(c48, chR('SHIMMER', 'ANTDLY'), {}, 2, id('DIGI')), { kind: 'tail', with: id('ANTDLY') });
+  assert.equal(refusal(c48, ch('SHIMMER', 'ANTDLY'), {}, 2, id('DIGI')), null);
+  assert.deepEqual(refusal(c48, ch('SHIMMER', 'DIGI', 'ANTDLY'), {}, 3, id('SPACE')), { kind: 'shared', with: id('ANTDLY') }, 'ANT DELAY plays from the reverb memory');
+  assert.deepEqual(refusal(c48, chR('GRAIN'), {}, 1, id('ANTDLY')), { kind: 'tail', with: id('GRAIN') });
+  assert.equal(refusal(c48, chR('PAD'), {}, 1, id('ANTDLY')), null, 'PAD leaves the tail free');
+  assert.equal(refusal(c48, ch('PAD'), {}, 1, id('DIGI')), null, 'a tail delay after PAD');
+  assert.deepEqual(refusal(c48, ch('PAD'), {}, 1, id('DELAY')), { kind: 'shared', with: id('PAD') });
+  // the tail delay's cap from the firmware's own room (ringRoom): PAD leaves 5,082 words, HAVOC 17,992
+  const cap = (owner, tail) => tailCap(c48, ch(owner, tail), {}, 1);
+  assert.deepEqual(cap('PAD', 'DIGI'), { p: 2, ms: 211, owner: id('PAD') });
+  assert.deepEqual(cap('HAVOC', 'DIGI'), { p: 2, ms: 749, owner: id('HAVOC') });
+  assert.equal(tailCap(c48, [id('HAVOC'), id('DIGI'), id('SHIMMER'), ...Array(6).fill(E)], {}, 1).owner, id('SHIMMER'), 'HAVOC off the ring');
+}

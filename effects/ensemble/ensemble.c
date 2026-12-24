@@ -21,15 +21,17 @@ void frost_ensemble_reset(FrostEnsemble *s)
 }
 
 /* One voice: the original's 3-point read at offset (taps offset - 1, offset, offset + 1
- * samples back from the newest), with its curvature term. */
+ * samples back from the newest), with its curvature term. 2026-12-24 (round 4): in ring units; the block scales the sum
+ * of the four voices once (frost_unpcm16's 1/8192 is a power of two, so every product and sum scales exactly: the same
+ * value bit for bit, three multiplies a voice fewer). */
 static inline __attribute__((always_inline)) float en_voice(const int16_t *buf,unsigned wr,float off)
 {
     unsigned n0;float f,a,b,c;
     off=off<1.0f?1.0f:off>2040.0f?2040.0f:off;
     n0=(unsigned)off;f=off-(float)n0;
-    a=frost_unpcm16(buf[(wr-n0+1u)&EN_MASK]);
-    b=frost_unpcm16(buf[(wr-n0)&EN_MASK]);
-    c=frost_unpcm16(buf[(wr-n0-1u)&EN_MASK]);
+    a=(float)buf[(wr-n0+1u)&EN_MASK];
+    b=(float)buf[(wr-n0)&EN_MASK];
+    c=(float)buf[(wr-n0-1u)&EN_MASK];
     return a*(1.0f-f)+b+c*f-((a-b)-(b-c))*0.02f;
 }
 
@@ -64,6 +66,7 @@ FROST_HOT FROST_NOINLINE FROST_OVL(ensemble) void frost_ensemble_block(void *sta
         t+=en_voice(buf,wr,r2+mod*(sn*0.540302306f+c*0.841470985f));
         t+=en_voice(buf,wr,r3+mod*(sn*-0.416146837f+c*0.909297427f));
         t+=en_voice(buf,wr,r4+mod*(sn*-0.989992497f+c*0.141120008f));
+        t*=1.0f/8192.0f;   /* frost_unpcm16, once for the four voices */
         y[i]=bass?blp+gw*t+dry*in:gw*t+dry*xi;
         v=c*rc-sn*rs;sn=sn*rc+c*rs;c=v;
         wr=(wr+1u)&EN_MASK;

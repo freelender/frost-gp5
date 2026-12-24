@@ -60,6 +60,7 @@ FROST_HOT FROST_NOINLINE FROST_OVL(synth) void frost_synth_block(void *state,con
         a_hp=0.00326181807f;                                                         /* frost_onepole(25 Hz) */
     float hp=s->hp,ff1=s->ff1,ff2=s->ff2,inc=s->inc,phase=s->phase,env=s->env,low=s->low,band=s->band,f=s->f;
     unsigned tick=s->tick;
+    float il=0.0f,r=0.0f;   /* inv/mult for il (inv 0: r 0, as 0/mult) */
     (void)p_start;
     for(i=0;i<n;++i){
         const float xi=x[i],ax=xi<0.0f?-xi:xi;
@@ -74,7 +75,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(synth) void frost_synth_block(void *state,con
         inc+=a_gl*(target-inc);
         dt=inc*mult;if(dt>0.45f)dt=0.45f;
         phase+=dt;if(phase>=1.0f)phase-=1.0f;
-        {const float r=inv/mult;   /* 1 / dt, from the target (exact once the glide settles) */
+        if(inv!=il){il=inv;r=inv/mult;}   /* the same r while the note holds: one divide per note change (2026-12-24) */
+        {   /* r: 1 / dt, from the target (exact once the glide settles) */
          if(wave==0u && oct!=3u && !hi)v=SY_SQR*(oct==2u?s->lo.sq:oct==1u?ff1:ff2);
          else if(wave==1u){v=2.0f*phase-1.0f;v-=sy_blep(phase,dt,r);}
          else if(wave==0u){v=phase<0.5f?1.0f:-1.0f;v+=sy_blep(phase,dt,r);t=phase+0.5f;if(t>=1.0f)t-=1.0f;v-=sy_blep(t,dt,r);v*=SY_SQR;}

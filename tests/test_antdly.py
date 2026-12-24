@@ -8,7 +8,9 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
 from host import build
 FS=48000
-PARTNERS=6        # sl_type(0..5) share the ring with ANT DELAY; sl_type(6..15) fill it
+PARTNERS=8        # sl_type(0..7) share the ring with ANT DELAY; sl_type(8..16) fill it (2026-12-24: PAD, HAVOC partners)
+TYPES=17
+TAPE_K=11
 def music(n,seed=1):
     """Plucked chords: decaying partials with fresh attacks every 0.4 s (fills reverb rings)."""
     out=[];s=seed
@@ -74,10 +76,10 @@ class AntDelayTests(unittest.TestCase):
         self.assertEqual(self.c.sl_count(0x5A5A,0,self.OFF),self.OFF)
     def test_partner_table(self):
         c=self.c
-        names=[c.lib_name(c.sl_type(k)) for k in range(16)]
-        self.assertEqual(names[:PARTNERS],[b'SHIMMER',b'FREEZE',b'REVERSE',b'LOFI',b'DUCKVERB',b'PITCHDLY'])
-        self.assertEqual(names[9],b'TAPE')
-        for k in range(16):self.assertEqual(bool(c.sl_partner_ok(c.sl_type(k))),k<PARTNERS,names[k])
+        names=[c.lib_name(c.sl_type(k)) for k in range(TYPES)]
+        self.assertEqual(names[:PARTNERS],[b'SHIMMER',b'FREEZE',b'REVERSE',b'LOFI',b'DUCKVERB',b'PITCHDLY',b'PAD',b'HAVOC'])
+        self.assertEqual(names[TAPE_K],b'TAPE')
+        for k in range(TYPES):self.assertEqual(bool(c.sl_partner_ok(c.sl_type(k))),k<PARTNERS,names[k])
     def partner_settings(self,t):
         c=self.c;n=c.lib_parameter_count(t)
         yield {}                                                   # defaults
@@ -113,19 +115,21 @@ class AntDelayTests(unittest.TestCase):
         self.assertEqual([(c.lib_bound(t,p,0),c.lib_bound(t,p,1),c.lib_bound(t,p,2)) for p in range(4)],
                          [(40.,150.,110.),(0.,100.,45.),(0.,100.,0.),(0.,100.,50.)])
         self.assertEqual(c.lib_workspace(t),0)                         # no class of its own: the chain hands it the delay ring
-        self.assertEqual(c.lib_category(t),c.lib_category(c.sl_type(6)))   # DELAY, like DIGI
+        self.assertEqual(c.lib_category(t),c.lib_category(c.sl_type(PARTNERS)))   # DELAY, like DIGI
     def configure(self,types):
         c=self.c;c.lib_init(0);a=(ct.c_uint*len(types))(*types);return c.lib_configure(0,a,len(types))
     def test_route_admission(self):
         """One ANT DELAY, beside no delay-ring block or beside a partner; never beside one that fills the
-        ring, never two. The same rule in frost_chain_configure and frost_chain_request_route."""
-        c=self.c;A=self.ANT;E=self.EMPTY
+        ring, never two. The same rule in frost_chain_configure and frost_chain_request_route. 2026-12-24: with no
+        reverb-class block (REVERB, SPACE, SPRING) ANT DELAY plays from the reverb memory beside any one block."""
+        c=self.c;A=self.ANT;E=self.EMPTY;REVERB=8
         self.assertEqual(self.configure([A]),1)
-        for k in range(16):
+        for k in range(TYPES):
             t=c.sl_type(k)
             with self.subTest(other=c.lib_name(t)):
-                self.assertEqual(self.configure([t,A]),int(k<PARTNERS))
-                self.assertEqual(self.configure([A,t]),int(k<PARTNERS))   # order does not matter to admission
+                self.assertEqual(self.configure([t,A,REVERB]),int(k<PARTNERS))
+                self.assertEqual(self.configure([A,REVERB,t]),int(k<PARTNERS))   # order does not matter to admission
+                self.assertEqual(self.configure([t,A]),1)                       # the reverb memory is free
         self.assertEqual(self.configure([A,A]),0)
         self.assertEqual(self.configure([c.sl_type(0),A,A]),0)
         self.assertEqual(self.configure([c.sl_type(0),A]),1)
@@ -133,7 +137,8 @@ class AntDelayTests(unittest.TestCase):
         def route(types):
             types=list(types)+[E]*(9-len(types));return c.lib_route(0,(ct.c_uint*9)(*types),order,9)
         self.configure([E]);self.assertEqual(route([c.sl_type(0),A]),1)
-        self.configure([E]);self.assertEqual(route([c.sl_type(9),A]),0)            # TAPE fills the ring
+        self.configure([E]);self.assertEqual(route([c.sl_type(TAPE_K),A,REVERB]),0)   # TAPE fills the ring
+        self.configure([E]);self.assertEqual(route([c.sl_type(TAPE_K),A]),1)          # ANT DELAY in the reverb memory
         self.configure([E]);self.assertEqual(route([A,A]),0)
     def test_chain_binds_the_ring(self):
         """Through the chain: SHIMMER then ANT DELAY. A click comes back 110 ms later (MIX 0 on SHIMMER:

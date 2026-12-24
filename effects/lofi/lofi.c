@@ -111,7 +111,7 @@ static inline __attribute__((always_inline)) void lf_line(int16_t *b,unsigned ba
 
 FROST_HOT FROST_NOINLINE FROST_OVL(lofi) void frost_lofi_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start)
 {
-    FrostLofi *s=(FrostLofi *)state;FrostDelay *m=s->ring;unsigned i;LfK k;
+    FrostLofi *s=(FrostLofi *)state;FrostDelay *m=frost_ring_words(s->ring);unsigned i;LfK k;
     const float q=p[0]*0.01f,wear=p[1]*0.01f,mix=p[3]*0.01f,size=0.55f+0.0045f*p[4];
     const unsigned st=frost_side_on();   /* stereo output: also write the side (engine/stereo.h) */
     const unsigned cut=p[6]>0.5f?LF_HQ_CUTS:LF_STD_CUTS;   /* QUALITY: 0 STD, 1 HQ */
@@ -138,7 +138,7 @@ FROST_HOT FROST_NOINLINE FROST_OVL(lofi) void frost_lofi_block(void *state,const
         for(i=0;i<n;++i){y[i]=x[i]-mix*x[i];if(st)frost_side_write(0.0f);}
         return;
     }
-    {int16_t *b=m->line.pcm;FrostDelayRate rt=m->rate;unsigned t=s->n,ph=s->ph,r=s->rng,sq=frost_side_pos;
+    {int16_t *b=m->line.pcm;FrostDelayRate *rp=frost_ring_rate(s->ring,FROST_LOFI_WORDS),rt=*rp;unsigned t=s->n,ph=s->ph,r=s->rng,sq=frost_side_pos;
      float tm=s->to[0],ts=s->to[1],za0=s->za[0],za1=s->za[1],uh=s->uh,ol=s->ol,sl=s->sl,zm=s->zi[0],zs=s->zi[1],sp=s->sp,env=s->env,hz=s->hz,walk=s->walk;
      float lp0=s->lp[0],lp1=s->lp[1],lp2=s->lp[2],lp3=s->lp[3],hp0=s->hp[0],hp1=s->hp[1],hp2=s->hp[2],hp3=s->hp[3];
      float *sd=frost_side,mw=s->mw,mf=s->mf,dmw=s->dmw,dmf=s->dmf;
@@ -203,7 +203,7 @@ FROST_HOT FROST_NOINLINE FROST_OVL(lofi) void frost_lofi_block(void *state,const
     lp0=lf_flush(lp0);lp1=lf_flush(lp1);lp2=lf_flush(lp2);lp3=lf_flush(lp3);hp0=lf_flush(hp0);hp1=lf_flush(hp1);hp2=lf_flush(hp2);hp3=lf_flush(hp3);
     za0=lf_flush(za0);za1=lf_flush(za1);uh=lf_flush(uh);env=lf_flush(env);
     for(i=0;i<3u;++i)rt.a[i]=lf_flush(rt.a[i]);
-    m->rate=rt;s->n=t;s->ph=ph;s->rng=r;s->za[0]=za0;s->za[1]=za1;s->uh=uh;s->ol=ol;s->sl=sl;s->zi[0]=zm;s->zi[1]=zs;
+    *rp=rt;s->n=t;s->ph=ph;s->rng=r;s->za[0]=za0;s->za[1]=za1;s->uh=uh;s->ol=ol;s->sl=sl;s->zi[0]=zm;s->zi[1]=zs;
     s->to[0]=tm;s->to[1]=ts;s->sp=sp;s->env=env;s->hz=hz;s->walk=walk;
     s->lp[0]=lp0;s->lp[1]=lp1;s->lp[2]=lp2;s->lp[3]=lp3;s->hp[0]=hp0;s->hp[1]=hp1;s->hp[2]=hp2;s->hp[3]=hp3;
     s->mw=mw;s->mf=mf;s->dmw=dmw;s->dmf=dmf;}}

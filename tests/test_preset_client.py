@@ -132,18 +132,18 @@ class PresetClientTests(unittest.TestCase):
             return c.ge_load_estimate_modes((ct.c_uint*L.N)(*[t for t,_ in pairs]),(ct.c_uint*L.N)(*[m for _,m in pairs]))
         budget=c.ge_load_default();self.assertEqual((budget,est([])),(211000,45400))
         self.assertLessEqual(est([30,45,3,20]),budget)
-        self.assertGreater(est([33,28,13,45]),budget)
+        self.assertGreater(est([33,28,13,49]),budget)
         for row in json.loads((ROOT/'presets/factory.json').read_text())['presets']:
             chain=[(b['type'],int(b['params'].get('MODE',1)) if b['type']==19 else 255) for b in row['chain']]
             self.assertLessEqual(est(chain),budget,row['name'])                         # SPACE costed by its MODE
-        room,hall,plate,mod=[est([9,49,3,17,(19,m)]) for m in range(4)]                 # a lead chain: only PLATE and MOD are too much
-        self.assertLessEqual(max(room,hall),budget);self.assertGreater(min(plate,mod),budget)
+        room,hall,plate,mod=[est([9,49,3,17,(19,m),1,2]) for m in range(4)]             # a lead chain: only MOD is too much (2026-12-24 costs)
+        self.assertLessEqual(max(room,hall,plate),budget);self.assertGreater(mod,budget)
         # nine-slot work: native NAM and eight effects
         live=[1,57,9,2,33,6,17,(19,1),255];self.assertLessEqual(est(live),budget)
         def swap(i,b):return est(live[:i]+[b]+live[i+1:])
         for t in (11,10,14,15,56,62,64,13,63,65):self.assertLessEqual(swap(2,t),budget,t)
         for t in (42,18):self.assertLessEqual(swap(6,t),budget,t)
-        self.assertEqual(swap(6,42)-est(live),25600-18400)                              # TAPE in DIGI's place
+        self.assertEqual(swap(6,42)-est(live),23500-15600)                              # TAPE in DIGI's place
         self.assertLessEqual(swap(3,31),budget);self.assertLessEqual(swap(7,(19,2)),budget);self.assertLessEqual(swap(8,37),budget)
         self.assertGreater(swap(8,28),budget)                                           # OCTAVE as the ninth block
     def test_space_mode_edit_is_refused_when_the_chain_would_not_fit(self):

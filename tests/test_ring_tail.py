@@ -9,6 +9,7 @@ from host import build
 GAIN,DELAY,DIGI,BBD,TAPE,PING=0,5,17,18,42,60
 SHIMMER,FREEZE,REVERSE,LOFI,VERBITY2,DUCKVERB,CLEARCOAT=68,70,71,72,73,74,75
 DUALECHO,PITCHDLY,ANTDLY,EMPTY=80,96,109,255
+REVERB,SPACE,SPRING,TAPESTOP,HAVOC,GRAIN,PAD=8,19,20,92,99,113,114
 SR=48000
 
 class RingTailTests(unittest.TestCase):
@@ -16,7 +17,7 @@ class RingTailTests(unittest.TestCase):
     def setUpClass(cls):
         c=cls.c=ct.CDLL(str(build(ROOT/('build/ring_tail.dll' if os.name=='nt' else 'build/ring_tail.so'),ROOT/'tests/chain_host.c')))
         c.chain_set.argtypes=[ct.c_uint,ct.c_uint,ct.c_float];c.chain_tail_start.argtypes=[ct.c_uint,ct.c_float]
-        c.chain_parameter_name.restype=ct.c_char_p
+        c.chain_parameter_name.restype=ct.c_char_p;c.chain_parameter_bound.restype=ct.c_float
     def admits(self,*types):
         a=(ct.c_uint*len(types))(*types);return self.c.chain_ring_admits(a,len(types))
     def configure(self,*types):
@@ -36,14 +37,121 @@ class RingTailTests(unittest.TestCase):
         """Index of the loudest sample after `after` (the first echo of an impulse)."""
         k=max(range(after,len(y)),key=lambda i:abs(y[i]));return k
 
+    def test_delay_memory_round(self):
+        """2026-12-24: PAD is an owner and ANT DELAY's partner; HAVOC's 4,096 words go to the ring's start (an owner
+        beside a tail delay or ANT DELAY), its end (beside one block that leaves it free) or the reverb memory; with no
+        REVERB, SPACE or SPRING, ANT DELAY, HAVOC or a DUCKVERB may play from the reverb memory. Chains admitted before
+        keep their layout."""
+        front=lambda *t:self.c.chain_ring_front((ct.c_uint*len(t))(*t),len(t))
+        for tail in (DIGI,TAPE,BBD,PING):
+            self.assertEqual(self.admits(PAD,tail),1,tail);self.assertEqual(self.layout(PAD,tail),1,tail)
+            self.assertEqual(self.admits(HAVOC,tail,REVERB),1,tail);self.assertEqual(self.layout(HAVOC,tail,REVERB),1,tail)
+            self.assertEqual(self.admits(HAVOC,tail,SHIMMER),1,tail);self.assertEqual(front(HAVOC,tail,SHIMMER),3,tail)
+            self.assertEqual(self.layout(HAVOC,tail,SHIMMER),1,tail)          # the tail delay beside SHIMMER, HAVOC off the ring
+        self.assertEqual(self.c.chain_tail_start(PAD,0.0),17006);self.assertEqual(self.c.chain_tail_start(HAVOC,0.0),4096)
+        for other in (PAD,HAVOC):
+            self.assertEqual(self.admits(other,ANTDLY,SPRING),1,other);self.assertEqual(front(other,ANTDLY,SPRING),0,other)
+        for owner in (PITCHDLY,FREEZE,PAD,REVERSE,LOFI,DUCKVERB):
+            self.assertEqual(self.admits(HAVOC,owner,REVERB),1,owner);self.assertEqual(self.layout(HAVOC,owner,REVERB),0,owner)
+            self.assertEqual(front(HAVOC,owner),0 if owner!=DUCKVERB else 1,owner)   # at the end as with a reverb (DUCKVERB moves, as before)
+        for big in (DELAY,DUALECHO,GRAIN,TAPESTOP,SHIMMER,VERBITY2,CLEARCOAT):
+            self.assertEqual(self.admits(HAVOC,big,REVERB),0,big)               # no 4,096 words free at the end
+            self.assertEqual(self.admits(HAVOC,big),1,big);self.assertEqual(front(HAVOC,big),3,big)
+        for owner in (VERBITY2,CLEARCOAT,DELAY,TAPESTOP,PAD):
+            self.assertEqual(self.admits(ANTDLY,owner),1,owner);self.assertEqual(front(ANTDLY,owner),2 if owner!=PAD else 0,owner)
+            self.assertEqual(self.admits(ANTDLY,owner,SPACE),int(owner==PAD),owner)
+        for still in ((DELAY,SHIMMER),(GRAIN,FREEZE),(PAD,PITCHDLY),(TAPESTOP,DIGI),(HAVOC,HAVOC,REVERB),(HAVOC,DELAY,SHIMMER)):
+            self.assertEqual(self.admits(*still),0,still)
+        self.assertEqual(self.admits(HAVOC,HAVOC),1)                          # one on the ring, one in the reverb memory
+        self.assertEqual(front(DUCKVERB,DELAY),1);self.assertEqual(front(DUCKVERB,SHIMMER,ANTDLY),1)   # as before
+
+    def where(self,slot):return self.c.chain_slot_where(slot)
+    def test_option_a_pitchdly_and_lofi_share_bit_exact(self):
+        """2026-12-24 (option A): with no REVERB, SPACE or SPRING, one PITCH DELAY and one LOFI play side by side over the
+        reverb memory and the ring, each bit for bit as alone, and the reverb memory's first words stay untouched."""
+        c=self.c;front=lambda *t:c.chain_ring_front((ct.c_uint*len(t))(*t),len(t))
+        for ok in ((PITCHDLY,LOFI),(LOFI,PITCHDLY),(PITCHDLY,GAIN,LOFI)):
+            self.assertEqual(self.admits(*ok),1,ok);self.assertEqual(front(*ok),4,ok);self.assertEqual(self.layout(*ok),0,ok)
+        for no in ((PITCHDLY,LOFI,REVERB),(PITCHDLY,LOFI,SPACE),(PITCHDLY,LOFI,SPRING),(PITCHDLY,LOFI,DIGI),(PITCHDLY,LOFI,ANTDLY),
+                   (PITCHDLY,LOFI,HAVOC),(PITCHDLY,LOFI,DUCKVERB),(PITCHDLY,LOFI,LOFI),(PITCHDLY,PITCHDLY,LOFI),(PITCHDLY,REVERSE),
+                   (LOFI,FREEZE),(PITCHDLY,PITCHDLY),(LOFI,LOFI)):
+            self.assertEqual(self.admits(*no),0,no)
+        top=lambda t,n:c.chain_parameter_bound(t,[c.chain_parameter_name(t,i) for i in range(c.chain_parameter_count(t))].index(n),1)
+        def pd(s):
+            for n,v in ((b'TIME',.7),(b'REGEN',.6),(b'PITCH',.7),(b'MIX',.6)):self.param(s,PITCHDLY,n,v*top(PITCHDLY,n))
+        def lf(s):
+            for n,v in ((b'DECAY',.8),(b'WEAR',.5),(b'MIX',.6),(b'SIZE',1.0)):self.param(s,LOFI,n,v*top(LOFI,n))
+        x=[0.0]*(3*SR)
+        for i in range(0,len(x),5000):x[i]=0.6
+        for i in range(SR,2*SR):x[i]+=0.2*((i*7919)%200-100)/100.0   # one second of noise: every word written
+        def run(types,setup,check=None,inp=None):
+            self.configure(*types);setup();self.play([0.0]*4096);y=self.play(x if inp is None else inp)
+            if check:check()
+            self.assertEqual(c.chain_faults(),0);return y
+        a=run((PITCHDLY,),lambda:pd(0),lambda:self.assertEqual(self.where(0),1))
+        ab=run((LOFI,),lambda:lf(0),lambda:self.assertEqual(self.where(0),1),inp=a)
+        n=c.chain_reverb_words()-2506
+        def both():
+            pd(0);lf(1);c.chain_reverb_fill(777)
+        y=run((PITCHDLY,LOFI),both,lambda:[self.assertEqual(self.where(0),7),self.assertEqual(self.where(1),6),
+                                            self.assertEqual(c.chain_reverb_count(777,0,n),n)])
+        self.assertEqual(y,ab)                                                   # PITCH DELAY alone, then LOFI alone
+        self.assertGreater(max(abs(u-v) for u,v in zip(a,x)),0.05);self.assertGreater(max(abs(u-v) for u,v in zip(ab,a)),0.05)   # both wet
+        b=run((LOFI,),lambda:lf(0));ba=run((PITCHDLY,),lambda:pd(0),inp=b)
+        self.assertEqual(run((LOFI,PITCHDLY),lambda:[lf(0),pd(1)],lambda:[self.assertEqual(self.where(0),6),self.assertEqual(self.where(1),7)]),ba)
+        # route changes: LOFI leaves (PITCH DELAY back on the ring), comes back (side by side again), a reverb is refused
+        types=(ct.c_uint*9)(PITCHDLY,LOFI,*[EMPTY]*7);order=(ct.c_uint*9)(*range(9))
+        self.configure(PITCHDLY,LOFI);self.assertEqual((self.where(0),self.where(1)),(7,6))
+        types[1]=EMPTY;self.assertEqual(c.chain_route(types,order,9),1);self.play([0.0]*4096);self.assertEqual(self.where(0),1)
+        types[1]=LOFI;self.assertEqual(c.chain_route(types,order,9),1);self.play([0.0]*4096);self.assertEqual((self.where(0),self.where(1)),(7,6))
+        types[2]=REVERB;self.assertEqual(c.chain_route(types,order,9),0)
+        types[2]=EMPTY;types[1]=DIGI;self.assertEqual(c.chain_route(types,order,9),1);self.play([0.0]*4096)
+        self.assertEqual(c.chain_transition(),0);self.assertEqual(self.where(0),1)
+        self.assertEqual(c.chain_faults(),0)
+
+    def test_havoc_and_antdly_places_are_bit_exact(self):
+        """HAVOC and ANT DELAY play the same samples wherever the binder puts them, and leave the others' words alone."""
+        c=self.c;x=[0.0]*(SR//2)
+        for i in range(0,len(x),4000):x[i]=0.6
+        def run(types,setup,check=None,inp=None):
+            self.configure(*types);setup();self.play([0.0]*4096);y=self.play(x if inp is None else inp)
+            if check:check()
+            self.assertEqual(c.chain_faults(),0);return y
+        hv=lambda:[self.param(0,HAVOC,b'HOLD',1),self.param(0,HAVOC,b'TIME',85)]
+        alone=run((HAVOC,),hv,lambda:self.assertEqual(self.where(0),1))
+        def mix0(t):
+            def f():hv();self.param(1,t,b'MIX',0)
+            return f
+        self.assertEqual(run((HAVOC,PITCHDLY,REVERB),lambda:[mix0(PITCHDLY)(),c.chain_enable(2,0)],lambda:self.assertEqual(self.where(0),3)),alone)   # at the end
+        self.assertEqual(run((HAVOC,DELAY),mix0(DELAY),lambda:self.assertEqual(self.where(0),2)),alone)               # reverb memory
+        self.assertEqual(run((HAVOC,DIGI,REVERB),lambda:[hv(),c.chain_enable(1,0),c.chain_enable(2,0)],lambda:self.assertEqual(self.where(0),1)),alone)
+        an=lambda s:lambda:[self.param(s,ANTDLY,b'LEVEL',100),self.param(s,ANTDLY,b'REPEAT',60)]
+        ant=run((ANTDLY,),an(0),lambda:self.assertEqual(self.where(0),1))
+        self.assertEqual(run((DELAY,ANTDLY),lambda:[self.param(0,DELAY,b'MIX',0),an(1)()],lambda:self.assertEqual(self.where(1),4)),ant)
+        # DELAY beside ANT DELAY in the reverb memory: DELAY alone, bit for bit, and its ring untouched by ANT DELAY
+        top=lambda t,n:c.chain_parameter_bound(t,[c.chain_parameter_name(t,i) for i in range(c.chain_parameter_count(t))].index(n),1)
+        dl=lambda:[self.param(0,DELAY,b'MIX',.6*top(DELAY,b'MIX')),self.param(0,DELAY,b'FEEDBACK',.7*top(DELAY,b'FEEDBACK'))]
+        d1=run((DELAY,),dl);d2=run((DELAY,ANTDLY),lambda:[dl(),an(1)()],lambda:self.assertEqual(self.where(1),4))
+        self.assertEqual(run((ANTDLY,),an(0),inp=d1),d2)                       # DELAY alone, then ANT DELAY alone
+        # route changes: HAVOC beside DELAY plays from the reverb memory; SPRING joins in DELAY's place with PITCH DELAY,
+        # HAVOC moves to the ring's end; without the reverb it stays there (the layout of before comes first)
+        types=(ct.c_uint*9)(HAVOC,DELAY,*[EMPTY]*7);order=(ct.c_uint*9)(*range(9))
+        self.configure(HAVOC,DELAY);self.assertEqual(self.where(0),2)
+        types[1]=PITCHDLY;types[2]=SPRING;self.assertEqual(c.chain_route(types,order,9),1);self.play([0.0]*4096)
+        self.assertEqual(c.chain_transition(),0);self.assertEqual(self.where(0),3)
+        types[2]=EMPTY;self.assertEqual(c.chain_route(types,order,9),1);self.play([0.0]*4096);self.assertEqual(self.where(0),3)
+        types[1]=DELAY;self.assertEqual(c.chain_route(types,order,9),1);self.play([0.0]*4096);self.assertEqual(self.where(0),2)
+        self.assertEqual(c.chain_faults(),0)
+
     def test_pairing_rule(self):
         for owner in (SHIMMER,FREEZE,REVERSE,LOFI,DUCKVERB,PITCHDLY,VERBITY2,CLEARCOAT):
             for tail in (DIGI,TAPE,BBD,PING):
                 self.assertEqual(self.admits(owner,GAIN,tail),1,(owner,tail))
                 self.assertEqual(self.admits(tail,owner),1,(tail,owner))
-                self.assertEqual(self.admits(owner,tail,ANTDLY),0,(owner,tail))   # one user of the free end
+                self.assertEqual(self.admits(owner,tail,ANTDLY,REVERB),0,(owner,tail))   # one user of the free end
+                self.assertEqual(self.admits(owner,tail,ANTDLY),1,(owner,tail))   # 2026-12-24: ANT DELAY in the reverb memory
         for pair in ((DIGI,TAPE),(BBD,PING),(DELAY,SHIMMER),(DUALECHO,LOFI),(SHIMMER,LOFI),(VERBITY2,CLEARCOAT),
-                     (DIGI,SHIMMER,TAPE),(DIGI,SHIMMER,LOFI),(ANTDLY,DIGI),(ANTDLY,ANTDLY)):
+                     (DIGI,SHIMMER,TAPE),(DIGI,SHIMMER,LOFI),(ANTDLY,DIGI,SPACE),(ANTDLY,ANTDLY)):
             self.assertEqual(self.admits(*pair),0,pair)
         for ok in ((DIGI,),(SHIMMER,ANTDLY),(DUCKVERB,ANTDLY),(ANTDLY,),(DELAY,),(GAIN,EMPTY)):
             self.assertEqual(self.admits(*ok),1,ok)
@@ -107,8 +215,9 @@ class RingTailTests(unittest.TestCase):
         self.assertEqual(self.admits(DUCKVERB,ANTDLY),1);self.assertEqual(self.layout(DUCKVERB,ANTDLY),0)
         self.assertEqual(self.admits(DUCKVERB,DUCKVERB,DUCKVERB),0)
         self.assertEqual(self.admits(DUCKVERB,DELAY,SHIMMER),0)
-        for alone in ((DUCKVERB,),(DUCKVERB,SPACE),(DUCKVERB,FREEZE,SPACE)):
-            self.assertEqual(self.layout(*alone),0 if len(alone)<3 else 1,alone)
+        for alone in ((DUCKVERB,),(DUCKVERB,SPACE)):
+            self.assertEqual(self.layout(*alone),0,alone)
+        self.assertEqual(self.admits(DUCKVERB,FREEZE,SPACE),0)                # two owners, the reverb keeps its memory
 
     def test_duckverb_on_the_reverb_memory_plays_and_leaves_the_ring_alone(self):
         c=self.c;x=[0.0]*SR;x[1000]=0.8
@@ -158,6 +267,16 @@ class RingTailTests(unittest.TestCase):
         self.configure(SHIMMER,DIGI);self.param(0,SHIMMER,b'MIX',60);self.param(1,DIGI,b'E.LEVEL',0);self.param(1,DIGI,b'TIME',800)
         b=self.play(x)
         self.assertEqual(a,b)
+        # 2026-12-24: PAD (HOLD on, it rings) and HAVOC as owners: the same with a silent tail DIGI after them
+        for owner,setup in ((PAD,lambda:[self.param(0,PAD,b'HOLD',1),self.param(0,PAD,b'LEVEL',80)]),(HAVOC,lambda:self.param(0,HAVOC,b'HOLD',1))):
+            with self.subTest(owner=owner):
+                self.configure(owner,GAIN);setup();a=self.play(x)
+                self.configure(owner,DIGI,REVERB);setup();self.param(1,DIGI,b'E.LEVEL',0);self.param(1,DIGI,b'TIME',800)
+                self.assertEqual(self.c.chain_enable(2,0),1);b=self.play(x)
+                self.assertEqual(a,b);self.assertNotEqual(max(abs(v) for v in a[SR//2:]),0.0)
+        # and DIGI runs as PAD's tail delay (in the ring's free end)
+        self.configure(PAD,DIGI);self.param(1,DIGI,b'TIME',800);self.param(1,DIGI,b'F.BACK',90)
+        self.play(x);self.assertEqual(self.c.chain_tail_slot(),1)
 
     def test_std_windows_stay_inside(self):
         """VERBITY2 and CLEARCOAT STD (with their clears) never write after their window, where a tail delay lives."""

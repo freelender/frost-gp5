@@ -63,10 +63,12 @@ FROST_XCODE_TAIL FROST_NOINLINE FROST_COLD static unsigned frost_ovl_split(const
     }
     return ~0u;
 }
+unsigned frost_ring_check(const unsigned *types);   /* below, after everything else in dsp-data flash */
 /* Called from assembly (frost_ovl_fits_cached), which counts on it using no float register. */
 __attribute__((used)) FROST_XCODE_TAIL FROST_NOINLINE FROST_COLD int frost_ovl_fits_split(const unsigned *types)
 {
-    unsigned i,n=0,ring=frost_ovl_ring_layout(types);FrostOvlSet seen={{0}};uint16_t size[FROST_SLOTS];
+    unsigned i,n=0,ring=frost_ring_check(types);FrostOvlSet seen={{0}};uint16_t size[FROST_SLOTS];
+    ring=ring?ring-1u:0u;   /* 2026-12-24: the ring's layout, out of line (frost_ring_check) */
     for(i=0;i<FROST_SLOTS;++i){
         unsigned t=types[i],m=t<FROST_EFFECTS?frost_ovl_module_of(t,ring):0u;   /* 2026-12-20: a ring part where the layout runs one */
         if(!m || FROST_OVL_HAS(seen,m-1u))continue;
@@ -76,14 +78,21 @@ __attribute__((used)) FROST_XCODE_TAIL FROST_NOINLINE FROST_COLD int frost_ovl_f
 }
 /* Called from assembly (frost_ovl_fits_cached) for every route and preset write, with the bytes the chain's modules
  * need: ANT DELAY's rule (engine/metadata.h), then the pools. Uses no float register. */
+/* 2026-12-24 (delay memory round): the ring's rule (engine/metadata.h frost_ring_front) out of line, in dsp-data flash
+ * after everything else, so the code before it keeps its addresses: 0 refused, else 1 + the ring's layout. */
+__attribute__((used)) FROST_XCODE_TAIL_APPEND FROST_NOINLINE FROST_COLD unsigned frost_ring_check(const unsigned *types)
+{
+    unsigned i,st=0;
+    for(i=0;i<FROST_SLOTS;++i)st=frost_ring_step(st,types[i]);   /* 2026-12-20: and the tail delays' pairing */
+    return frost_ring_admits(st)?1u+frost_ring_layout_of(st):0u;
+}
 __attribute__((used)) FROST_GAP_OR(FROST_XCODE_TAIL_APPEND) FROST_NOINLINE FROST_COLD int frost_ovl_admit_tail(const unsigned *types,unsigned need)
 {
-    unsigned i,ants=0;
-    for(i=0;i<FROST_SLOTS;++i)ants=frost_ring_step(ants,types[i]);   /* 2026-12-20: and the tail delays' pairing */
-    if(!frost_ring_admits(ants))return 0;
+    unsigned ring=frost_ring_check(types);
+    if(!ring)return 0;
     /* need counts each type's own module; a chain with a tail delay beside an owner, or a DUCKVERB off the ring, loads
      * a ring part instead */
-    return (need<=FROST_OVL_POOL && !frost_ring_layout_of(ants)) || frost_ovl_fits_split(types);
+    return (need<=FROST_OVL_POOL && ring==1u) || frost_ovl_fits_split(types);
 }
 #ifdef FROST_GAP_CODE_ON
 /* frost_ovl_admit_tail runs from LARGE (FROST_GAP_OR). Its 372 bytes stay as flash padding less 8: the linker adds
@@ -143,11 +152,10 @@ FROST_XCODE_TAIL FROST_NOINLINE FROST_COLD void frost_ovl_plan_load(const void *
     unsigned i,m,top=0,tail_slots=0;FrostOvlSet want={{0}};
     /* The silent commit block leaves the plan to the next one (frost_route_commit_step). */
     if(frost_ovl_defer==FROST_OVL_DEFER_PLAN){frost_ovl_copy.active=FROST_OVL_PLAN_PENDING;return;}
-    /* ANT DELAY's ring is the delay workspace's tail; the route commit leaves it unbound (engine/metadata.h). */
+    /* ANT DELAY's ring: the route commit leaves it unbound (engine/metadata.h); frost_ring_bind_tails binds it. */
     for(i=0;i<FROST_SLOTS;++i){
         unsigned type=c->slots[i].type;
-        if(type==FROST_ANTDLY)((FrostChain *)chain)->slots[i].state.antdly.ring=(FrostDelay *)c->delay_workspace;
-        if(frost_ring_bind_slot(type))tail_slots|=1u<<i;
+        if(frost_ring_bind_slot(type))tail_slots|=1u<<i;   /* 2026-12-24: ANT DELAY and HAVOC too (engine/chain.h) */
     }
     frost_ring_bind_tails((FrostChain *)chain,tail_slots);   /* 2026-12-20: tail delays and a moved DUCKVERB (engine/chain.h) */
     for(i=0;i<FROST_SLOTS;++i){
