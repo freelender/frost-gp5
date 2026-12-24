@@ -1,5 +1,5 @@
 {
-"note": "GTR (INSTR 0) renders of fx/bass-trio 7f921d5, tests/bass_mode_host.c, sha256 of float32 output; CHORUS (6) and WARM (22) from the tree before their INSTR (PR #72 head 99579cc); recorded again at 48 kHz on 2026-12-23, when the 44.1 kHz build was removed (it still matched the first record)",
+"note": "GTR (INSTR 0) renders of fx/bass-trio 7f921d5, tests/bass_mode_host.c, sha256 of float32 output; CHORUS (6) and WARM (22) from the tree before their INSTR (PR #72 head 99579cc); recorded again at 48 kHz on 2026-12-23, when the 44.1 kHz build was removed (it still matched the first record); types 9, 11, 12, 13, 16, 43, 56, 62, 65, 76, 88 recorded again on 2026-12-24 after the log-free ADAA slow paths (effects/common/frost_dsp.c), which change their output 106 to 145 dB under the signal",
 "types": {
 "9": [
 {
@@ -9,9 +9,9 @@
 50.0,
 0.0
 ],
-"c0": "cf4ae719cff59bd778c860db",
-"c64": "cf4ae719cff59bd778c860db",
-"c7": "cf4ae719cff59bd778c860db"
+"c0": "c1674e3866e6e5bf5140f952",
+"c64": "c1674e3866e6e5bf5140f952",
+"c7": "c1674e3866e6e5bf5140f952"
 },
 {
 "params": [
@@ -20,9 +20,9 @@
 80.0,
 1.0
 ],
-"c0": "038881c192caf5b1ca74cb6e",
-"c64": "038881c192caf5b1ca74cb6e",
-"c7": "038881c192caf5b1ca74cb6e"
+"c0": "e6a9040fea8f688d2b815b24",
+"c64": "e6a9040fea8f688d2b815b24",
+"c7": "e6a9040fea8f688d2b815b24"
 }
 ],
 "10": [
@@ -54,9 +54,9 @@
 50.0,
 50.0
 ],
-"c0": "0cc427bcbee885c531e6dbf9",
-"c64": "0cc427bcbee885c531e6dbf9",
-"c7": "0cc427bcbee885c531e6dbf9"
+"c0": "bf941ad90ebf6e84ec417452",
+"c64": "bf941ad90ebf6e84ec417452",
+"c7": "bf941ad90ebf6e84ec417452"
 },
 {
 "params": [
@@ -64,9 +64,9 @@
 80.0,
 80.0
 ],
-"c0": "21b117e758daf407a99f3dcb",
-"c64": "21b117e758daf407a99f3dcb",
-"c7": "21b117e758daf407a99f3dcb"
+"c0": "d8c870a21bdf80bdccd96fd9",
+"c64": "d8c870a21bdf80bdccd96fd9",
+"c7": "d8c870a21bdf80bdccd96fd9"
 }
 ],
 "12": [
@@ -77,9 +77,9 @@
 50.0,
 0.0
 ],
-"c0": "21ae7bb8def7635bb3450c5a",
-"c64": "21ae7bb8def7635bb3450c5a",
-"c7": "21ae7bb8def7635bb3450c5a"
+"c0": "cac24d109859dbe313863d79",
+"c64": "cac24d109859dbe313863d79",
+"c7": "cac24d109859dbe313863d79"
 },
 {
 "params": [
@@ -101,9 +101,9 @@
 50.0,
 1.0
 ],
-"c0": "152881b15d66d87b7ff211e2",
-"c64": "152881b15d66d87b7ff211e2",
-"c7": "152881b15d66d87b7ff211e2"
+"c0": "661d94b87b0dda64ac0588ed",
+"c64": "661d94b87b0dda64ac0588ed",
+"c7": "661d94b87b0dda64ac0588ed"
 },
 {
 "params": [
@@ -112,9 +112,9 @@
 80.0,
 1.0
 ],
-"c0": "666a0010702e4c146b76919e",
-"c64": "666a0010702e4c146b76919e",
-"c7": "666a0010702e4c146b76919e"
+"c0": "004c321848788c565767df4b",
+"c64": "004c321848788c565767df4b",
+"c7": "004c321848788c565767df4b"
 }
 ],
 "15": [
@@ -147,18 +147,18 @@
 50.0,
 50.0
 ],
-"c0": "5e2d4f265286821442109899",
-"c64": "5e2d4f265286821442109899",
-"c7": "5e2d4f265286821442109899"
+"c0": "af50672eb44e0ec03165f14e",
+"c64": "af50672eb44e0ec03165f14e",
+"c7": "af50672eb44e0ec03165f14e"
 },
 {
 "params": [
 80.0,
 80.0
 ],
-"c0": "ff550ce4c0b17ac6244a7409",
-"c64": "ff550ce4c0b17ac6244a7409",
-"c7": "ff550ce4c0b17ac6244a7409"
+"c0": "2f7cbe8ee3a09e920b5c2600",
+"c64": "2f7cbe8ee3a09e920b5c2600",
+"c7": "2f7cbe8ee3a09e920b5c2600"
 }
 ],
 "43": [
@@ -168,9 +168,9 @@
 50.0,
 50.0
 ],
-"c0": "38399c4389f27f6507fa2ef5",
-"c64": "38399c4389f27f6507fa2ef5",
-"c7": "38399c4389f27f6507fa2ef5"
+"c0": "7f5260881eb1f2078fd5134a",
+"c64": "7f5260881eb1f2078fd5134a",
+"c7": "7f5260881eb1f2078fd5134a"
 },
 {
 "params": [
@@ -178,9 +178,9 @@
 80.0,
 80.0
 ],
-"c0": "1f8467170ae77d408956ad3e",
-"c64": "1f8467170ae77d408956ad3e",
-"c7": "1f8467170ae77d408956ad3e"
+"c0": "31d94fef211a90f300dd6d1a",
+"c64": "31d94fef211a90f300dd6d1a",
+"c7": "31d94fef211a90f300dd6d1a"
 }
 ],
 "56": [
@@ -190,9 +190,9 @@
 50.0,
 50.0
 ],
-"c0": "b3cd29e36df5624b4bd84877",
-"c64": "b3cd29e36df5624b4bd84877",
-"c7": "b3cd29e36df5624b4bd84877"
+"c0": "20877809955c02619e68436f",
+"c64": "20877809955c02619e68436f",
+"c7": "20877809955c02619e68436f"
 },
 {
 "params": [
@@ -200,9 +200,9 @@
 80.0,
 80.0
 ],
-"c0": "10b92f605386aca5cb4eca67",
-"c64": "10b92f605386aca5cb4eca67",
-"c7": "10b92f605386aca5cb4eca67"
+"c0": "969391df8b250420c33843e9",
+"c64": "969391df8b250420c33843e9",
+"c7": "969391df8b250420c33843e9"
 }
 ],
 "62": [
@@ -212,7 +212,7 @@
 50.0,
 50.0
 ],
-"c0": "94cfe1b8694ab5acac9150eb"
+"c0": "d9cf64bab5116deb8e621605"
 },
 {
 "params": [
@@ -220,7 +220,7 @@
 80.0,
 80.0
 ],
-"c0": "1c3d47502a067bf9057b5631"
+"c0": "d5bb673640a5b9a16b2dc1ff"
 }
 ],
 "63": [
@@ -284,9 +284,9 @@
 50.0,
 1.0
 ],
-"c0": "28dc9be930e15fc9cb22868f",
-"c64": "28dc9be930e15fc9cb22868f",
-"c7": "28dc9be930e15fc9cb22868f"
+"c0": "5880e912fd02b9a153580ad5",
+"c64": "5880e912fd02b9a153580ad5",
+"c7": "5880e912fd02b9a153580ad5"
 },
 {
 "params": [
@@ -296,9 +296,9 @@
 80.0,
 2.0
 ],
-"c0": "1eb608a2f7897a7e8ec0c1ad",
-"c64": "1eb608a2f7897a7e8ec0c1ad",
-"c7": "1eb608a2f7897a7e8ec0c1ad"
+"c0": "6dd506c21c9c753fb205b716",
+"c64": "6dd506c21c9c753fb205b716",
+"c7": "6dd506c21c9c753fb205b716"
 }
 ],
 "76": [
@@ -309,9 +309,9 @@
 50.0,
 0.0
 ],
-"c0": "9669e19c59aacc840bb7552a",
-"c64": "9669e19c59aacc840bb7552a",
-"c7": "9669e19c59aacc840bb7552a"
+"c0": "91bf82f806bb80721cad2a4a",
+"c64": "91bf82f806bb80721cad2a4a",
+"c7": "91bf82f806bb80721cad2a4a"
 },
 {
 "params": [
@@ -358,9 +358,9 @@
 50.0,
 0.0
 ],
-"c0": "d4ea8676a507f422fd213396",
-"c64": "d4ea8676a507f422fd213396",
-"c7": "d4ea8676a507f422fd213396"
+"c0": "1112688d4c08eca5c75a18c1",
+"c64": "1112688d4c08eca5c75a18c1",
+"c7": "1112688d4c08eca5c75a18c1"
 },
 {
 "params": [
@@ -370,9 +370,9 @@
 80.0,
 2.0
 ],
-"c0": "2d0b8e774a8487d84348065b",
-"c64": "2d0b8e774a8487d84348065b",
-"c7": "2d0b8e774a8487d84348065b"
+"c0": "db030e2f86d18c078256f1db",
+"c64": "db030e2f86d18c078256f1db",
+"c7": "db030e2f86d18c078256f1db"
 }
 ],
 "21": [
