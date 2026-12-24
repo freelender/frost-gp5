@@ -187,12 +187,17 @@
 #define FROST_OVL_FMA_reverse_ring ~,
 #define FROST_OVL_FMA_verbity2_ring ~,
 #define FROST_OVL_FMA_duckverb_ring ~,
+#define FROST_OVL_OSA __attribute__((optimize("Os","no-tree-loop-distribute-patterns")))
+#define FROST_OVL_FMA_OS_pog ~,FROST_OVL_OSA
+#define FROST_OVL_FMA_OS_verbity2 ~,FROST_OVL_OSA
+#define FROST_OVL_FMA_OS_whammy ~,FROST_OVL_OSA
+#define FROST_OVL_FMA_OS_verbity2_ring ~,FROST_OVL_OSA
 #define FROST_OVL_2ND(a,b,...) b
 #define FROST_OVL_PICK(...) FROST_OVL_2ND(__VA_ARGS__)
 #define FROST_OVL_OPT(id) FROST_OVL_PICK(FROST_OVL_FMA_##id,__attribute__((optimize("fp-contract=off","no-tree-loop-distribute-patterns"))),~)
-#define FROST_OVL_OPT_OS(id) FROST_OVL_PICK(FROST_OVL_FMA_##id,__attribute__((optimize("fp-contract=off"))),~)
+#define FROST_OVL_OPT_OS(id) FROST_OVL_PICK(FROST_OVL_FMA_OS_##id,__attribute__((optimize("Os","fp-contract=off","no-tree-loop-distribute-patterns"))),~)
 #define FROST_OVL(id) __attribute__((section(".ovl." #id))) FROST_OVL_OPT(id)
-#define FROST_OVL_OS(id) __attribute__((section(".ovl." #id),optimize("Os","no-tree-loop-distribute-patterns"))) FROST_OVL_OPT_OS(id)
+#define FROST_OVL_OS(id) __attribute__((section(".ovl." #id))) FROST_OVL_OPT_OS(id)
 #else
 #define FROST_OVL(id) __attribute__((section(".ovl." #id)))
 #define FROST_OVL_OS(id) __attribute__((section(".ovl." #id),optimize("Os","no-tree-loop-distribute-patterns")))
