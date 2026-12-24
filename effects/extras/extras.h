@@ -23,6 +23,7 @@ float frost_ringmod_sample(FrostRingMod *s,float x,const float *p);
 void frost_ringmod_block(void *state,const float *x,float *out,unsigned n,const float *p,const float *p_start);   /* settled block entry */
 void frost_crusher_reset(FrostCrusher *s);
 float frost_crusher_sample(FrostCrusher *s,float x,const float *p);
+void frost_crusher_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start);   /* settled block entry */
 void frost_harmtrem_reset(FrostHarmTrem *s);
 float frost_harmtrem_sample(FrostHarmTrem *s,float x,const float *p);
 void frost_harmtrem_block(void *state,const float *x,float *out,unsigned n,const float *p,const float *p_start);   /* settled block entry */

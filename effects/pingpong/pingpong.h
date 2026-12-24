@@ -8,5 +8,6 @@
 typedef struct { FrostDelay *ring; float distance,lp[2]; FrostRingView v; } FrostPingPong;   /* v: as a tail delay (delay.h, 2026-12-20) */
 void frost_pingpong_reset(FrostPingPong *s);
 float frost_pingpong_sample(FrostPingPong *s,float x,const float *p);
+void frost_pingpong_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start);   /* settled block entry */
 float frost_pingpong_ring_sample(FrostPingPong *s,float x,const float *p);   /* the pedal's kernel with the tail path (delay.h FROST_RING_PARTS) */
 #endif

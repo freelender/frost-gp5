@@ -39,7 +39,7 @@ def corr(a,b):
     return num/den if den else 1.
 
 # PHASE90 TR2 MISTRESS M117 VB2 NS1X MULTIBAND AUTOWAH FOXX ROTARY RINGMOD HARMTREM SWELL
-BLOCK_REF_TYPES=(21,27,23,24,26,35,36,39,41,52,53,55,58,62,59)
+BLOCK_REF_TYPES=(21,27,23,24,26,35,36,39,41,52,53,55,58,62,59,29,30,32,40,54,66)   # 29..66: 2026-12-24 block entries
 
 class LibraryTests(unittest.TestCase):
     @classmethod
@@ -287,8 +287,8 @@ class LibraryTests(unittest.TestCase):
     def test_overlay_block_entries_equal_the_sample_entries_bitwise(self):
         """Block entries against per-sample calls, with random chunks and knobs."""
         self.c.lib_block_entry_matches.restype=ct.c_int
-        for t in (9,10,11,12,15,16,17,31,13,63,64,65,42,18,VIBE,43,44,56,*BLOCK_REF_TYPES):
-            total=180000 if t in (17,42,18) else 50000
+        for t in (9,10,11,12,15,16,17,31,13,63,64,65,42,18,VIBE,43,44,56,60,*BLOCK_REF_TYPES):
+            total=180000 if t in (17,42,18,60) else 50000
             for seed in (3,11,4093):self.assertEqual(self.c.lib_block_entry_matches(t,total,seed),-1,(t,seed))
     def test_new_block_entries_equal_the_replaced_kernels_bitwise(self):
         """fx/dsp-efficiency block entries against copies of the 858ec28 per-sample kernels."""

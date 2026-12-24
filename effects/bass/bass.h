@@ -13,4 +13,5 @@
 typedef struct { float z[FROST_BASS_STATE]; } FrostBass;
 void frost_bass_reset(FrostBass *s);
 float frost_bass_sample(FrostBass *s,float x,const float *p);
+void frost_bass_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start);   /* settled block entry */
 #endif

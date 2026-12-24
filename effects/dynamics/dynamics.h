@@ -17,6 +17,10 @@ float frost_compplus_sample(FrostCompPlus *s,float x,const float *p);
 float frost_ge9_sample(FrostGE9 *s,float x,const float *p);
 void frost_ge9_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start);   /* settled block entry */
 float frost_ns2_sample(FrostNS2 *s,float x,const float *p);
+/* Settled block entries (2026-12-24). */
+void frost_dynacomp_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start);
+void frost_compplus_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start);
+void frost_ns2_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start);
 /* Band centres for tests/docs (Hz). */
 extern const float frost_ge9_centres[FROST_GE9_BANDS];
 #endif
