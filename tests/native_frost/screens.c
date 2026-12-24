@@ -47,14 +47,14 @@ int main(int c,char **v){(void)c;FILE *h=fopen(v[1],"rb");ts_capn=(unsigned)frea
   (void)editor_queue_enable(&editor,1,0);settle();put(1,FROST_REVERB);check("the same effect picked again stays off",ge_type(1)==FROST_REVERB&&!editor.enabled[1]);}
  {unsigned n=0,i;for(i=0;i<FROST_CATEGORIES;++i)n+=picker_count(i);sprintf((char[80]){0},"%u",n);slot(1);ge_press();settle();ge_press();settle();view=TYPE_CATEGORY;pick_category=0;snap("categories");
   int empty=0;for(i=0;i<30;++i){ge_turn(i&1?1:3);if(pick_category<FROST_CATEGORIES&&!picker_count(pick_category))empty=1;if(ge_paint())empty=1;}for(i=0;i<20;++i){ge_turn(-1);if(pick_category<FROST_CATEGORIES&&!picker_count(pick_category))empty=1;}check("empty categories are skipped both ways",!empty);}
- put(1,FROST_GATE);put(2,FROST_AUTOWAH);put(3,FROST_DYNACOMP);put(4,FROST_TS);put(5,FROST_EQ);put(6,FROST_CHORUS);put(7,FROST_DELAY);
+ put(1,FROST_GATE);put(2,FROST_AUTOWAH);put(3,FROST_DYNACOMP);put(4,FROST_TS);put(5,FROST_TIMMY);put(6,FROST_CHORUS);put(7,FROST_DELAY);
  put(8,FROST_REVERB);check("the heavier reverb as the ninth block is refused with a reason",ge_type(8)!=FROST_REVERB&&popup_kind==2);snap("limit");now+=5000;settle();
  put(8,FROST_RV6);check("NAM and eight effects fit together",ge_type(7)==FROST_DELAY&&ge_type(8)==FROST_RV6);
- /* the estimate counts the link in both blocks, so that heaviest chain is 600 cycles over with an IR in GATE's place */
+ /* the estimate counts the link in both blocks, so that heaviest chain is 1,800 cycles over with an IR in GATE's place */
  put(1,FROST_IR);check("an IR in GATE's place there is refused with a reason",ge_type(1)!=FROST_IR&&popup_kind==2);now+=5000;settle();
  put(2,FROST_GATE);put(1,FROST_IR);check("NAM, IR and seven effects fit together",ge_type(1)==FROST_IR&&ge_type(2)==FROST_GATE&&ge_type(8)==FROST_RV6);snap("chain-ir");
  put(1,FROST_GATE);put(2,FROST_AUTOWAH);back();settle();snap("chain");
- {unsigned i,n=0,t[FROST_SLOT_COUNT];for(i=0;i<FROST_SLOT_COUNT;++i)n+=ge_type(i)!=FROST_EMPTY,t[i]=ge_type(i);printf("   chain NAM GATE ENVWAH COMP DRIVE EQ CHORUS DELAY REVERB: %u blocks, estimate %u of 211000\n",n,frost_load_estimate(t));}
+ {unsigned i,n=0,t[FROST_SLOT_COUNT];for(i=0;i<FROST_SLOT_COUNT;++i)n+=ge_type(i)!=FROST_EMPTY,t[i]=ge_type(i);printf("   chain NAM GATE ENVWAH COMP DRIVE TIMMY CHORUS DELAY REVERB: %u blocks, estimate %u of 211000\n",n,frost_load_estimate(t));}
  {unsigned i,r=1;for(i=0;i<FROST_EFFECTS;++i){unsigned t[FROST_SLOT_COUNT],k,ok=0,fits;for(k=0;k<FROST_SLOT_COUNT;++k)t[k]=FROST_EMPTY;t[0]=i;fits=frost_load_fits(t);for(k=0;k<sizeof frost_picker_types;++k)ok|=frost_picker_types[k]==i;if(i==FROST_BOOST||i==FROST_LOWPASS)continue;   /* old presets' types: loaded as GAIN and HLPF */
   if((fits!=0)!=(ok!=0)){printf("   type %u fits %u, in picker %u\n",i,fits,ok);r=0;}}check("the DSP takes exactly the effects in the picker",r);}
  {unsigned k,ty[FROST_SLOT_COUNT],o[FROST_SLOT_COUNT],r1,r2;static FrostChain ch;frost_chain_init(&ch);ch.started=1;for(k=0;k<FROST_SLOT_COUNT;++k){ty[k]=FROST_EMPTY;o[k]=k;}ty[0]=FROST_NAM;r1=(unsigned)frost_chain_request_route_large(&ch,ty,o,FROST_SLOT_COUNT);frost_chain_init(&ch);ch.started=1;ty[1]=FROST_NAM;r2=(unsigned)frost_chain_request_route_large(&ch,ty,o,FROST_SLOT_COUNT);ty[1]=ty[2]=FROST_IR;r2|=(unsigned)frost_chain_request_route_large(&ch,ty,o,FROST_SLOT_COUNT);ty[2]=FROST_EMPTY;r1&=(unsigned)frost_chain_request_route_large(&ch,ty,o,FROST_SLOT_COUNT);check("the DSP takes a NAM and an IR, refuses two of either",r1&&!r2);}

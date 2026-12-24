@@ -23,7 +23,7 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA={
      23300, 6700, 20400, 9600, 16900, 14500, 38100, 14400,
      24700, 21700, 10300, 22600, 53300, 28000, 9700, 12600,
      7400, 15900, 39800, 17200, 16200, 13100, 12100, 43900,
-     78700, 29500, 33000, 71400, 21100
+     58400, 29500, 33000, 71400, 21100
 };
 /* NAM with its tone or cuts in use (type 33 in the table: all flat). Pedal 2026-12-23, NAM alone over the empty chain, median:
  * 11,012 flat, 15,394 tone, 15,622 both cuts, 20,015 everything. An earlier image measured 13,272 flat, so the table keeps
