@@ -1319,15 +1319,35 @@ FROST_NOINLINE FROST_HOT FROST_CORE FROST_AUDIO_RAM static unsigned gain_settled
     return n;
 }
 #if defined(FROST_OVERLAYS) && defined(FROST_LARGE_CODE) && defined(__arm__) && defined(GP5_FIRMWARE)
-FROST_NOINLINE FROST_HOT FROST_CORE FROST_AUDIO_RAM static unsigned gain_settled(FrostInstance *s,float *x,unsigned count,float wet)
+FROST_NOINLINE FROST_HOT FROST_CORE __attribute__((section(".lcode"),optimize("Os","no-tree-loop-distribute-patterns"))) static unsigned gain_settled(FrostInstance *s,float *x,unsigned count,float wet)
 {
-    if(!count){
-        /* Keep the previous LARGE footprint. The dispatcher handles empty
-         * blocks before selecting this path. */
-        __asm__ volatile(".rept 40\n\tnop\n\t.endr");
-        return 0;
+    /* BRIGHT at 0, the usual case, plays from RAM; the same loop in serial
+     * flash cost up to 4,000 cycles a block more when its cache lines were
+     * taken (2026-12-24). Any other BRIGHT stays in flash. This function has
+     * exactly the 92 bytes it always had, so nothing after it moves: wet
+     * waits in an integer register because saving d8 would not fit. */
+    union {float f;uint32_t u;} bright,mix;
+    float gain;
+    unsigned n=0;
+    bright.f=s->current[1];
+    if(__builtin_expect(bright.u!=0u,0))return gain_settled_block(s,x,count,wet);
+    mix.f=wet;
+    __asm__("":"+l"(mix.u));
+    gain=frost_db_to_gain(s->current[0]);
+    __asm__("":"+l"(mix.u));
+    {
+        const float w=mix.f;
+        for(;n<count;++n){
+            const float in=*x;
+            float y=in*gain;
+            union {float f;uint32_t u;} z;
+            FROST_OPAQUE(y);
+            z.f=in+w*(y-in);
+            *x++=z.f;
+            if((z.u<<1)>0x83000000u)break;   /* settled_valid, two bytes shorter */
+        }
     }
-    return gain_settled_block(s,x,count,wet);
+    return n;
 }
 #endif
 #define FROST_SETTLED_LOOP(name,expr) \
