@@ -92,6 +92,8 @@ int main(int c,char **v)
   restart();for(i=0;i<60;++i)run(1);settle();for(i=0;i<20;++i)run(20);
   check("starts with an old preset without an FCM",current_preset==1 && ge_type(1)==FROST_DELUXE && ge_enabled(1) && ge_actual_enabled(1) && ge_type(2)==FROST_IR && ge_enabled(2) && FROST_FILE_AT(store_preset(1))[2]==3);
   check("  and writes nothing",!memcmp(before,host_files,sizeof before));
+  restart();host_load_budget=1000u;for(i=0;i<60;++i)run(1);settle();check("  one the DSP refuses at the start is not the current preset",preset_client.error==3 && current_preset==255 && globals.last_preset==1 && store_preset(1));host_load_budget=211000u;
+  now+=9000;check("  and can be chosen again",fw_flash_load(1) && (settle(),current_preset==1 && !preset_client.error));
   memcpy(host_files,keep,sizeof keep);++files_epoch;restart();memcpy(before,host_files,sizeof before);for(i=0;i<60;++i)run(1);settle();check("  the one with an FCM is still left alone",ge_type(0)==FROST_NAM && ge_type(1)==FROST_IR && current_preset!=2);}
  check("all eight old presets are listed",store_preset(0) && store_preset(7) && !store_preset(8) && preset_step(255,1)==0);
  check("an old preset loads",fw_flash_load(0));settle();
@@ -107,8 +109,8 @@ int main(int c,char **v)
  for(i=0;i<20;++i)run(20);globals.brightness=40;globals_save(now);for(i=0;i<20;++i)run(10);
  {uint32_t d=globals_record();check("settings are kept, regular Frost's own values untouched",FROST_FILE_AT(d)[8]==40 && FROST_FILE_AT(d)[13]==2 && FROST_FILE_AT(d)[28]==2);}
  restart();settle();check("  and read at the next start",globals.brightness==40);
- /* an older storage is not touched */
- memcpy(image,host_files,sizeof image);memset(store_buf,0,sizeof store_buf);old_file("psn-0",20,FROST_PST_FIRM,11*364);fw_flash_save(4);settle();check("no save next to presets regular Frost still has to convert",capture_client.error==1 && !strcmp(editor_message(),"SAVE FAILED"));
+ /* an old file that does not read stays, and saving goes on beside it */
+ memcpy(image,host_files,sizeof image);memset(store_buf,0,sizeof store_buf);old_file("psn-0",20,FROST_PST_FIRM,400);fw_flash_save(4);settle();check("a save next to an old file that does not read",!capture_client.error && record(4) && files_find(FROST_PST_FIRM,"psn-0"));
  memcpy(host_files,image,sizeof image);++files_epoch;capture_client.error=0;
  /* the computer's writes */
  {uint8_t q[6]={0x7e,7,0,0,0x17,0},r[8]={0x7e,7,1};fw_files_host(q,6,r,8);check("Valeton's presets are refused",!r[2]);q[4]=0x13;q[3]=0xe0;fw_files_host(q,6,r,8);check("the flash below its files is refused",!r[2]);}
@@ -153,6 +155,19 @@ int main(int c,char **v)
   check("one with the NAM off",fw_flash_load(2));settle();check("  has the IR off too",ge_type(5)==FROST_IR && !ge_enabled(5) && !ge_enabled(3));
   check("a full chain",fw_flash_load(1));settle();for(k=i=0;i<9;++i)k+=ge_type(i)==FROST_IR || ge_type(i)==FROST_EMPTY;check("  keeps the cab in the NAM",!preset_client.error && !k && ir_cabs[3]==1 && ge_value(3,6)==25 && ge_value(3,8)==5000 && ctl_mask==8u);
   fw_flash_save(8);settle();check("  and saves and loads that way",fw_flash_load(0) && (settle(),1) && fw_flash_load(8) && (settle(),ir_cabs[3]==1 && ge_type(3)==FROST_NAM));host_load_budget=211000u;}
+ /* presets of Frost 0.2 are converted at the start, a power cut at any piece of it included */
+ {unsigned total,cut,wrong=0,n;uint32_t was[11];
+  ge_init();host_load_budget=211000u;memset(store_buf,0,sizeof store_buf);
+  for(i=0;i<11;++i){static const float ts[]={0.6f,0.4f,0.7f};uint8_t *r=store_buf+364*i;r[0]=0x46;r[1]=0x50;r[2]=2;r[3]=9;r[4]=(uint8_t)('A'+i);r[20]=9;r[30]=1;
+   for(k=0;k<9;++k){r[21+k]=(uint8_t)(8-k);r[32+36*k]=FROST_EMPTY;}floats(r+32,FROST_TS,1,3,ts);r[356]=r[357]=r[358]=r[359]=255;frost_wire_put32(r+360,store_crc_ram(r,360));}
+  old_file("psn-0",7,FROST_PST_FIRM,11*364);memcpy(image,host_files,sizeof image);
+  restart();settle();for(n=0;store_upgrade_at<FROST_PST_FILES && n<3000;++n)run(1);total=fp_pieces;for(i=0;i<11;++i)was[i]=record(i);
+  for(k=i=0;i<60;++i)k+=(record(i)!=0)!=(i<11);check("presets of Frost 0.2 are converted at the start",total>50 && !k && !files_find(FROST_PST_FIRM,"psn-0") && FROST_FILE_AT(store_preset(10))[2]==3);
+  check("  and load",fw_flash_load(10));settle();check("  as they were",ge_type(0)==FROST_TS && ge_enabled(0) && raw_float(0,1)==0.4f && ge_order(0)==8 && ctl_mask==1u);
+  for(cut=1;cut<=total;++cut){memcpy(host_files,image,sizeof image);++files_epoch;restart();fp_seed=cut*977u;fp_cut=cut;for(n=0;n<3000 && !fp_dead;++n)run(1);
+   restart();for(n=0;store_upgrade_at<FROST_PST_FILES && n<3000;++n)run(1);
+   for(k=i=0;i<60;++i)k+=record(i)!=(i<11?was[i]:0u);wrong+=k || files_find(FROST_PST_FIRM,"psn-0");}
+  printf("   %u cuts, %u wrong\n",total,wrong);check("  a power cut loses none of them",!wrong);}
  /* old presets from a real pedal, when a file with its storage is given */
  if(c>4){static uint8_t real[sizeof host_files];FILE *f=fopen(v[4],"rb");if(!f || fread(real,1,sizeof real,f)!=sizeof real)return 2;fclose(f);memcpy(host_files,real,sizeof real);restart();for(i=0;i<60;++i)run(1);settle();
   unsigned n=0,refused=0,kept=0,files=0;for(i=0;i<60;++i)if(store_preset(i)){char name[17];unsigned s,on=0;store_preset_name(i,name);++n;now+=9000;settle();if(!fw_flash_load(i)){++refused;continue;}settle();for(s=0;s<9;++s)on+=ge_type(s)!=FROST_EMPTY;refused+=preset_client.error!=0;

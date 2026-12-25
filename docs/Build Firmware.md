@@ -370,9 +370,11 @@ custom cabinet slots. Cabinet and global settings formats are unchanged. In
 version 4 the NAM block's MODEL names a stored capture; with a NAM in the chain the second
 reference is the IR block's. Version 5, in 48 kHz test builds, also kept 20 cabs next to 30 captures.
 
-Version 3 records of regular Frost load as they are, with the NAM block off. The
-firmware does not convert six-slot `pst-*` or eight-parameter `psn-*` presets: it
-leaves them alone and refuses to save until Frost 0.3.0 has converted them.
+Version 3 records of regular Frost load as they are, with the NAM block off. At
+its start the firmware converts six-slot `pst-*` and eight-parameter `psn-*`
+presets (Frost 0.1 and 0.2) to version 3 records, only into empty places, and
+removes an old file once every place it covers is written. (0.4.0 did not: it showed
+them as empty and refused to save beside them.)
 Regular Frost shows version 4 records as empty places.
 The website and Python tools read record versions 1 to 4 and convert for
 the connected pedal. A preset using more than eight parameters is refused

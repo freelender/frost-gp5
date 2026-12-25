@@ -1183,9 +1183,12 @@ your own sounds. Updating firmware preserves an existing Frost bank.
 
 Presets of Frost 0.3.0 load as they are, with a NAM block off (see
 [section 4](#4-amp-heads-and-capture-models)); longer times than the ones
-this version reaches play at its maximum. Presets of Frost 0.1 and 0.2 have to be converted
-by Frost 0.3.0 first: install 0.3.0, let it start once, then install this version. Until then
-the pedal shows them as empty and refuses to save, so nothing is lost. Presets saved by this version look empty on regular Frost.
+this version reaches play at its maximum. Presets of Frost 0.1 and 0.2 are converted at the
+first start, which then takes longer: leave the pedal on until its screen appears. A place that
+already holds a newer preset keeps it. Version 0.4.0 showed those old presets as empty and
+refused to save; installing this version over it brings them back.
+The pedal refuses a preset that is too heavy for its DSP at 48 kHz (DSP LIMIT), even if
+Frost 0.3.0 played it: remove an effect or choose a lighter one. Presets saved by this version look empty on regular Frost.
 **Back up everything first** (section 9).
 
 ### Save the current sound

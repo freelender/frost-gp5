@@ -322,6 +322,88 @@ static __attribute__((unused)) int store_convert_record(const uint8_t *src,uint8
     return 1;
 }
 #endif
+#if FROST_SLOT_COUNT==9u
+/* ---- presets of Frost 0.1 (pst-0..3, version 1) and 0.2 (psn-0..5, version 2) ----
+ * Converted once at the start, before the boot preset: each psx group gets the old presets of its empty places (a preset
+ * that is there already stays), and an old file goes only when every place it covers is written. A power cut anywhere
+ * is picked up at the next start. The records become version 3, as Frost 0.3.0 and web/store.js convertPreset make them. */
+#define FROST_OLD_GROUPS 10u                    /* psn-0..5, then pst-0..3 */
+#define FROST_UPGRADE_TRIES 12u
+#define FROST_UPGRADE_WAIT_MS 20000u            /* a flash that never gets done must not hold the pedal at its start */
+static unsigned store_upgrade_at,store_upgrade_tries,store_upgrade_waiting;static uint32_t store_upgrade_since;
+static void store_upgrade_init(void){store_upgrade_at=store_upgrade_tries=store_upgrade_waiting=0;}
+static uint32_t store_old_group(unsigned k,char name[8])
+{store_group_name(name,'p','s',k<6u?'n':'t',k<6u?k:k-6u);return store_group(FROST_PST_FIRM,name,k<6u?11u*364u:15u*264u);}
+static uint32_t store_old_preset(unsigned i)
+{
+    char name[8];unsigned v;uint32_t d,r;
+    for(v=2u;v;--v){
+        const unsigned n=v==2u?11u:15u,bytes=v==2u?364u:264u;
+        if(!(d=store_old_group(v==2u?i/n:6u+i/n,name)))continue;
+        r=d+(i%n)*bytes;
+        if((files_word(r)&0xffffu)!=0x5046u || FROST_FILE_AT(r)[2]!=v || (v==2u && FROST_FILE_AT(r)[3]!=FROST_SLOT_COUNT))continue;
+        if(files_crc(r,bytes-4u)==files_word(r+bytes-4u))return r;
+    }
+    return 0;
+}
+/* A version 1 or 2 record at flash address r -> version 3 in rec. */
+static void store_upgrade_record(uint32_t r,uint8_t *rec)
+{
+    const volatile uint8_t *old=FROST_FILE_AT(r);const unsigned slots=store_rec_slots(old),refs=store_rec_refs(old);unsigned i,j;
+    for(i=0;i<FROST_PST_BYTES;++i)rec[i]=0;
+    for(i=0;i<21u;++i)rec[i]=old[i];
+    rec[2]=3;rec[3]=FROST_SLOT_COUNT;
+    for(i=0;i<FROST_SLOT_COUNT;++i){
+        rec[21u+i]=i<slots?old[21u+i]:(uint8_t)i;
+        if(i>=slots)rec[32u+44u*i]=FROST_EMPTY;else for(j=0;j<36u;++j)rec[32u+44u*i+j]=old[32u+36u*i+j];
+    }
+    store_rec_set_ctl(rec,store_rec_ctl(old)&((1u<<slots)-1u));
+    for(i=0;i<2u;++i){unsigned ref=old[refs+2u*i]|(unsigned)old[refs+1u+2u*i]<<8;if(ref>=FROST_IR_SLOTS)ref=0xffffu;
+        rec[428u+2u*i]=(uint8_t)ref;rec[429u+2u*i]=(uint8_t)(ref>>8);}
+    frost_wire_put32(rec+FROST_PST_BYTES-4u,store_crc_ram(rec,FROST_PST_BYTES-4u));
+}
+/* Every copy of a file goes, in the background. */
+static void store_forget_group(uint32_t firm,const char *name)
+{
+    unsigned i;
+    store_job.firm=firm;store_job.sector=FROST_FILES_SECTORS;for(i=0;i<8u;++i)store_job.name[i]=name[i];
+    store_job.step=STORE_FORGET;files_writing=1;files_busy=FROST_FILES_SECTORS;++files_epoch;
+}
+/* Main loop only. 1 = not done yet. */
+static int store_upgrade_tick(uint32_t now)
+{
+    char name[8];unsigned i,k,changed=0;uint32_t d,r;
+    if(store_upgrade_at>=FROST_PST_FILES)return 0;
+    if(store_job.step || (files_host_written && (uint32_t)(now-files_host_write_ms)<FROST_STORE_GUARD_MS)){
+        if(!store_upgrade_waiting){store_upgrade_waiting=1;store_upgrade_since=now;}
+        if((uint32_t)(now-store_upgrade_since)<FROST_UPGRADE_WAIT_MS)return 1;
+        store_upgrade_at=FROST_PST_FILES;return 0;
+    }
+    store_upgrade_waiting=0;
+    for(k=0;k<FROST_OLD_GROUPS && !store_old_group(k,name);++k){}
+    if(k==FROST_OLD_GROUPS || ++store_upgrade_tries>FROST_UPGRADE_TRIES){store_upgrade_at=FROST_PST_FILES;return 0;}
+    store_group_name(name,'p','s',FROST_PST_LETTER,store_upgrade_at);
+    d=store_group(FROST_PST_FIRM,name,FROST_PST_SLOTS*FROST_PST_BYTES);
+    if(!d && files_find(FROST_PST_FIRM,name)){store_upgrade_at=FROST_PST_FILES;return 0;}   /* an unreadable group is not overwritten */
+    for(k=0;k<FROST_PST_SLOTS*FROST_PST_BYTES;++k)store_buf[k]=d?FROST_FILE_AT(d)[k]:0;
+    for(k=0;k<FROST_PST_SLOTS && (i=store_upgrade_at*FROST_PST_SLOTS+k)<FROST_PRESETS;++k)
+        if(!store_preset(i) && (r=store_old_preset(i))){store_upgrade_record(r,store_buf+k*FROST_PST_BYTES);changed=1;}
+    if(changed){
+        if(store_write_group(FROST_PST_FIRM,name,FROST_PST_SLOTS*FROST_PST_BYTES))return 1;
+        /* No free sector. Frost 0.1 had cabinets 43..63, which no later version can play: they make room. */
+        for(k=FROST_IR_SLOTS/3u;k<21u;++k){
+            name[0]='i';name[1]='r';name[2]='-';name[3]=(char)('0'+k/10u);name[4]=(char)('0'+k%10u);name[5]=name[6]=name[7]=0;
+            if(files_find(FROST_IR_FIRM,name)){store_forget_group(FROST_IR_FIRM,name);return 1;}
+        }
+        store_upgrade_at=FROST_PST_FILES;return 0;
+    }
+    for(k=0;k<FROST_OLD_GROUPS;++k){
+        i=k<6u?(k+1u)*11u:(k-5u)*15u;if(i>FROST_PRESETS)i=FROST_PRESETS;
+        if(i<=(store_upgrade_at+1u)*FROST_PST_SLOTS && store_old_group(k,name)){store_forget_group(FROST_PST_FIRM,name);return 1;}
+    }
+    store_upgrade_tries=0;return ++store_upgrade_at<FROST_PST_FILES;
+}
+#endif
 /* The automatic name of preset i: "PRESET NN" (NN = i+1). A save with no name and no stored name gets it; the
  * pedal's name editor offers it as AUTO. */
 static void store_auto_name(unsigned i,char out[17])
@@ -355,9 +437,6 @@ static int store_save_preset(unsigned i,const uint32_t *w,uint32_t now)
 {
     char name[8],label[17];uint16_t refs[2]={0xffffu,0xffffu};uint32_t d;unsigned k;
     if(i>=FROST_PRESETS || w[0]!=FROST_PRESET_VERSION_COMPACT)return 0;
-    /* Presets of an older storage are regular Frost's to convert: it would take a group written here for the converted one. */
-    if(FROST_PST_VERSION>=2u)for(k=0;k<6u;++k){store_group_name(name,'p','s','n',k);if(files_find(FROST_PST_FIRM,name))return 0;
-        store_group_name(name,'p','s','t',k);if(files_find(FROST_PST_FIRM,name))return 0;}
     if(store_job.step)return 0;
     if(FROST_PST_VERSION<3u){unsigned slot;for(slot=0;slot<FROST_SLOT_COUNT;++slot){
         const FrostControlEffect *d=frost_control_find(w[FROST_PW_TYPES+slot]);if(d && d->count>8u)return 0;}}

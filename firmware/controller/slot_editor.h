@@ -1065,6 +1065,9 @@ void fw_init(void)
 #if FROST_SLOT_COUNT>6u
     save_held=save_writing=255;store_job.step=0;store_job_failed=0;files_writing=0;files_busy=FROST_FILES_SECTORS;
 #endif
+#if FROST_SLOT_COUNT==9u
+    store_upgrade_init();
+#endif
     para_down_ms=last_input_ms=gp5_ms();recall_pending=editor_transport_status=0;
     tuner_client_init(&tuner_client,gp5_ms());foot_down=foot_long=foot_pending=tuner_ref_dirty=tuner_ref_unlocked=0;foot_down_ms=gp5_ms();tuner_home=CHAIN;
     editor_init(&editor,gp5_ms());selected=1;view=start_view();
@@ -2037,6 +2040,9 @@ int fw_draw(unsigned knob,int force)
         irl_poll(now);
 #endif
         save_service(now);
+#if FROST_SLOT_COUNT==9u
+        if(fw_editor_ready() && store_upgrade_tick(now)){++generation;return 1;}   /* presets of Frost 0.1 and 0.2 */
+#endif
 #ifdef FROST_FACTORY_PRESETS
         if(!factory_checked && fw_editor_ready()){
             if(factory_store_tick(now)){++generation;return 1;}
@@ -2066,7 +2072,8 @@ int fw_draw(unsigned knob,int force)
             /* a preset of regular Frost with an FCM loses its amp here: start with the NAM and a cabinet instead */
             if(store_preset_was_fcm(globals.last_preset))globals.last_preset=current_preset=255;
             if(view==SETLIST_HOME && set_count){(void)setlist_start(set_order,set_part);last_preset_dirty=0;}
-            else if(globals.last_preset<FROST_PRESETS && store_preset(globals.last_preset) && fw_flash_load(globals.last_preset)){last_preset_dirty=0;++generation;}
+            /* until it is in, no preset is the current one: a refused load (DSP LIMIT) leaves the built-in chain, which a SAVE must not put in its place */
+            else if(globals.last_preset<FROST_PRESETS && store_preset(globals.last_preset) && (current_preset=255u,fw_flash_load(globals.last_preset))){last_preset_dirty=0;++generation;}
 #ifdef FROST_EMPTY_BOOT_CHAIN
             /* 2026-11-18 (user): without a saved preset to recall, start with an
              * empty chain (all six slots empty) instead of the built-in demo chain. */
