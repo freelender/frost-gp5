@@ -23,6 +23,12 @@ them with its existing IR transport and float/master output path. The media
 profile also ports the upstream SPI DMA error-flag recovery rule. The OpenGP5
 MIT notice below applies. No vendor radio library or stock firmware is linked.
 
+## Bluetooth audio (test build option)
+
+The optional Bluetooth audio link (`--bt-own`) is off by default and not part of release images. Its protocol layers and SBC decoder follow the public Bluetooth specifications. It works beside the OpenGP5 radio and BLE MIDI driver described above, which keeps its MIT notice. No vendor source, header or library is included or linked.
+
+Bluetooth is a trademark of Bluetooth SIG, Inc. Frost is not affiliated with or endorsed by Bluetooth SIG.
+
 ## Built-in cabinet impulse response
 
 Release firmware images embed one cabinet impulse response as the built-in cabinet (CAB 00): **"Cookie Monster"** (`01-cookie-monster.wav`) from the **Jesters Brutal Pack 1.0** by Jesters, released under **CC0 1.0** (public domain dedication). Frost obtained it from OrbitCab by Darwin's Cat (`github.com/darwinscat/orbitcab`, `resources/ir/`), whose asset ledger (`docs/ASSET-LICENSES.md`) recorded the pack's CC0 grant; that repository is no longer online. The original WAV is attached to the [v0.1.1 release](https://github.com/freelender/frost-gp5/releases/tag/v0.1.1) (SHA-256 `48b4e8dc8bde8595f8b8153128e99debd981c30b2b7a427e8bf8f3db0a84f49f`). For the firmware it is resampled to 48 kHz and trimmed to 512 taps: `assets/cabinet/cookie-monster-512-48k.cab` in this source tree. CC0 requires no attribution; this credit is given with thanks. The WAV itself is not part of this source tree.
