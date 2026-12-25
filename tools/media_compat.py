@@ -37,6 +37,10 @@ def adapt(name,s):
         # The GATT Device Name (0x2A00) said "OpenGP5" while the advertising says "Frost": phones and computers
         # keep the GATT name after the first connection, so the pedal showed up as OpenGP5 from then on.
         s=replace(s,'static const char dev_name[] = "OpenGP5";','static const char dev_name[] = "Frost";')
+    if name=='bt/radio.c':
+        # The start-up leaves the receiver's register 0x32 at 0x13, not 0x1B: with bit 3 set many more packets
+        # arrive broken, so the link fails at a shorter distance.
+        s=replace(s,'rf_wr(0x32, 0x001B);','rf_wr(0x32, 0x0013);')
     if name=='bt/gp5_bt.c':
         s=replace(s,"0x08, 0x09, 'O', 'p', 'e', 'n', 'G', 'P', '5'", "0x06, 0x09, 'F', 'r', 'o', 's', 't'")
         s=s.replace('advertising as OpenGP5','advertising as Frost')
