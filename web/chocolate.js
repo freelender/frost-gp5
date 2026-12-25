@@ -91,9 +91,11 @@ export function buildRecord(old, { mode, a, b }) {
 //   scene {upper, blocks}         CC 107 = the same for blocks 7-9 (nine-slot pedals)
 //   param {block, knob 1-10, value 0-127}   paramCC: one control of one effect
 //   preset {preset 1-60}          PC preset - 1
+//   prevpart | nextpart | prevsong | nextsong   CC 114 / 115 / 116 / 117 = 127 (0 is ignored by Frost)
+//   song {song 1-64}              CC 118 = its place in the setlist
 //   midi {channel, type, d1, d2}  anything else, kept exactly as it is
-const NAV = { prev: 100, next: 101 }, SHOTS = { tap: 104 }, SWITCHED = { tuner: 105, bypass: 0 };
-export const KINDS = ['prev', 'next', 'tap', 'tuner', 'bypass', 'block', 'scene', 'param', 'preset', 'midi'];
+const NAV = { prev: 100, next: 101 }, SHOTS = { tap: 104, prevpart: 114, nextpart: 115, prevsong: 116, nextsong: 117 }, SWITCHED = { tuner: 105, bypass: 0 };
+export const KINDS = ['prev', 'next', 'tap', 'tuner', 'bypass', 'block', 'scene', 'param', 'preset', 'prevpart', 'nextpart', 'prevsong', 'nextsong', 'song', 'midi'];
 const cc = (n, v) => ({ channel: 1, type: 1, d1: n & 127, d2: v & 127 });
 /** Knob CC = 10 * block (1..9) + knob (1..10) - 1. */
 export const paramCC = (block, knob) => 10 * block + knob - 1;
@@ -116,6 +118,7 @@ export function toMessage(c) {
   if (c.kind === 'block') return cc(c.block, c.on ? 127 : 0);
   if (c.kind === 'scene') return cc(...sceneCC(c));
   if (c.kind === 'param') return cc(paramCC(c.block, c.knob), c.value);
+  if (c.kind === 'song') return cc(118, c.song);
   if (c.kind === 'preset') return { channel: 1, type: 0, d1: (c.preset - 1) & 127, d2: 0 };
   return { channel: c.channel, type: c.type, d1: c.d1 & 127, d2: c.d2 & 127 };
 }
@@ -133,6 +136,7 @@ export function fromMessage(m) {
   for (const [k, x] of Object.entries({ ...SHOTS, ...SWITCHED })) if (n === x) return onoff ? { kind: k, on: v === 127 } : raw;
   if (n >= 1 && n <= 9) return onoff ? { kind: 'block', block: n, on: v === 127 } : raw;
   if (n === 106 || n === 107) return sceneOf(n, v) || raw;
+  if (n === 118) return v >= 1 && v <= 64 ? { kind: 'song', song: v } : raw;
   const k = paramOf(n);
   if (k) return { kind: 'param', ...k, value: v };
   return raw;
@@ -142,14 +146,15 @@ export const recordOfSetup = s => ({ mode: s.mode, a: s.a.map(toMessage), b: s.b
 
 // Ready-made functions: each fills both lists; recognize() finds them again in what a controller stores.
 // 'shortlong' is two commands on one footswitch: one on a short press, one on a long press.
-export const QUICK = ['prev', 'next', 'tap', 'tuner', 'bypass', 'block', 'param', 'scene', 'preset', 'shortlong', 'custom'];
-export const QUICK_DEFAULTS = { hold: false, block: 1, knob: 1, value: 127, value2: 0, blocks: [1, 2, 3, 4, 5, 6], preset: 1, short: { kind: 'next' }, long: { kind: 'tuner', on: true } };
+export const QUICK = ['prev', 'next', 'tap', 'tuner', 'bypass', 'block', 'param', 'scene', 'preset', 'prevpart', 'nextpart', 'prevsong', 'nextsong', 'song', 'shortlong', 'custom'];
+export const QUICK_DEFAULTS = { hold: false, block: 1, knob: 1, value: 127, value2: 0, blocks: [1, 2, 3, 4, 5, 6], preset: 1, song: 1, short: { kind: 'next' }, long: { kind: 'tuner', on: true } };
 export function quickSetup(q) {
   const each = c => ({ mode: ALTERNATE, a: [c], b: [{ ...c }] });              // the same command at every press
   const pair = (on, off) => ({ mode: q.hold ? HOLD : ALTERNATE, a: [on], b: [off] });
   switch (q.id) {
     case 'prev': case 'next': return each({ kind: q.id });
-    case 'tap': return each({ kind: q.id, on: true });
+    case 'tap': case 'prevpart': case 'nextpart': case 'prevsong': case 'nextsong': return each({ kind: q.id, on: true });
+    case 'song': return each({ kind: 'song', song: q.song });
     case 'tuner': case 'bypass': return pair({ kind: q.id, on: true }, { kind: q.id, on: false });
     case 'block': return pair({ kind: 'block', block: q.block, on: true }, { kind: 'block', block: q.block, on: false });
     case 'param': return pair({ kind: 'param', block: q.block, knob: q.knob, value: q.value }, { kind: 'param', block: q.block, knob: q.knob, value: q.value2 });
@@ -167,6 +172,7 @@ export function recognize({ mode, a, b }) {
   if (!hold && same && x.kind in NAV) return { ...D, id: x.kind };
   if (x.kind in SHOTS && x.on && ((!hold && same) || (hold && y.kind === x.kind && !y.on))) return { ...D, id: x.kind };   // the maker's editor stores a one-shot as press 127 / release 0
   if (!hold && same && x.kind === 'scene') return { ...D, id: 'scene', blocks: x.blocks, ...(x.upper ? { upper: true } : {}) };
+  if (!hold && same && x.kind === 'song') return { ...D, id: 'song', song: x.song };
   if (!hold && same && x.kind === 'preset') return { ...D, id: 'preset', preset: x.preset };
   if (x.kind in SWITCHED && y.kind === x.kind && x.on && !y.on) return { ...D, id: x.kind, hold };
   if (x.kind === 'block' && y.kind === 'block' && x.block === y.block && x.on && !y.on) return { ...D, id: 'block', block: x.block, hold };
@@ -196,14 +202,14 @@ export function switchFor(records, s, d1) {
 // definition bytes (CC 16..27: tap, double, hold, each kind/a/b/c) and CC 28 = n; on release CC 29 = n.
 // Frost then runs the tap, the double press (second press within 400 ms) or the 2-second hold. A gesture action:
 //   none | prev | next | tap | tuner {mode} | bypass {mode} | block {block, mode} | ctl (the preset's CTL effects) | scene {blocks, upper}
-//   | param {block, knob, value, value2 (null: always value)} | preset {preset} | midi {type 0 PC / 1 CC, d1, d2}
+//   | param {block, knob, value, value2 (null: always value)} | preset {preset} | prevpart | nextpart | prevsong | nextsong | song {song} | midi {type 0 PC / 1 CC, d1, d2}
 // mode: 'toggle' (the pedal's own state decides), 'on' or 'off'.
 // Pairs: footswitch n also carries the action of n and n+1 pressed together (A+B on A, B+C on B, C+D on C), sent
 // after its definition as CC 30 = b and CC 31 = c (left out when 0), then CC 32+kind = a. A footswitch that is part
 // of a pair (its own or its left neighbour's) reports its press as CC 38 = n instead of CC 28, so Frost waits 100 ms
 // for the neighbour. That makes at most 12 + 3 + 1 = 16 messages, the controller's limit for one list.
 export const GESTURES = ['tap', 'double', 'hold'];
-export const GESTURE_KINDS = ['none', 'prev', 'next', 'tap', 'tuner', 'bypass', 'block', 'ctl', 'scene', 'param', 'preset', 'midi'];
+export const GESTURE_KINDS = ['none', 'prev', 'next', 'tap', 'tuner', 'bypass', 'block', 'ctl', 'scene', 'param', 'preset', 'prevpart', 'nextpart', 'prevsong', 'nextsong', 'song', 'midi'];
 const FSW_CHANNEL = 16, FSW_DEF = 16, FSW_PRESS = 28, FSW_RELEASE = 29, FSW_PAIR_B = 30, FSW_PAIR_C = 31, FSW_PAIR = 32, FSW_JOIN = 38;
 const NONE = { kind: 'none' };
 export function actionBytes(x) {
@@ -211,7 +217,8 @@ export function actionBytes(x) {
   switch (x?.kind) {
     case 'prev': return [2, 100, 0, 0];
     case 'next': return [2, 101, 0, 0];
-    case 'tap': return [1, 104, 127, 0];
+    case 'tap': case 'prevpart': case 'nextpart': case 'prevsong': case 'nextsong': return [1, SHOTS[x.kind], 127, 0];
+    case 'song': return [1, 118, x.song & 127, 0];
     case 'tuner': return sw(105, x.mode);
     case 'bypass': return sw(0, x.mode);
     case 'block': return sw(x.block, x.mode);
@@ -237,7 +244,8 @@ export function actionOf([kind, a, b, c]) {
   if (kind === 4 && paramOf(a)) return { kind: 'param', ...paramOf(a), value: b, value2: c };
   if (kind !== 1) return { ...NONE };
   const onoff = b === 127 ? 'on' : b === 0 ? 'off' : null;
-  if (b === 127 && a === 104) return { kind: 'tap' };
+  if (b === 127) for (const [kind, n] of Object.entries(SHOTS)) if (a === n) return { kind };
+  if (a === 118 && b >= 1 && b <= 64) return { kind: 'song', song: b };
   if (onoff && a === 105) return { kind: 'tuner', mode: onoff };
   if (onoff && a === 0) return { kind: 'bypass', mode: onoff };
   if (onoff && a >= 1 && a <= 9) return { kind: 'block', block: a, mode: onoff };
@@ -276,7 +284,8 @@ export function gesturesOf({ mode, a, b }) {
 /** A ready-made function (recognize) as a tap action, so a footswitch keeps doing what it did when it gets gestures. */
 export function actionOfQuick(q) {
   switch (q.id) {
-    case 'prev': case 'next': case 'tap': return { kind: q.id };
+    case 'prev': case 'next': case 'tap': case 'prevpart': case 'nextpart': case 'prevsong': case 'nextsong': return { kind: q.id };
+    case 'song': return { kind: 'song', song: q.song };
     case 'tuner': case 'bypass': return { kind: q.id, mode: 'toggle' };
     case 'block': return { kind: 'block', block: q.block, mode: 'toggle' };
     case 'param': return { kind: 'param', block: q.block, knob: q.knob, value: q.value, value2: q.value2 };

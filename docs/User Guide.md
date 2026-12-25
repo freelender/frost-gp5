@@ -79,9 +79,9 @@ edit. It does not save the override.
 | PARA turn | Select a block, menu row, preset or song, depending on the screen |
 | PARA short press | Open the selection or enter/leave a value edit |
 | PARA hold on a home screen | Open Global settings |
-| Footswitch tap on a home screen | Bypass the selected block (or toggle assigned effects in CTL mode, or swap two presets in A/B mode), advance a preset, or advance a setlist part, depending on the home screen. The block switches when you lift your foot |
+| Footswitch tap on a home screen | Bypass the selected block (or toggle assigned effects in CTL mode, or swap two presets in A/B mode), advance a preset, or go to the next part of the song (or start the song picked with PARA), depending on the home screen. The block switches when you lift your foot |
 | Footswitch tap in a menu | Go back one level (same as **BACK**) |
-| Footswitch hold on a home screen | FOOTSWITCH → **HOLD** chooses: **TUNER** (default) opens the tuner; **BACK** goes one step back in the LIST: the previous preset, or the previous song part when LIST is SETLIST. The same on the chain, Stomp and the LIST screen. With TAP TEMPO → TAP TEMPO ON, on a tempo effect (Chain or Stomp view): a tap sets the tempo and a hold switches the effect on/off |
+| Footswitch hold on a home screen | FOOTSWITCH → **HOLD** chooses: **TUNER** (default) opens the tuner; **BACK** goes one step back in the LIST: the previous preset, or the previous song part when LIST is SETLIST; **SONG** starts the next song of the setlist (with LIST on PRESETS it opens the tuner). The same on the chain, Stomp and the LIST screen. With TAP TEMPO → TAP TEMPO ON, on a tempo effect (Chain or Stomp view): a tap sets the tempo and a hold switches the effect on/off |
 
 In parameter menus, turn to select a row, press to edit it, turn to change its
 value, then press again to leave the value edit. Use **BACK** or tap the
@@ -198,7 +198,7 @@ shows the current preset or the current song. For all the screens, refer to [Ped
 | CHAIN | Select a block | Open the block menu | Switch the selected block (or the CTL group) |
 | STOMP | Select a block, shown large | Open the block menu | Switch the selected block |
 | LIST: PRESETS | Go back to the blocks | Open the preset list | Load the next preset |
-| LIST: SETLIST | Go back to the blocks | Go to the next song | Go to the next part |
+| LIST: SETLIST | Pick a song; the sound stays | Start the picked song; with none picked, go to the blocks | Start the picked song; with none picked, go to the next part |
 
 To open the LIST screen, turn PARA back from block 1, or forward from the last block.
 
@@ -836,7 +836,7 @@ at the heel the guitar is untouched; at the toe it is shifted by **INTERVAL**:
 an octave or a fifth down, a fourth, a fifth, an octave or two octaves up, or
 **DIVE** (two octaves down, for dive bombs).
 
-- With **EXP** ON, an expression pedal on MIDI CC 102 moves it, the same pedal
+- With **EXP** ON, an expression pedal on MIDI CC 101 moves it, the same pedal
   as WAH (see [MIDI commands](MIDI%20Command.md#expression-pedal-and-wah)).
   Until a pedal moves, and with EXP OFF, the **PEDAL** knob sets the position:
   PEDAL 100 is a fixed shift.
@@ -952,7 +952,10 @@ screen to BASS in one step, for a preset that is saved for bass.
 decides which is which: everything before SPLIT is path A, and everything after
 it is path B, which starts again from the clean guitar.
 
-**US-DLX → IR → SPLIT → CHIME → IR**
+**US-DLX → SPLIT → CHIME → RAINSEL → IR**
+
+A chain takes one IR block, so both amps share one cabinet: the RAINSEL joins the
+two paths before it (see [below](#join-the-two-paths-again)).
 
 On the pedal:
 
@@ -960,7 +963,7 @@ On the pedal:
 2. For another category, tap the footswitch, turn PARA and press it. The amps
    are in AMP / CAPTURE; IR and SPLIT are in UTILITY / CAB.
 3. Turn to the effect and press PARA. Check that **POWER** is ON.
-4. Do the same for each block. Choose a cabinet in each IR block with **CAB**.
+4. Do the same for each block. Choose the cabinet in the IR block with **CAB**.
    Use **POSITION** to move a block.
 5. Save the preset.
 
@@ -968,26 +971,25 @@ On the pedal:
 - **WIDTH** works with OUTPUT MODE **STEREO**: at 100, A is on the left and B on the right.
 - SPLIT off plays path A alone. Both amps use DSP all the time.
 - A drive before amp A is not heard in amp B: add another one after SPLIT.
-- To share a cabinet, delay or reverb, join the two paths again (below).
 
 #### Join the two paths again
 
 The first **RAINSEL** after a SPLIT is its join: there path A and path B meet,
 and every block after it plays on both, as one chain again.
 
-**US-DLX → SPLIT → CHIME → RAINSEL → IR → DELAY → REVERB**
+**US-DLX → SPLIT → CHIME → RAINSEL → IR → DELAY**
 
 1. Put the RAINSEL right after the last block of path B. On the pedal it is
    **RAIN / JOIN** in UTILITY / CAB; in the website search, type *join*.
 2. Chosen after a SPLIT, on the pedal or in the website, it starts with **DRY**
    and **WET** at 100, so both amps keep the levels set on SPLIT. The chain
    screen shows it as **A+B**, the website as **Join A+B**.
-3. Add the shared blocks after it: one cabinet, the delay and the reverb for both amps.
+3. Add the shared blocks after it: the cabinet and the delay for both amps. Two amps
+   use much of the DSP: adding SPACE or REVERB to this chain goes over the limit.
 
 - **DRY** is the level of path A and **WET** the level of path B (100 = as SPLIT
   leaves them).
 - Leave the join ON. Switched OFF it plays path A alone, as SPLIT OFF does.
-- One cabinet after the join saves a block and DSP against one cabinet on each path.
 - WIDTH (STEREO) keeps A on the left and B on the right only when the blocks after
   the join are delays, reverbs or modulation; anything else plays both in the middle.
 - A RAINSEL chosen before the SPLIT, or a second one after the join, is a plain
@@ -1079,7 +1081,7 @@ MASTER 60 and LEVEL 57 are the current defaults. High-gain models may need
 different levels. Match sounds by listening rather than copying knob values.
 
 The **NAM** block plays NAM A2 captures natively: the pedal runs the A2 Lite part
-of the original `.nam` file, not a conversion. **MODEL** chooses the capture (01–30 are
+of the original `.nam` file, not a conversion. **MODEL** chooses the capture (01–55 are
 yours; 00 is none), **GAIN** the level into it, **LEVEL** the output and **BASS**,
 **MIDDLE** and **TREBLE** the tone after it. Add an **IR** block for the cabinet, or leave
 it out for a capture that includes one. A chain takes one NAM and one IR block, and the
@@ -1258,14 +1260,34 @@ to an existing preset number. A setlist arranges songs in performance order.
    block 1.
 
 The song card shows the song name in a band and the current part below it
-(refer to [Pedal Screens](Pedal%20Screens.md#songs)). Tap the footswitch to advance a part. From a song's last part, the next tap
-loads the next song's first part. It stops at the end of the setlist.
+(refer to [Pedal Screens](Pedal%20Screens.md#songs)).
 
-A footswitch hold goes to the previous part when FOOTSWITCH → **HOLD** is **BACK**
-(on the song card and on the chain); with **TUNER** (default) it opens the tuner.
-Previous part crosses song boundaries and stops at the beginning. Press PARA
-for the next song; turn PARA to go back to the chain. With LIST set to SETLIST,
-the pedal starts on the song card at the first part of the first song.
+**Play a song.** Tap the footswitch to go to the next part. After a song's last part, GLOBAL
+SETTINGS → DISPLAY → **LOOP** decides:
+
+- **SONG** (default): back to the first part of the same song. A song of one part
+  keeps playing without a gap.
+- **SETLIST**: on to the next song, and from the last song back to the first.
+
+**Change the song.** Turn PARA, either way and round the ends. The screen shows the
+picked song with its place in the setlist and **TAP TO START**; the sound does not
+change yet, so you can pick the next song while the last chord rings. Tap the
+footswitch or press PARA to start it at its first part. To drop the pick, turn back
+to the song that plays. The tuner keeps the pick; leaving the song card drops it.
+
+**Go to the effects.** With no song picked, press PARA: the chain opens on its first
+block. Turn PARA back one click to return to the song card.
+
+**Hold the footswitch.** FOOTSWITCH → **HOLD** chooses, on the song card and on the
+chain: **TUNER** (default) opens the tuner, **BACK** goes to the previous part (or
+drops a picked song) and **SONG** starts the picked song or the next one, so you can
+play the whole set with your foot.
+
+A MIDI foot controller can step through parts and songs, or go straight to a song:
+see [Setlist commands](MIDI%20Command.md#setlist-songs-and-parts).
+
+With LIST set to SETLIST, the pedal starts on the song card at the first part of the
+first song.
 
 There is one active setlist on the pedal. Use JSON export/import on the website
 to keep alternatives on your computer. Browser drafts are separate from pedal
@@ -1306,10 +1328,11 @@ and exits.
 | AUDIO | **INSTR** (instrument) | GTR (default), BASS | The INSTR a newly added guitar model starts with; effects already in the chain or in presets keep theirs (section "Guitar pedals on bass") |
 | DISPLAY | **HOME** | CHAIN (default), STOMP | The home screen |
 | DISPLAY | **LIST** | PRESETS (default), SETLIST | What the LIST screen before block 1 shows: the preset card or the song card. With SETLIST the pedal starts on the song card |
+| DISPLAY | **LOOP** (setlist loop) | SONG (default), SETLIST | What follows the last part of a song: its first part (SONG), or the next song (SETLIST) |
 | DISPLAY | **CHAIN** (signal chain size) | SMALL, MEDIUM (default), LARGE | Size of the CHAIN home screen. SMALL: every block in a 3×3 grid. MEDIUM (default): the 2×3 grid; with more than six blocks, turning PARA past the last block shows the next page (dots at the bottom right). LARGE: the selected block large in the centre with its category, its neighbours either side and a dot per block below. PARA and the footswitch work the same in all three |
 | DISPLAY | **BRIGHT** | 0–100% in steps of 10, default 100% | Screen brightness |
 | FOOTSWITCH | **FOOTSW** | BLOCK (selected block, default), CTL, A/B | Shown while HOME is CHAIN. BLOCK: the footswitch switches the selected block. CTL: a tap toggles the current preset’s CTL-enabled effects on the chain (Stomp always switches the selected block). A/B: a tap swaps the current preset and the one before it |
-| FOOTSWITCH | **HOLD** | TUNER (default), BACK | What a footswitch hold does on every home screen (chain, Stomp, LIST screen). TUNER: open the tuner. BACK: the previous preset, or the previous song part when LIST is SETLIST; the screen stays |
+| FOOTSWITCH | **HOLD** | TUNER (default), BACK, SONG | What a footswitch hold does on every home screen (chain, Stomp, LIST screen). TUNER: open the tuner. BACK: the previous preset, or the previous song part when LIST is SETLIST; the screen stays. SONG: the next song of the setlist, or the tuner when LIST is PRESETS |
 | FOOTSWITCH | **LED ON** | EFFECT (default), MINT, GREEN, BLUE, ICE, PURPLE, PINK, RED, ORANGE, YELLOW, WHITE | Footswitch light while the selected effect is on. EFFECT uses the colour of the selected effect's category. The footswitch shows the colour while you choose it |
 | FOOTSWITCH | **LED OFF** | DARK (default), RED, BLUE, WHITE, EFFECT (all dim) | Footswitch light while the selected effect is off. Both can also be chosen on the website's Controller page |
 | TAP TEMPO | **TAP TEMPO** | OFF (default), ON | OFF: usual footswitch. ON: on a delay or modulation effect, taps set the tempo and a hold switches it on/off; the light flashes on the beat |

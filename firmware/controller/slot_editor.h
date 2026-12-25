@@ -90,7 +90,7 @@ static unsigned foot_down,foot_long,foot_pending,tuner_ref_dirty,tuner_ref_unloc
 static uint32_t foot_down_ms;
 static unsigned tuner_home;                      /* the home view to return to */
 /* Stage 2b: global settings menu, home screens, long press (docs/User%20Guide.md). */
-enum { SET_IN_GAIN, SET_OUT_LEVEL, SET_OUT_MODE, SET_CAB, SET_BRIGHT, SET_HOME, SET_HOLD, SET_VERSION, SET_RESET, SET_FACTORY, SET_EQ_BASS, SET_EQ_MIDDLE, SET_EQ_TREBLE, SET_TAP_NOTE, SET_TEMPO_LIGHT, SET_TAP_TEMPO, SET_TAP_TARGET, SET_BACK, SET_FOOTSWITCH, SET_FIRMWARE, SET_DIRECT_MONITOR, SET_BLUETOOTH, SET_LED_ON, SET_LED_OFF, SET_CHAIN, SET_LIST, SET_USB_REC, SET_INSTRUMENT, SET_ROWS };
+enum { SET_IN_GAIN, SET_OUT_LEVEL, SET_OUT_MODE, SET_CAB, SET_BRIGHT, SET_HOME, SET_HOLD, SET_VERSION, SET_RESET, SET_FACTORY, SET_EQ_BASS, SET_EQ_MIDDLE, SET_EQ_TREBLE, SET_TAP_NOTE, SET_TEMPO_LIGHT, SET_TAP_TEMPO, SET_TAP_TARGET, SET_BACK, SET_FOOTSWITCH, SET_FIRMWARE, SET_DIRECT_MONITOR, SET_BLUETOOTH, SET_LED_ON, SET_LED_OFF, SET_CHAIN, SET_LIST, SET_USB_REC, SET_INSTRUMENT, SET_LOOP, SET_ROWS };
 #define FROST_LONG_PRESS_MS 700u
 #define FROST_HOME_RETURN_MS 15000u
 /* FOOTSWITCH -> LED ON / LED OFF (global_settings.h FROST_LED_*): names on screen and colours (0..32 per channel).
@@ -113,7 +113,7 @@ static const uint8_t settings_menus[SM_MENUS][9]={
 #else
     {SET_IN_GAIN,SET_OUT_LEVEL,SET_OUT_MODE,SET_CAB,SE_EQ,SET_INSTRUMENT,SET_BACK,255,255},
 #endif
-    {SET_HOME,SET_CHAIN,SET_LIST,SET_BRIGHT,SET_BACK,255,255,255,255},
+    {SET_HOME,SET_CHAIN,SET_LIST,SET_LOOP,SET_BRIGHT,SET_BACK,255,255,255},
 #ifdef FROST_USB_AUDIO
     {SET_FIRMWARE,SET_VERSION,SET_BLUETOOTH,SET_RESET,SET_BACK,255,255,255,255},
 #else
@@ -182,11 +182,12 @@ static unsigned foot_raw,foot_state;   /* footswitch debounce (foot_debounce) */
 static uint16_t framebuffer[160*80];
 /* 2026-12-24 (round 4, partial redraw): a hash of each 8-row band as last sent to the screen. After a render only the
  * bands whose hash changed go out (a knob edit changes two or three of the ten), so a page with one moving value sends
- * a fraction of the 25.6 KB over SPI; a new view or a forced draw sends all ten. The hash is a rotate-xor over the
- * band's pixels: any one changed pixel changes it. 40 bytes of RAM. */
+ * a fraction of the 25.6 KB over SPI; a new view or a forced draw sends all ten. The hash multiplies at every pixel:
+ * with a plain rotate-xor the same colour change on two rows cancelled out (160 is a multiple of 32), and a block that
+ * was switched on or off stayed half drawn. 40 bytes of RAM. */
 static uint32_t band_sent[10];
 static unsigned band_view=0xFFu,band_full=1u;
-static uint32_t band_hash(const uint16_t *p){uint32_t h=0;unsigned i;for(i=0;i<160u*8u;++i)h=((h<<5)|(h>>27))^p[i];return h;}
+static uint32_t band_hash(const uint16_t *p){uint32_t h=2166136261u;unsigned i;for(i=0;i<160u*8u;++i)h=(h^p[i])*16777619u;return h;}
 #include "draw.h"
 static unsigned title_wide;   /* the home title bar shows a message too long to share it with the DSP meter */
 #ifdef FROST_DSP_USAGE
@@ -522,7 +523,8 @@ static void settings_value(unsigned row,char out[24])
     case SET_BRIGHT:q=number(q,globals.brightness);*q++='%';*q=0;break;
     case SET_HOME:{const char *t=globals.home==HOME_STOMP?"STOMP":"CHAIN";while(*t)*q++=*t++;*q=0;break;}
     case SET_LIST:{const char *t=globals.list_mode==LIST_SETLIST?"SETLIST":"PRESETS";while(*t)*q++=*t++;*q=0;break;}
-    case SET_HOLD:{const char *t=globals.foot_hold?"BACK":"TUNER";while(*t)*q++=*t++;*q=0;break;}
+    case SET_LOOP:{const char *t=globals.set_loop==LOOP_SETLIST?"SETLIST":"SONG";while(*t)*q++=*t++;*q=0;break;}
+    case SET_HOLD:{const char *t=globals.foot_hold==HOLD_SONG?"SONG":globals.foot_hold?"BACK":"TUNER";while(*t)*q++=*t++;*q=0;break;}
     case SET_FIRMWARE:{const char *t="FROST";while(*t)*q++=*t++;*q=0;break;}
     case SET_VERSION:{const char *t=FROST_FIRMWARE_TEXT;while(*t)*q++=*t++;*q=0;break;}
     case SET_TAP_NOTE:{const char *t=tap_note_now()==1u?"DOTTED 1/8":tap_note_now()==2u?"1/8":"1/4";while(*t)*q++=*t++;*q=0;break;}
@@ -667,14 +669,14 @@ static uint16_t part_color(const char *name,unsigned index)
 }
 static void render_stage2b(const char *message)
 {
-    static const char *const labels[SET_ROWS]={"INPUT GAIN","OUTPUT LEVEL","OUTPUT MODE","CAB OVERRIDE","BRIGHTNESS","HOME SCREEN","FOOTSWITCH HOLD","VERSION","RESET SETTINGS","FACTORY RESET","GLOBAL BASS","GLOBAL MIDDLE","GLOBAL TREBLE","TAP NOTE","TEMPO LIGHT","TAP TEMPO","TAP TARGET","BACK","FOOTSWITCH","FIRMWARE","DIRECT MONITORING","BLUETOOTH","LED ON","LED OFF","SIGNAL CHAIN","LIST","USB RECORDING","INSTRUMENT"};
+    static const char *const labels[SET_ROWS]={"INPUT GAIN","OUTPUT LEVEL","OUTPUT MODE","CAB OVERRIDE","BRIGHTNESS","HOME SCREEN","FOOTSWITCH HOLD","VERSION","RESET SETTINGS","FACTORY RESET","GLOBAL BASS","GLOBAL MIDDLE","GLOBAL TREBLE","TAP NOTE","TEMPO LIGHT","TAP TEMPO","TAP TARGET","BACK","FOOTSWITCH","FIRMWARE","DIRECT MONITORING","BLUETOOTH","LED ON","LED OFF","SIGNAL CHAIN","LIST","USB RECORDING","INSTRUMENT","SETLIST LOOP"};
     static const char *const menus[]={"AUDIO","DISPLAY","SYSTEM","GLOBAL EQ","TAP TEMPO","FOOTSWITCH"};
     static const char *const titles[SM_MENUS]={"GLOBAL SETTINGS","AUDIO","DISPLAY","SYSTEM","AUDIO / GLOBAL EQ","TAP TEMPO","FOOTSWITCH"};
     unsigned i;char value[24];
     if(view==SETTINGS || view==SETTINGS_VALUE){
         /* three big rows, no hint line; the labels short for the screen (the settings are unchanged) */
         static const char *const shorts[SET_ROWS]={"INPUT","OUTPUT","MODE","CAB OVR","BRIGHT","HOME","HOLD","VER","RESET","FACTORY",
-            "BASS","MIDDLE","TREBLE","NOTE","TEMPO LED","TAP TEMPO","TARGET","BACK","FOOTSW","FW","MONITOR","BLUETOOTH","LED ON","LED OFF","CHAIN","LIST","REC","INSTR"};
+            "BASS","MIDDLE","TREBLE","NOTE","TEMPO LED","TAP TEMPO","TARGET","BACK","FOOTSW","FW","MONITOR","BLUETOOTH","LED ON","LED OFF","CHAIN","LIST","REC","INSTR","LOOP"};
         unsigned count=settings_count(settings_menu),first=settings_pos>=3?settings_pos-2:0;
         (void)labels;
         list_title(titles[settings_menu],message);
@@ -713,7 +715,15 @@ static void render_stage2b(const char *message)
          * in the part's colour (part_color), both as big as they fit; a missing preset shows in place of the part */
         char name[24];uint32_t song=setlist_song(set_order),part=setlist_part(set_order,set_part);
         const uint16_t ink=BG;
-        if(song && part){
+        if(set_picking && (song=setlist_song(set_pick))!=0){
+            /* picked with PARA, not playing yet: one colour, its place on top and what starts it below */
+            char at[12],*q=number(at,set_pick+1u);*q++='/';q=number(q,set_count);*q=0;
+            round_fill(0,0,160,80,6,set_pick_error?COLOR(255,69,69):rgb_color(song_rgb[set_pick%6u]));
+            text_bold(6,4,"SONG",ink);text_bold(155-((int)length(at)*7-1),4,at,ink);
+            setlist_name(song+2u,name);card_line_fit(6,16,148,42,name,ink);
+            {const char *t=set_pick_error?"PRESET MISSING":"TAP TO START";text_bold(80-((int)length(t)*7-1)/2,66,t,ink);}
+            if(message){rect(0,68,160,12,BG);text(5,71,message,LIST_ALERT);}
+        }else if(song && part){
             uint16_t sc=rgb_color(song_rgb[set_order%6u]);
             setlist_name(part,name);
             round_fill(0,0,160,80,6,set_error?COLOR(255,69,69):part_color(name,set_part));
@@ -1316,16 +1326,35 @@ static int setlist_start(unsigned order,unsigned part)
     if(!fw_flash_load(FROST_FILE_AT(p)[16]))return 0;
     set_prev_order=set_order;set_prev_part=set_part;set_order=order;set_part=part;set_pending=1;set_error=0;++generation;return 1;
 }
+/* This part is the one playing: loading it again would only cut the sound (a song of one part). */
+static int setlist_playing(unsigned order,unsigned part)
+{uint32_t p=setlist_part(order,part);return p && set_loaded && !set_pending && order==set_order && part==set_part && current_preset==FROST_FILE_AT(p)[16];}
 static void setlist_step(int dir,int song_only)
 {
-    unsigned o,p;uint32_t song;
+    unsigned o,p;
     setlist_refresh();o=set_order;p=set_part;
     if(!set_count || set_pending)return;
-    if(!set_loaded){(void)setlist_start(o,p);return;}
-    if(song_only){if(dir>0){if(o+1u>=set_count)return;++o;}else {if(!o)return;--o;}p=0;}
-    else if(dir>0){song=setlist_song(o);if(!song)return;if(p+1u<FROST_FILE_AT(song)[1])++p;else {if(o+1u>=set_count)return;++o;p=0;}}
-    else {if(p)--p;else {if(!o)return;--o;song=setlist_song(o);if(!song)return;p=FROST_FILE_AT(song)[1]-1u;}}
-    (void)setlist_start(o,p);
+    if(set_loaded && !setlist_beside(&o,&p,dir,song_only,globals.set_loop==LOOP_SETLIST))return;
+    if(setlist_playing(o,p)){set_error=0;++generation;}else (void)setlist_start(o,p);
+}
+/* PARA on the song card: pick a song, the sound stays; back on the playing song, nothing is picked. */
+static void setlist_pick(int detents)
+{
+    int n=(int)set_count,at=(int)(set_picking?set_pick:set_order);
+    if(!n)return;
+    if(set_loaded)set_error=0;   /* a part that was missing: the one before it still plays */
+    set_pick=(unsigned)((at+detents%n+n)%n);set_pick_error=0;set_picking=set_pick!=set_order;
+}
+/* A tap or a PARA press starts the picked song; it stays picked while the pedal cannot load yet or its preset is
+ * missing. 0 = nothing was picked. */
+static int setlist_start_pick(void)
+{
+    uint32_t p;setlist_refresh();
+    if(!set_picking)return 0;
+    p=setlist_part(set_pick,0);
+    if(p && !store_preset(FROST_FILE_AT(p)[16])){set_pick_error=1;++generation;return 1;}
+    if(setlist_start(set_pick,0))setlist_unpick();
+    return 1;
 }
 /* "NN NAME" or "NN ----" (uppercase; characters the font lacks become '*'). */
 static void preset_label(unsigned i,char out[24])
@@ -1606,12 +1635,14 @@ static unsigned ab_target(void)
     return ab_preset<FROST_PRESETS && ab_preset!=current_preset && store_preset(ab_preset)?ab_preset:preset_step(current_preset,1);
 }
 /* FOOTSWITCH -> HOLD = BACK: a footswitch hold on any home screen steps back once in the LIST: the previous
- * song part when LIST is SETLIST (or on the song card), else the previous place, empty or not. The view stays. At the
- * first part of the setlist the hold does nothing (like a tap at the last part). */
+ * song part when LIST is SETLIST (or on the song card), else the previous place, empty or not. The view stays. A song
+ * picked with PARA is dropped instead. HOLD = SONG starts the picked song or the next one; with no setlist in use it is
+ * the tuner. */
+static int foot_on_setlist(void){return view==SETLIST_HOME || (view!=PRESET_HOME && globals.list_mode==LIST_SETLIST);}
 static void foot_hold_back(void)
 {
-    if(view==SETLIST_HOME || (view!=PRESET_HOME && globals.list_mode==LIST_SETLIST)){setlist_step(-1,0);return;}
-    midi_step_preset(-1);
+    if(!foot_on_setlist()){midi_step_preset(-1);return;}
+    if(set_picking)setlist_unpick();else setlist_step(-1,0);
 }
 /* Footswitch hold, from fw_draw and again on release (a release can come
  * before the next draw). A hold (tuner or back) drops the pending bypass toggle, so
@@ -1631,7 +1662,8 @@ static void foot_hold_tick(uint32_t now)
      * mutes the pedal, and a player keeps the switch down in time with the music (2026-12-16). */
     if(foot_pending && foot_latch(foot_pending-1u))return;
     foot_long=1;foot_pending=0;
-    if(globals.foot_hold)foot_hold_back();
+    if(globals.foot_hold==HOLD_BACK)foot_hold_back();
+    else if(globals.foot_hold==HOLD_SONG && set_count && foot_on_setlist()){if(!setlist_start_pick())setlist_step(1,1);}
     else {tuner_home=view;view=TUNER;tuner_client.want=1;tuner_client.have=0;tuner_ref_unlocked=0;}++generation;
 }
 /* A short release commits the pending bypass toggle; release also ends a
@@ -1656,7 +1688,7 @@ static void foot_release(void)
                 if(foot_latch(slot)){   /* HOLD LATCH: a press of any length toggles HOLD */
                     if(freeze_hold(slot,foot_parameter(slot,editor.types[slot],hold_index(editor.types[slot]))!=1)){changed=1;++generation;}}
                 else if(editor_queue_enable(&editor,slot,!editor.desired_enabled[slot])){changed=1;++generation;}}}
-        if(!foot_long && view==SETLIST_HOME)setlist_step(1,0);
+        if(!foot_long && view==SETLIST_HOME && !setlist_start_pick())setlist_step(1,0);
         if(!foot_long && view==PRESET_HOME){midi_step_preset(1);++generation;}
         foot_long=0;return;
     }
@@ -1748,7 +1780,8 @@ static void settings_turn(int d)
     case SET_BRIGHT:{int v=(int)globals.brightness+10*d;globals.brightness=(unsigned)(v<0?0:v>100?100:v);globals_apply_backlight();break;}
     case SET_HOME:if(d%2)globals.home=globals.home==HOME_STOMP?HOME_CHAIN:HOME_STOMP;break;   /* CHAIN / STOMP */
     case SET_LIST:if(d%2)globals.list_mode=globals.list_mode==LIST_SETLIST?LIST_PRESETS:LIST_SETLIST;break;
-    case SET_HOLD:globals.foot_hold=(unsigned)(((int)globals.foot_hold+d%2+2)%2);break;
+    case SET_LOOP:if(d%2)globals.set_loop=globals.set_loop==LOOP_SETLIST?LOOP_SONG:LOOP_SETLIST;break;
+    case SET_HOLD:globals.foot_hold=(unsigned)(((int)globals.foot_hold+d%(int)HOLDS+(int)HOLDS)%(int)HOLDS);break;
     case SET_TAP_NOTE:globals.tap_note=(unsigned)(((int)tap_note_now()+d%3+3)%3);midi_tap_note=255u;break;
     case SET_TEMPO_LIGHT:globals.tempo_light=(unsigned)(((int)globals.tempo_light+d%2+2)%2);break;
     case SET_TAP_TEMPO:globals.tap_tempo=(unsigned)(((int)tap_tempo_on()+d%2+2)%2);midi_tap_tempo=255u;if(!globals.tap_tempo)tap_mode=0;break;
@@ -1761,13 +1794,26 @@ static void settings_turn(int d)
     }
     settings_dirty=1;
 }
+/* PARA through the LIST screen (preset or setlist, full screen), then the blocks in chain order, round again: turning
+ * past the last block (or back from block 1) shows the LIST screen; turning on from it, the blocks of its home. */
+static void home_turn(int detents)
+{
+    int n=(int)FROST_SLOT_COUNT+1,list=view==PRESET_HOME || view==SETLIST_HOME,pos=list?0:(int)editor_position(selected)+1;
+    unsigned only=view==CHAIN || (list && list_base==CHAIN)?chain_only():0u;
+    if(!only)only=chain_shown();   /* the hidden empty slots are skipped */
+    {int step=detents>0?1:-1,k=detents>0?detents:-detents;k%=n;
+          while(k--){do pos=(pos+step+n)%n;while(pos && !((only>>editor.order[pos-1])&1u));}}
+    chain_head=0;
+    if(!pos){if(!list){list_base=view;view=list_view();}}
+    else {if(list)view=list_base==STOMP?STOMP:CHAIN;selected=editor.order[pos-1];}
+}
 void fw_para_release(void)
 {
     if(!para_down)return;
     para_down=0;
     if(para_long || !is_home_view(view)){para_long=0;return;}
     if(view==PRESET_HOME){chain_head=0;presets_from_home=1;view=PRESETS;preset_choice=current_preset<FROST_PRESETS?current_preset:0u;}   /* the preset list */
-    else if(view==SETLIST_HOME)setlist_step(1,1);                              /* the next song */
+    else if(view==SETLIST_HOME){if(!setlist_start_pick())home_turn(1);}        /* the picked song, else the chain from block 1 */
     else if((view==CHAIN || view==STOMP) && chain_head){   /* the title bar / STOMP's preset screen: the preset list */
         chain_head=0;presets_from_home=1;view=PRESETS;preset_choice=current_preset<FROST_PRESETS?current_preset:0u;}
     else {view=PARAMETERS;parameter=0;param_head=1;}    /* chain and stomp: the block menu, on the effect (a press picks another) */
@@ -1933,16 +1979,8 @@ void fw_para_turn(int detents)
     if(view==SETTINGS || view==SETTINGS_VALUE || view==SETTINGS_CONFIRM){settings_turn(detents);++generation;return;}
     if(view==TUNER){int r;if(!tuner_ref_unlocked)return;r=detents>20?450:detents< -20?425:(int)globals.tuner_ref+detents;globals.tuner_ref=(unsigned)(r<425?425:r>450?450:r);tuner_ref_dirty=1;tuner_client_update(&tuner_client,globals.tuner_ref);++generation;return;}
     if(view==CHAIN || view==STOMP || view==PRESET_HOME || view==SETLIST_HOME){
-        /* the LIST screen (preset or setlist, full screen), then the blocks in chain order, round again: turning past
-         * the last block (or back from block 1) shows the LIST screen; turning on from it, the blocks of its home */
-        int n=(int)FROST_SLOT_COUNT+1,list=view==PRESET_HOME || view==SETLIST_HOME,pos=list?0:(int)editor_position(selected)+1;
-        unsigned only=view==CHAIN || (list && list_base==CHAIN)?chain_only():0u;
-        if(!only)only=chain_shown();   /* the hidden empty slots are skipped */
-        {int step=detents>0?1:-1,k=detents>0?detents:-detents;k%=n;
-              while(k--){do pos=(pos+step+n)%n;while(pos && !((only>>editor.order[pos-1])&1u));}}
-        chain_head=0;
-        if(!pos){if(!list){list_base=view;view=list_view();}}
-        else {if(list)view=list_base==STOMP?STOMP:CHAIN;selected=editor.order[pos-1];}
+        if(view==SETLIST_HOME && set_count)setlist_pick(detents);   /* the songs; a press goes to the blocks */
+        else home_turn(detents);
         ++generation;return;
     }
     else if(ir_file_client.state || preset_client.state || capture_client.state)return;
@@ -2019,6 +2057,8 @@ int fw_draw(unsigned knob,int force)
             else if(fw_editor_ready()){set_loaded=1;set_error=0;}
             if(preset_client.error || fw_editor_ready()){set_pending=0;++generation;}
         }
+        /* a picked song is dropped when the card closes, but not for the tuner */
+        if(set_picking && view!=SETLIST_HOME && !(view==TUNER && tuner_home==SETLIST_HOME)){setlist_unpick();++generation;}
         if(view==SETLIST_HOME && set_count)boot_load_done=1;
         if(view==SETLIST_HOME && !set_loaded && !set_pending && !set_error && set_count && fw_editor_ready())(void)setlist_start(set_order,set_part);
         if(!boot_load_done && fw_editor_ready()){

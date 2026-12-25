@@ -30,7 +30,7 @@ in GLOBAL SETTINGS → SYSTEM → VERSION; release notes come with each release.
 
 - **Nine-slot signal chain:** select effects, adjust parameters, change their
   order and bypass individual blocks.
-- **85 effect and amp types:** drives, distortion, dynamics, EQ, modulation,
+- **115 effect and amp blocks:** drives, distortion, dynamics, EQ, modulation,
   delay, reverb, pitch effects, acoustic simulation and eight amp-head voices.
 - **NAM captures:** play NAM A2 captures (the A2 Lite part of the file) natively,
   with 55 positions for your captures. The firmware contains no capture: add your own.
@@ -39,8 +39,8 @@ in GLOBAL SETTINGS → SYSTEM → VERSION; release notes come with each release.
   own sounds. Existing Frost presets survive firmware updates.
 - **Pedal screens:** the Chain or Stomp home screen, plus a LIST screen
   before block 1 with the current preset or the current song part.
-- **Songs and setlists:** assign presets to song parts and advance them with
-  the footswitch.
+- **Songs and setlists:** assign presets to song parts, step through them with
+  the footswitch and pick songs with PARA or MIDI.
 - **Tuner and global settings:** tuning reference, input/output levels,
   cabinet override, three-band global output EQ and display preferences.
 - **USB MIDI:** preset recall, every effect’s parameters and switches, expression,

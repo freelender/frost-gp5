@@ -98,7 +98,7 @@ static void midi_clock(unsigned status)
 static int midi_go(unsigned preset)
 {
     if(preset>=FROST_PRESETS)return 0;
-    midi_preset=preset;return 1; /* one bounded latest-wins recall mailbox */
+    midi_preset=preset;set_want_order=255u;return 1; /* one bounded latest-wins recall mailbox */
 }
 /* A Program Change by number: an empty place is ignored. */
 static int midi_load(unsigned preset){return preset<FROST_PRESETS && store_preset(preset) && midi_go(preset);}
@@ -314,9 +314,37 @@ static void fsw_midi(unsigned cc,unsigned value,uint32_t now)
     if((cc==28u || cc==38u) && value<FROST_FSW){fsw_press(value,now,cc==38u);return;}
     if(cc==29u && value<FROST_FSW)fsw_release(value,now);
 }
+/* CC 114..118, the setlist: the previous / next part, the previous / next song, a song by its number. They work with
+ * LIST = PRESETS too, and wait for a load in progress like a Program Change: each step counts from the one asked for. The first
+ * step after power-on starts the first song. */
+static int setlist_start(unsigned order,unsigned part);
+static int setlist_playing(unsigned order,unsigned part);
+static void midi_setlist(unsigned cc,unsigned value)
+{
+    unsigned o,p;
+    if(!set_count)return;
+    if(cc==118u){if(!value || value>set_count)return;o=value-1u;p=0;}
+    else {
+        if(value<64u)return;
+        o=set_want_order<set_count?set_want_order:set_order;p=set_want_order<set_count?set_want_part:set_part;
+        if((set_want_order<set_count || set_loaded || set_pending) &&
+           !setlist_beside(&o,&p,cc==115u || cc==117u?1:-1,cc>=116u,globals.set_loop==LOOP_SETLIST))return;
+    }
+    set_want_order=o;set_want_part=p;midi_preset=255u;
+}
+static void midi_setlist_service(void)
+{
+    unsigned o=set_want_order,p=set_want_part;
+    if(o==255u || set_pending || !midi_editable() || !fw_editor_ready() || tuner_client.dsp_active || view==TUNER)return;
+    set_want_order=255u;setlist_unpick();
+    if(is_home_view(view) && view!=SETLIST_HOME){if(view==CHAIN || view==STOMP)list_base=view;view=SETLIST_HOME;}
+    ++generation;
+    if(setlist_playing(o,p))return;
+    if(setlist_start(o,p))midi_tempo_pending=midi_clock_enabled && midi_tempo;
+}
 static void midi_service(void)
 {
-    fsw_service(gp5_ms());led_service(gp5_ms());
+    fsw_service(gp5_ms());led_service(gp5_ms());midi_setlist_service();
     /* Finish a short CLEAR/restore handshake instead of the obsolete upload.
      * The one-slot mailbox remains latest-wins while cancellation runs. */
     if(midi_preset<FROST_PRESETS && midi_preset!=current_preset && !preset_client.state &&
@@ -331,16 +359,17 @@ static void midi_service(void)
     }
     if(midi_preset==255u && midi_tempo_pending && midi_editable())midi_tempo_apply(midi_tempo);
 }
-/* A WAH block with EXP ON in the chain (engaged: also switched on). */
+/* A WAH or WHAMMY block with EXP ON in the chain (engaged: also switched on). */
 static int midi_wah_exp(int engaged)
 {
     unsigned i;
     for(i=0;i<FROST_SLOT_COUNT;++i)
-        if(editor.types[i]==FROST_WAH && editor_integer(&editor,i,3)>=1 && (!engaged || editor.desired_enabled[i]))return 1;
+        if((editor.types[i]==FROST_WAH || editor.types[i]==FROST_WHAMMY) &&
+           editor_integer(&editor,i,editor.types[i]==FROST_WAH?3u:2u)>=1 && (!engaged || editor.desired_enabled[i]))return 1;
     return 0;
 }
 /* The expression pedal's input volume for the DSP (0..127, 127 = unity): the pedal
- * while no WAH with EXP ON is switched on and no CC 102/103 target was sent; unity
+ * while no WAH or WHAMMY with EXP ON is switched on and no CC 102/103 target was sent; unity
  * before the pedal first moves. */
 static unsigned midi_input_volume(void)
 {return midi_expression_last<128u && !midi_expression_assigned && !midi_wah_exp(1)?midi_expression_last:127u;}
@@ -359,6 +388,7 @@ void fw_midi_event(const uint8_t *packet)
     if(cin!=0x0bu || status!=0xb0u || cc>=128u || value>=128u)return;
     if(cc==100u){midi_volume=value;return;}
     if(cc==113u){midi_relative(value,now);return;}
+    if(cc>=114u && cc<=118u){midi_setlist(cc,value);return;}
     if(cc==102u){if(value<FROST_SLOT_COUNT){midi_expression_slot=value;midi_expression_assigned=1;}return;}
     if(cc==103u){if(value<FROST_PARAMETERS){midi_expression_param=value;midi_expression_assigned=1;}return;}
     if(cc==101u){
@@ -368,7 +398,7 @@ void fw_midi_event(const uint8_t *packet)
         if((d==1 && midi_expression_dir<0) || (d==-1 && midi_expression_dir>0))return;
         if(d)midi_expression_dir=d>0?1:-1;
         midi_expression_last=value;midi_expression_ms=now;
-        /* A WAH with EXP ON follows the pedal on the light expression command, even while
+        /* A WAH or WHAMMY with EXP ON follows the pedal on the light expression command, even while
          * switched off (it starts where the foot is). While none is switched on, CC 101 is
          * the input volume (midi_input_volume), or the CC 102/103 target once one is sent. */
         if(midi_wah_exp(0))expr_want=value;

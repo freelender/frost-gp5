@@ -48,10 +48,10 @@ and read the pedal again. Hard reload with Ctrl+Shift+R after a website update.
 **Try the demo** opens a simulated live editor without writing a real pedal.
 It is useful for exploring the interface, not for judging the sound or testing
 real hardware compatibility. Use the connection control to disconnect when
-finished. Listen through the GP-5's normal audio output; this editor is not a
-USB audio recorder. The release firmware includes USB audio and BLE MIDI,
+finished. Listen through the GP-5's normal audio output; only the [Looper](#looper)
+records the pedal's USB audio in the browser. The release firmware includes USB audio and BLE MIDI,
 as described in the [build guide](Build%20Firmware.md);
-recording and playback use a computer audio application. BLE MIDI does not
+other recording and playback use a computer audio application. BLE MIDI does not
 stream phone audio.
 
 <p align="center"><img src="../assets/docs/website-connect.webp" alt="Frost Studio welcome screen with Install Frost first as the main blue button and Already installed? Connect GP-5 below" width="760"><br><sub>First visit: install Frost first; connecting an existing Frost pedal is the secondary action</sub></p>
@@ -62,7 +62,7 @@ stream phone audio.
 
 The main navigation has **Editor**, **NAMs & IRs**, **Presets**, **Setlists**,
 **Controller** and **Looper**. **Controller** sets up the footswitches of an
-M-VAVE Chocolate Plus; [MIDI commands](MIDI%20Command.md#connect-a-controller)
+M-VAVE Chocolate Plus, song and part steps included; [MIDI commands](MIDI%20Command.md#connect-a-controller)
 describes it. In the default Frost skin it runs across the
 top, with Firmware and About alongside it. Click the **Frost logo** to return
 to the Editor from any page. Other skins keep their own navigation layout.
@@ -71,7 +71,7 @@ NAMs & IRs combines captures and cabinets in one library; use its
 **Amp models** (or **NAM captures**) **/ Cabinet IRs** switch to choose which list to manage.
 
 The **language** menu beside the status (🌐) chooses the interface language:
-English, the default, or Brazilian Portuguese. It starts in your browser's
+English (the default), Brazilian Portuguese or Spanish. It starts in your browser's
 language when the site has it, and your choice is remembered in this browser.
 Effect and knob names, the pedal's menu words and the names you store (songs,
 presets, models, cabinets) stay as the pedal shows them. Each language is one
@@ -587,7 +587,9 @@ There are two separate things: a **song library** of named parts and a
 7. In the **Setlist** panel click **Save setlist to pedal**, confirm and wait
    for the display to refresh.
 8. On the pedal choose GLOBAL SETTINGS → **DISPLAY → LIST → SETLIST**, then **BACK** two times to save.
-   The song card is the LIST screen, before block 1 of the chain.
+   The song card is the LIST screen, before block 1 of the chain. Turn PARA there to
+   pick a song and tap to start it; the [User Guide](User%20Guide.md#7-songs-and-setlists)
+   describes the controls and the **LOOP** setting.
 
 **Remove setlist from pedal** (in the Setlist panel) deletes the songs and
 setlist stored on the pedal after confirmation; its song card then shows

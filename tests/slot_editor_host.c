@@ -345,7 +345,11 @@ API unsigned ge_set_count(void){setlist_refresh();return set_count;}
 API unsigned ge_set_loaded(void){return set_loaded;}
 API unsigned ge_set_error(void){return set_error;}
 API unsigned ge_set_hold(void){return globals.foot_hold;}
-API int ge_set_global(unsigned field,unsigned value){int ok;if(field==0)globals.home=value;else globals.foot_hold=value;ok=globals_save(now);host_write_now();return ok;}
+API unsigned ge_set_loop(void){return globals.set_loop;}
+API int ge_set_pick(void){return set_picking?(int)set_pick:-1;}
+API unsigned ge_set_wanted(void){return set_want_order!=255u;}
+API unsigned ge_set_pick_error(void){return set_pick_error;}
+API int ge_set_global(unsigned field,unsigned value){int ok;if(field==0)globals.home=value;else if(field==2)globals.set_loop=value;else if(field==3)globals.list_mode=value;else globals.foot_hold=value;ok=globals_save(now);host_write_now();return ok;}
 API const char *ge_song_name(void){static char out[17];uint32_t s=setlist_song(set_order);setlist_name(s?s+2u:0,out);return out;}
 API const char *ge_part_name(void){static char out[17];setlist_name(setlist_part(set_order,set_part),out);return out;}
 
