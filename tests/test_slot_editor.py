@@ -77,6 +77,18 @@ class SlotEditorTests(unittest.TestCase):
         self.assertTrue(c.ge_screen_is_frame());self.assertLess(n,10);self.assertGreater(n,0)
         c.ge_paint();self.assertEqual(c.ge_blits(),0)                                  # nothing new: nothing sent
         c.ge_foot();self.settle();c.ge_paint();self.assertTrue(c.ge_screen_is_frame())
+    def test_the_panel_shows_the_render_after_every_switch_and_move(self):
+        """A block that dims changes the same way on several rows: the changed-band check must still see it."""
+        c=self.lib;self.settle();c.ge_paint();stale=[]
+        def look(what):
+            self.settle();c.ge_paint()
+            if not c.ge_screen_is_frame():stale.append(what)
+        self.assertEqual(c.ge_view(),0)
+        for slot in range(6):
+            c.ge_select(slot);look(('select',slot))
+            for tap in range(4):c.ge_foot();look(('tap',slot,tap))
+        for n in (1,1,1,-1,-1,2,-2):c.ge_turn(n);look(('turn',n))
+        self.assertEqual(stale,[])
     def test_para_parameter_edit_and_foot_only_selected_slot(self):
         c=self.lib;self.settle();c.ge_press();c.ge_press();c.ge_turn(3)
         self.settle();self.assertAlmostEqual(c.ge_actual_value(1,0),10**(-5+4*.53),places=9)

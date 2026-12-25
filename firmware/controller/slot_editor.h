@@ -182,11 +182,12 @@ static unsigned foot_raw,foot_state;   /* footswitch debounce (foot_debounce) */
 static uint16_t framebuffer[160*80];
 /* 2026-12-24 (round 4, partial redraw): a hash of each 8-row band as last sent to the screen. After a render only the
  * bands whose hash changed go out (a knob edit changes two or three of the ten), so a page with one moving value sends
- * a fraction of the 25.6 KB over SPI; a new view or a forced draw sends all ten. The hash is a rotate-xor over the
- * band's pixels: any one changed pixel changes it. 40 bytes of RAM. */
+ * a fraction of the 25.6 KB over SPI; a new view or a forced draw sends all ten. The hash multiplies at every pixel:
+ * with a plain rotate-xor the same colour change on two rows cancelled out (160 is a multiple of 32), and a block that
+ * was switched on or off stayed half drawn. 40 bytes of RAM. */
 static uint32_t band_sent[10];
 static unsigned band_view=0xFFu,band_full=1u;
-static uint32_t band_hash(const uint16_t *p){uint32_t h=0;unsigned i;for(i=0;i<160u*8u;++i)h=((h<<5)|(h>>27))^p[i];return h;}
+static uint32_t band_hash(const uint16_t *p){uint32_t h=2166136261u;unsigned i;for(i=0;i<160u*8u;++i)h=(h^p[i])*16777619u;return h;}
 #include "draw.h"
 static unsigned title_wide;   /* the home title bar shows a message too long to share it with the DSP meter */
 #ifdef FROST_DSP_USAGE
