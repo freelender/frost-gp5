@@ -50,6 +50,12 @@ class MediaPlatformTests(unittest.TestCase):
         self.assertNotIn('radio_start(',adapter)
         self.assertNotIn('gp5_bt_start(',adapter)
         self.assertIn('void gp5_bt_set_enabled(int on);',(app/'bt/ble.h').read_text())
+    def test_bluetooth_receiver_ends_its_start_up_with_bit_3_off(self):
+        driver=(self.stage/'platform/nds32/bt/radio.c').read_text()
+        body=lambda head:driver[driver.index(head):].split('\n}',1)[0]
+        self.assertIn('rf_wr(0x32, 0x0013);',body('static void digital_outputs(void)'))
+        self.assertNotIn('0x001B',body('static void digital_outputs(void)'))
+        self.assertNotIn('0x32',body('int radio_start(void)').split('digital_outputs();',1)[1])   # nothing writes it later
     def test_bluetooth_names_itself_frost_and_starts_each_connection_clean(self):
         driver=(self.stage/'platform/nds32/bt/ble.c').read_text()
         self.assertIn('static const char dev_name[] = "Frost";',driver)
