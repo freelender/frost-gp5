@@ -17,7 +17,7 @@ export const KEYS = { consent: 'frost.telemetry', id: 'frost.telemetry.id', sent
  *  else leaves the browser, not even the random id. Anyone can read the counters (stats.html does). */
 export const COUNTER = /^(https:\/\/abacus\.jasoncameron\.dev)\/([A-Za-z0-9_.-]{3,48})$/;
 /** Firmware versions the stats page looks up; a version not listed is counted as fw-other too. */
-export const FIRMWARE_VERSIONS = ['0.1.0', '0.2.0', '0.2.1', '0.3.0', '0.4.0'];
+export const FIRMWARE_VERSIONS = ['0.1.0', '0.2.0', '0.2.1', '0.3.0', '0.4.0', '0.4.1'];
 const keyPart = v => String(v || '').replace(/[^A-Za-z0-9_.-]/g, '-').slice(0, 40) || 'unknown';
 /** The counter keys one report adds to (each at most once per browser). */
 export function counterKeys(report) {
