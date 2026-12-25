@@ -84,6 +84,24 @@ static uint32_t files_host_write_ms;static unsigned files_host_written;
 #define FROST_HOST_FLASH(a,n) (((a)>=FROST_FILES_BASE && (a)<FROST_FILES_END && (n)<=FROST_FILES_END-(a)) || \
                                ((a)>=0x060000u && (a)<0x13c000u && (n)<=0x13c000u-(a)))
 void frost_store_scan(void);
+#ifdef FROST_BT_OWN
+/* The Bluetooth keys (bt_keys.h) are never read out: any sector whose data begins like theirs, also one a power cut left
+ * without a header, and the one being written or erased. The header stays readable, so that the computer sees the sector is taken. */
+static unsigned files_keys_job;                     /* the background job writes the keys */
+static int files_secret(uint32_t a,unsigned n)
+{
+    uint32_t s,b;
+    if(a>=FROST_FILES_END || a+n<=FROST_FILES_BASE)return 0;
+    for(s=(a-FROST_FILES_BASE)/FROST_FILES_SECTOR;s<FROST_FILES_SECTORS;++s){
+        b=FROST_FILES_BASE+s*FROST_FILES_SECTOR;
+        if(a+n<=b+FROST_FILE_HEADER)return 0;
+        if(a<b+FROST_FILES_SECTOR && ((files_keys_job && s==files_busy) || (FROST_FILE_AT(b)[64]==0x46 && FROST_FILE_AT(b)[65]==0x4b && FROST_FILE_AT(b)[66]-1u<2u)))return 1;
+    }
+    return 0;
+}
+#else
+#define files_secret(a,n) 0
+#endif
 /* USB host commands 7E 05/07/08/0D/0E (OpenGP5 0.5 wire). pl = the platform's
  * reply buffer (pl[0..1] = 7E xx already). Returns reply length, 0 if the
  * request is not one of these (the platform then handles it as before). */
@@ -95,7 +113,7 @@ static unsigned frost_files_host(const uint8_t *q,unsigned len,uint8_t *pl,unsig
     if(len<2 || q[0]!=0x7e)return 0;
     if(q[1]==0x05 && len==7){          /* read <addr u32> <count <= 64> -> 7E 05 <ok> <bytes> */
         cnt=q[6];pl[2]=0;
-        if(cnt && cnt<=64u && 3u+cnt<=max && FROST_HOST_FLASH(a,cnt)){
+        if(cnt && cnt<=64u && 3u+cnt<=max && FROST_HOST_FLASH(a,cnt) && !files_secret(a,cnt)){
             const volatile uint8_t *p=FROST_FILE_AT(a);for(i=0;i<cnt;++i)pl[3+i]=p[i];pl[2]=1;return 3+cnt;
         }
         return 3;

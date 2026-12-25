@@ -1226,6 +1226,10 @@ static void save_service(uint32_t now)
         ++generation;
     }
     if(save_held==255u)globals_service(now);
+#ifdef FROST_BT_OWN
+    bt_classic_service(now);
+    if(save_held==255u && !globals_due)bt_keys_service(now);
+#endif
 }
 static uint32_t load_words[FROST_PRESET_COMPACT_WORDS];
 /* An empty preset slot loads as a stored all-empty preset: every block EMPTY,

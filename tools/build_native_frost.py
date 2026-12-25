@@ -68,7 +68,7 @@ def copy_source(work, reference, taps, test):
     return source
 
 
-def adapt_controller(stage, platform):
+def adapt_controller(stage, platform, hot=HOT):
     """48 kHz, 320 MHz, the audio code in RAM and flash writes between audio blocks. platform: the NAM Loader's."""
     controller = stage / "platform/nds32"
     layout = (platform / "platform/nds32/start/app.ld").read_text()
@@ -80,7 +80,7 @@ def adapt_controller(stage, platform):
     edit(controller / "build.sh", (
         "-DGP5_USB_PLAY_AT=166u -DGP5_USB_REC_AT=166u",
         "-DGP5_USB_PLAY_AT=200u -DGP5_USB_REC_AT=0u -DGP5_SAMPLE_RATE=48000u -DGP5_CTL_MHZ=320u"))
-    adapt_hot_code(stage, HOT, "firmware.c")
+    adapt_hot_code(stage, hot, "firmware.c")
 
     for name in ("hal/clock.c", "hal/clock.h", "hal/timer.h", "hal/tick.c", "led.c"):
         shutil.copyfile(platform / "platform/nds32" / name, controller / name)
@@ -154,7 +154,7 @@ def host_tests(work, source, stage, files):
     run(*cc, "-I", shim, "-I", source / "tests/stubs", *include, tests / "screens.c", "-lm", "-o", work / "screens-host",
         cwd=work)
     run(work / "screens-host", *files, screens, cwd=work, env=env)
-    for name in ("storage", "factory", "foot", "midi", "web"):
+    for name in ("storage", "factory", "foot", "midi", "web", "keys"):
         run(*checked, "-O2", "-I", shim, "-I", source / "tests/stubs", *include, tests / f"{name}.c", "-lm", "-o", work / f"{name}-host",
             cwd=work)
         run(work / f"{name}-host", *files, screens, cwd=work, env=env)
@@ -178,6 +178,8 @@ def main():
     parser.add_argument("--cab", required=True, type=Path, help="built-in cab: 512-tap 48 kHz CAB1 file")
     parser.add_argument("--channel", choices=("beta", "release"), default="release")
     parser.add_argument("--beta-number", type=int, default=1)
+    parser.add_argument("--bt-own", action="store_true", help="a TEST image with Frost's own Bluetooth Classic link (never a release)")
+    parser.add_argument("--ble-beside", action="store_true", help="with --bt-own: Bluetooth MIDI stays on beside that link (a TEST image)")
     options = parser.parse_args()
     cabinet, taps = read_cab(options.cab)
     # As loud as an imported cabinet: those are levelled to a response peak of one when they load (ir_normalize.h).
@@ -192,12 +194,15 @@ def main():
     run(sys.executable, "-B", source / "tools/prepare_gp5.py", "--platform", options.platform.resolve(),
         "--media-platform", options.media_platform.resolve(), "--stage", stage, "--channel", options.channel,
         "--beta-number", str(options.beta_number), "--audio-input", "adc", "--audio-output", "line-test", "--control-scheduler",
-        "--large-code", "--xflash", "--overlays", "--reverb-int16", "--dsp-usage", "--ir-link", cwd=source, env=env)
+        "--large-code", "--xflash", "--overlays", "--reverb-int16", "--dsp-usage", "--ir-link", *(["--bt-own"] if options.bt_own else []),
+        *(["--ble-beside"] if options.ble_beside else []), cwd=source, env=env)
     frost = stage / "firmwares/frost"
     shutil.copyfile(source / "firmware/dsp/nam_link.h", frost / "dsp/nam_link.h")
     for processor in ("dsp", "nds32"):
         shutil.copytree(source / "firmware/native_link", frost / processor / "firmware/native_link")
-    adapt_controller(stage, platform)
+    # The music from Bluetooth joins the sound in the audio interrupt: that part runs from RAM too.
+    hot_bt = ("frost_bts_pull", "bts_feed") if options.bt_own else ()
+    adapt_controller(stage, platform, HOT + hot_bt)
     andes = tools / "andes/v3s/nds32le-elf-mculib-v3s/bin"
     kernel_test(work, source, andes)
     host_tests(work, source, stage, test_files(work, test, cabinet))
@@ -206,7 +211,7 @@ def main():
     image = shutil.copyfile(stage / "build/GP5_Frost_line_test.bin", work / "GP-5_Frost_Merged_48k.bin")
     elf = stage / "platform/nds32/out/app.elf"
     hot = check_hot_code(tool_output(andes / "nds32le-elf-nm", "--defined-only", elf),
-                         tool_output(andes / "nds32le-elf-objdump", "-d", "-j", ".hot", elf), HOT_PRESENT)
+                         tool_output(andes / "nds32le-elf-objdump", "-d", "-j", ".hot", elf), HOT_PRESENT + hot_bt[:1])
     print(f"controller audio code: {hot} bytes, all in RAM")
     record = {"frost_revision": git(ROOT, "rev-parse", "HEAD"),
               "source_dirty": bool(git(ROOT, "status", "--porcelain")),

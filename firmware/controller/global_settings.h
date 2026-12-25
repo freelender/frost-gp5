@@ -7,6 +7,9 @@
  * reconcile client; output level scales the volume knob's level; brightness
  * drives the backlight. Main-loop code only. */
 #include "preset_store.h"
+#ifdef FROST_BT_OWN
+#include "bt_keys.h"
+#endif
 #include "firmware/protocol/global_wire.h"
 #include "firmware/version.h"
 #ifdef FROST_USB_AUDIO
@@ -171,6 +174,9 @@ static void globals_apply_bluetooth(void)
 #ifdef FROST_USB_AUDIO
     gp5_bt_set_enabled((int)globals.bluetooth);
 #endif
+#ifdef FROST_BT_OWN
+    bt_classic_set(globals.bluetooth,gp5_ms());
+#endif
 }
 static inline unsigned globals_level(unsigned knob_level){return knob_level*globals.out_level/100u;}
 #define FROST_GLOBALS_RETRY_MS 5000u
@@ -190,6 +196,9 @@ static void globals_factory_erase(void)
     for(s=0;s<FROST_FILES_SECTORS;++s)if(!store_sector_blank(s))(void)frost_flash_erase(FROST_FILES_BASE+s*FROST_FILES_SECTOR);
     gp5_uart0_rx_err_clear();gp5_uart0_rx_int_clear();++files_epoch;
     globals_defaults(&globals);globals_instrument_kept=0;
+#ifdef FROST_BT_OWN
+    bt_keys_forget();
+#endif
     globals_kept_rec=0;   /* and the factory presets come again (factory_store.h) */
 }
 
