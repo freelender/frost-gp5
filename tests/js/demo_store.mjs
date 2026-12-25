@@ -1,17 +1,22 @@
 // Demo preset store and the simulated pedal's preset recall / save (7E 1C, 1D, 20). Host evidence only.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { DemoStore, buildPresetRecord, readPresetRecord } from '../../web/demo_store.js?v=1.20.0';
-import { simulatedPedal } from '../../web/sim.js?v=1.20.0';
+import { DemoStore, buildPresetRecord, readPresetRecord } from '../../web/demo_store.js?v=1.21.0';
+import { simulatedPedal } from '../../web/sim.js?v=1.21.0';
 const catalog = JSON.parse(readFileSync(new URL('../../web/effects.json', import.meta.url)));
 const store = new DemoStore(catalog);
 // seeds
 const list = await store.presets();
-assert.deepEqual(Object.keys(list).map(Number), [0, 1, 2, 3, 4, 5, 6, 7]);
-assert.equal(list[0].name, 'CLEAN SPARKLE'); assert.equal(list[7].name, 'ACOUSTIC SHEEN');
-for (let i = 0; i < 8; i++) assert.equal((await store.presetGet(i)).length, 436);   // nine-slot (version 2) records, like the demo pedal
+assert.deepEqual(Object.keys(list).map(Number), [...Array(13).keys()]);
+assert.equal(list[0].name, 'FROST GP-5'); assert.equal(list[7].name, 'ACOUSTIC SHEEN');
+for (let i = 0; i < 13; i++) assert.equal((await store.presetGet(i)).length, 436);   // nine-slot (version 2) records, like the demo pedal
 assert.equal(readPresetRecord(await store.presetGet(0)).types.length, 9);
-assert.equal(await store.presetGet(8), null);
+assert.equal(await store.presetGet(13), null);
+// example AMP models and cabinets, and the NAM presets use them
+const models = (await store.amps()).models, irs = await store.irs();
+assert.equal(models[2].label, 'CHIME 30 BRIGHT'); assert.equal(irs[3].label, '2X12 ALNICO'); assert.equal(store.irName(3), '2X12 ALNICO');
+{ const chime = readPresetRecord(await store.presetGet(9)); assert.equal(chime.name, 'NAM CHIME');
+  assert.equal(chime.values[2][0], 2, 'its NAM block plays MODEL 02'); assert.equal(chime.cabs[3], 4, 'its IR block plays CAB 04'); }
 // round trip
 const chain = { types: [1, 3, 45, 255, 22, 19], enabled: [1, 0, 1, 0, 1, 1], values: [[30], [], [32, 62, 60], [], [40], [22, 2]], order: [2, 0, 1, 5, 4, 3], cabs: [0, 0, 0, 0, 0, 0] };
 const back = readPresetRecord(buildPresetRecord('ROUND TRIP', chain));

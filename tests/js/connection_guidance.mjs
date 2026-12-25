@@ -13,7 +13,7 @@ async function attempt(identity, error = null) {
   let closed = false, route = null, attached = false;
   const state = { mode: 'off', op: null };
   const context = {
-    $, state, isBusy: () => false, toast() {}, showStatus() {}, updateButtons() {},
+    $, state, isBusy: () => false, toast() {}, showStatus() {}, updateButtons() {}, backToDemo() {},
     status: (kind, text) => { $('status').kind = kind; $('status').text = text; },
     disconnect: () => { state.mode = 'off'; }, go: view => { route = view; },
     MidiPedal: { connect: async () => {
@@ -23,7 +23,7 @@ async function attempt(identity, error = null) {
     PedalFiles: class { async who() { return identity; } },
     live: { attach: async () => { attached = true; return true; } },
     meters: { start: () => { context.metersStarted = true; } },   // the level meters (level_meter.js): USB only
-    lost() {}, setLivePanel() {}, refreshAll: async () => {},
+    lost() {}, setLivePanel() {}, renderPresetNav() {}, refreshAll: async () => {},
   };
   vm.runInNewContext(notice + connect + '\nthis.run = connect; this.clear = () => notice(\'\');', context);
   await context.run();

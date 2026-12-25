@@ -1,8 +1,8 @@
 // index.html?demo: a simulated pedal for the live effects editor (7E 14..18,
 // same replies as firmware/controller/live_host.h), to try the page without
 // hardware. Nothing here talks to a real pedal.
-import { buildPresetRecord, readPresetRecord } from './demo_store.js?v=1.20.0';
-import { pairOrder, ringAdmits } from './dsp_cost.js?v=1.20.0';
+import { buildPresetRecord, readPresetRecord } from './demo_store.js?v=1.21.0';
+import { pairOrder, ringAdmits } from './dsp_cost.js?v=1.21.0';
 
 // A nine-slot pedal: six effects, then three empty blocks. store (optional, a demo_store.js DemoStore): the presets
 // 7E 1C / 1D / 20 recall and save, all in memory. Six-slot records load with blocks 7 to 9 empty.
@@ -35,7 +35,7 @@ export function simulatedPedal(catalog, store = null) {
         for (let i = 0; i < Math.max(8, v.length); i++) { const x = v[i] ?? 0; out.push(x & 255, (x >> 8) & 255); }
         return Uint8Array.from(out);
       }
-      if(op===0x19 && ok && hasCab(types[s])){const nam=types[s]===33;const out=[0x7e,0x19,1,s,cabs[s],0,0,cabs[s]<(nam?2:1)?1:0];const name=new TextEncoder().encode(nam && cabs[s]===0?'NONE':cabs[s]>(nam?1:0)?'EMPTY':nam?'BUILT-IN':'BUILT IN');for(let i=0;i<16;i++)out.push(name[i]||0);out.push(0);return Uint8Array.from(out);}
+      if(op===0x19 && ok && hasCab(types[s])){const nam=types[s]===33;const out=[0x7e,0x19,1,s,cabs[s],0,0,cabs[s]<(nam?2:1)||(!nam&&store?.irName?.(cabs[s]-1))?1:0];const name=new TextEncoder().encode(nam && cabs[s]===0?'NONE':cabs[s]>(nam?1:0)?((!nam&&store?.irName?.(cabs[s]-1))||'EMPTY'):nam?'BUILT-IN':'BUILT IN');for(let i=0;i<16;i++)out.push(name[i]||0);out.push(0);return Uint8Array.from(out);}
       if(op===0x19)return Uint8Array.from([0x7e,0x19,0]);
       if(op===0x1a){const accepted=ok && hasCab(types[s]) && Number.isInteger(a) && a>=0 && a<=(types[s]!==33?42:cabs[s]?1:0);if(accepted)cabs[s]=a;return Uint8Array.from([0x7e,op,accepted?1:0]);}
       if ((op === 0x15 || op === 0x16) && ok && busy) return Uint8Array.from([0x7e, op, 0]);

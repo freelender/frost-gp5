@@ -1,7 +1,8 @@
 // web/ble.js against a fake GATT pedal: BLE-MIDI framing and one question and answer.
 import assert from 'node:assert/strict';
-import { encodeBle, bleDecoder, BlePedal, READS, RECONNECT } from '../../web/ble.js';
-import { buildSysex, parseSysex } from '../../web/pedal.js';
+import { encodeBle, bleDecoder, BlePedal, QUERY_TRIES, READS, RECONNECT } from '../../web/ble.js';
+import { LiveChain } from '../../web/live.js';
+import { buildSysex, parseSysex, PedalFiles } from '../../web/pedal.js';
 
 for (let n = 0; n <= 100; n++) {   // every split position, the longest frames included
   const msg = buildSysex(Array.from({ length: n }, (_, i) => i & 255)), got = [];
@@ -31,7 +32,7 @@ pedal.close();
 // ---- a fake pedal on a fake GATT device: flash reads, refused writes, a link that drops ----
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const FLASH = Uint8Array.from({ length: 4096 }, (_, i) => (i * 7 + 3) & 255);
-function fakeDevice({ maxRead = 64, refuseEvery = 0, opens = Infinity, lateFirst = 0, delay = 0, replyTimes } = {}) {
+function fakeDevice({ maxRead = 64, refuseEvery = 0, opens = Infinity, lateFirst = 0, delay = 0, replyTimes, lose = [] } = {}) {
   let started;
   const dev = new Target(); dev.name = 'Frost'; dev.reads = []; dev.connects = 0; dev.failOpens = 0;
   let io = null, writes = 0;
@@ -40,6 +41,7 @@ function fakeDevice({ maxRead = 64, refuseEvery = 0, opens = Infinity, lateFirst
     let reply = infoReply;
     if (q[1] === 0x05) {
       const at = q[2] | (q[3] << 8) | (q[4] << 16) | (q[5] << 24), n = q[6]; dev.reads.push(n);
+      if (lose.includes(dev.reads.length)) return;            // this reply (counted from 1) is lost
       if (n > maxRead) return;                                // too long for this link: the reply never comes
       reply = [0x7e, 0x05, 1, ...FLASH.subarray(at, at + n)];
     }
@@ -86,6 +88,20 @@ const flashRead = async (p, at, n) => { const r = await p.ask([0x7e, 0x05, at & 
   assert.equal(READS.at(-1), 16, 'the old fixed size stays the floor');
   p.close();
 }
+{ // three pieces asked at once, and the short last one
+  const dev = fakeDevice({ delay: 5 }), p = await BlePedal.attach(dev), f = new PedalFiles(q => p.ask(q), 3, { piece: 192 });
+  assert.deepEqual([...await f.read(10, 700)], [...FLASH.subarray(10, 710)]);
+  assert.deepEqual(dev.reads, [...new Array(10).fill(64), 60]); p.close();
+}
+for (const which of [1, 2, 3]) { // one of the three replies is lost, whichever: nothing lands at another address
+  const dev = fakeDevice({ lose: [which] }), p = await BlePedal.attach(dev), f = new PedalFiles(q => p.ask(q), 3, { piece: 192 }); p.readTimeout = 60;
+  assert.deepEqual([...await f.read(0, 384)], [...FLASH.subarray(0, 384)]);
+  assert.equal(dev.reads.length, 9); assert.equal(p.together, true); p.close();
+}
+{ // losing replies again and again: one by one from then on
+  const dev = fakeDevice({ lose: [2, 8] }), p = await BlePedal.attach(dev), f = new PedalFiles(q => p.ask(q), 3, { piece: 192 }); p.readTimeout = 60;
+  assert.deepEqual([...await f.read(0, 768)], [...FLASH.subarray(0, 768)]); assert.equal(p.together, false); assert.equal(dev.reads.length, 18); p.close();
+}
 { // the browser refuses one write in three (its GATT queue busy): the packet is sent again, nothing is lost
   const dev = fakeDevice({ refuseEvery: 3 }), p = await BlePedal.attach(dev);
   for (let i = 0; i < 4; i++) assert.deepEqual(await flashRead(p, 64 * i, 64), Array.from(FLASH.subarray(64 * i, 64 * i + 64)));
@@ -106,6 +122,20 @@ RECONNECT.splice(0, RECONNECT.length, 10, 20, 30);   // short pauses for the tes
   dev.drop();
   assert.deepEqual(await flashRead(p, 0x40, 64), Array.from(FLASH.subarray(0x40, 0x80)));
   assert.equal(p.readSize, 64, 'replies lost to a drop do not shrink the pieces');
+  p.close();
+}
+{ // the link drops in the middle of a long load and stays down longer than every retry: the load goes on, whole
+  const dev = fakeDevice({ delay: 5 }), p = await BlePedal.attach(dev), files = new PedalFiles(q => p.ask(q)); p.readTimeout = 40;
+  RECONNECT.splice(0, RECONNECT.length, 300);
+  setTimeout(() => dev.drop(), 60);
+  assert.deepEqual([...await files.read(0, 2048)], [...FLASH.subarray(0, 2048)]);
+  assert.equal(p.reconnects, 1); assert.equal(p.readSize, 64);
+  RECONNECT.splice(0, RECONNECT.length, 10, 20, 30);
+  p.close();
+}
+{ // gone for good while a question waits: it ends without an answer, it does not hang
+  const dev = fakeDevice({ opens: 1 }), p = await BlePedal.attach(dev); dev.drop();
+  assert.equal(await p.ask([0x7e, 0x18]), null);
   p.close();
 }
 { // a reply that comes late, after the page asked again: the next address must not get it (it has no address in it)
@@ -136,6 +166,35 @@ RECONNECT.splice(0, RECONNECT.length, 10, 20, 30);   // short pauses for the tes
   const dev = fakeDevice({ opens: 1 }), p = await BlePedal.attach(dev), heard = [];
   p.onlost = () => heard.push('lost'); dev.drop(); p.close(); await sleep(120);
   assert.deepEqual(heard, []); assert.equal(dev.failOpens, 0);
+}
+// ---- the editor's questions over a link that loses replies: asked again, and never answered with another block's ----
+function questionDevice(reply) {
+  const dev = new Target(); dev.name = 'Frost'; dev.asked = []; let c = null;
+  const say = r => { for (const p of encodeBle(buildSysex(r))) c.l.characteristicvaluechanged?.({ target: { value: new DataView(p.buffer) } }); };
+  const answer = bleDecoder(m => { const q = [...parseSysex(m)]; dev.asked.push(q.join(' ')); reply(q, dev.asked.length, say); });
+  c = new Target(); c.startNotifications = async () => {}; c.writeValueWithoutResponse = async p => answer(p);
+  dev.gatt = { connect: async () => ({ getPrimaryService: async () => ({ getCharacteristic: async () => c }) }), disconnect() {} };
+  return dev;
+}
+const chainReply = [0x7e, 0x18, 1, 34, 13, 255, 255, 255, 255, 255, 255, 255, 0, 1, 2, 3, 4, 5, 6, 7, 8, 1, 1, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 1, 0, 0];
+{ // two lost replies to the chain: the third brings it
+  const dev = questionDevice((q, n, say) => { if (n > 2) say(chainReply); }), p = await BlePedal.attach(dev); p.readTimeout = 20;
+  const c = await new LiveChain(q => p.ask(q)).chain();
+  assert.deepEqual(c.types.slice(0, 3), [34, 13, 255]); assert.equal(dev.asked.length, 3);
+  p.close();
+}
+{ // a pedal that never answers: three times, then null; an edit is sent once only
+  const dev = questionDevice(() => {}), p = await BlePedal.attach(dev); p.readTimeout = 10;
+  assert.equal(await p.ask([0x7e, 0x18]), null); assert.equal(dev.asked.length, QUERY_TRIES);
+  p.ask([0x7e, 0x15, 0, 0, 1, 0]); await sleep(60); assert.equal(dev.asked.length, QUERY_TRIES + 1);
+  p.close();
+}
+{ // block 0 answers late, after it was asked again: its second answer is not taken for block 1
+  const slot = s => [0x7e, 0x14, 1, s, 10 + s, 1, s, 0, ...new Array(16).fill(0)];
+  const dev = questionDevice((q, n, say) => setTimeout(() => say(slot(q[2])), n === 1 ? 30 : 15)), p = await BlePedal.attach(dev); p.readTimeout = 25;
+  const live = new LiveChain(q => p.ask(q));
+  for (const s of [0, 1, 2]) assert.equal((await live.slot(s)).type, 10 + s);
+  p.close();
 }
 console.log('BLE transport: framing, request/reply, 64-byte reads with step-down, write retry and reconnection (host mocks).');
 process.exit(0);   // the reply timeouts are still pending

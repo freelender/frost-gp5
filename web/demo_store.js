@@ -2,8 +2,8 @@
 // preset list, Save and Compare can be tried without a pedal. Presets are real nine-slot (version 3) records
 // (the layout store.js describes), kept in this page's memory only: nothing here reaches a pedal
 // or any storage, and a reload starts again from the seed below.
-import { crc32 } from './pedal.js?v=1.20.0';
-import { PRESETS, checkPreset, isNativePreset, nativeNam, presetName, renamePreset, recordSlots, recordStride } from './store.js?v=1.20.0';
+import { crc32 } from './pedal.js?v=1.21.0';
+import { PRESETS, checkPreset, isNativePreset, nativeNam, presetName, renamePreset, recordSlots, recordStride } from './store.js?v=1.21.0';
 
 const EMPTY = 255, IR = 3, SLOTS = 9;   // the demo is a nine-slot pedal (sim.js): blocks 7 to 9 start empty
 const b64enc = b => { let s = ''; for (const x of b) s += String.fromCharCode(x); return btoa(s); };
@@ -56,16 +56,27 @@ export function readPresetRecord(rec, { floats = false } = {}) {
   return out;
 }
 
-// Eight illustrative sounds: [name, six blocks of [effect type, on, {PARAMETER NAME: value}] (255 = empty slot)].
+// Example AMP models (NAM captures, MODEL n) and cabinet IRs (CAB n+1 at key n), so the NAMs & IRs page and the
+// Editor's MODEL and CAB lists show what a pedal with files looks like. Names only: nothing to play or download.
+const DEMO_AMPS = { 1: 'CLEAN COMBO 2X12', 2: 'CHIME 30 BRIGHT', 3: 'BRIT 50 CRUNCH', 4: 'LEAD 100 HOT', 5: 'TWEED EDGE', 6: 'MODERN HIGH GAIN', 7: 'BASS TUBE 300' };
+const DEMO_IRS = { 0: '2X12 OPEN BACK', 1: '4X12 CLOSED', 2: '1X12 TWEED', 3: '2X12 ALNICO', 4: '4X12 MODERN', 5: '4X10 BASS' };
+// Eight illustrative sounds: [name, six blocks of [effect type, on, {PARAMETER NAME: value}] (255 = empty slot)], and
+// optionally the CAB each IR block plays (by block). The NAM blocks' MODEL and these CABs are the examples above.
 const SEED = [
-  ['CLEAN SPARKLE', [[29, 1, {}], [0, 0, {}], [45, 1, { GAIN: 32, TREBLE: 62, BRIGHT: 60 }], [3, 1, {}], [22, 1, { DEPTH: 40 }], [19, 1, { MIX: 22, MODE: 2 }]]],
+  // the one the demo opens on: a pedal of each colour (blue, yellow, black, grey, red, green, violet)
+  ['FROST GP-5', [[29, 1, { SENS: 52 }], [11, 1, { GAIN: 34, OUTPUT: 58 }], [47, 1, { GAIN: 44, TREBLE: 58, MASTER: 60 }], [3, 1, {}], [22, 1, { DEPTH: 36, MIX: 40 }], [42, 1, { REPEAT: 30, MIX: 24 }], [19, 1, { MIX: 24, MODE: 1 }]], { 3: 4 }],
   ['EDGE OF BREAKUP', [[1, 1, { THRESH: 30 }], [11, 1, { GAIN: 28, OUTPUT: 55 }], [46, 1, { GAIN: 48, MID: 58, MASTER: 56 }], [3, 1, {}], [5, 1, { REPEAT: 28, MIX: 22 }], [8, 1, { DECAY: 62, MIX: 18 }]]],
   ['BRIT CRUNCH', [[1, 1, { THRESH: 34 }], [12, 0, {}], [49, 1, { GAIN: 62, MID: 64, PRESENCE: 58 }], [3, 1, { VOL: 82 }], [17, 1, { 'E.LEVEL': 30, 'F.BACK': 26 }], [20, 1, { MIX: 16 }]]],
   ['BLUES DRIVE', [[29, 1, { SENS: 58 }], [10, 1, { GAIN: 46, LEVEL: 58 }], [47, 1, { GAIN: 40, TREBLE: 55, MASTER: 62 }], [3, 1, {}], [42, 1, { MIX: 24, WOW: 30 }], [20, 1, { DWELL: 46, MIX: 22 }]]],
   ['HIGH GAIN LEAD', [[32, 1, { THRESH: 55 }], [9, 1, { DRIVE: 38, LEVEL: 60 }], [51, 1, { GAIN: 74, MID: 46, PRESENCE: 62 }], [3, 1, { VOL: 78 }], [60, 1, { 'E.LEVEL': 28, 'F.BACK': 32 }], [19, 1, { MIX: 26, TIME: 52, MODE: 1 }]]],
   ['AMBIENT PAD', [[29, 1, {}], [25, 1, { INTENS: 48 }], [45, 1, { GAIN: 28, MASTER: 66 }], [3, 1, {}], [42, 1, { REPEAT: 55, MIX: 42, AGE: 55 }], [19, 1, { MIX: 48, TIME: 70, MODE: 4, TAIL: 1 }]]],
-  ['NAM CAPTURE', [[1, 1, {}], [13, 1, { DRIVE: 40 }], [33, 1, {}], [3, 1, {}], [5, 0, {}], [8, 1, { MIX: 20 }]]],
+  ['NAM CAPTURE', [[1, 1, {}], [13, 1, { DRIVE: 40 }], [33, 1, { MODEL: 3 }], [3, 1, {}], [5, 0, {}], [8, 1, { MIX: 20 }]], { 3: 2 }],
   ['ACOUSTIC SHEEN', [[44, 1, { BODY: 56, MODE: 1 }], [2, 1, { TREBLE: 58 }], [29, 1, {}], [EMPTY, 0, {}], [22, 1, { DEPTH: 28 }], [19, 1, { MIX: 20, MODE: 0 }]]],
+  ['NAM CLEAN', [[29, 1, {}], [1, 1, { THRESH: 26 }], [33, 1, { MODEL: 1, LEVEL: 56 }], [3, 1, {}], [22, 1, { DEPTH: 34 }], [19, 1, { MIX: 24, MODE: 2 }]], { 3: 1 }],
+  ['NAM CHIME', [[1, 1, {}], [11, 1, { GAIN: 22, OUTPUT: 58 }], [33, 1, { MODEL: 2 }], [3, 1, {}], [5, 1, { REPEAT: 24, MIX: 20 }], [20, 1, { MIX: 18 }]], { 3: 4 }],
+  ['NAM TWEED BLUES', [[29, 1, {}], [10, 1, { GAIN: 36 }], [33, 1, { MODEL: 5, GAIN: 20 }], [3, 1, {}], [42, 1, { MIX: 20 }], [20, 1, { MIX: 20 }]], { 3: 3 }],
+  ['NAM METAL', [[32, 1, { THRESH: 60 }], [9, 1, { DRIVE: 20, LEVEL: 64 }], [33, 1, { MODEL: 6, GAIN: -10 }], [3, 1, { VOL: 78 }], [60, 0, {}], [19, 1, { MIX: 16, MODE: 1 }]], { 3: 5 }],
+  ['NAM BASS', [[1, 1, { THRESH: 30 }], [33, 1, { MODEL: 7, BASS: 20 }], [3, 1, {}], [EMPTY, 0, {}], [EMPTY, 0, {}], [EMPTY, 0, {}]], { 2: 6 }],
 ];
 
 export class DemoStore {
@@ -73,10 +84,11 @@ export class DemoStore {
   constructor(catalog) {
     this.demo = true; this.slots = SLOTS; this.irSlots = 42;
     this.records = new Map();
-    SEED.forEach(([name, blocks], i) => {
+    SEED.forEach(([name, blocks, cabAt = {}], i) => {
       const full = [...blocks, ...Array(SLOTS - blocks.length).fill([EMPTY, 0, {}])];
       const values = full.map(([t, , set]) => (catalog.effects[t]?.params || []).map(p => set[p.name] ?? p.initial));
-      this.records.set(i, buildPresetRecord(name, { types: full.map(b => b[0]), enabled: full.map(b => b[1]), values, order: [...Array(SLOTS).keys()], cabs: Array(SLOTS).fill(0) }));
+      const cabs = full.map((b, s) => (b[0] === IR ? cabAt[s] || 0 : 0));
+      this.records.set(i, buildPresetRecord(name, { types: full.map(b => b[0]), enabled: full.map(b => b[1]), values, order: [...Array(SLOTS).keys()], cabs }));
     });
   }
   // Synchronous access for the simulated pedal (sim.js).
@@ -105,9 +117,10 @@ export class DemoStore {
     return { format: 'frost-preset', version: 1, number: i + 1, name: presetName(rec), record: b64enc(rec), models: [], cabs: [] };
   }
   async presetImport(i, file) { this.put(i, file.record); }
-  // The demo has no AMP models, cabinets, settings or backups.
-  async amps() { return { models: {}, used: 0 }; }
-  async irs() { return {}; }
+  // Example AMP models and cabinets (names only); no settings or backups.
+  async amps() { const models = {}; for (const [i, label] of Object.entries(DEMO_AMPS)) models[i] = { label, demo: true }; return { models, used: 0 }; }
+  async irs() { const out = {}; for (const [i, label] of Object.entries(DEMO_IRS)) out[i] = { label, demo: true }; return out; }
+  irName(i) { return DEMO_IRS[i] || null; }
   async migrate() { return 0; }
   async readGroup() { return null; }
   async ampGet() { return null; }

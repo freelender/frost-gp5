@@ -1,0 +1,905 @@
+/* Frost web on a phone (<= 760px wide, or on its side: <= 1000px wide and <= 500px high): the page behaves like an app. The pages sit in a tab bar at the bottom, the top bar
+   is one short row, page headings and panels are compact so a page's text fits on about one screen, and the pedals of the
+   chain stay large in a row that scrolls sideways. Every rule is inside the phone query: tablets and computers are untouched. */
+/* the effect library's category chips carry the pedal's short tag too (OD, DLY, REV…): only a phone shows it */
+.fx-filter .fxf-short { display: none; }
+/* the pages' button at the foot: a phone only */
+.mpagebtn { display: none; }
+@media (max-width: 760px), (max-width: 1000px) and (max-height: 500px) {
+  :root { --m-tabbar: 72px; --m-safe-b: env(safe-area-inset-bottom, 0px); --m-gap: 14px; }   /* --m-gap: the one side margin of every page */
+  /* nothing may make the page wider than the phone: Android then widens the whole page and it slides sideways */
+  html, body { overflow-x: clip; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body { overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
+  /* inputs under 16px make iOS zoom the page in when they get focus */
+  input, select, textarea { font-size: max(16px, 1em); }
+
+  /* ---------------- Skin · Frost ---------------- */
+  html:root[data-skin="frost"] {
+    /* the pages: a tab bar fixed at the bottom in two rows (five and four), icon over the page's name */
+    & .sidebar { position: fixed; inset: auto 0 0 0; z-index: 60; display: grid; grid-template-columns: repeat(5, minmax(min-content, 1fr)); column-gap: 2px; grid-auto-rows: minmax(46px, auto); align-items: stretch; width: 100%; height: auto; padding: 2px var(--m-gap) var(--m-safe-b); overflow: visible; border: 0; border-top: 1px solid var(--stroke); background: color-mix(in srgb, var(--bg, #080d16) 94%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+    & .sidebar .brand, & .sidebar .navlabel, & .sidebar .sidebarfoot { display: none; }
+    & .sidebar .nav, & .sidebar #nav, & .sidebar .utilitynav { display: contents; }
+    & .sidebar .nav a, & .sidebar #nav a, & .sidebar .utilitynav a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: auto; min-width: 0; min-height: 46px; height: auto; padding: 4px 2px; border: 0; border-radius: 8px; font-size: 10px; line-height: 1.1; text-align: center; white-space: normal; overflow-wrap: normal; background: none; box-shadow: none; }
+    & .sidebar :is(#nav, .utilitynav) a .navicon { display: grid; place-items: center; flex: none; width: 20px; height: 20px; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+    /* big buttons, the pictogram alone: the page's name stays as the link's name for screen readers (font-size 0) */
+    & .sidebar :is(#nav, .utilitynav) a { min-height: 52px; margin: 3px; font-size: 0 !important; border-radius: 12px; }
+    & .sidebar :is(#nav, .utilitynav) a .navicon { width: 28px; height: 28px; }
+    & .sidebar :is(#nav, .utilitynav) a .navicon svg { width: 27px; height: 27px; }
+    & .sidebar :is(#nav, .utilitynav) a.active { color: var(--accent, #4ec3ff); background: color-mix(in srgb, currentColor 12%, transparent); }
+    & .main { padding-bottom: calc(var(--m-tabbar) + var(--m-safe-b) + 12px); }
+
+    /* the top bar in two lines that fit the screen: the pedal's status and Connect, then Bluetooth, skin, language and GitHub
+       (the logo stays off it: the Editor tab goes home) */
+    & .topbar { position: sticky; top: 0; z-index: 50; display: block; min-height: 0; padding: 6px var(--m-gap); padding-top: max(6px, env(safe-area-inset-top, 0px)); background: color-mix(in srgb, var(--bg, #080d16) 94%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+    & .topbar .studiobrand { display: none; }
+    & .topright { display: flex; flex-wrap: wrap; justify-content: flex-start; align-content: flex-start; gap: 6px; width: 100%; min-width: 0; overflow: visible; }
+    & .topright > * { flex: 0 1 auto; min-width: 0; margin: 0 !important; }
+    & .topright { column-gap: 5px !important; }
+    & .topright > * { order: 1; }
+    & .topright .status { order: 5; flex: 1 1 0; min-width: 0; min-height: 34px; height: auto; max-width: none; padding: 2px 10px; font-size: 12px; line-height: 1.1; white-space: normal; overflow: visible; text-overflow: clip; }
+    & .topright .status :is(span, b) { white-space: normal; overflow: visible; text-overflow: clip; min-width: 0; }
+    & .topright :is(#connect, #install-start) { padding-inline: 8px; font-size: 12px; }
+    & .topright .status #status-text { font-size: 11px; white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
+    & .topright .status { padding-inline: 8px; gap: 5px; }
+    & .topright #connect, & .topright #install-start { order: 6; }
+    & .topright .btn, & .topright .skinpick, & .topright .lang, & .topright .ghlink { min-height: 34px; height: auto; padding-block: 4px; font-size: 13px; }
+    & .topright #skin { flex: 0 1 auto; width: auto; min-width: 0; max-width: 128px; padding-inline: 10px 6px; }
+    & .topright .lang { flex: 0 1 auto; max-width: 88px; padding-inline: 4px 0; }
+    & .topright .lang .langicon { display: none; }
+    & .topright .lang select { width: auto; max-width: 100%; }
+    & .topright [data-connect-ble] { padding-inline: 8px; }
+    & .topright .ghlink { flex: none; width: 32px; min-height: 32px; }
+
+    /* pages: less air around the content, smaller titles, the intro paragraph in two lines' worth of type */
+    & .container { padding: 12px var(--m-gap) 20px; }
+    & .view > .heading { gap: 6px; margin-bottom: 12px; }
+    & .view > .heading h1 { font-size: 26px; line-height: 1.1; margin: 0; }
+    & .view > .heading .eyebrow { font-size: 10.5px; margin: 0 0 2px; }
+    & .view > .heading p { font-size: 13.5px; line-height: 1.4; margin: 4px 0 0; }
+    & .panel, & .panel.pad, & .inspector, & .side { padding: 14px; border-radius: 14px; }
+    & .footer { padding: 12px 4px; font-size: 11.5px; }
+
+    /* ---- the editor ---- */
+    & #view-live > .editor-heading { margin-bottom: 10px; }
+    & #view-live .draghint, & .rigbar .boardhint { display: none; }
+    /* preset, tools, save and tempo: rows of 34px, 8px apart; the tools are icons (Compare keeps its name for screen readers) */
+    & #view-live .headingbuttons { gap: 8px; }
+    & #view-live .editor-heading .presetnavname { height: 46px; }
+    & #view-live .editor-heading #preset-nav-name { font-size: 14px; line-height: 1.1; white-space: normal; overflow: hidden; text-overflow: clip; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+    & #view-live .presetmeta:not(:has(> :not([hidden], .sr-only))) { display: none; }
+    & #view-live #edit-tools { gap: 4px; }
+    & #view-live #edit-tools .btn { height: 34px; min-height: 34px; min-width: 34px; padding-inline: 8px; }
+    & #view-live #compare-saved { font-size: 0; gap: 0; }
+    & #view-live #compare-saved .ico { width: 18px; height: 18px; }
+    & #view-live #savebox .btn { height: 34px; min-height: 34px; font-size: 13px; }
+    & #view-live .edtempo { height: 34px; font-size: 13px; }
+    /* the chain's title and its live line share one row */
+    & #view-live .rigbar { flex-wrap: nowrap; align-items: center; gap: 10px; padding: 8px 12px; }
+    & #view-live .rigbar .boardtitle { flex: none; font-size: 14px; }
+    & #view-live .rigbar #live-state { flex: 1 1 auto; min-width: 0; margin: 0; padding: 0; border: 0; background: none; font-size: 11.5px; line-height: 1.25; white-space: normal; overflow: visible; text-overflow: clip; }
+    & .rig { display: flex; flex-direction: column; gap: 12px; }
+    & .rig > .rigstage { order: 0; }
+    & .rig > .inspector { order: 1; }
+    & .rig > .fx-palette { order: 2; height: auto; max-height: none; }
+    & .fx-palette .fxp-list { max-height: 46dvh; overflow-y: auto; overscroll-behavior: contain; }
+    /* the chain: one big pedal per screen, the next one peeking at the edge; the row slides sideways and stops on each pedal */
+    & #view-live .rig .signal { min-height: 0; padding: 14px 0; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scroll-padding-inline: 0; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+    & #view-live .rig .signal::-webkit-scrollbar { display: none; }
+    & #view-live .rig .chainstrip { display: flex; flex: none; flex-wrap: nowrap; gap: 20px; width: max-content; min-width: 100%; padding-inline: calc(var(--m-gap) + 20px); }
+    & #view-live .rig .chainstrip .block, & #view-live .rig .chainstrip .block.tail { flex: none; width: calc(100vw - 2 * var(--m-gap) - 40px); max-width: 340px; min-width: 0; height: auto; min-height: min(56vh, 340px); padding: 16px 14px; gap: 14px; font-size: 16px; scroll-snap-align: center; }
+    & #view-live .rig .chainstrip .block:not(:last-child)::after { right: -21px; width: 20px; }
+    & #view-live .rig .chainstrip .block :is(.icon, .gear-icon) { transform: scale(2); margin: 28px auto; }
+    & #view-live .rig .chainstrip .block :is(.block-name, .name, .gear-name, strong) { font-size: 20px; line-height: 1.15; }
+  }
+
+  /* ---------------- every skin: only the pedals slide sideways; everything else stacks in one column ---------------- */
+  html :is(#view-looper .lpside, #view-metronome .mtlibgroups, #setlist-editor > .grid2, #view-about > .grid2) { display: flex !important; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 12px; overflow: visible; }
+  html :is(#view-looper .lpside, #view-metronome .mtlibgroups, #setlist-editor > .grid2, #view-about > .grid2) > * { flex: none; width: auto; min-width: 0; max-width: 100%; margin: 0; }
+  html #view-looper .lpfs :is(b, span) { font-size: max(10px, 1em); }
+  /* a search field keeps room for its whole hint (Search by name); its button wraps under it when they do not fit */
+  html .library-toolbar { flex-wrap: wrap; }
+  html .library-toolbar .search { flex: 1 1 170px; min-width: 0; }
+  /* the smallest words stay readable: 10px at least */
+  html .presetnavcaption { font-size: 10px !important; }
+  /* the looper's footswitch rows wrap inside their box */
+  html #view-looper .lpfsrow { flex-wrap: wrap; min-width: 0; }
+  html #view-looper .lpfs { min-width: 0; max-width: 100%; }
+  /* Flat Noir: words that sit straight on a page's coloured band were in light ink (unreadable on the gold); in black */
+  html[data-palette="poster"][data-tone="dark"] :is(#view-metronome, #view-looper) :is(.lpcheck, .ctllabel, .ctlnote),
+  html[data-palette="poster"][data-tone="dark"]:not(:has(#view-live:not([hidden]) > #live-panel:not([hidden]))) .container > .footer .legal { color: #0E0E0E !important; }
+  /* the looper's four tracks: two by two */
+  html #view-looper .lptracks { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; overflow: visible; }
+  html #view-looper .lptracks > * { min-width: 0; }
+  /* the drum patterns: the name gets the row's room (it wraps instead of being cut), its tempo goes under it */
+  html .mtlibrow { grid-template-columns: 20px 22px minmax(0, 1fr) auto; grid-template-areas: "chk num name add" "chk num meta add"; gap: 0 8px; padding-block: 6px; }
+  html .mtlibrow > .mtlibcheck { grid-area: chk; }
+  html .mtlibrow > .mtlibnum { grid-area: num; }
+  html .mtlibrow > .mtloopname { grid-area: name; white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.15; }
+  html .mtlibrow > .mtloopmeta { grid-area: meta; font-size: 11.5px; }
+  html .mtlibrow > .mtlibadd { grid-area: add; }
+  /* the effects of a preset's chain (Presets page): a long name wraps instead of being cut */
+  html #view-presets .fx { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; overflow-wrap: anywhere; line-height: 1.15; }
+  /* the looper's drum grid: a long sound name (Hi-hat abierto) wraps in its column */
+  html .lpgrid .lpgname { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; font-size: 11px; line-height: 1.05; }
+  /* the effect library: the whole screen, the search under the title, the categories in one row that slides, three
+     effects a row (the pages hold as many as fit) */
+  html .fx-dialog { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border: 0; border-radius: 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
+  html .fx-dialog .fx-dialoghead { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 10px; width: auto; min-width: 0; padding: max(8px, env(safe-area-inset-top, 0px)) var(--m-gap) 0 !important; }
+  /* the library on a phone: no headings (they stay for screen readers), the search right at the top beside the close
+     button, the categories just under it, and the room left for more rows of effects */
+  html .fx-dialog .fx-dialoghead > div { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  html .fx-dialog .fx-dialoghead h2 { font-size: 20px !important; line-height: 1.1; overflow-wrap: anywhere; }
+  html .fx-dialog .fx-dialoghead input { grid-column: 1; grid-row: 1; width: 100% !important; max-width: none; min-width: 0; margin: 0 !important; }
+  html .fx-dialog .fx-dialoghead > button { grid-column: 2; grid-row: 1; }
+  html .fx-dialog .fx-filters { display: flex !important; flex-wrap: nowrap !important; width: auto; min-width: 0; overflow-x: auto; scrollbar-width: none; padding: 4px var(--m-gap) 8px !important; }
+  html .fx-dialog .fx-filters::-webkit-scrollbar { display: none; }
+  html .fx-dialog .fx-filters > * { flex: none; }
+  html .fx-dialog .fx-filter .fxf-long { display: none; }
+  html .fx-dialog .fx-filter .fxf-short { display: inline; }
+  html .fx-dialog .fx-filters { flex-wrap: wrap !important; overflow: visible; gap: 6px !important; margin: 0 !important; padding-top: 8px !important; }
+  html .fx-dialog .fx-filter { padding: 6px 10px !important; font-size: 12px !important; min-height: 0; }
+  html .fx-dialog .fx-results-head { display: flex; flex-wrap: wrap; gap: 2px 10px; padding: 0 var(--m-gap) 4px !important; font-size: 12px; }
+  html .fx-dialog .fx-results-head > :first-child { flex: none; white-space: nowrap; }
+  /* the editor's and the library's help lines (14 effects, Click an effect to load it, Drag a knob…, Live: changes
+     apply at once) go on a phone; screen readers still get them */
+  html :is(.fx-dialog .fx-results-head, #view-live .workbench-help, #view-live #fxp-hint, #view-live #live-state, #view-live .micro) { position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; clip-path: inset(50%) !important; margin: 0 !important; padding: 0 !important; }
+  html .fx-dialog .fx-results { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; grid-auto-rows: 114px !important; gap: 6px 8px !important; padding: 4px var(--m-gap) 0 !important; }
+  html .fx-dialog .fx-info strong { font-size: 12px !important; }
+  /* the card's cost or warning (Shares with Space…) wraps inside the card instead of running past it */
+  html .fx-dialog .fx-card :is(.fx-info, .fx-info > *) { min-width: 0; max-width: 100%; }
+  html .fx-dialog .fx-load { display: block; font-size: 10.5px; line-height: 1.15; white-space: normal !important; overflow-wrap: anywhere; text-align: center; }
+  /* the home page's headline (Start by installing Frost): as big as the phone's width allows, a long word breaks with a hyphen */
+  html #onboarding-title, html .welcome-main :is(h1, h2) { font-size: clamp(30px, 12vw, 52px) !important; line-height: .98 !important; hyphens: auto; -webkit-hyphens: auto; overflow-wrap: break-word; }
+  html .view :is(h1, h2, h3) { hyphens: auto; -webkit-hyphens: auto; overflow-wrap: break-word; }
+  /* a phone has no pointer: a tapped pill must not stay in its hover colours (black, its words unreadable) */
+  @media (hover: none) {
+    html .topright > :is(#status, .status, .ghlink, .skinpick, .lang, #connect, #install-start, [data-connect-ble], .studiosearch):hover { background: transparent !important; color: inherit !important; }
+    html .topright > :is(#status, .status):hover :is(b, #status-text) { color: inherit !important; }
+  }
+  /* the controller page was 13px wider than the phone */
+  html #view-controller .ctl > * { min-width: 0; max-width: 100%; }
+
+  /* ---------------- Skins · Flat Lite and Flat Noir (data-palette="poster") ----------------
+     On a computer the poster is laid out to the window: fixed bands, the pills floating on the board, the headline docked
+     over the line-up. On a phone everything returns to the page's flow: a top row that slides sideways, the board with its
+     pedals sliding sideways, the headline and the edit tools under it, and the line-up turned into the tab bar. */
+  html[data-palette="poster"] {
+    --pp-foot: calc(var(--m-tabbar) + var(--m-safe-b));
+    & .main, &:has(#view-live:not([hidden])) .main, & .main:has(#view-live:not([hidden]) > #live-panel:not([hidden])) { height: auto; min-height: 100dvh; padding-bottom: calc(var(--m-tabbar) + var(--m-safe-b)); }
+    /* the top row in two lines: skin, language, Bluetooth and GitHub; then the pedal's pill (Connect, Demo, the pedal's
+       state: it changes length) alone across the second line, so it can grow (the logo stays off it: the Editor tab goes home) */
+    & .main > .topbar { position: sticky !important; top: 0; z-index: 40; display: block; margin: 0; padding: 6px var(--m-gap) !important; padding-top: max(6px, env(safe-area-inset-top, 0px)) !important; background: var(--pp-band, var(--pp-cream)); }
+    &:has(#view-live:not([hidden]) > #live-panel:not([hidden])) .main > .topbar { background: #0a0a0b; }
+    & .studiobrand { display: none !important; }
+    /* the top bar looks the same on every page: the Editor's (black band, white glass pills, the tempo in capitals) */
+    & .main > .topbar { background: #0a0a0b !important; }
+    & .topright :is(.studiosearch, .status, .skinpick, .lang, #connect, .edtempo, [data-connect-ble]) { color: #fff !important; background: #ffffff12 !important; box-shadow: 0 0 0 1px #ffffff3d !important; border: 0 !important; border-radius: 16px !important; font-weight: 700 !important; }
+    & .topright :is(.status b, .lang select, .skinpick) { color: #fff !important; }
+    & .topright .status::after { color: #fff !important; }
+    & .topright .status #status-text { color: #ffffffb3 !important; }
+    & .topright .edtempo { text-transform: uppercase; }
+    & .topright .edtempo > * + * { border-left: 1px solid #ffffff3d !important; }
+    & .topright .edtempo input[type="number"] { background: none !important; box-shadow: none !important; color: inherit !important; border: 0 !important; outline: none; }
+    & .topright :is(#skin, .lang select)::picker-icon { color: #fff; }
+    & .topright .ghlink { color: #fff !important; background: #ffffff12 !important; box-shadow: 0 0 0 1px #ffffff3d !important; border: 0 !important; border-radius: 50% !important; }
+    & .topright { position: static !important; display: flex; flex-wrap: wrap; justify-content: flex-start; align-content: flex-start; gap: 6px !important; width: 100%; min-width: 0; margin: 0 !important; overflow: visible; }
+    & .topright > * { flex: 0 1 auto; min-width: 0; margin: 0 !important; }
+    & .topright { column-gap: 5px !important; }
+    & .topright > .studiosearch { order: 0 !important; }
+    & .topright > #skin { order: 1 !important; }
+    & .topright > .lang { order: 2 !important; }
+    & .topright > [data-connect-ble] { order: 3 !important; }
+    & .topright > .ghlink { order: 4 !important; }
+    & .topright > .edtempo { order: 5 !important; }
+    & .topright > .status { order: 6 !important; }
+    & .topright > :is(#connect, #install-start) { order: 7 !important; }
+    /* the home page (no pedal yet): the same side margin as the bars */
+    & #view-live:not([hidden]):has(> #live-panel[hidden]) { padding-inline: var(--m-gap) !important; }
+    &[data-gear] .main > .container > .view:not(#view-live):not([hidden]) { padding-inline: var(--m-gap) !important; }
+    & .topright :is(.studiosearch, .status, .skinpick, .lang, #connect, .edtempo, [data-connect-ble]) { height: auto !important; min-height: 32px !important; font-size: 10px !important; letter-spacing: 0 !important; }
+    /* the pedal's pill: only as wide as its words (Connect, Demo · simulated pedal in two short lines), the GP-5 label off */
+    & .topright .status { flex: 0 1 auto; max-width: 34% !important; min-width: 0 !important; justify-content: flex-start; padding: 3px 10px !important; gap: 6px; line-height: 1.1; white-space: normal; text-overflow: clip; }
+    & .topright .status .statusdev { display: none !important; }
+    /* in demo it says only DEMO (the whole message stays for screen readers), so it fits beside the tempo */
+    & .topright .status[data-kind="demo"] #status-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    & .topright .status[data-kind="demo"]::after { content: "Demo"; font-weight: 800; }
+    & .topright .status #status-text { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
+    /* the tempo (Tempo, Tap, Send to pedal) on line 2, before the pedal's pill */
+    & .topright .edtempo { display: inline-flex !important; flex: 1 1 auto; justify-content: space-between; min-width: 0; height: 32px !important; }
+    & .topright .edtempo > * { padding-inline: 6px !important; white-space: nowrap; letter-spacing: 0 !important; }
+    & .topright .edtempo .edsend { gap: 4px; }
+    & .topright .edtempo input[type="number"] { width: 28px; font-size: 11px !important; }
+    & .topright #skin { flex: 1 1 auto; width: auto; min-width: 0; max-width: 110px; padding: 0 18px 0 8px !important; font-size: 10px !important; letter-spacing: 0 !important; background-position: right 7px center !important; text-overflow: ellipsis; background-position: right 8px center; }
+    & .topright .lang { flex: 1 1 auto; min-width: 0; max-width: 92px; padding: 0 !important; }
+    & .topright .lang select { font-size: 10px !important; letter-spacing: 0 !important; width: 100% !important; min-width: 0 !important; max-width: 100% !important; padding: 0 18px 0 8px !important; background-position: right 7px center !important; text-overflow: ellipsis; }
+    & .topright [data-connect-ble] { max-width: 78px; padding-inline: 8px !important; font-size: 10px !important; letter-spacing: 0 !important; }
+    & .topright .ghlink { flex: none; width: 32px !important; height: 32px !important; }
+    & .topright .studiosearch { width: auto !important; }
+    & .topright .studiosearch kbd { display: none; }
+    /* the board: as wide as the phone, its pedals in a row that slides sideways */
+    & .rig .rigbar { padding: 6px var(--m-gap) 0 !important; }
+    & #view-live .rig .signal { padding: 16px 0 64px !important; height: auto; min-height: 0; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scroll-padding-inline: 0; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+    & #view-live .rig .signal::-webkit-scrollbar { display: none; }
+    & #view-live .rig .chainstrip { flex-wrap: nowrap; width: max-content; padding-inline: var(--m-gap); }
+    & #view-live .rig .chainstrip .block { flex: none; scroll-snap-align: center; }
+    /* the headline sheet under the board: the preset's name, then the tools, save and tempo, each row as wide as it needs */
+    & #view-live:not([hidden]) .editor-heading { position: static !important; display: flex !important; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 8px; margin: 0 !important; padding: 12px var(--m-gap) 14px !important; }
+    & #view-live:not([hidden]) { display: flex; flex-direction: column; }
+    & #view-live:not([hidden]) .editor-heading .studiotitle { flex: 1 0 100%; min-width: 0; max-width: 100%; font-size: clamp(34px, 13vw, 60px) !important; line-height: .95 !important; padding-bottom: 6px; gap: 10px; overflow: visible; justify-content: flex-start; text-align: left; }
+    & #view-live:not([hidden]) .editor-heading .studiotitle .stname { min-width: 0; overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
+    & #view-live:not([hidden]) .editor-heading > :not(.studiotitle) { grid-column: auto !important; grid-row: auto !important; margin: 0 !important; align-self: center !important; justify-self: auto !important; }
+    & #view-live:not([hidden]) .editor-heading .postersearch { display: none; }
+    /* the sheet's rows start at the side margin: the tools, Save as wide as the sheet, the preset search */
+    & #view-live:not([hidden]) .editor-heading :is(.edittools, .savebar) { flex: 1 0 100%; justify-content: flex-start !important; }
+    & #view-live:not([hidden]) .editor-heading .savebar .savesplit { flex: 1 1 auto; }
+    & #view-live:not([hidden]) .editor-heading .savebar .savesplit > :first-child { flex: 1 1 auto; }
+    & #view-live:not([hidden]) .postersearch { width: 100% !important; max-width: none !important; margin-inline: 0 !important; justify-self: stretch !important; align-self: stretch !important; }
+    /* the home page (no pedal yet): the Editor's sheet has no preset to name, only a cream box saying FROST GP-5; it goes */
+    & #view-live:not([hidden]):has(> #live-panel[hidden]) > .editor-heading { display: none !important; }
+    /* the other pages: the Editor's sheet (the preset's name, the tools and Save) stays docked as one slim row over the tab
+       bar, which slides sideways; the page keeps that row clear */
+    & #view-live[hidden] { bottom: calc(var(--m-tabbar) + var(--m-safe-b)) !important; box-shadow: 0 -1px 0 var(--pp-line); }
+    & #view-live[hidden] > .editor-heading { display: flex !important; flex-direction: row !important; flex-wrap: nowrap !important; align-items: center; gap: 8px; height: 52px; margin: 0 !important; padding: 0 var(--m-gap) !important; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+    & #view-live[hidden] > .editor-heading::-webkit-scrollbar { display: none; }
+    & #view-live[hidden] > .editor-heading > * { flex: none; grid-column: auto !important; grid-row: auto !important; margin: 0 !important; align-self: center !important; }
+    & #view-live[hidden] > .editor-heading :is(#edit-tools, #savebox) { flex: none; flex-wrap: nowrap; margin: 0 !important; }
+    & #view-live[hidden] > .editor-heading .studiotitle { flex: none !important; width: auto !important; max-width: none; font-size: 16px !important; line-height: 1.05 !important; white-space: normal !important; padding: 0 !important; overflow: visible; }
+    & #view-live[hidden] > .editor-heading .studiotitle :is(.stname, *) { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
+    & #view-live[hidden] > .editor-heading :is(.posterstep, .postersearch, .presetstate, .comparebanner) { display: none !important; }
+    &:is(:has(#view-live[hidden]), :has(#view-live:not([hidden]) > #live-panel[hidden])) .main { padding-bottom: calc(var(--m-tabbar) + var(--m-safe-b) + 64px) !important; }
+    /* the pages the poster sets in two columns side by side: one column on a phone */
+    &[data-gear] .main > .container > :is(#view-models, #view-presets, #view-setlists, #view-looper, #view-metronome, #view-firmware, #view-about):not([hidden]) { grid-template-columns: minmax(0, 1fr) !important; column-gap: 0 !important; }
+    &[data-gear] .main > .container > :is(#view-models, #view-presets, #view-setlists, #view-looper, #view-metronome, #view-firmware, #view-about):not([hidden]) > * { grid-column: 1 !important; }
+    /* the page headlines stay bold and big, but sized to a phone: no word runs past the screen */
+    & .main > .container > .view:not(#view-live) :is(h2, .libdname) { font-size: clamp(20px, 6.6vw, 26px) !important; line-height: 1.05 !important; overflow-wrap: anywhere; }
+    & .main > .container > .view:not(#view-live) .paneltitle { font-size: clamp(17px, 5.4vw, 21px) !important; line-height: 1.1 !important; }
+    /* NAMs & IRs: on a computer its two tabs head the page's two columns (both lists show); on a phone each heads its own
+       list, one under the other: amp models, their list, then cabinet IRs and theirs */
+    &[data-gear] #view-models:not([hidden]) > .model-tabs { display: contents !important; }
+    &[data-gear] #view-models:not([hidden]) > .model-tabs .btn.btn.btn { grid-row: auto !important; grid-column: 1 !important; margin: 18px 0 10px !important; font-size: clamp(20px, 6.6vw, 26px) !important; line-height: 1.05 !important; white-space: normal; }
+    &[data-gear] #view-models:not([hidden]) > * { grid-row: auto !important; order: 0; }
+    &[data-gear] #view-models:not([hidden]) #models-tab-amps { order: 1; }
+    &[data-gear] #view-models:not([hidden]) > #models-amps { order: 2; }
+    &[data-gear] #view-models:not([hidden]) #models-tab-cabs { order: 3; }
+    &[data-gear] #view-models:not([hidden]) > #models-cabs { order: 4; }
+    /* pages that were wider than a phone: their rows wrap, the presets table slides inside its own box, the controller's photo
+       sits over its settings in one column */
+    & .library-toolbar, & .libhead, & .libbackup { flex-wrap: wrap; }
+    & .libscroll { max-width: 100%; overflow-x: auto; }
+    &:has(#view-controller:not([hidden])) { --ctl-r: 100%; }
+    &:has(#view-controller:not([hidden])) .main > .topbar { background: var(--pp-band); }
+    &[data-gear] .main > .container > #view-controller:not([hidden]) .ctl { grid-template-columns: minmax(0, 1fr) !important; column-gap: 0; }
+    &[data-gear] .main > .container > #view-controller:not([hidden]) .ctl > :not(.ctlstage) { grid-column: 1 !important; grid-row: auto; min-width: 0; }
+    &[data-gear] .main > .container > #view-controller:not([hidden]) .ctl > .ctlstage { grid-column: 1 !important; grid-row: auto !important; order: -1; width: 100%; }
+    & #view-controller:not([hidden]) .ctlstage { overflow: visible !important; }
+    & #view-controller:not([hidden]) .ctlbody { --s: calc((100vw - 28px) / 1200); position: relative !important; inset: auto !important; width: 100% !important; height: auto !important; aspect-ratio: 1200 / 896; margin: 0 0 72px !important; border-radius: 14px !important; }
+    & #view-controller:not([hidden]) :is(.ctlglow, .ctlglowrow, .ctlglownote) { max-width: 100%; min-width: 0; flex-wrap: wrap; }
+    /* the line-up becomes the tab bar: the pages in two rows (five and four) */
+    & .posterfoot { position: fixed; inset: auto 0 0 0; z-index: 60; padding: 0 0 var(--m-safe-b); background: var(--pp-cream); box-shadow: 0 -1px 0 var(--pp-line); }
+    & .posternav { display: grid; grid-template-columns: repeat(5, minmax(min-content, 1fr)) !important; column-gap: 2px; grid-template-rows: repeat(2, 52px) !important; grid-auto-flow: row; gap: 0; height: auto !important; margin: 0; padding: 2px var(--m-gap); border: 0; overflow: visible; font: 700 9.5px/1.1 var(--pp-head); letter-spacing: -.01em; }
+    & .posternav a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: auto; min-width: 0; padding: 4px 1px; white-space: normal; text-align: center; overflow-wrap: normal; border-radius: 8px; background: none; }
+    & .posternav a.active { background: var(--pp-ink); color: var(--pp-cream); }
+    & .posternav a .pnicon { margin: 0; }
+    & .posternav a .pntext { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    & .posternav a { position: relative; margin: 3px; border-radius: 12px; }
+    & .posternav a .pnicon { font-size: 26px !important; line-height: 1; width: auto !important; height: auto !important; }
+    /* the legal line: in the page, after the content (not fixed under the line-up) */
+    & .container > .footer { position: static !important; display: block; height: auto; margin: 16px 14px 8px; padding: 0; }
+    & .footer .stline { display: none; }
+    & .footer .legal { white-space: normal; }
+  }
+
+  /* ---------------- every skin: the pages' bar is one big button naming the page; it opens the menu (phone_menu.js) ---------------- */
+  html:root:not([data-palette="poster"]) .sidebar, html:root[data-palette="poster"] .posterfoot { display: flex !important; flex-direction: column !important; align-items: stretch; gap: 2px; padding: 6px var(--m-gap) calc(6px + var(--m-safe-b)) !important; }
+  html :is(.sidebar, .posterfoot) > .mpagebtn { display: flex; order: 2; align-items: center; gap: 12px; width: 100%; height: 56px; margin: 0; padding: 0 16px; border: 0; border-radius: 14px; cursor: pointer; font: inherit; font-size: 22px; font-weight: 800; line-height: 1; text-align: left; color: inherit; background: color-mix(in srgb, currentColor 10%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 28%, transparent); }
+  html :is(.sidebar, .posterfoot) > .mpagebtn:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+  html .mpagebtn .mpname { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+  html .mpagebtn .mpicon { display: grid; place-items: center; flex: none; width: 28px; height: 28px; font-size: 24px; }
+  html .mpagebtn .mpicon svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  html[data-palette="poster"] .mpagebtn .mpicon svg, html:not([data-palette="poster"]) .mpagebtn .mpglyph { display: none; }
+  html .mpagebtn .mpcaret { flex: none; font-size: 18px; transition: transform .15s; }
+  html[data-palette="poster"] .mpagebtn { text-transform: uppercase; color: var(--pp-ink, #0E0E0E); }
+  html .sidebar > :is(#nav, .nav, .utilitynav), html .posterfoot > .posternav { display: none !important; }
+}
+
+/* ================= One screen, one type scale =================
+   On a phone the page never scrolls: the top bar, the page and the pages' button share the screen, and only a list, a panel
+   or the chain scrolls inside it. A longer page is cut in sections (phone_sections.js: data-section on the page).
+   Everything is in a cascade layer because !important in a layer wins over !important outside it: this one place decides
+   the sizes, whatever each skin's stylesheet says. */
+.phonesections, .phonepick { display: none; }
+/* ---- how to allow Bluetooth on an http address (bluetooth_help.js) ---- */
+.blehelp { box-sizing: border-box; width: min(480px, calc(100vw - 20px)); max-width: none; max-height: calc(100dvh - 20px); margin: auto; padding: 16px; border: 1px solid #ffffff33; border-radius: 16px; background: #0f1823; color: #fff; font-size: 14px; line-height: 1.35; overflow: hidden auto; }
+@layer phone { .blehelp, .blehelp * { text-transform: none !important; } }   /* the link and the address are read and typed as they are */
+.blehelp::backdrop { background: #000a !important; }
+html[data-palette="poster"]:not([data-tone="dark"]) .blehelp { background: #ECE6D6 !important; color: #0E0E0E !important; border-color: #0E0E0E !important; }
+.blehelp h2 { margin: 0 0 6px !important; font-size: 18px !important; line-height: 1.2 !important; }
+.blehelp p { margin: 0 0 8px !important; color: inherit !important; }
+.blehelp ol { display: grid !important; gap: 9px !important; margin: 0 0 10px !important; padding: 0 !important; list-style: none !important; counter-reset: step !important; }
+.blehelp li { position: relative !important; min-height: 24px !important; padding-left: 34px !important; counter-increment: step !important; }
+.blehelp li::before { content: counter(step) !important; position: absolute !important; left: 0 !important; top: -2px !important; display: grid !important; place-items: center !important; width: 24px !important; height: 24px !important; border-radius: 50% !important; background: var(--accent, #4ec3ff) !important; color: #06121d !important; font-weight: 700 !important; }
+.blehelp-copy { display: flex !important; align-items: center !important; gap: 8px !important; margin-top: 5px !important; }
+.blehelp-copy code { flex: 1 1 0 !important; min-width: 0 !important; overflow-wrap: anywhere !important; font-family: inherit !important; font-size: 12px !important; line-height: 1.25 !important; user-select: all !important; -webkit-user-select: all !important; }
+.blehelp button { flex: none !important; min-height: 44px !important; padding: 4px 12px !important; border: 0 !important; border-radius: 12px !important; background: var(--accent, #4ec3ff) !important; color: #06121d !important; font: inherit !important; font-weight: 700 !important; cursor: pointer !important; }
+.blehelp-copy button { width: 118px !important; }
+.blehelp .blehelp-close { width: 100% !important; border: 1px solid currentColor !important; background: none !important; color: inherit !important; }
+.blehelp a { color: inherit !important; font-weight: 700 !important; text-decoration: underline !important; }
+html[data-palette="poster"]:not([data-tone="dark"]) .blehelp .blehelp-copy button, html[data-palette="poster"]:not([data-tone="dark"]) .blehelp li::before { background: #0E0E0E !important; color: #fff !important; }
+.blehelp :focus-visible { outline: 2px solid currentColor !important; outline-offset: 2px !important; }
+@layer phone {
+@media (max-width: 760px), (max-width: 1000px) and (max-height: 500px) {
+  /* ---- type: three sizes, two weights, one family (the drawn gear keeps its own lettering) ---- */
+  :root { --t-small: 12px; --t-text: 14px; --t-title: 18px; --t-bold: 700; --t-plain: 500; }
+  :where(body :not(svg, svg *, .glyph, .navglyph, .pnicon, .mpicon, .mpicon *, .mpcaret, .symbol, .ico, .gear-art *, .ctlbody *, [data-gear] .block *)) { font-family: Inter, system-ui, sans-serif !important; font-size: var(--t-text) !important; font-weight: var(--t-plain) !important; letter-spacing: 0 !important; }
+  body :is(b, strong, th, button, .btn, h1, h2, h3, h4, legend, .paneltitle, .libdname, .eyebrow):not([data-gear] .block *, .ctlbody *, .gear-art *) { font-weight: var(--t-bold) !important; }
+  body :is(small, th, .hint, .why, .muted, .micro, .eyebrow, .ctlnote, .ctlhelp, .ctlstate, .lpstatus, .mtloopmeta, .legal, .inputlabel, .presetnavcaption, #status-text, .status, .status b, .libdsub, .fx-info *, .fx-load, .fxp-group, .lpfs span, .lpfs b, .credits span):not([data-gear] .block *, .ctlbody *) { font-size: var(--t-small) !important; }
+  body :is(h1, h2, .paneltitle, .libdname, .mpname, .stname, .inspectorhead h2, .inspectorhead h3) { font-size: var(--t-title) !important; line-height: 1.2 !important; }
+  /* iOS zooms the page into a field under 16px; only there the fields are bigger */
+  @supports (-webkit-touch-callout: none) { body :is(input, select, textarea) { font-size: 16px !important; } }
+
+  /* ---- the screen ---- */
+  html:root, html:root body { height: 100dvh !important; min-height: 0 !important; overflow: hidden !important; }
+  html:root .main { position: relative !important; display: flex !important; flex-direction: column !important; box-sizing: border-box !important; width: 100% !important; height: calc(100dvh - var(--m-tabbar) - var(--m-safe-b)) !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; overflow: hidden !important; }
+  .main > .topbar { flex: none !important; position: relative !important; }
+  .main > .container { flex: 1 1 0 !important; display: flex !important; flex-direction: column !important; box-sizing: border-box !important; width: 100% !important; max-width: none !important; min-height: 0 !important; height: auto !important; margin: 0 !important; padding: 0 !important; overflow: hidden !important; }
+  .container > .view:not([hidden]) { flex: 1 1 0 !important; display: flex !important; flex-direction: column !important; align-items: stretch !important; gap: 10px !important; box-sizing: border-box !important; width: 100% !important; min-width: 0 !important; min-height: 0 !important; height: auto !important; margin: 0 !important; padding: 10px var(--m-gap) !important; overflow: hidden !important; }
+  html:root .container > .view[hidden] { display: none !important; }
+  .view > * { flex: none !important; min-width: 0 !important; max-width: 100% !important; }
+  .view .panel, .view .panel.pad { margin: 0 !important; }
+  /* the button at the foot names the page: its headline stays for screen readers */
+  .view > .heading:not(.editor-heading) { position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; clip-path: inset(50%) !important; }
+  .container > .banner { flex: none !important; max-height: 40dvh !important; margin: 8px var(--m-gap) 0 !important; overflow-y: auto !important; }
+  /* the legal line belongs to About */
+  .container:not(:has(> #view-about:not([hidden]))) > .footer { display: none !important; }
+  .container > .footer { flex: none !important; margin: 0 !important; padding: 0 var(--m-gap) 8px !important; }
+
+  /* ---- the top bar: one row, the pedal's state and Bluetooth; the rest is in the menu ---- */
+  .topright { display: flex !important; flex-wrap: wrap !important; align-items: center !important; justify-content: flex-start !important; gap: 6px !important; }
+  .main .topright { width: 100% !important; max-width: none !important; }
+  .topright > .status { order: 1 !important; flex: 1 1 80px !important; max-width: none !important; min-width: 0 !important; height: 36px !important; }
+  .topright > :is(#install-start, #connect, [data-connect-ble]) { order: 2 !important; flex: none !important; height: 36px !important; max-width: none !important; padding-inline: 10px !important; }
+  .topright > .edtempo { order: 3 !important; }
+  .topright > :is(.skinpick, .lang, .ghlink, #connect, #install-start) { display: none !important; }
+  .topright > .studiosearch { display: none !important; }
+  html:not(:has(#view-live:not([hidden]))) .topright > .edtempo { display: none !important; }
+
+  /* ---- the sections' buttons ---- */
+  .phonesections { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)) !important; gap: 6px !important; }
+  .phonesections button { min-width: 0 !important; min-height: 38px !important; padding: 4px 6px !important; border: 1px solid color-mix(in srgb, currentColor 35%, transparent) !important; border-radius: 10px !important; background: transparent !important; color: inherit !important; line-height: 1.1 !important; cursor: pointer !important; }
+  .phonesections button[aria-pressed="true"] { background: var(--accent, #4ec3ff) !important; border-color: transparent !important; color: #06121d !important; }
+  html[data-palette="poster"] .phonesections button[aria-pressed="true"] { background: #0E0E0E !important; color: #fff !important; }
+  .phonesections button:focus-visible { outline: 2px solid currentColor !important; outline-offset: 2px !important; }
+
+  /* what scrolls: the section on screen */
+  :is(#view-models > .model-pane, #view-presets .libdetail, #view-presets .libside, #view-usage .cvout, #setlist-editor > .grid2, #view-controller .ctl, #looper > :is(.lpstage, .lpside, .lpfeet2), #di-player, #metronome, #view-firmware > .grid2, #view-about > .grid2) { flex: 1 1 0 !important; min-height: 0 !important; height: auto !important; max-height: none !important; overflow: hidden auto !important; overscroll-behavior: contain !important; }
+  :is(#community, #setlist-editor, #looper) { flex: 1 1 0 !important; display: flex !important; flex-direction: column !important; gap: 10px !important; min-height: 0 !important; height: auto !important; margin: 0 !important; overflow: hidden !important; }
+
+  /* NAMs & IRs */
+  html:root[data-skin] #view-models:not([hidden]) > .model-tabs { display: flex !important; flex-direction: row !important; gap: 6px !important; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; }
+  html:root[data-skin] #view-models:not([hidden]) > .model-tabs .btn { flex: 1 !important; min-height: 38px !important; margin: 0 !important; padding: 4px 6px !important; border: 1px solid color-mix(in srgb, currentColor 35%, transparent) !important; border-radius: 10px !important; background: transparent !important; color: inherit !important; text-align: center !important; text-transform: none !important; }
+  html:root[data-skin] #view-models:not([hidden]) > .model-tabs .btn[aria-pressed="true"] { background: var(--accent, #4ec3ff) !important; color: #06121d !important; }
+  html:root[data-palette="poster"] #view-models:not([hidden]) > .model-tabs .btn[aria-pressed="true"] { background: #0E0E0E !important; color: #fff !important; }
+  #view-models > .model-pane[hidden] { display: none !important; }
+  #view-models .library .btn { padding-inline: 8px !important; }
+
+  /* Presets */
+  #view-presets > .libhead { display: none !important; }   /* but for Effect usage: its button in Backup, and the way back while it is open */
+  #view-presets:is([data-section="backup"], :has(> #usage:not([hidden]))) > .libhead { display: flex !important; margin: 0 0 10px !important; }
+  #view-presets > .libhead > h1, #view-presets .libbackup > :not(#usage-open) { display: none !important; }
+  #view-presets > .lib { flex: 1 1 0 !important; display: flex !important; flex-direction: column !important; min-height: 0 !important; height: auto !important; margin: 0 !important; overflow: hidden !important; }
+  #view-presets .libmain { flex: 1 1 0 !important; display: flex !important; flex-direction: column !important; min-height: 0 !important; height: auto !important; margin: 0 !important; overflow: hidden !important; }
+  #view-presets .libmain > * { flex: none !important; }
+  #view-presets .libscroll { flex: 1 1 0 !important; min-height: 0 !important; height: auto !important; max-height: none !important; overflow: auto !important; overscroll-behavior: contain !important; }
+  #view-presets:not([data-section="list"]) .libmain, #view-presets:not([data-section="detail"]) .libdetail, #view-presets:not([data-section="backup"]) .libside { display: none !important; }
+  /* Backup: a card for each action, what it does and its button; the wide page's two buttons stay out */
+  #view-presets .libside { flex-flow: column nowrap !important; align-items: stretch !important; justify-content: flex-start !important; padding: 14px !important; }
+  #view-presets .libside > :not(.libphone, #backup-state) { display: none !important; }
+  #view-presets .libside > #backup-state { order: -1 !important; }
+  #view-presets .libphone { display: flex !important; flex-direction: column !important; gap: 12px !important; }
+  #view-presets .libphone > * { flex: none !important; }
+  #view-presets .libphone :is(h2, h3, p, ul) { margin: 0 !important; }
+  #view-presets .libphone h2 { font-size: var(--t-title) !important; line-height: 1.2 !important; }
+  #view-presets .libphone :is(h3, b) { font-weight: 700 !important; }
+  #view-presets .libphone :is(p, li) { line-height: 1.4 !important; text-transform: none !important; }
+  #view-presets .libphone .why:empty { display: none !important; }
+  #view-presets .libpcard { display: grid !important; gap: 8px !important; padding: 14px !important; border: 1px solid color-mix(in srgb, currentColor 30%, transparent) !important; border-radius: 12px !important; }
+  #view-presets .libpcard .btn { width: 100% !important; min-height: 46px !important; margin-top: 4px !important; justify-content: center !important; text-align: center !important; }
+  #view-presets .libplog { display: grid !important; gap: 8px !important; padding: 0 !important; list-style: none !important; }
+  #view-presets .libplog:empty { display: none !important; }
+  #view-presets .libplog li { display: grid !important; grid-template-columns: minmax(0, 1fr) auto !important; gap: 2px 10px !important; padding-bottom: 8px !important; border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent) !important; overflow-wrap: anywhere !important; }
+  @media (orientation: landscape) {   /* the two actions side by side */
+    #view-presets .libside { padding: 8px 14px !important; }
+    #view-presets .libphone { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px 12px !important; }
+    #view-presets .libphone > :not(.libpcard) { grid-column: 1 / -1 !important; }
+    #view-presets .libphone > h2 { display: none !important; }
+    #view-presets .libpcard { gap: 4px !important; padding: 8px 12px !important; align-content: space-between !important; }
+    #view-presets .libpcard p { line-height: 1.3 !important; }
+    #view-presets .libpcard .btn { min-height: 36px !important; margin-top: 0 !important; }
+  }
+
+  /* Setlists */
+  #view-setlists:not([data-section="songs"]) #setlist-editor > .grid2 > :nth-child(1), #view-setlists:not([data-section="setlist"]) #setlist-editor > .grid2 > :nth-child(2) { display: none !important; }
+
+  /* Controller */
+  #view-controller .ctl { display: flex !important; flex-direction: column !important; gap: 10px !important; }
+  #view-controller .ctl > * { flex: none !important; }
+  #view-controller:not([data-section="connect"]) .ctlbar, #view-controller:not([data-section="buttons"]) :is(.ctlpanel, .ctlbody, .ctllast), #view-controller:not([data-section="light"]) .ctlglow, #view-controller:not([data-section="connect"]) .ctlhelp, #view-controller:not([data-section="light"]) .ctlstage > .ctlnote { display: none !important; }
+
+  /* Looper */
+  #view-looper:not([data-section="tracks"]) #looper > :is(.lpstage, .lpbar), #view-looper:not([data-section="feet"]) #looper > .lpfeet2, #view-looper:not([data-section="file"]) #di-player, #view-looper[data-section="file"] #looper { display: none !important; }
+  #view-looper:is([data-section="tracks"], [data-section="feet"]) #looper > .lpside { display: none !important; }
+  #view-looper[data-section="tempo"] .lpside > :not(.lptempo), #view-looper[data-section="drums"] .lpside > :not(.lpdrums), #view-looper[data-section="audio"] .lpside > :not(.lpaudio) { display: none !important; }
+  #view-looper .lpside > .lpfeet { display: none !important; }
+  #view-looper[data-section="feet"] #looper > .lpside { display: flex !important; }
+  #view-looper[data-section="feet"] .lpside > .lpfeet { display: block !important; }
+  #view-looper[data-section="feet"] .lpside > :not(.lpfeet) { display: none !important; }
+  #view-looper[data-section="feet"] #looper > .lpfeet2 { flex: none !important; }
+
+  /* Drums */
+  #metronome { display: flex !important; flex-direction: column !important; gap: 10px !important; }
+  #metronome > * { flex: none !important; min-width: 0 !important; margin: 0 !important; }
+  #view-metronome:not([data-section="play"]) .mtsettings, #view-metronome:not([data-section="patterns"]) .mtlibrary { display: none !important; }
+
+  /* Firmware: the warning stays over both ways of installing */
+  #view-firmware:not([data-section="install"]) > :is(.banner:not(.warn), .help), #view-firmware:not([data-section="install"]) > .grid2 > :nth-child(1), #view-firmware:not([data-section="file"]) > .grid2 > :nth-child(2) { display: none !important; }
+  #view-firmware { overflow-y: auto !important; }
+  #view-firmware > .grid2 { flex: none !important; overflow: visible !important; }
+  :is(#view-firmware, #view-about) > .grid2 { display: flex !important; flex-direction: column !important; gap: 10px !important; margin: 0 !important; }
+
+  /* About */
+  #view-about:not([data-section="support"]) > .grid2 > :nth-child(1), #view-about:not([data-section="credits"]) > .grid2 > :nth-child(2), #view-about:not([data-section="help"]) > .grid2 > :nth-child(3) { display: none !important; }
+
+  /* ---- the Editor ---- */
+  #view-live > .editor-heading { flex: none !important; margin: 0 !important; }
+  #view-live > #live-panel:not([hidden]) { flex: 1 1 0 !important; display: flex !important; flex-direction: column !important; gap: 10px !important; min-height: 0 !important; height: auto !important; margin: 0 !important; overflow: hidden !important; }
+  #live-panel > .rigstage { display: flex !important; flex-direction: column !important; min-height: 0 !important; margin: 0 !important; }
+  #live-panel > .rigstage > .signal { flex: 1 1 0 !important; min-height: 0 !important; height: auto !important; }
+  #view-live:has(> #live-panel[hidden]) { overflow-y: auto !important; }
+  /* Frost: the chain over the knobs or the effects */
+  html[data-skin="frost"] {
+    & #live-panel > .rigstage { flex: 0 0 158px !important; }
+    & #live-panel .rigbar { display: none !important; }
+    & #live-panel .signal { padding: 10px 0 !important; }
+    & #live-panel .chainstrip { height: 100% !important; }
+    & #live-panel .chainstrip .block.block { width: 62vw !important; max-width: 250px !important; height: 100% !important; min-height: 0 !important; padding: 10px 12px !important; gap: 4px !important; }
+    & #live-panel .chainstrip .block :is(.icon, .gear-icon) { margin: 8px auto !important; transform: none !important; }
+    & #live-panel > .phonesections { flex: none !important; }
+    & #live-panel > :is(.inspector, .fx-palette) { flex: 1 1 0 !important; min-height: 0 !important; height: auto !important; max-height: none !important; margin: 0 !important; overflow: hidden auto !important; overscroll-behavior: contain !important; }
+    & #live-panel > .fx-palette { display: flex !important; flex-direction: column !important; overflow: hidden !important; }
+    & #live-panel .fxp-head { display: none !important; }
+    & #live-panel .fxp-list { flex: 1 1 0 !important; min-height: 0 !important; max-height: none !important; overflow-y: auto !important; }
+    & #live-panel .fxp-filters { flex: none !important; }
+    & #view-live:not([data-section="knobs"]) .inspector, & #view-live:not([data-section="effects"]) .fx-palette { display: none !important; }
+    & #view-live .headingbuttons { display: flex !important; flex-wrap: wrap !important; gap: 6px !important; }
+    & #view-live .presetnav { flex: 1 0 100% !important; }
+    & #view-live .edittools { flex: 1 1 auto !important; }
+    & #view-live .savebar { flex: 1 0 100% !important; order: 5 !important; }
+    & #view-live .savesplit { display: flex !important; width: 100% !important; }
+    & #view-live .savesplit > :first-child { flex: 1 !important; }
+    & #view-live .edtempo { flex: none !important; }
+    & #view-live .edtempobpm > span { display: none !important; }
+  }
+  /* Flat: the pedals fill the screen, their knobs on them */
+  html[data-palette="poster"] {
+    & #view-live:not([hidden]) { padding: 0 !important; gap: 0 !important; }
+    & .phonesections { color: #0E0E0E !important; }
+    & #live-panel > .phonesections { display: none !important; }
+    & #live-panel > .rigstage { flex: 1 1 0 !important; }
+    & #view-live:not([hidden]) > .editor-heading { padding: 8px var(--m-gap) !important; gap: 6px !important; }
+    & #view-live .editor-heading .studiotitle { flex: 1 0 100% !important; padding: 0 !important; align-items: center !important; }
+  }
+  /* ---- smaller room between things, notices clear of the button ---- */
+  .view .banner, .view > .grid2, .view .model-pane, #setlist-editor > .actions, #setlist-editor > p { margin: 0 !important; }
+  .view .panel.pad, .view .banner, .view .cvcard { padding: 12px !important; }
+  #view-models .library-toolbar { box-sizing: border-box !important; width: 100% !important; margin: 0 0 10px !important; }
+  #view-models .library-toolbar .search { flex: 1 1 0 !important; }
+  .toasts { bottom: calc(var(--m-tabbar) + var(--m-safe-b) + 8px) !important; }
+  html[data-skin="frost"] {
+    & #view-live .presetnav > button { height: 42px !important; min-height: 42px !important; }
+    & #view-live .edittools { justify-content: flex-start !important; }
+    & #live-panel .workbench-icon { width: 26px !important; height: 26px !important; margin: 0 auto !important; }
+    & #live-panel .workbench-icon svg { width: 26px !important; height: 26px !important; }
+    & #live-panel .block-state-text { display: none !important; }
+    & #live-panel > .inspector { padding: 10px !important; }
+    & #live-panel .inspectorhead { margin: 0 0 8px !important; padding: 0 !important; min-height: 0 !important; }
+    & #live-panel .pedalface { margin: 0 !important; padding: 10px !important; }
+  }
+  html[data-skin="frost"] {
+    /* tempo and Save share a row: Save as is its icon, and "Send to pedal" is on the Drums page */
+    & #view-live .savebar { flex: 1 1 0 !important; order: 5 !important; min-width: 0 !important; }
+    & #view-live .edtempo { order: 4 !important; }
+    & #view-live .edtempo > :nth-child(n+3) { display: none !important; }
+    & #view-live #save-as-toggle { flex: none !important; width: 40px !important; padding: 0 !important; }
+    & #view-live #save-as-toggle .glyph { display: none !important; }
+    & #view-live #save-as-toggle .ico { display: block !important; width: 18px !important; height: 18px !important; margin: auto !important; }
+    & #view-live #save-preset { padding-inline: 8px !important; white-space: nowrap !important; }
+    & #view-live .edittools { flex: 1 0 100% !important; }
+    & #view-live .edittools > .btn { flex: 1 1 auto !important; }
+  }
+  /* Looper: each section keeps only its own buttons */
+  #view-looper[data-section="feet"] #looper > .lpbar { display: flex !important; }
+  #view-looper[data-section="tracks"] .lpbar > :is(.lpfspair, [data-role="find"]), #view-looper[data-section="feet"] .lpbar > :is(.lpmodes, .lpstatus, .btn:not([data-role="find"])) { display: none !important; }
+  #looper > .lpbar { gap: 6px !important; margin: 0 !important; padding: 0 !important; }
+  #looper .lpmodes { flex: 1 0 100% !important; box-sizing: border-box !important; }
+  #looper .lpmodes > * { flex: 1 !important; }
+  #looper .lpbar > .btn { flex: 1 !important; }
+  html[data-palette="poster"] {
+    & .main::before, & .main::after { display: none !important; }
+    & #view-live:not([hidden]) > .editor-heading { display: flex !important; flex-flow: row wrap !important; height: auto !important; min-height: 0 !important; }
+    & #view-live .editor-heading .studiotitle { flex: 1 1 150px !important; height: 34px !important; min-width: 0 !important; overflow: hidden !important; }
+    & #view-live .editor-heading .studiotitle .stname { white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
+    & #view-live .editor-heading .postersearch { display: flex !important; flex: 1 1 130px !important; order: 0 !important; width: auto !important; min-width: 0 !important; }
+    & #view-live .editor-heading .postersearch kbd { display: none !important; }
+    & #view-live .editor-heading .edittools { flex: 1 0 100% !important; order: 2 !important; display: flex !important; gap: 4px !important; min-width: 0 !important; }
+    & #view-live .editor-heading .edittools > #all-bass, & #view-live .editor-heading .edittools > #compare-saved { flex: 1 1 auto !important; padding-inline: 8px !important; }
+    & #view-live .editor-heading .savebar { flex: 1 0 100% !important; order: 3 !important; }
+    & #view-live .editor-heading .savesplit { display: flex !important; width: 100% !important; }
+    /* cards lose their second frame: the list uses the whole width */
+    & .view .panel.pad, & .view .cvcard { padding: 10px 0 !important; }
+    & #view-usage .cvout { display: block !important; }
+    & #view-usage .cvcard { width: 100% !important; margin: 0 !important; }
+  }
+  /* a model or a cabinet: its name over its buttons */
+  #view-models .library > li { display: grid !important; grid-template-columns: 34px minmax(0, 1fr) !important; gap: 6px 10px !important; padding-block: 8px !important; }
+  #view-models .library > li > .btns { grid-column: 2 !important; grid-row: 2 !important; display: flex !important; flex-wrap: nowrap !important; gap: 6px !important; justify-content: flex-start !important; margin: 0 !important; }
+  #view-models .library > li > .btns .btn { flex: 1 1 auto !important; min-width: 0 !important; min-height: 32px !important; margin: 0 !important; }
+  html .mpagebtn .mpname { font-weight: var(--t-bold) !important; }
+  #view-live .editor-heading .stname { font-weight: var(--t-bold) !important; }
+  .view :is(.model-pane, .libdetail, .libside, .cvout, .grid2, .ctl, .lpstage, .lpside, .lpfeet2, .mt, .fxp-list, .inspector, .libscroll) { scrollbar-width: thin !important; }
+  /* the picked block is lit in the chain just above: the knobs start at once */
+  html[data-skin="frost"] #live-panel .inspectorhead { display: none !important; }
+  #view-looper .lprec { height: auto !important; min-height: 40px !important; padding: 4px 6px !important; white-space: normal !important; line-height: 1.15 !important; }
+  /* picking effects: the tools and Save step aside, and the search, the families and the list scroll as one */
+  html[data-skin="frost"] #view-live[data-section="effects"] :is(.edittools, .savebar, .edtempo) { display: none !important; }
+  html[data-skin="frost"] #view-live[data-section="effects"] #live-panel > .fx-palette { display: block !important; overflow: hidden auto !important; }
+  html[data-skin="frost"] #live-panel .fxp-list { overflow: visible !important; height: auto !important; }
+  @media (max-height: 700px) { html[data-skin="frost"] #live-panel > .rigstage { flex: 0 0 142px !important; } }
+  /* ---- the menu: the whole screen, everything in reach ---- */
+  .phonemenu[open] { display: flex !important; flex-direction: column !important; gap: 10px !important; box-sizing: border-box !important; width: 100vw !important; max-width: 100vw !important; height: 100dvh !important; max-height: 100dvh !important; margin: 0 !important; padding: max(10px, env(safe-area-inset-top, 0px)) var(--m-gap) calc(10px + var(--m-safe-b)) !important; border: 0 !important; border-radius: 0 !important; background: #0b121b !important; color: #fff !important; overflow: hidden auto !important; }
+  html[data-palette="poster"]:not([data-tone="dark"]) .phonemenu { background: var(--pp-cream, #ECE6D6) !important; color: #0E0E0E !important; }
+  html[data-palette="poster"][data-tone="dark"] .phonemenu { background: #0E0E0E !important; color: #ECE6D6 !important; }
+  .phonemenu > * { flex: none !important; }
+  .pmhead { display: flex !important; align-items: center !important; gap: 10px !important; }
+  .pmstate { flex: 1 !important; min-width: 0 !important; }
+  .pmclose { flex: none !important; width: 44px !important; height: 44px !important; border: 1px solid color-mix(in srgb, currentColor 35%, transparent) !important; border-radius: 12px !important; background: none !important; color: inherit !important; line-height: 1 !important; }
+  .phonemenu .pmclose { font-size: 24px !important; }
+  .pmrow { display: flex !important; gap: 6px !important; }
+  .pmtitle { margin: 0 0 4px !important; }
+  .phonemenu .pmtitle, .phonemenu .pmstate { font-size: var(--t-small) !important; }
+  .pmbtn { flex: 1 1 0 !important; display: grid !important; place-items: center !important; box-sizing: border-box !important; min-width: 0 !important; min-height: 44px !important; padding: 4px 6px !important; border: 1px solid color-mix(in srgb, currentColor 35%, transparent) !important; border-radius: 12px !important; background: none !important; color: inherit !important; text-align: center !important; text-decoration: none !important; line-height: 1.15 !important; }
+  .pmbtn[hidden] { display: none !important; }
+  .pmbtn:disabled { opacity: .5 !important; }
+  .phonemenu a.pmbtn { font-weight: var(--t-bold) !important; }
+  .pmmain, .pmbtn[aria-pressed="true"], .pmpage[aria-current="page"] { background: var(--accent, #4ec3ff) !important; border-color: transparent !important; color: #06121d !important; }
+  html[data-palette="poster"]:not([data-tone="dark"]) :is(.pmmain, .pmbtn[aria-pressed="true"], .pmpage[aria-current="page"]) { background: #0E0E0E !important; color: #fff !important; }
+  html[data-palette="poster"][data-tone="dark"] :is(.pmmain, .pmbtn[aria-pressed="true"], .pmpage[aria-current="page"]) { background: #ECE6D6 !important; color: #0E0E0E !important; }
+  .pmpages { flex: 1 1 0 !important; min-height: 224px !important; display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; grid-template-rows: repeat(5, minmax(0, 64px)) !important; align-content: center !important; gap: 6px !important; }
+  .pmpage { display: flex !important; align-items: center !important; gap: 10px !important; min-width: 0 !important; padding: 0 12px !important; border-radius: 12px !important; background: color-mix(in srgb, currentColor 8%, transparent) !important; color: inherit !important; text-decoration: none !important; line-height: 1.15 !important; }
+  .pmpage svg { flex: none !important; width: 22px !important; height: 22px !important; fill: none !important; stroke: currentColor !important; stroke-width: 1.8 !important; stroke-linecap: round !important; stroke-linejoin: round !important; }
+  .phonemenu :focus-visible { outline: 2px solid currentColor !important; outline-offset: 2px !important; }
+  /* ---- Frost: the pedals' own section, as tall as the screen allows; over the knobs and the effects, a row of names ---- */
+  html[data-skin="frost"] {
+    & #view-live[data-section="chain"] #live-panel > .rigstage { flex: 1 1 0 !important; }
+    & #view-live[data-section="chain"] .inspector { display: none !important; }
+    & #view-live[data-section="chain"] .chainstrip .block.block { width: 74vw !important; max-width: 320px !important; padding: 14px !important; }
+    & #view-live[data-section="chain"] .workbench-icon, & #view-live[data-section="chain"] .workbench-icon svg { width: 96px !important; height: 96px !important; }
+    & #view-live[data-section="chain"] .workbench-icon { margin: auto !important; }
+    & #view-live[data-section="chain"] .workbench-name { font-size: var(--t-title) !important; line-height: 1.2 !important; }
+    & #view-live[data-section="chain"] .block-foot { margin-top: 14px !important; }
+    & #view-live[data-section="chain"] .block-sw { transform: scale(1.35) !important; }
+    & #view-live[data-section="chain"] .block-tagsw { min-height: 34px !important; min-width: 44px !important; }
+    & #view-live[data-section="chain"] .block-x { width: 36px !important; height: 36px !important; }
+    & #view-live:not([data-section="chain"]) #live-panel > .rigstage { flex: 0 0 52px !important; }
+    & #view-live:not([data-section="chain"]) .rig .signal { padding: 4px 0 !important; scroll-snap-type: none !important; }
+    & #view-live:not([data-section="chain"]) .chainstrip { gap: 8px !important; padding-inline: 4px !important; }
+    & #view-live:not([data-section="chain"]) .chainstrip .block.block { display: grid !important; place-items: center !important; width: auto !important; min-width: 84px !important; max-width: 170px !important; padding: 0 12px !important; }
+    & #view-live:not([data-section="chain"]) .chainstrip .block > :not(.workbench-name) { display: none !important; }
+    & #view-live:not([data-section="chain"]) .chainstrip .block::after { display: none !important; }
+    & #view-live:not([data-section="chain"]) .chainstrip .block .workbench-name { margin: 0 !important; white-space: nowrap !important; }
+  }
+  /* a chip is as wide as its name (the block's own size container would ignore it) */
+  html[data-skin="frost"] #view-live:not([data-section="chain"]) .rig .chainstrip .block.block { container-type: normal !important; flex: none !important; max-width: none !important; }
+  .blehelp :is(code, .blehelp-note, .blehelp-note *) { font-size: var(--t-small) !important; }
+  .blehelp a { font-weight: var(--t-bold) !important; }
+  .pmglyph { display: none !important; }
+  /* ================= Flat (Lite and Noir) =================
+     the phone's own parts in the skin's hand: the pages and the choices are the line-up of the foot (color-poster.css
+     .posternav: bold words between a thin rule and a heavy one, the chosen one underlined), the actions are its pills */
+  html[data-palette="poster"] {
+    /* the pedal's state: a pill as wide as its words, a green light when there is a pedal */
+    & .topright > .status { flex: 0 1 auto !important; max-width: 100% !important; gap: 8px !important; padding: 0 14px 0 12px !important; border-radius: 18px !important; justify-content: flex-start !important; align-items: center !important; overflow: hidden !important; }
+    & .topright > .status .dot { flex: none !important; width: 10px !important; height: 10px !important; border-radius: 50% !important; }
+    & .topright > .status[data-kind="ok"]:not([data-ready]) .dot { background: #2FD16B !important; }
+    & .topright > .status:not([data-ready], [data-kind="off"], [data-kind="error"], [data-kind="demo"]) #status-text { flex: 0 1 auto !important; min-width: 0 !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; line-height: 1.3 !important; }
+    /* the preset's name: a line of its own, in a size that holds the 16 characters a name can have */
+    & #view-live:not([hidden]) > .editor-heading { position: relative !important; }
+    & #view-live .editor-heading .studiotitle { flex: 1 0 100% !important; order: 0 !important; height: 32px !important; }
+    & #view-live .editor-heading .studiotitle .stname { flex: 1 1 auto !important; font-size: calc((100vw - 28px) / 15.2) !important; line-height: 32px !important; text-transform: uppercase !important; }
+    /* the search is a round button at the end of the save line; while it is used it takes the whole line */
+    & #view-live .editor-heading .savebar { flex: 1 1 0 !important; order: 3 !important; }
+    & #view-live .editor-heading .postersearch { flex: 0 0 34px !important; order: 4 !important; width: 34px !important; height: 34px !important; padding: 0 !important; justify-content: center !important; gap: 0 !important; overflow: hidden !important; }
+    & #view-live .editor-heading .postersearch:not(:focus-within) input { position: absolute !important; inset: 0 !important; width: 100% !important; opacity: 0 !important; }
+    & #view-live .editor-heading .postersearch:not(:focus-within) { position: relative !important; }
+    & #view-live .editor-heading .postersearch:focus-within { position: absolute !important; z-index: 2 !important; left: var(--m-gap) !important; right: var(--m-gap) !important; bottom: 8px !important; width: auto !important; padding: 0 12px !important; gap: 8px !important; justify-content: flex-start !important; background: var(--pp-cream) !important; }
+    & #view-live .editor-heading .postersearch:focus-within input { flex: 1 !important; width: auto !important; }
+    /* the button that opens the menu: the line-up's entry of the page on screen */
+    & .posterfoot { padding: 0 var(--m-gap) calc(6px + var(--m-safe-b)) !important; }
+    & .posterfoot > .mpagebtn { height: 54px !important; padding: 0 !important; gap: 6px !important; border-top: 3px solid var(--pp-ink) !important; border-bottom: 6px solid var(--pp-ink) !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; }
+    & .mpagebtn .mpname { font-size: 24px !important; font-weight: var(--t-bold) !important; letter-spacing: -.025em !important; }
+    & .mpagebtn .mpicon { width: 30px !important; }
+    /* the menu */
+    & .phonemenu { gap: 8px !important; }
+    & .phonemenu, & .phonemenu * { text-transform: uppercase !important; }
+    & .phonemenu .pmclose { border: 0 !important; border-radius: 0 !important; font-weight: var(--t-bold) !important; }
+    & .phonemenu .pmhead { height: 40px !important; }
+    & .phonemenu .pmstate { display: flex !important; align-items: center !important; gap: 8px !important; font-weight: var(--t-bold) !important; }
+    & .phonemenu .pmstate::before { content: "" !important; flex: none !important; width: 10px !important; height: 10px !important; border-radius: 50% !important; background: #E0301E !important; }
+    & .phonemenu .pmstate[data-kind="ok"]::before { background: #2FD16B !important; }
+    & .phonemenu .pmstate[data-kind="demo"]::before { background: #4E8076 !important; }
+    & .phonemenu .pmstate[data-kind="busy"]::before { background: #E8A317 !important; }
+    & .phonemenu .pmtitle { margin: 0 !important; }
+    & .phonemenu .pmrow { gap: 8px !important; }
+    & .phonemenu .pmbtn { min-height: 38px !important; border: 0 !important; border-radius: 19px !important; background: none !important; color: inherit !important; box-shadow: inset 0 0 0 1.5px currentColor !important; }
+    & .phonemenu .pmchoice .pmrow { justify-content: flex-start !important; gap: 22px !important; }
+    & .phonemenu .pmchoice .pmbtn, & .phonemenu .pmchoice .pmbtn[aria-pressed="true"] { background: none !important; color: inherit !important; }
+    & .phonemenu .pmchoice .pmbtn { flex: none !important; min-height: 36px !important; padding: 0 !important; border-radius: 0 !important; box-shadow: none !important; font-size: var(--t-title) !important; font-weight: var(--t-bold) !important; letter-spacing: -.025em !important; }
+    & .phonemenu :is(.pmbtn[aria-pressed="true"], .pmpage[aria-current="page"] .pmname) { text-decoration: underline !important; text-decoration-thickness: 3px !important; text-underline-offset: 5px !important; }
+    & .phonemenu .pmpages { grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: repeat(10, minmax(0, 46px)) !important; align-content: space-evenly !important; gap: 0 !important; padding: 4px 0 !important; border-top: 3px solid currentColor !important; border-bottom: 6px solid currentColor !important; }
+    & .phonemenu .pmpage, & .phonemenu .pmpage[aria-current="page"] { gap: 6px !important; padding: 0 !important; border-radius: 0 !important; background: none !important; color: inherit !important; }
+    & .phonemenu .pmpage .pmname { font-size: 24px !important; font-weight: var(--t-bold) !important; letter-spacing: -.025em !important; line-height: 1.1 !important; white-space: nowrap !important; }
+    & .phonemenu .pmpage .pmglyph { display: block !important; flex: none !important; width: 30px !important; font: 400 22px/1.1 "Segoe UI Symbol", "Apple Symbols", "Noto Sans Symbols 2", sans-serif !important; text-align: center !important; }
+    & .phonemenu .pmpage svg { display: none !important; }
+    /* the sections of a page */
+    &:root[data-skin] :is(.phonesections button, #view-models:not([hidden]) > .model-tabs .btn), &:root[data-skin] :is(.phonesections button, #view-models:not([hidden]) > .model-tabs .btn)[aria-pressed="true"] { border: 0 !important; border-radius: 0 !important; background: none !important; color: inherit !important; box-shadow: none !important; text-transform: uppercase !important; }
+    &:root[data-skin] :is(.phonesections button, #view-models:not([hidden]) > .model-tabs .btn)[aria-pressed="true"] { text-decoration: underline !important; text-decoration-thickness: 3px !important; text-underline-offset: 5px !important; }
+  }
+  /* the presets found, over the search (the selector that holds the list is not shown on a phone) */
+  html[data-palette="poster"] .studiopreset:has(#preset-pick:not([hidden])) { display: contents !important; }
+  html[data-palette="poster"] .studiopreset #preset-nav:has(#preset-pick:not([hidden])) { display: contents !important; }
+  html[data-palette="poster"] .studiopreset #preset-nav > :not(.presetpick, .preset-anchor) { display: none !important; }
+  html[data-palette="poster"] .studiopreset #preset-nav .presetpick:not([hidden]) { left: var(--m-gap) !important; right: var(--m-gap) !important; width: auto !important; max-width: none !important; }
+  /* a capture's buttons are as wide as their words */
+  html[data-palette="poster"] #view-models .library .btn { width: auto !important; min-width: max-content !important; max-width: none !important; padding-inline: 10px !important; font-size: var(--t-small) !important; }
+  html[data-palette="poster"] #view-models .library li > .btns { grid-column: 1 / -1 !important; justify-content: flex-end !important; margin: 0 !important; padding: 0 !important; gap: 6px !important; }
+  html[data-palette="poster"] #view-models .library li > .btns > .btn { flex: none !important; margin: 0 !important; }
+  /* ---- Flat: the top bar is one line: the pedal's light, Bluetooth while there is no pedal, the tempo, and a tick that
+     sends the tempo to the pedal ---- */
+  html[data-palette="poster"] {
+    & .topright { flex-wrap: nowrap !important; gap: 8px !important; }
+    & .topright > .status { flex: 0 0 36px !important; width: 36px !important; height: 36px !important; min-width: 36px !important; padding: 0 !important; border-radius: 50% !important; justify-content: center !important; cursor: pointer !important; }
+    & .topright > .status::after { content: none !important; }
+    & .topright > .status .dot { width: 12px !important; height: 12px !important; }
+    & .topright > .status #status-text { position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; clip-path: inset(50%) !important; white-space: nowrap !important; }
+    & .topright > [data-connect-ble] { max-width: none !important; padding-inline: 11px !important; font-size: var(--t-small) !important; }
+    & .topright > .edtempo { flex: 1 1 0 !important; min-width: 0 !important; height: 36px !important; border-radius: 18px !important; justify-content: stretch !important; overflow: hidden !important; }
+    & .topright > .edtempo > * { flex: 1 1 auto !important; justify-content: center !important; min-width: 0 !important; padding-inline: 6px !important; }
+    & .topright > .edtempo > .edsend { flex: 0 0 44px !important; position: relative !important; padding: 0 !important; gap: 0 !important; }
+    & .topright > .edtempo > .edsend > span { position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; clip-path: inset(50%) !important; }
+    & .topright > .edtempo > .edsend > input { appearance: none !important; position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; margin: 0 !important; border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; cursor: pointer !important; }
+    & .topright > .edtempo > .edsend::after { content: "" !important; width: 8px !important; height: 14px !important; margin-top: -4px !important; border: solid currentColor !important; border-width: 0 3px 3px 0 !important; transform: rotate(45deg) !important; opacity: .4 !important; pointer-events: none !important; }
+    & .topright > .edtempo > .edsend:has(input:checked) { background: #2FD16B !important; color: #06121d !important; }
+    & .topright > .edtempo > .edsend:has(input:checked)::after { opacity: 1 !important; }
+    /* the sheet at the foot: the same room between all its lines and buttons (their outlines are drawn 1.5px outside them) */
+    & #view-live:not([hidden]) > .editor-heading { gap: 14px !important; padding-bottom: 2px !important; }
+    & #view-live .editor-heading .postersearch:focus-within { bottom: 2px !important; }
+  }
+  /* NAMs & IRs: a phone shows one list at a time, so the two titles are its tabs (on a computer Flat shows both lists, and
+     its titles take no clicks) */
+  html:root[data-skin] #view-models:not([hidden]) > .model-tabs .btn.btn.btn { pointer-events: auto !important; cursor: pointer !important; }
+  /* a stored capture: its name and, on the same line, round buttons with an icon */
+  html:root[data-skin] #view-models :is(#amp-list, #cab-list) > li:not(.empty) { grid-template-columns: 34px minmax(0, 1fr) auto !important; align-items: center !important; }
+  html:root[data-skin] #view-models :is(#amp-list, #cab-list) > li > .info { min-width: 0 !important; }
+  html:root[data-skin] #view-models :is(#amp-list, #cab-list) > li > .btns { grid-column: 3 !important; grid-row: 1 !important; width: auto !important; padding: 0 !important; gap: 6px !important; justify-content: flex-end !important; }
+  html:root[data-skin] #view-models :is(#amp-list, #cab-list) > li > .btns > .btn:has(> .btnword) { flex: none !important; width: 36px !important; height: 36px !important; min-width: 36px !important; min-height: 36px !important; padding: 0 !important; border-radius: 50% !important; display: grid !important; place-items: center !important; }
+  html:root[data-skin] #view-models :is(#amp-list, #cab-list) .btn > svg { display: block !important; }
+  html:root[data-skin] #view-models :is(#amp-list, #cab-list) .btn > .btnword { position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; clip-path: inset(50%) !important; }
+  /* the presets picked: how many on one line, what to do with them in even buttons under it (two or three: Move toâ€¦ is for
+     one preset alone) */
+  html:root #view-presets #lib-bar:not([hidden]) { display: flex !important; flex-wrap: wrap !important; gap: 8px !important; }
+  html:root #view-presets #lib-bar > #lib-selcount { flex: 1 0 calc(100% - 30px) !important; }
+  html:root #view-presets #lib-bar > .libact { flex: 1 1 0 !important; min-width: 0 !important; min-height: 34px !important; margin: 0 !important; padding: 0 6px !important; text-align: center !important; white-space: nowrap !important; }
+  /* the mode button keeps its width when its word changes */
+  html:root #view-live .editor-heading .edittools > #all-bass { flex: 1 1 84px !important; min-width: 0 !important; margin: 0 9px 0 4px !important; }
+  /* ---- Flat: on the Editor the button at the foot says the preset's name, in a size that holds its 16 characters ---- */
+  html[data-palette="poster"] #view-live .editor-heading > .studiotitle { display: none !important; }
+  html[data-palette="poster"] .mpagebtn[data-preset] .mpname { font-size: min(24px, calc((100vw - 92px) / 14)) !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; text-transform: uppercase !important; }
+  /* ================= a phone on its side =================
+     the same parts in less height: lower bars, the pedals whole, and on the Editor the tools beside the menu's button */
+  @media (min-width: 560px) and (max-height: 500px) {
+    :root { --m-tabbar: 58px; }
+    .main > .topbar { padding-block: 4px !important; }
+    html:root .mpagebtn { height: 46px !important; }
+    html[data-palette="poster"] {
+      --m-left: calc(100vw - 2 * var(--m-gap) - 392px);
+      & .posterfoot > .mpagebtn { height: 52px !important; }
+      & .mpagebtn .mpname { font-size: 20px !important; }
+      & #view-live .rig .signal { padding: 6px 0 44px !important; scroll-snap-type: none !important; }
+      & #view-live .rig .chainstrip .block { --tagw: max(100%, 122px) !important; --tagx: min(0px, (100% - 122px) / 2) !important; }
+      /* the name and the menu's mark on the left, the tools over the rest of the same bar */
+      &:has(#view-live:not([hidden]) > #live-panel:not([hidden])) .mpagebtn { padding-right: 392px !important; }
+      & .mpagebtn[data-preset] .mpname { font-size: clamp(14px, calc((var(--m-left) - 66px) / 13), 20px) !important; }
+      & #view-live:not([hidden]) > .editor-heading { position: fixed !important; z-index: 61 !important; left: auto !important; right: var(--m-gap) !important; bottom: calc(15px + var(--m-safe-b)) !important; width: 380px !important; height: 34px !important; padding: 0 !important; flex-flow: row nowrap !important; justify-content: flex-end !important; gap: 12px !important; background: none !important; }
+      & #view-live .editor-heading .edittools { flex: 1 1 auto !important; justify-content: flex-end !important; }
+      & #view-live .editor-heading .edittools .iconbtn { width: 32px !important; min-width: 32px !important; }
+      & #view-live .editor-heading .edittools > #all-bass { flex: 1 1 76px !important; }
+      & #view-live .editor-heading .edittools > #compare-saved { flex: 0 0 42px !important; padding: 0 !important; font-size: 0 !important; gap: 0 !important; }
+      & #view-live .editor-heading .edittools > #compare-saved .ico { width: 18px !important; height: 18px !important; }
+      & #view-live .editor-heading .savebar { flex: 0 0 78px !important; }
+      & #view-live .editor-heading #save-preset { padding: 0 !important; font-size: 0 !important; gap: 0 !important; }
+      & #view-live .editor-heading #save-preset .ico { width: 18px !important; height: 18px !important; }
+      & #view-live .editor-heading .postersearch:focus-within { left: 0 !important; right: 0 !important; bottom: 0 !important; }
+    }
+    html[data-skin="frost"] {
+      & #view-live .presetnav { flex: 1 1 200px !important; }
+      & #view-live .presetnav > button { height: 36px !important; min-height: 36px !important; }
+      & #view-live .editor-heading .presetnavname { height: 36px !important; }
+      & #view-live .presetnavcaption { display: none !important; }
+      & #view-live .preset-anchor > .presetpick { width: 320px !important; }
+      & #view-live .presetpicklist { max-height: calc(100dvh - 236px) !important; }
+      & #view-live .presetpickfoot { display: none !important; }
+      & #view-live .edittools { flex: 0 0 auto !important; }
+      & #view-live .edittools > .btn { flex: none !important; }
+      & #view-live .savebar { flex: 0 0 84px !important; }
+      & #view-live #save-preset { font-size: 0 !important; padding: 0 !important; gap: 0 !important; }
+      & #view-live #save-preset > .ico { display: none !important; }
+      & #view-live #save-preset::before { content: "" !important; width: 18px !important; height: 18px !important; margin: auto !important; background: currentColor !important; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23000' stroke-width='1.7' stroke-linejoin='round'%3E%3Cpath d='M3 3h11l3 3v11H3zM6.5 3v4.5h6V3M6 17v-5.5h8V17'/%3E%3C/svg%3E") center / contain no-repeat !important; }
+      & #view-live .presetnav > button { width: 34px !important; min-width: 34px !important; padding: 0 !important; }
+      & #view-live .edittools > :is(.iconbtn, #compare-saved) { width: 32px !important; min-width: 32px !important; padding: 0 !important; }
+      & #view-live .edittools > #compare-saved { font-size: 0 !important; gap: 0 !important; }
+      & #view-live .edittools > #compare-saved .ico { display: block !important; width: 18px !important; height: 18px !important; margin: auto !important; }
+      & #view-live .edittools > #all-bass { margin: 0 !important; padding-inline: 8px !important; }
+      & #live-panel > .phonesections button { min-height: 30px !important; }
+      & #view-live[data-section="chain"] .chainstrip .block.block { width: 190px !important; padding: 6px 10px !important; gap: 2px !important; }
+      & #view-live[data-section="chain"] .workbench-icon, & #view-live[data-section="chain"] .workbench-icon svg { width: 30px !important; height: 30px !important; }
+      & #view-live[data-section="chain"] .workbench-icon { margin: -33px auto 2px !important; }
+      & #view-live[data-section="chain"] .workbench-name { font-size: var(--t-text) !important; }
+      & #view-live[data-section="chain"] .block-foot { margin-top: 2px !important; }
+      & #view-live[data-section="chain"] .block-sw { transform: none !important; }
+    }
+    /* the menu: the pedal, the skin and the language on the left, the pages on the right */
+    .phonemenu[open] { display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) !important; grid-template-rows: 40px repeat(3, auto) minmax(0, 1fr) !important; gap: 8px 28px !important; align-content: start !important; padding-block: 8px calc(8px + var(--m-safe-b)) !important; }
+    .phonemenu[open] > * { grid-column: 1 !important; }
+    .phonemenu[open] > .pmhead { grid-column: 1 / -1 !important; grid-row: 1 !important; }
+    .phonemenu[open] > .pmrow:last-child { align-self: end !important; }
+    .phonemenu[open] > .pmpages { grid-column: 2 !important; grid-row: 2 / -1 !important; min-height: 0 !important; height: 100% !important; box-sizing: border-box !important; }
+    html:root .phonemenu[open] > .pmpages { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; grid-template-rows: repeat(5, minmax(0, 1fr)) !important; grid-auto-flow: column !important; align-content: stretch !important; gap: 4px 10px !important; }
+    html:root .phonemenu .pmpage .pmname { font-size: 16px !important; line-height: 1.05 !important; white-space: normal !important; }
+    html[data-palette="poster"] .phonemenu .pmchoice .pmrow { gap: 14px !important; }
+    html[data-palette="poster"] .phonemenu .pmchoice .pmbtn { min-height: 34px !important; font-size: 16px !important; }
+  }
+  /* ---- the looper's loops: the four of them on the screen, each a row (its ring, then Rec, its state and the filter over
+     its buttons), and what holds for all of them in one line above and one below ---- */
+  #view-looper[data-section="tracks"] { gap: 6px !important; }
+  #view-looper[data-section="tracks"] #looper { gap: 6px !important; }
+  #view-looper[data-section="tracks"] #looper > .lpbar { flex-wrap: wrap !important; align-items: center !important; }
+  #view-looper .lpbar > .lpstatus { flex: 1 1 0 !important; min-width: 0 !important; line-height: 1.2 !important; }
+  #view-looper .lpbar > .ctlgap { display: none !important; }
+  #view-looper .lpbar > .lpstatus ~ .btn { flex: 0 0 auto !important; }
+  #view-looper #looper > .lpstage { display: grid !important; grid-template: auto minmax(0, 1fr) auto / auto minmax(0, 1fr) !important; grid-template-areas: "sections master" "tracks tracks" "all all" !important; align-content: stretch !important; gap: 6px 10px !important; padding-top: 6px !important; }
+  html[data-skin="frost"] #view-looper #looper > .lpstage { padding: 8px !important; }
+  #view-looper .lpsections { grid-area: sections !important; display: flex !important; gap: 6px !important; margin: 0 !important; padding: 0 !important; }
+  #view-looper .lpsections > .lpsection { width: 40px !important; min-width: 40px !important; height: 32px !important; min-height: 32px !important; margin: 0 !important; padding: 0 !important; }
+  #view-looper .lpmaster { grid-area: master !important; min-width: 0 !important; margin: 0 !important; font-size: var(--t-small) !important; }
+  html #view-looper .lptracks { grid-area: tracks !important; display: grid !important; grid-template-columns: minmax(0, 1fr) !important; grid-auto-rows: minmax(54px, 1fr) !important; gap: 4px !important; margin: 0 !important; }
+  #view-looper .lptracks > .lptrack { display: grid !important; grid-template: minmax(24px, 32px) minmax(24px, 28px) / 60px minmax(96px, 1.3fr) minmax(0, 1fr) minmax(0, 1fr) !important; align-content: center !important; align-items: center !important; justify-items: stretch !important; gap: 3px 8px !important; box-sizing: border-box !important; min-height: 0 !important; padding: 3px 4px !important; }
+  #view-looper .lptrack > .lpring { grid-area: 1 / 1 / 3 / 2 !important; width: 100% !important; max-width: 58px !important; height: 100% !important; max-height: 58px !important; }
+  #view-looper .lptrack > .lpbtns { display: contents !important; }
+  #view-looper .lptrack .lprec { grid-area: 1 / 2 !important; width: auto !important; height: 100% !important; min-height: 0 !important; margin: 0 !important; padding: 0 6px !important; white-space: normal !important; line-height: 1 !important; font-size: var(--t-small) !important; }
+  #view-looper .lptrack > .lptstate { grid-area: 1 / 3 !important; margin: 0 !important; text-align: center !important; font-size: var(--t-small) !important; line-height: 1 !important; max-height: 100% !important; overflow: hidden !important; }
+  #view-looper .lptrack > .lptstate { display: -webkit-box !important; -webkit-box-orient: vertical !important; -webkit-line-clamp: 2 !important; }
+  #view-looper .lptrack > .lpcut { grid-area: 1 / 4 !important; width: 100% !important; min-width: 0 !important; margin: 0 !important; }
+  #view-looper .lptrack > .lpmeter { display: none !important; }
+  #view-looper .lptrack .lpicon { grid-row: 2 !important; grid-column: 2 / -1 !important; justify-self: start !important; width: calc((100% - 28px) / 8) !important; min-width: 0 !important; height: 100% !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; translate: calc((100% + 4px) * var(--n)) 0 !important; }
+  #view-looper .lptrack .lpicon:nth-child(2) { --n: 0; }
+  #view-looper .lptrack .lpicon:nth-child(3) { --n: 1; }
+  #view-looper .lptrack .lpicon:nth-child(4) { --n: 2; }
+  #view-looper .lptrack .lpicon:nth-child(5) { --n: 3; }
+  #view-looper .lptrack .lpicon:nth-child(6) { --n: 4; }
+  #view-looper .lptrack .lpicon:nth-child(7) { --n: 5; }
+  #view-looper .lptrack .lpicon:nth-child(8) { --n: 6; }
+  #view-looper .lptrack .lpicon:nth-child(9) { --n: 7; }
+  #view-looper .lpall { grid-area: all !important; display: flex !important; flex-wrap: nowrap !important; gap: 6px !important; margin: 0 !important; }
+  #view-looper .lpall > .btn { flex: 1 1 auto !important; min-width: 0 !important; height: 32px !important; min-height: 0 !important; margin: 0 !important; padding: 0 6px !important; font-size: var(--t-small) !important; line-height: 1.05 !important; }
+  @media (min-width: 560px) and (max-height: 500px) {
+    #view-looper[data-section="tracks"] #looper > .lpbar { flex-wrap: nowrap !important; }
+    #view-looper[data-section="tracks"] #looper .lpmodes { flex: 0 0 36% !important; }
+    #view-looper[data-section="tracks"] #looper .lpmodes > * { padding-inline: 8px !important; text-align: center !important; }
+    #view-looper .lpbar > .lpstatus { line-height: 1.1 !important; }
+    #view-looper #looper > .lpstage { grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr) auto !important; grid-template-areas: "sections master all" "tracks tracks tracks" !important; gap: 4px 10px !important; padding-top: 4px !important; }
+    html[data-skin="frost"] #view-looper #looper > .lpstage { padding: 5px 8px !important; }
+    #view-looper .lpsections > .lpsection, #view-looper .lpall > .btn { height: 28px !important; min-height: 0 !important; }
+    html #view-looper .lptracks { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; grid-auto-rows: minmax(50px, 1fr) !important; gap: 2px 14px !important; }
+    #view-looper .lptracks > .lptrack { grid-template-rows: minmax(20px, 26px) minmax(20px, 26px) !important; gap: 2px 8px !important; grid-template-columns: 52px minmax(90px, 1.3fr) minmax(0, 1fr) minmax(0, 1fr) !important; padding: 1px 4px !important; }
+    #view-looper .lptrack > .lpring { max-width: 50px !important; max-height: 50px !important; }
+    #view-looper[data-section="tracks"] { gap: 4px !important; padding-block: 4px !important; }
+    #view-looper[data-section="tracks"] #looper { gap: 4px !important; }
+    #view-looper[data-section="tracks"] .lpbar :is(.btn, .lpmodes button) { height: 28px !important; min-height: 0 !important; padding-block: 0 !important; }
+  }
+  /* ---- the Looper's sections: one button with the name of the one shown, and its list (phone_sections.js) ---- */
+  .phonepick { display: block !important; flex: none !important; position: relative !important; z-index: 30 !important; }
+  .ppbtn { display: flex !important; align-items: center !important; justify-content: space-between !important; box-sizing: border-box !important; width: 100% !important; height: 38px !important; margin: 0 !important; padding: 0 14px !important; border: 1px solid color-mix(in srgb, currentColor 35%, transparent) !important; border-radius: 12px !important; background: none !important; color: inherit !important; font-size: var(--t-title) !important; font-weight: var(--t-bold) !important; line-height: 1.1 !important; text-align: left !important; }
+  html body .phonepick .ppbtn > .ppname { font-size: var(--t-title) !important; font-weight: var(--t-bold) !important; }
+  .ppmenu:not([hidden]) { position: absolute !important; top: calc(100% + 4px) !important; left: 0 !important; right: 0 !important; display: grid !important; gap: 4px !important; box-sizing: border-box !important; padding: 6px !important; border: 1px solid color-mix(in srgb, currentColor 35%, transparent) !important; border-radius: 12px !important; background: #0b121b !important; color: #fff !important; box-shadow: 0 12px 32px #000a !important; }
+  .ppitem { min-width: 0 !important; min-height: 44px !important; margin: 0 !important; padding: 4px 12px !important; border: 0 !important; border-radius: 10px !important; background: color-mix(in srgb, currentColor 8%, transparent) !important; color: inherit !important; font-size: var(--t-text) !important; font-weight: var(--t-bold) !important; line-height: 1.15 !important; text-align: left !important; }
+  .ppitem[aria-checked="true"] { background: var(--accent, #4ec3ff) !important; color: #06121d !important; }
+  .phonepick :focus-visible { outline: 2px solid currentColor !important; outline-offset: 2px !important; }
+  html[data-palette="poster"] .ppbtn { border: 0 !important; border-radius: 19px !important; box-shadow: inset 0 0 0 1.5px #0E0E0E !important; color: #0E0E0E !important; }
+  html[data-palette="poster"] .ppmenu { border: 0 !important; background: #ECE6D6 !important; color: #0E0E0E !important; }
+  html[data-palette="poster"][data-tone="dark"] .ppmenu { background: #0E0E0E !important; color: #ECE6D6 !important; }
+  html[data-palette="poster"] .phonepick .ppitem { border-radius: 0 !important; background: none !important; color: inherit !important; }
+  html[data-palette="poster"] .phonepick .ppitem[aria-checked="true"] { text-decoration: underline !important; text-decoration-thickness: 3px !important; text-underline-offset: 5px !important; }
+  .lpmodesname { display: none !important; }
+  /* the modes and Start share a line; what the audio says goes under them, and takes no room while it is silent */
+  #view-looper[data-section="tracks"] #looper .lpmodes { flex: 1 1 0 !important; }
+  #view-looper .lpbar > .lpstatus { order: 5 !important; flex: 1 0 100% !important; }
+  #view-looper .lpbar > .lpstatus:empty { position: absolute !important; }
+  #view-looper .lpbar > .btn { flex: 0 0 auto !important; }
+  #view-looper[data-section="feet"] .lpbar > .btn { flex: 1 1 0 !important; }
+  /* the knobs share the height of their section: three rows of four fit */
+  html[data-skin="frost"] {
+    & #live-panel > .inspector { display: flex !important; flex-direction: column !important; }
+    & #live-panel > .inspector { padding: 8px 10px !important; }
+    & #live-panel > .inspector > .pedalface.pedalface { flex: 1 1 auto !important; grid-template-rows: minmax(min-content, 1fr) !important; gap: 5px !important; padding: 0 !important; width: 100% !important; }
+    & #live-panel > .inspector > .pedalface.pedalface:has(> .picker) { grid-template-rows: auto minmax(min-content, 1fr) !important; }
+    & #live-panel .workbench-controls > .picker { grid-template: auto auto / auto minmax(0, 1fr) !important; gap: 2px 10px !important; }
+    & #live-panel .workbench-controls > .picker > .inputlabel { grid-area: 1 / 1 !important; }
+    & #live-panel .workbench-controls > .picker > select { grid-area: 1 / 2 !important; height: 34px !important; min-height: 34px !important; max-width: none !important; padding-block: 0 !important; }
+    & #live-panel .workbench-controls > .picker > .noparams { grid-area: 2 / 1 / 3 / 3 !important; margin: 0 !important; }
+    & #live-panel .workbench-controls .knobrow { --gap: 6px !important; column-gap: 6px !important; container-type: size !important; min-height: calc(var(--rows, 1) * (70px + var(--gap)) - var(--gap)) !important; }
+    & #live-panel .workbench-controls .knobrow > .field { --knob: clamp(36px, (100cqh - (var(--rows, 1) - 1) * var(--gap)) / var(--rows, 1) - 36px, min(92px, 25cqw - 14px)) !important; row-gap: 1px !important; }
+    & #live-panel .workbench-controls .knobvalue { min-width: 0 !important; padding: 0 6px !important; border: 0 !important; background: none !important; font-size: var(--t-small) !important; line-height: 18px !important; }
+    & #live-panel .workbench-controls .knoblabel { max-width: 100% !important; font-size: 11px !important; line-height: 14px !important; letter-spacing: 0 !important; overflow: hidden !important; text-overflow: ellipsis !important; }
+    & #live-panel .workbench-controls .choicepill select { padding: 0 18px 0 6px !important; min-height: 34px !important; height: 34px !important; background-position: right 5px center !important; font-size: var(--t-small) !important; text-overflow: ellipsis !important; }
+    & #live-panel .workbench-controls .frost-toggle { min-height: 34px !important; height: 34px !important; gap: 4px !important; padding: 0 4px !important; font-size: var(--t-small) !important; }
+    & #live-panel .workbench-controls .frost-toggletrack { width: 30px !important; }
+    & #live-panel .workbench-controls .frost-toggle[aria-checked="true"] .frost-togglethumb { transform: translateX(10px) !important; }
+    & #live-panel .workbench-controls .quality-field { flex-flow: row wrap !important; align-items: center !important; gap: 4px 10px !important; max-width: none !important; padding: 4px 0 0 !important; }
+    & #live-panel .quality-field .quality-options { flex: 1 !important; }
+    & #live-panel .quality-options .btn { min-height: 30px !important; padding: 2px 8px !important; }
+    & #live-panel .quality-field .quality-note { flex: 1 0 100% !important; line-height: 1.2 !important; }
+    @media (max-height: 700px) { & #live-panel .quality-field .quality-note { position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; clip-path: inset(50%) !important; } }
+  }
+  @media (min-width: 560px) and (max-height: 500px) {
+    .ppbtn { height: 28px !important; font-size: var(--t-text) !important; }
+    .ppmenu:not([hidden]) { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; min-width: 320px !important; }
+    html body .phonepick .ppbtn > .ppname { font-size: 15px !important; }
+    .ppitem { min-height: 38px !important; }
+    #view-looper[data-section="tracks"] { position: relative !important; }
+    #view-looper[data-section="tracks"] > .phonepick { position: absolute !important; top: 4px !important; left: var(--m-gap) !important; width: 150px !important; }
+    html[data-skin="frost"] #view-looper[data-section="tracks"] .ppbtn { height: 36px !important; }
+    #view-looper[data-section="tracks"] #looper > .lpbar { padding-left: 158px !important; }
+    #view-looper .lpbar > .lpstatus { order: 0 !important; flex: 1 1 0 !important; }
+    /* the knobs of a phone on its side: the sections and the chain's names share a row, and more than eight knobs go six to a row */
+    html[data-skin="frost"] #view-live[data-section="knobs"] > #live-panel:not([hidden]) { display: grid !important; grid-template: 38px minmax(0, 1fr) / minmax(0, 5fr) minmax(0, 6fr) !important; gap: 6px !important; }
+    html[data-skin="frost"] #view-live[data-section="knobs"] > #live-panel > .phonesections { grid-area: 1 / 1 !important; align-self: stretch !important; }
+    html[data-skin="frost"] #view-live[data-section="knobs"] > #live-panel > .rigstage { grid-area: 1 / 2 !important; height: 38px !important; min-width: 0 !important; }
+    html[data-skin="frost"] #view-live[data-section="knobs"] > #live-panel > .rigstage .signal { padding: 0 !important; }
+    html[data-skin="frost"] #view-live[data-section="knobs"] > #live-panel > .inspector { grid-area: 2 / 1 / 3 / 3 !important; padding: 5px 10px !important; }
+    html[data-skin="frost"] #live-panel .workbench-controls .knobrow.knobrow { --gap: 4px !important; min-height: calc(min(var(--rows, 1), 2) * (38px + var(--gap)) - var(--gap)) !important; }
+    html[data-skin="frost"] #live-panel .workbench-controls .knobrow[data-rows="3"] { grid-template-columns: repeat(6, minmax(0, 1fr)) !important; }
+    html[data-skin="frost"] #live-panel .workbench-controls .knobrow.knobrow > .field { --knob: clamp(36px, (100cqh - (min(var(--rows, 1), 2) - 1) * var(--gap)) / min(var(--rows, 1), 2), min(76px, 25cqw - 72px)) !important; column-gap: 6px !important; }
+    html[data-skin="frost"] #live-panel .workbench-controls .knobrow.knobrow .knobvalue { padding: 0 !important; }
+    html[data-skin="frost"] #live-panel .workbench-controls .knobrow.knobrow :is(.choicepill select, .frost-toggle) { min-height: 26px !important; height: 26px !important; }
+    /* what picks a model on the left, the quality on the right, the knobs between them with their names beside them */
+    html[data-skin="frost"] #live-panel .workbench-controls .knobrow.knobrow > .field { grid-template: auto auto / var(--knob) minmax(0, 1fr) !important; justify-items: start !important; }
+    html[data-skin="frost"] #live-panel .workbench-controls .knobrow > .knobfield > .knobdial { grid-area: 1 / 1 / 3 / 2 !important; }
+    html[data-skin="frost"] #live-panel .workbench-controls .knobrow > .knobfield > .knoblabel { grid-area: 1 / 2 !important; align-self: end !important; }
+    html[data-skin="frost"] #live-panel .workbench-controls .knobrow > .knobfield > .knobvalue { grid-area: 2 / 2 !important; align-self: start !important; }
+    html[data-skin="frost"] #live-panel .workbench-controls .knobrow > :is(.choicefield, .frost-togglefield) > .knoblabel { grid-area: 1 / 1 / 2 / 3 !important; align-self: end !important; }
+    html[data-skin="frost"] #live-panel .workbench-controls .knobrow > :is(.choicefield, .frost-togglefield) > :is(.choicepill, .frost-toggle) { grid-area: 2 / 1 / 3 / 3 !important; align-self: start !important; }
+    html[data-skin="frost"] #live-panel > .inspector > .pedalface.pedalface { column-gap: 12px !important; }
+    html[data-skin="frost"] #live-panel > .inspector > .pedalface.pedalface:has(> .picker) { grid-template: minmax(min-content, 1fr) / 170px minmax(0, 1fr) !important; }
+    html[data-skin="frost"] #live-panel > .inspector > .pedalface.pedalface[data-quality="true"] { grid-template: minmax(min-content, 1fr) / minmax(0, 1fr) 150px !important; }
+    html[data-skin="frost"] #live-panel > .inspector > .pedalface.pedalface[data-quality="true"]:has(> .picker) { grid-template: minmax(min-content, 1fr) / 150px minmax(0, 1fr) 140px !important; }
+    html[data-skin="frost"] #live-panel .workbench-controls > .picker { grid-area: 1 / 1 !important; grid-template: auto 28px auto / minmax(0, 1fr) !important; }
+    html[data-skin="frost"] #live-panel .workbench-controls > .picker > .inputlabel { grid-area: 1 / 1 !important; }
+    html[data-skin="frost"] #live-panel .workbench-controls > .picker > select { grid-area: 2 / 1 !important; height: 28px !important; min-height: 28px !important; }
+    html[data-skin="frost"] #live-panel .workbench-controls > .picker > .noparams { grid-area: 3 / 1 !important; }
+    html[data-skin="frost"] #live-panel .workbench-controls > .quality-field.quality-field { grid-area: 1 / -2 / 2 / -1 !important; flex-flow: column nowrap !important; align-items: stretch !important; justify-content: flex-start !important; padding: 0 !important; border: 0 !important; }
+    html[data-skin="frost"] #live-panel .workbench-controls > .picker + .knobrow.knobrow { grid-area: 1 / 2 !important; }
+    html[data-skin="frost"] #live-panel .workbench-controls .quality-field .quality-options { flex: none !important; }
+    html[data-skin="frost"] #live-panel .workbench-controls .quality-options .btn { min-height: 28px !important; height: 28px !important; padding: 0 2px !important; font-size: 11px !important; }
+  }
+}
+}

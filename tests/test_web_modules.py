@@ -7,6 +7,10 @@ ROOT=Path(__file__).resolve().parents[1]
 
 class WebModuleTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which('node'),'Node.js needed')
+    def test_frost_bar(self):
+        subprocess.run(['node',str(ROOT/'tests/js/frost_bar.mjs')],cwd=ROOT,check=True,capture_output=True,text=True,timeout=30)
+
+    @unittest.skipUnless(shutil.which('node'),'Node.js needed')
     def test_ten_parameter_addresses_and_storage(self):
         subprocess.run(['node',str(ROOT/'tests/js/ten_parameters.mjs')],cwd=ROOT,check=True,capture_output=True,text=True)
     @unittest.skipUnless(shutil.which('node'),'Node.js needed')
@@ -24,6 +28,9 @@ class WebModuleTests(unittest.TestCase):
         subprocess.run(['node',str(ROOT/'tests/js/metronome.mjs')],cwd=ROOT,check=True,capture_output=True,text=True,timeout=60)
 
     @unittest.skipUnless(shutil.which('node'),'Node.js needed')
+    def test_bluetooth_help(self):
+        subprocess.run(['node',str(ROOT/'tests/js/bluetooth_help.mjs')],cwd=ROOT,check=True,capture_output=True,text=True,timeout=60)
+
     def test_tempo(self):
         """one global tempo"""
         subprocess.run(['node',str(ROOT/'tests/js/tempo.mjs')],cwd=ROOT,check=True,capture_output=True,text=True,timeout=60)
