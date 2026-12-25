@@ -217,7 +217,6 @@ API unsigned sim_report(uint8_t *p, unsigned page) { return frost_btc_report(p, 
 API int sim_early(void) { return sim.early; }
 API int sim_replies(uint8_t *p) { memcpy(p, replies, sizeof replies); return answered; }
 API void sim_first(int turns) { sim.first_after = turns; }
-API int sim_try(const uint8_t *p) { return frost_btc_try_set(p); }
 API void sim_cipher(const uint8_t *k) { frost_btc_cipher(k); }
 API void sim_piece(unsigned l, const uint8_t *p, unsigned n) { to_send[pieces][0] = (uint8_t)l; to_send[pieces][1] = (uint8_t)n; memcpy(to_send[pieces++] + 2, p, n); }
 API int sim_came(uint8_t *p) { memcpy(p, came, sizeof came); return came_n; }
@@ -227,7 +226,7 @@ API void sim_hop(int fewer, unsigned slots)                     /* told now; tho
     if (hop_at) hop_was = hop_to;
     grid(t, &k); hop_at = (k + slots) & CLK & ~1u; hop_to = fewer; frost_btc_channels(hop_at, fewer, map);
 }
-API int sim_tune(unsigned what, uint32_t v) { uint32_t was = 0; return frost_btc_tune(what, v, &was) ? (int)was : -1; }
+API void sim_shape(unsigned length, unsigned early) { span = (uint8_t)length; opens = (uint8_t)early; }
 API void sim_search(int n) { searching = n; }
 API int sim_found(uint8_t *p) { memcpy(p, found, sizeof found); return (int)found_n; }
 API int sim_too_early(void) { return too_early; }

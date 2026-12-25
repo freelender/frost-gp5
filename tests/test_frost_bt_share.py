@@ -243,16 +243,6 @@ class SharedRadio(unittest.TestCase):
         self.assertGreater(c.share_quiet(2), before[2]); self.assertEqual(c.share_quiet(1), before[1])
         self.assertGreater(heard, .85 * clean, (heard, clean))
 
-    def test_turns_right_before_a_ble_event(self):
-        """With a shorter reach the link listens more, and long packets cost BLE some events; neither side is lost."""
-        c = self.c; self.addCleanup(c.share_reach, 0x100); heard = {}
-        self.assertEqual((c.share_reach(0x107), c.share_reach(2)), (-1, -1))
-        for reach in (0, 2):
-            c.share_reach(0x100 | reach)
-            r, b, heard[reach] = self.run_case(24, slots=5, big=1)
-            self.assertEqual((r['state'], r['links'], r['lost'], r['errors'], r['resets'], b['stalls']), (LINK, 1, 0, 0, 0, 0), (r, b))
-        self.assertGreater(heard[2], heard[0])
-
     def test_a_core_that_ends_no_window_is_found_out_beside_ble(self):
         c = self.c
         for every in (0, 24):
@@ -293,8 +283,6 @@ class SharedRadio(unittest.TestCase):
         for _ in range(50): c.share_skip(0, 0)
         self.assertEqual([c.share_skip(0, 0), c.share_skip(1, 0), c.share_skip(1, 1), c.share_skip(0, 1)], [0, 3, 1, 0])
         self.assertEqual([c.share_skip(1, 0) for _ in range(41)], [1] * 39 + [3] * 2)          # traffic counts for 40 events
-        self.assertEqual((c.share_tune(0), c.share_tune(5), c.share_tune(0x10000 | 2 << 8 | 5), c.share_tune(0)), (0x103, -1, 0x103, 0x205))
-        self.assertEqual(c.share_skip(1, 0), 5); c.share_tune(0x10103)
 
     def test_the_request_for_a_longer_interval(self):
         lib = ct.CDLL(str(build(ROOT / ('build/media_bluetooth_beside_ask' + ('.dll' if os.name == 'nt' else '.so')), ROOT / 'tests/media_bluetooth_beside_host.c')))

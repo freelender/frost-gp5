@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Frost's own Bluetooth Classic link over USB (a --bt-own test image): start it, watch it, stop it.
+"""Frost's own Bluetooth Classic link over USB (a --bt-own test image): read its counters. It changes nothing:
+SYSTEM > BLUETOOTH on the pedal turns the link on and off, and turning it on lets a new device pair.
 
-  bt_own.py start | pair | stop | read | watch [seconds] | share
+  bt_own.py read | watch [seconds] | share
 
 share: with --ble-beside, how BLE and the link shared the radio's window table (7E 5B 10; frost_bt_share.h).
 """
@@ -62,7 +63,7 @@ def main(argv):
         return r
     what=argv[0] if argv else 'read'
     if what=='share':print(share(ask(bytes((0x7E,0x5B,0x10)))));return
-    if what in('start','stop','pair'):ask(bytes((0x7E,0x5B,0x0E,dict(start=0x10,stop=0x11,pair=0x12)[what])))
+    if what not in('read','watch'):raise SystemExit(__doc__)
     end=time.time()+(float(argv[1]) if len(argv)>1 else 30.0 if what=='watch' else 0)
     while 1:
         page=lambda k:ask(bytes((0x7E,0x5B,0x0E,k)))

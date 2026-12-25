@@ -23,9 +23,8 @@ extern uint8_t frost_btc_slots;                                /* frost_btc_link
 struct frost_bt_share_count frost_bt_share_count;
 void (*frost_bt_share_rearm)(void);
 void (*frost_bt_share_ble)(int on);
-uint8_t frost_bt_share_rest[2] = { 3, 1 };
-uint8_t frost_bt_share_reach;
-uint8_t frost_bt_share_interval = 45;
+static const uint8_t rest[2] = { 3, 1 };                       /* frost_bt_share_skip: with nothing said lately, with traffic */
+#define MUSIC_INTERVAL 45u                                     /* frost_bt_share_ask: ms, while music plays */
 static struct {
     uint32_t from, to; uint8_t on;                             /* BLE's claim: slots from .. to - 1 */
     int8_t held;                                               /* the entry BLE wrote, until its event's end; -1: none */
@@ -39,7 +38,7 @@ static int meets(uint32_t a, uint32_t an, uint32_t b, uint32_t bn)   /* a .. a +
 {
     return apart(a + an, b) > 0 && apart(b + bn, a) > 0;
 }
-static uint32_t turn(void) { return frost_bt_share_reach ? frost_bt_share_reach : (frost_btc_slots ? frost_btc_slots : 1u) + 1u; }   /* the caller's packet and our answer */
+static uint32_t turn(void) { return (frost_btc_slots ? frost_btc_slots : 1u) + 1u; }   /* the caller's packet and our answer */
 static uint32_t claimed(void) { return (sh.to - sh.from) & SLOTS; }
 
 /* The classic turns already written into slots from .. from + n - 1 come out of the table. 0 if one is too near for that,
@@ -113,16 +112,16 @@ unsigned frost_bt_share_skip(int music, int traffic)
     static uint8_t left;                                       /* events since the last traffic, counted down */
     if (traffic) left = 40;
     else if (left) left--;
-    return music ? frost_bt_share_rest[left != 0] : 0;
+    return music ? rest[left != 0] : 0;
 }
 unsigned frost_bt_share_ask(int linked, int music, unsigned interval, uint32_t ms)
 {
     static struct { uint32_t linked, changed, asked; uint8_t on, music, tries, slower; } a;
-    unsigned want = frost_bt_share_interval;
+    const unsigned want = MUSIC_INTERVAL;
     if (!linked) { a.on = 0; return 0; }
     if (!a.on) { a.on = 1; a.linked = a.changed = ms; a.music = music != 0; a.tries = a.slower = 0; }
     if (a.music != (music != 0)) { a.music = music != 0; a.changed = ms; a.tries = 0; }
-    if (ms - a.linked < (music ? 2000u : 4000u) || ms - a.changed < (music ? 1000u : 3000u) || !want) return 0;    /* the first seconds are the central's, fewer with music, which its short interval breaks; a short pause changes nothing */
+    if (ms - a.linked < (music ? 2000u : 4000u) || ms - a.changed < (music ? 1000u : 3000u)) return 0;    /* the first seconds are the central's, fewer with music, which its short interval breaks; a short pause changes nothing */
     if (music ? interval * 5u / 8u + 15u >= want : !a.slower || interval <= 24u) return 0;
     if (a.tries >= 2u || (a.tries && ms - a.asked < 8000u)) return 0;
     a.tries++; a.asked = ms; if (music) a.slower = 1;

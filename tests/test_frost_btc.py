@@ -134,22 +134,19 @@ class FrostBtc(unittest.TestCase):
     def test_windows_that_never_end(self):
         self.start();self.set(wedge=1);self.run_ms(150);r=self.report()
         self.assertGreater(r['resets'],0);self.assertEqual(r['why'],0xFFFFFFFF)
-    def test_the_cipher_trial_writes_only_where_it_may(self):
-        t=lambda key,rev,a,b,c,d:self.c.sim_try(struct.pack('<HBHHHH',key,rev,a,b,c,d))
-        order=lambda key,rev:b''.join((w[::-1] if rev&2 else w) for w in ([key[i:i+2] for i in range(0,16,2)][::-1 if rev&1 else 1]))
-        self.assertEqual(order(key:=bytes(range(16)),3),key[::-1])
-        for bad in ((0xFE,0,0,0,0,0),(0x158,0,0,0,0,0),(0x1000,0,0,0,0,0),(0x12D,0,0,0,0,0),(0,4,0,0,0,0),(0,0,0x166,1,0,0),(0,0,0,0,0x40,1)):self.assertEqual(t(*bad),0,bad)
-        self.addCleanup(t,0,0,0,0,0,0);key=bytes(range(16))
-        for rev in range(4):
-            self.start();self.run_ms(60);self.assertEqual(t(0x12C,rev,0x108,0x1800,0,0),1);self.c.sim_cipher(key);self.assertEqual(self.c.sim_mem(0x12C),0)     # no link yet
-            self.set(call=1);self.run_ms(500);before=self.c.sim_mem(0x108);self.c.sim_cipher(key)
-            got=b''.join(struct.pack('<H',self.c.sim_mem(0x12C+i)) for i in range(0,16,2));self.assertEqual(got,order(key,rev))
-            self.assertEqual(self.c.sim_mem(0x108),before|0x1800)
-            p=(ct.c_uint8*72)()
-            for page in (3,4):self.c.sim_report(p,page);self.assertEqual(bytes(p[8:]),bytes(64))              # no key goes out
-            self.assertEqual(t(0xF5E,rev,0x128,0x40,0,0),1);self.assertEqual((self.c.sim_mem(0x108),self.c.sim_mem(0x12C),self.c.sim_mem(0x128)),(before,0,0x40))
-            got=b''.join(struct.pack('<H',self.c.sim_mem(0xF5E+i)) for i in range(0,16,2));self.assertEqual(got,order(key,rev))
-            self.run_ms(100);self.assertEqual(self.report()['state'],LINK)
+    def test_the_cipher_s_key_goes_where_the_radio_takes_it_and_never_out(self):
+        key=bytes(range(0xA1,0xB1));place=lambda:b''.join(struct.pack('<H',self.c.sim_mem(0x12E+i)) for i in range(0,16,2))
+        self.start();self.run_ms(60);self.c.sim_cipher(key);self.assertEqual(place(),bytes(16))              # no link yet
+        self.set(call=1);self.run_ms(500);before=self.c.sim_mem(0x118);self.c.sim_cipher(key)
+        self.assertEqual((place(),self.c.sim_mem(0x118)),(key,before|0x101))
+        p=(ct.c_uint8*72)()
+        for page in range(16):self.c.sim_report(p,page);self.assertNotIn(key[:4],bytes(p),page)
+        for page in (3,4):self.c.sim_report(p,page);self.assertEqual(bytes(p[8:]),bytes(64))
+        self.run_ms(100);self.assertEqual(self.report()['state'],LINK)
+        for end in (lambda:self.c.sim_cipher(None),lambda:(self.c.sim_cipher(None),self.c.sim_stop()),lambda:(self.set(silent=1),self.run_ms(30000))):     # nor once its link is over
+            self.start();self.run_ms(60);self.set(call=1);self.run_ms(500);self.c.sim_cipher(key);self.assertEqual(place(),key);end()
+            for page in range(16):self.c.sim_report(p,page);self.assertNotIn(key[:4],bytes(p),page)
+        self.start();self.run_ms(60);self.c.sim_report(p,3);self.assertNotEqual(bytes(p[8:]),bytes(64))      # a new start wipes it, and the page is back
     def test_a_long_silence_of_the_caller_is_counted_and_that_we_listened(self):
         self.start();self.run_ms(60);self.set(call=1);self.run_ms(1000);a=self.report();self.set(silent=1);self.run_ms(300);self.set();self.run_ms(500);r=self.report()
         d={k:r[k]-a[k] for k in r if k.startswith('quiet')};self.assertEqual((d['quiet64'],d['quiet128'],d['quiet256'],d['quiet512'],r['lost']),(0,0,1,0,0))
@@ -195,19 +192,13 @@ class FrostBtc(unittest.TestCase):
                 self.assertGreater(d['got']-a,3000/3.75*.97);self.assertEqual(self.report()['errors'],0)          # one every six slots
                 self.c.sim_report(p,8);w=struct.unpack('<32H',bytes(p)[8:]);self.assertTrue(all(v&1023 and v>>13==0 for v in w))
     def test_a_longer_or_moved_window_keeps_the_link(self):
-        self.addCleanup(self.c.sim_tune,0,60);self.addCleanup(self.c.sim_tune,1,9)
+        self.addCleanup(self.c.sim_shape,60,9)
         for half,early in ((60,9),(30,9),(200,9),(60,5),(60,13)):
-            self.assertGreaterEqual(self.c.sim_tune(0,half),0);self.assertGreaterEqual(self.c.sim_tune(1,early),0)
+            self.c.sim_shape(half,early)
             for phase in (0.0,5.0,300.0,620.0):
                 self.start(phase=phase);self.set(call=1);self.run_ms(2000);r=self.report()
                 self.assertEqual((r['state'],r['links'],r['lost'],r['errors']),(LINK,1,0,0),(half,early,phase))
                 self.assertGreater(self.c.sim_heard(),600)          # every other turn at worst, near the edge of our slot
-        self.assertEqual((self.c.sim_tune(0,5),self.c.sim_tune(1,200),self.c.sim_tune(9,0),self.c.sim_tune(20,0)),(-1,-1,-1,-1))
-    def test_a_modem_trial_goes_back_with_the_next(self):
-        self.assertEqual(self.c.sim_tune(9,0x140),-1);self.assertGreaterEqual(self.c.sim_tune(9,0x103),0);self.assertEqual(self.c.sim_tune(10,77),0);self.assertEqual(self.c.sim_tune(10,78),77)
-        self.assertEqual((self.c.sim_tune(9,0x104),self.c.sim_tune(9,0x103)),(0,0))
-        self.assertEqual((self.c.sim_tune(14,0x49A),self.c.sim_tune(15,1)),(-1,-1))                      # the radio's own registers: chosen first, and put back
-        self.assertEqual((self.c.sim_tune(14,0x1049A),self.c.sim_tune(15,0x1700),self.c.sim_tune(15,0x100)),(0,0,0x1700));self.assertEqual((self.c.sim_tune(14,0x10498),self.c.sim_tune(14,0x1049A)),(0,0))
     def test_the_keys_kept_over_a_power_off(self):
         c=self.c;none=(ct.c_uint8*101)();c.h_keys_put(none);self.addCleanup(c.h_keys_put,none)
         def kept():p=(ct.c_uint8*101)();n=c.h_keys_get(p);return n,p
@@ -324,15 +315,27 @@ class FrostBtc(unittest.TestCase):
             while place(t+n*60000)==3:n+=1
             rests.append(n);t+=n*60000+1000
         self.assertEqual(rests,[1,2,4,8,16,16])
-    def test_every_page_can_be_asked_over_usb(self):
-        """The filter of the USB questions (media_io.c) lets through every page there is, and no other number below the commands."""
-        import re
-        text=(ROOT/'firmware/controller/media_io.c').read_text(encoding='utf-8')
-        rule=re.search(r'q\[2\]==0x0e && (\(q\[3\].*\))\)\{',text).group(1).replace('||',' or ').replace('&&',' and ').replace('q[3]','q')
-        p=(ct.c_uint8*72)();self.start()
-        pages=[k for k in range(256) if self.c.sim_report(p,k)==72]
-        self.assertEqual(pages,[k for k in range(16) if eval(rule,{'q':k})]);self.assertEqual(pages,list(range(16)))
-        self.assertEqual([k for k in range(16,256) if eval(rule,{'q':k})],[0x10,0x11,0x12,0x21,0x23,0x25])
+    def test_a_computer_can_read_every_page_and_change_nothing(self):
+        """The questions 7E 5B .. of media_io.c, over USB or Bluetooth: the pages and BLE's counters. No other one is answered,
+        and none reaches the radio, the link or the pairing."""
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            shim=Path(d);(shim/'bt').mkdir()
+            (shim/'usb_audio.h').write_text('#include <stdint.h>\n#define USB_AUDIO_IF_PLAY 1\n#define USB_AUDIO_IF_REC 2\n'
+                'static inline void gp5_usb_audio_set_direct(int on){(void)on;}\nstatic inline int gp5_usb_audio_direct(void){return 0;}\n'
+                'static inline int usb_audio_get_interface(int i){return i;}\nstatic uint32_t usb_audio_p_under,usb_audio_p_over,usb_audio_r_over;static int32_t usb_audio_ppm;\n')
+            (shim/'bt/ble.h').write_text('#include <stdint.h>\nstruct media_query_ble{uint32_t state,last_reason,updates,events,missed,late,errors,rx_ok,rx_err,connects,'
+                'disconnects,interval,tx_ok,tx_drop,port_drop,stalls,midi_rx,delta_n;int32_t delta_sum;};\nextern struct media_query_ble ble;\n')
+            c=ct.CDLL(str(build(ROOT/('build/media_query'+('.dll' if os.name=='nt' else '.so')),ROOT/'tests/media_query_host.c',includes=(shim,ROOT/'firmware/controller'))))
+        p=(ct.c_uint8*72)();self.start();answered=set()
+        for n in range(3,15):
+            for what in range(256):
+                for k in range(256) if n>3 else (0,):
+                    q=bytes((0x7E,0x5B,what,k)+(1,)*10)[:n]
+                    if c.query(q,n,p):answered.add((n,what,k if n>3 else None));self.assertEqual(c.query_page(),k if what==0x0E else -1)
+        self.assertEqual(c.query_changed(),0)
+        pages=[k for k in range(256) if self.c.sim_report(p,k)==72];self.assertEqual(pages,list(range(16)))
+        self.assertEqual(answered,{(4,0x0E,k) for k in pages}|{(4,0x11,k) for k in range(3)}|{(3,0x10,None)})
     def test_changes_channels_with_the_caller(self):
         """At the slot it says or a turn later, on and off, also with long packets, at every phase and over the clock's wrap."""
         for theirs in (0x1000,0x7FFFC00):

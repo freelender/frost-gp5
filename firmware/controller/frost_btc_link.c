@@ -33,7 +33,9 @@ static uint32_t pair_until;
 static uint8_t pairing, pair_waits, oldest;
 static volatile uint8_t keys_changed;
 struct frost_btc_events frost_btc_events;
-uint8_t frost_btc_slots = 1, frost_btc_edr, frost_btc_rate = 7;   /* no FEC, 5 slots */
+uint8_t frost_btc_slots = 1;
+#define BITPOOL 53u                                            /* the most music bits we ask for */
+#define RATE 7u                                                /* what the caller is asked to send (frost_lmp.h): no FEC, 5 slots */
 
 /* Randomness for the pairing. Source: the CPU's cycle count at every interrupt of the radio, and where in the slot a packet
  * came. The interrupt only stirs a pool; the main loop hashes it into a secret state (SHA-256), and each output replaces the
@@ -170,8 +172,8 @@ void frost_btc_link_start(const uint8_t addr[6])               /* before the rad
     memset(&c, 0, sizeof c); memset(&o, 0, sizeof o);
     memcpy(c.local_addr, addr, 6);
     c.max_slots = frost_btc_slots;                             /* longer packets aren't measured yet */
-    c.rate = frost_btc_slots == 5u ? frost_btc_rate : 0;
-    c.edr = frost_btc_edr; o.set_packet_table = set_packet_table;
+    c.rate = frost_btc_slots == 5u ? RATE : 0;
+    c.edr = 0; o.set_packet_table = set_packet_table;
     c.drift_ppm = 50; c.ecc_limit = 4u * FROST_ECC_MUL32_PER_FIELD;
     o.send = send; o.set_encryption = set_encryption; o.key_find = key_find; o.key_store = key_store; o.key_delete = key_delete;
     o.random = random_bytes; o.event = event; o.set_afh = set_afh; o.classify = classify;
@@ -184,7 +186,7 @@ void frost_btc_link_start(const uint8_t addr[6])               /* before the rad
         lc.fragment = 17; lo.send = l2_send; lo.event = l2_event;      /* DM1 */
         frost_l2cap_init(&l2, &lc, &lo);
         frost_sdp_init(&sdp, &l2, &sc);
-        ac.max_bitpool = frost_btc_bitpool;
+        ac.max_bitpool = BITPOOL;
         ao.event = av_event; ao.frame = av_frame;
         frost_avdtp_init(&av, &l2, &ac, &ao);
     }
@@ -200,12 +202,10 @@ int frost_btc_link_data(int start, const uint8_t *p, unsigned n) { return frost_
 void frost_btc_link_heard(const uint8_t *p, unsigned n) { frost_lmp_rx(&lm, p, (uint8_t)n); }
 void frost_btc_link_sent(const uint8_t *p) { frost_lmp_acked(&lm, p, 2); }
 
-void frost_btc_prefer(uint8_t rate) { frost_btc_rate = rate; frost_lmp_prefer(&lm, rate); }
 /* Twice a second: is the caller heard well? Seen with a phone (2026-12-25): perfect beside the pedal, 40 to 90 % of the music
  * lost at 2 m, and it was never asked for more power. */
 #define FAINT_DBM 50u                                          /* good packets weaker than -50 dBm on average, */
 #define FAINT_BAD 2u                                           /* or more than 2 of 100 broken */
-uint8_t frost_btc_louder = 1;
 static uint8_t heard_dbm, heard_bad;
 static void judge_power(uint32_t ms)
 {
@@ -216,9 +216,8 @@ static void judge_power(uint32_t ms)
     at = ms; for (k = 0; k < 3u; k++) was[k] = frost_btc_heard[k];
     if (good + bad < 20u) return;                              /* no music: nothing to judge by */
     heard_dbm = (uint8_t)(good ? sum / good : 127u); heard_bad = (uint8_t)(100u * bad / (good + bad));
-    frost_lmp_louder(&lm, frost_btc_louder && (heard_dbm > FAINT_DBM || heard_bad > FAINT_BAD));
+    frost_lmp_louder(&lm, heard_dbm > FAINT_DBM || heard_bad > FAINT_BAD);
 }
-uint32_t frost_btc_loudness(void) { return heard_dbm | (uint32_t)heard_bad << 8 | (uint32_t)(lm.louder_n & 0x7FFFu) << 16 | (uint32_t)(lm.loudest != 0) << 31; }
 void frost_btc_link_poll(void)                                 /* main loop */
 {
     unsigned i, open;

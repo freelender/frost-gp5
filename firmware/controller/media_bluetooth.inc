@@ -69,7 +69,7 @@ static void frost_ble_rearm(void)
 }
 #endif
 #ifdef FROST_BT_OWN
-void frost_btc_request(int on)           /* main loop: bt_keys.h, or the USB command */
+void frost_btc_request(int on)           /* main loop: bt_keys.h */
 {
     uint8_t a[6];unsigned i;
     if(!frost_ble_ready)return;
