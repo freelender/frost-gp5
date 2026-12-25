@@ -60,7 +60,8 @@ void frost_btc_link_heard(const uint8_t *message, unsigned bytes);
 int frost_btc_link_data(int start, const uint8_t *p, unsigned bytes);   /* the radio's interrupt; 0: no room */
 void frost_btc_link_sent(const uint8_t *message);
 void frost_btc_link_poll(void);
-void frost_btc_stir(uint32_t v);
+void frost_btc_stir(uint32_t v);                               /* a sample for the random numbers */
+uint32_t frost_btc_random_state(void);                         /* samples counted | times it started again << 16 | 1 << 24 enough to pair */
 /* The radio's cipher, being looked for: where the key goes in the exchange memory (0: nowhere), its byte order, and the words
  * to change with it: place, bits to set. Set over USB, used when the PC asks for the cipher. */
 struct frost_btc_try { uint16_t key_at, at[2], set[2]; uint8_t reversed; };
@@ -78,6 +79,6 @@ int frost_btc_playing(void);                                   /* music is on it
 int frost_btc_gave_up(void);                                   /* too many errors: off until it is started again */
 extern uint8_t frost_btc_slots;                                /* packets of up to 1, 3 or 5 slots, from the next start on */
 void frost_btc_request(int on);                                /* bt/ble.c: start or stop; main loop */
-void frost_btc_pair(int on);                                   /* accept a new pairing, for two minutes at most */
+void frost_btc_pair(int on);                                   /* accept a new pairing, for two minutes from when there is enough randomness */
 int frost_btc_read_fhs(const uint8_t p[18], uint8_t addr[6], uint8_t *lt, uint32_t *clk);
 #endif

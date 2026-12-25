@@ -11,7 +11,8 @@ extern uint32_t gp5_ms(void);
 extern unsigned gp5_irq_global_state(void);
 extern void gp5_irq_global(int on);
 #ifdef FROST_BTC_HOST
-static uint32_t cycles(void) { static uint32_t n; return n += 7919u; }
+extern uint32_t btc_host_cycles(void);
+#define cycles btc_host_cycles
 #else
 #include <nds32_intrinsic.h>
 static uint32_t cycles(void) { return __nds32__mfsr(NDS32_SR_PFMC0); }
@@ -28,33 +29,64 @@ typedef char l2_fits[sizeof(frost_l2cap) <= 0x2000u ? 1 : -1];
 static frost_sdp sdp;
 static frost_avdtp av;
 static struct { uint8_t used, addr[6], key[16]; } keys[KEYS];
-static uint32_t pool[8], drawn, pair_until;
-static uint8_t pool_at, pairing, oldest;
+static uint32_t pair_until;
+static uint8_t pairing, pair_waits, oldest;
 static volatile uint8_t keys_changed;
 struct frost_btc_events frost_btc_events;
 uint8_t frost_btc_slots = 1, frost_btc_edr, frost_btc_rate = 7;   /* no FEC, 5 slots */
 
-/* Randomness: the CPU's cycle count at every radio interrupt and where in the slot each packet came; the two clocks are
- * independent. Enough to try pairing; before a release it needs a measured source. */
-void frost_btc_stir(uint32_t v)                                /* the radio's interrupt */
+/* Randomness for the pairing. Source: the CPU's cycle count at every interrupt of the radio, and where in the slot a packet
+ * came. The interrupt only stirs a pool; the main loop hashes it into a secret state (SHA-256), and each output replaces the
+ * state by its hash, so that nobody finds earlier outputs from a later state.
+ * Nothing is given before RANDOM_NEED samples counted. A sample counts only when the time since the one before is none of the
+ * last 16 and doesn't go on as a straight line; after RANDOM_STUCK in a row that don't, the count starts again.
+ * Each is taken for 1/8 of a bit. That is an assumption, not a measurement: these checks find a source that repeats, not one
+ * that somebody could calculate. */
+#define RANDOM_BITS 128u                                       /* the keys are P-192's: 96 bits of strength */
+#define RANDOM_PER_BIT 8u
+#define RANDOM_NEED (RANDOM_BITS * RANDOM_PER_BIT)
+#define RANDOM_STUCK 160u                                      /* as SP 800-90B 4.4.1: 1 + 20 / (1/8) */
+static struct { uint32_t pool[8], gap[16], last; uint8_t at, stale, waiting, restarts; uint16_t count; } noise;   /* the interrupt's */
+static uint8_t secret[32];                                     /* the main loop's */
+void frost_btc_stir(uint32_t v)                                /* the radio's interrupt, or with interrupts off */
 {
-    unsigned i = pool_at++ & 7u;
-    pool[i] = ((pool[i] << 7 | pool[i] >> 25) ^ v) + cycles();
+    uint32_t c = cycles(), gap = c - noise.last, g1 = noise.gap[(noise.at - 1u) & 15u], g2 = noise.gap[(noise.at - 2u) & 15u], *p = &noise.pool[noise.at & 7u];
+    unsigned i, seen = gap - g1 == g1 - g2;
+    for (i = 0; i < 16u; i++) seen |= noise.gap[i] == gap;
+    *p = ((*p << 7 | *p >> 25) ^ v) + c;
+    noise.last = c; noise.gap[noise.at++ & 15u] = gap;
+    if (noise.waiting < 255u) noise.waiting++;
+    if (!seen) { noise.stale = 0; if (noise.count < RANDOM_NEED) noise.count++; }
+    else if (++noise.stale >= RANDOM_STUCK) { noise.stale = 0; noise.count = 0; if (noise.restarts < 255u) noise.restarts++; }
 }
-static void random_bytes(void *ctx, uint8_t *out, uint8_t n)
+static int random_ready(void) { return *(volatile uint16_t *)&noise.count >= RANDOM_NEED; }
+uint32_t frost_btc_random_state(void) { return noise.count | (uint32_t)noise.restarts << 16 | (uint32_t)random_ready() << 24; }
+static void random_absorb(const uint8_t *more, unsigned n)     /* main loop: the pool, and more, into the secret state */
 {
+    static const uint8_t tag = 1;
+    frost_sha256_ctx h;
+    uint32_t in[10];
+    unsigned g = gp5_irq_global_state();
+    gp5_irq_global(0); memcpy(in, noise.pool, 32); noise.waiting = 0; if (g) gp5_irq_global(1);
+    in[8] = cycles(); in[9] = gp5_ms();
+    frost_sha256_init(&h); frost_sha256_update(&h, &tag, 1); frost_sha256_update(&h, secret, sizeof secret);
+    frost_sha256_update(&h, (const uint8_t *)in, sizeof in); frost_sha256_update(&h, more, n);
+    frost_sha256_final(&h, secret); frost_ssp_wipe(in, sizeof in);
+}
+static int random_bytes(void *ctx, uint8_t *out, uint8_t n)    /* main loop; 0: not yet, and out is left alone */
+{
+    uint8_t in[33], h[32];
     (void)ctx;
+    if (!random_ready()) return 0;
+    random_absorb(0, 0);
     while (n) {
-        uint32_t in[11];
-        uint8_t h[32], k = n < 32u ? n : 32u;
-        unsigned g = gp5_irq_global_state();
-        gp5_irq_global(0); memcpy(in, pool, 32); if (g) gp5_irq_global(1);
-        in[8] = ++drawn; in[9] = cycles(); in[10] = gp5_ms();
-        frost_sha256((const uint8_t *)in, sizeof in, h);
-        memcpy(out, h, k); out += k; n = (uint8_t)(n - k);
-        frost_btc_stir((uint32_t)h[28] | (uint32_t)h[29] << 8 | (uint32_t)h[30] << 16 | (uint32_t)h[31] << 24);
-        frost_ssp_wipe(in, sizeof in); frost_ssp_wipe(h, sizeof h);
+        uint8_t k = n < 32u ? n : 32u;
+        memcpy(in + 1, secret, 32);
+        in[0] = 2; frost_sha256(in, sizeof in, h); memcpy(out, h, k); out += k; n = (uint8_t)(n - k);
+        in[0] = 3; frost_sha256(in, sizeof in, secret);
     }
+    frost_ssp_wipe(in, sizeof in); frost_ssp_wipe(h, sizeof h);
+    return 1;
 }
 static int key_find(void *ctx, const uint8_t a[6], uint8_t key[16])
 {
@@ -102,6 +134,7 @@ void frost_btc_keys_put(const uint8_t in[FROST_BTC_KEYS_BYTES])
         if (in[1u + 25u * i] == 1u) { keys[i].used = 1; memcpy(keys[i].addr, in + 2u + 25u * i, 6); memcpy(keys[i].key, in + 8u + 25u * i, 16); }
     }
     if (g) gp5_irq_global(1);
+    random_absorb(in, FROST_BTC_KEYS_BYTES);                   /* secrets of earlier pairings; not counted */
 }
 typedef char keys_fit[1u + 25u * KEYS == FROST_BTC_KEYS_BYTES ? 1 : -1];
 static int send(void *ctx, const uint8_t *p, uint8_t n) { (void)ctx; return frost_btc_send(p, n); }
@@ -143,7 +176,7 @@ void frost_btc_link_start(const uint8_t addr[6])               /* before the rad
     o.send = send; o.set_encryption = set_encryption; o.key_find = key_find; o.key_store = key_store; o.key_delete = key_delete;
     o.random = random_bytes; o.event = event; o.set_afh = set_afh; o.classify = classify;
     memset(&frost_btc_events, 0, sizeof frost_btc_events);
-    pairing = 0;
+    pairing = 0; random_absorb(addr, 6);                       /* no two pedals start alike */
     frost_lmp_init(&lm, &c, &o);
     {
         frost_l2cap_config lc; frost_l2cap_ops lo; frost_sdp_config sc; frost_avdtp_config ac; frost_avdtp_ops ao;
@@ -156,7 +189,7 @@ void frost_btc_link_start(const uint8_t addr[6])               /* before the rad
         frost_avdtp_init(&av, &l2, &ac, &ao);
     }
 }
-void frost_btc_pair(int on) { pairing = (uint8_t)on; pair_until = gp5_ms() + PAIRING_MS; }
+void frost_btc_pair(int on) { pairing = pair_waits = (uint8_t)(on != 0); pair_until = gp5_ms() + PAIRING_MS; }
 /* From the radio, in its interrupt or with interrupts off */
 void frost_btc_link_up(const uint8_t peer[6], uint32_t clk, uint32_t ours)
 {
@@ -188,10 +221,13 @@ static void judge_power(uint32_t ms)
 uint32_t frost_btc_loudness(void) { return heard_dbm | (uint32_t)heard_bad << 8 | (uint32_t)(lm.louder_n & 0x7FFFu) << 16 | (uint32_t)(lm.loudest != 0) << 31; }
 void frost_btc_link_poll(void)                                 /* main loop */
 {
-    unsigned i;
+    unsigned i, open;
+    if (noise.waiting >= 64u) random_absorb(0, 0);
+    if (pairing && pair_waits) { pair_until = gp5_ms() + PAIRING_MS; pair_waits = (uint8_t)!random_ready(); }   /* the two minutes begin when it can */
     if (pairing && (int32_t)(gp5_ms() - pair_until) >= 0) pairing = 0;
-    frost_lmp_allow_pairing(&lm, pairing);
-    frost_btc_events.pairing = pairing; frost_btc_show(pairing);
+    open = pairing && random_ready();
+    frost_lmp_allow_pairing(&lm, (int)open);
+    frost_btc_events.pairing = (uint8_t)open; frost_btc_show((int)open);
     frost_btc_events.keys = (uint8_t)frost_btc_keys_held();
     judge_power(gp5_ms());
     frost_lmp_poll(&lm, gp5_ms());

@@ -1,7 +1,9 @@
 """Frost's own Bluetooth Classic link (firmware/controller/frost_btc.c) against a simulated radio and caller."""
 import ctypes as ct
+import hashlib
 import os
 from pathlib import Path
+import random
 import struct
 import sys
 import unittest
@@ -21,6 +23,7 @@ class FrostBtc(unittest.TestCase):
             flags=('-DFROST_LMP_HOST',*(str(ROOT/'firmware/controller'/n) for n in('frost_lmp.c','frost_ssp.c','frost_l2cap.c','frost_sdp.c','frost_avdtp.c','frost_a2dp.c'))))))
         c.sim_start.argtypes=[ct.c_uint32,ct.c_uint32,ct.c_double,ct.c_double,ct.c_int,ct.c_double]
         c.sim_run.argtypes=[ct.c_double,ct.c_double]
+        c.h_stir.argtypes=[ct.c_uint32,ct.c_uint32];c.h_random_state.restype=ct.c_uint32
         c.sim_true_offset.restype=c.sim_reg.restype=ct.c_uint32
     def start(self,our=1000,theirs=777778,phase=300.0,ppm=0.0,every=1,delay=60.0):
         self.c.sim_start(our,theirs,phase,ppm,every,delay)
@@ -216,6 +219,7 @@ class FrostBtc(unittest.TestCase):
         c.h_store(16);self.assertEqual([c.h_find(n) for n in (12,13,14,15,16)],[0,13,14,15,16])     # and the turn goes on after it
         self.start();self.assertEqual(c.h_keys_held(),4)            # the link's start leaves them
     def test_a_search_finds_it_only_while_pairing(self):
+        self.power_on();self.gather(self.samples(1))
         self.start();self.c.sim_search(3);self.run_ms(500);self.assertEqual(self.report()['searched'],0)
         self.c.sim_pair();self.run_ms(500);r=self.report();self.assertEqual((r['searched'],r['errors'],r['state']),(3,0,SCAN))
         b=(ct.c_uint8*80)();n=self.c.sim_found(b);b=bytes(b);self.assertEqual((n,b[0],b[1]),(17,2,3))
@@ -223,6 +227,62 @@ class FrostBtc(unittest.TestCase):
         v=int.from_bytes(b[2:20],'little');self.assertEqual((v>>34&0xFFFFFF,v>>58&1,v>>88&0xFFFFFF),(0x030201,1,0x240414))
         self.set(call=1);self.run_ms(900);self.assertEqual((self.report()['state'],self.report()['links']),(LINK,1))      # calls still get through
         self.start();self.c.sim_pair();self.run_ms(121000);n=self.report()['searched'];self.c.sim_search(3);self.run_ms(300);self.assertEqual(self.report()['searched'],n)
+    NEED,STUCK=1024,160
+    def power_on(self):
+        self.c.h_power_on();self.addCleanup(self.c.h_power_on)
+    def samples(self,seed,n=NEED+40):
+        r=random.Random(seed);return [(480000+r.randrange(1<<16),r.randrange(1<<32)) for _ in range(n)]
+    def gather(self,samples):
+        for gap,v in samples:self.c.h_stir(gap,v)
+    def draw(self,n=24):
+        p=(ct.c_uint8*n)(*[0xA5]*n);return bytes(p) if self.c.h_random(p,n) else self.assertEqual(bytes(p),b'\xA5'*n)
+    def count(self):return self.c.h_random_state()&0xFFFF
+    def test_no_random_numbers_before_enough_samples(self):
+        self.power_on();self.assertIsNone(self.draw())
+        for gap,v in self.samples(2):
+            before=self.count();self.assertIsNone(self.draw(16),before);self.c.h_stir(gap,v)
+            if self.count()==self.NEED:break
+        self.assertEqual((before,self.count(),self.c.h_random_state()>>24),(self.NEED-1,self.NEED,1));self.assertEqual(len(self.draw(16)),16)
+    def test_random_numbers_never_come_twice(self):
+        self.power_on();self.gather(self.samples(3));seen=set()
+        for k in range(4000):seen.add(self.draw(16))                # nothing new gathered between them
+        self.assertEqual(len(seen),4000)
+        both=self.draw(80);self.assertEqual(len({both[i:i+16] for i in range(0,80,16)}),5)
+        state=(ct.c_uint8*32)();last=self.draw(32);self.c.h_secret(state)
+        self.assertNotEqual(hashlib.sha256(b'\2'+bytes(state)).digest(),last)                             # what is kept no longer gives the last one
+    def test_other_samples_give_other_numbers(self):
+        def after(samples):self.power_on();self.gather(samples);return self.draw(32)
+        a=self.samples(4);first=after(a);self.assertEqual(after(a),first)                                  # they come from the samples alone,
+        for at in (0,1,500,len(a)-1):
+            for change in ((1,0),(0,1)):                                                                   # and from every one
+                b=list(a);b[at]=(a[at][0]+change[0],a[at][1]^change[1]);self.assertNotEqual(after(b),first,(at,change))
+        self.assertEqual(len({after(self.samples(k)) for k in range(100,150)}),50)
+    def test_keys_and_address_change_the_numbers_but_do_not_count(self):
+        none=(ct.c_uint8*101)();self.addCleanup(self.c.h_keys_put,none);a=self.samples(5);out=set()
+        for k in (0,1,2):
+            self.power_on();p=(ct.c_uint8*101)();p[1]=k>0;p[10]=k;self.c.h_keys_put(p);self.assertEqual(self.count(),0);self.gather(a);out.add(self.draw())
+        self.assertEqual(len(out),3)
+    def test_a_source_that_repeats_never_counts_as_enough(self):
+        sources=dict(stopped=lambda k:0,even=lambda k:480000,line=lambda k:480000+3*k,one_step=lambda k:480000+(k&1))
+        for n in (3,8,16):sources['every %d'%n]=lambda k,n=n:480000+(k%n)*(k%n)*7
+        for name,gap in sources.items():
+            self.power_on()
+            for k in range(6000):self.c.h_stir(gap(k),k*0x9E3779B1&0xFFFFFFFF)
+            self.assertLess(self.count(),32,name);self.assertGreater(self.c.h_random_state()>>16&255,30,name);self.assertIsNone(self.draw(),name)
+    def test_a_source_that_stops_later_is_noticed_and_may_come_back(self):
+        self.power_on();self.gather(self.samples(6));self.assertTrue(self.draw())
+        self.gather([(480000,k) for k in range(self.STUCK-10)]);self.assertTrue(self.draw())
+        self.gather([(480000,k) for k in range(20)]);self.assertIsNone(self.draw());self.assertEqual(self.c.h_random_state()>>16,1)
+        self.gather(self.samples(7));self.assertTrue(self.draw())
+    def test_pairing_waits_for_the_random_numbers(self):
+        def told():
+            import bt_own
+            a,b=((ct.c_uint8*72)() for _ in range(2));self.c.sim_report(a,5);self.c.sim_report(b,6);e=bt_own.events(a,b);return e['pairing'],e['random']
+        self.power_on();self.c.h_stir(0,0);self.start();self.c.sim_pair();self.c.sim_search(3);self.run_ms(125000)   # the counter stands still, longer than the two minutes
+        pairing,noise=told();self.assertEqual((pairing,noise['ready'],self.report()['searched']),(0,0,0))
+        self.power_on();self.run_ms(5000);pairing,noise=told();self.assertEqual((pairing,noise['ready']),(0,0));self.assertGreater(noise['count'],100)
+        self.run_ms(40000);pairing,noise=told();self.assertEqual((pairing,noise),(1,dict(count=self.NEED,restarts=0,ready=1)));self.assertEqual(self.report()['searched'],3)
+        self.run_ms(121000);self.assertEqual(told()[0],0)
     def test_the_grid_moves_over_our_slot_without_touching_the_next_turns(self):
         for ppm,phase in ((40.0,600.0),(40.0,612.0),(-40.0,30.0),(-40.0,15.0),(-20.0,12.0)):
             self.start(phase=phase,ppm=ppm);self.set(call=1);self.run_ms(3000);r=self.report()

@@ -128,8 +128,8 @@ typedef struct {
     int (*key_find)(void *ctx, const uint8_t addr[6], uint8_t key[16]);
     void (*key_store)(void *ctx, const uint8_t addr[6], const uint8_t key[16]);
     void (*key_delete)(void *ctx, const uint8_t addr[6]);
-    /* Cryptographically good random bytes. */
-    void (*random)(void *ctx, uint8_t *out, uint8_t n);
+    /* Cryptographically good random bytes: 1. 0 or NULL: none now; a pairing is refused, the pedal's own challenge waits. */
+    int (*random)(void *ctx, uint8_t *out, uint8_t n);
     void (*event)(void *ctx, int event, uint32_t value);
     void *ctx;
 } frost_lmp_ops;

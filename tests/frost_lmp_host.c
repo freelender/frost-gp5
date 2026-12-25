@@ -62,7 +62,9 @@ static void cb_store(void *ctx, const uint8_t addr[6], const uint8_t key[16])
 { (void)ctx; memcpy(pedal_store_addr, addr, 6); memcpy(pedal_store_key, key, 16); pedal_has_key = 1; }
 static void cb_delete(void *ctx, const uint8_t addr[6])
 { (void)ctx; if (!memcmp(addr, pedal_store_addr, 6)) pedal_has_key = 0; deletes++; }
-static void cb_random(void *ctx, uint8_t *out, uint8_t n) { (void)ctx; rnd_bytes(out, n); }
+static int random_left = -1;                               /* how many more times there are random bytes; -1: always */
+static int cb_random(void *ctx, uint8_t *out, uint8_t n)
+{ (void)ctx; if (!random_left) return 0; if (random_left > 0) random_left--; rnd_bytes(out, n); return 1; }
 static void cb_event(void *ctx, int ev, uint32_t v)
 { (void)ctx; if (event_count < 64) { events[event_count][0] = ev; events[event_count][1] = (int)v; event_count++; } }
 
@@ -602,6 +604,39 @@ static void s_reconnect(void)
     printf("ok\n");
 }
 
+/* No random numbers yet: no pairing, not half a one either; the pedal's own challenge waits for them */
+static void s_no_random(void)
+{
+    int left;
+    pedal_init(0, 0);
+    phone_has_key = pedal_has_key = 0;
+    connect();
+    frost_lmp_allow_pairing(&L, 1);
+    for (left = 0; left < 3; left++) {                   /* none; enough for the nonce only; then a callback that isn't there */
+        random_left = left;
+        if (left == 2) L.ops.random = 0;
+        tx_ext(0, EX_IO_CAP_REQ, (const uint8_t[]){3, 0, 4}, 3);
+        expect_rejected_ext(127, EX_IO_CAP_REQ, FROST_ERR_PAIRING_NOT_ALLOWED);
+        CHECK(!saw(FROST_LMP_EV_PAIRING_STARTED) && L.ecc_task == ECC_NONE);
+        pedal_secrets_clear();
+        expect_silence(50);
+    }
+    L.ops.random = cb_random; random_left = -1;
+    frost_lmp_link_down(&L, 0x13); run_ms(3);
+    full_first_pairing();
+    frost_lmp_link_down(&L, 0x13); run_ms(3);
+    pedal_init(0, 0);
+    connect();
+    random_left = 0;
+    CHECK(phone_authenticates());
+    expect_silence(500);
+    random_left = -1;
+    phone_answers_pedal(1);
+    CHECK(saw(FROST_LMP_EV_CENTRAL_VERIFIED));
+    phone_encrypts(16);
+    printf("ok\n");
+}
+
 static void s_pedal_lost_key(void)
 {
     pedal_init(0, 0);
@@ -954,7 +989,7 @@ int main(int argc, char **argv)
 {
     static const struct { const char *name; void (*run)(void); } list[] = {
         {"link_basics", s_link_basics}, {"no_classification", s_no_classification}, {"refusals", s_refusals}, {"preferred_rate", s_preferred_rate}, {"louder", s_louder}, {"short_and_long", s_short_and_long},
-        {"first_pairing", s_first_pairing}, {"ecc_limit", s_ecc_limit}, {"reconnect", s_reconnect},
+        {"first_pairing", s_first_pairing}, {"ecc_limit", s_ecc_limit}, {"reconnect", s_reconnect}, {"no_random", s_no_random},
         {"pedal_lost_key", s_pedal_lost_key}, {"phone_lost_key", s_phone_lost_key},
         {"drop_at_every_step", s_drop_at_every_step}, {"repeats", s_repeats}, {"not_now", s_not_now},
         {"timeouts", s_timeouts}, {"bad_peer_key", s_bad_peer_key}, {"bad_checks", s_bad_checks},

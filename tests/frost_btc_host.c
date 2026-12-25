@@ -4,7 +4,7 @@
 #include "firmware/controller/frost_btc_link.c"
 #define GP5_SAMPLE_RATE 48000u
 #define NDS32_SR_PFMC0 0
-static uint32_t __nds32__mfsr(int r) { (void)r; return cycles(); }
+static uint32_t __nds32__mfsr(int r) { (void)r; return btc_host_cycles(); }
 static int playing;
 int frost_bts_play(int on) { return playing = on; }
 void frost_bts_rate(uint32_t r) { (void)r; }
@@ -33,6 +33,14 @@ static uint8_t to_send[8][20], came[600];                     /* L2CAP: the call
 static int pieces, piece, came_n, big;
 static uint8_t caller_addr[6] = { 0x56, 0x34, 0x12, 0x9A, 0xBC, 0xDE };
 static struct { int early, bad_parity, window_us, every, irq_calls, heard, fresh, wrong_clock, first_after; } sim;
+/* the CPU's cycle count: 426.67 a us, and up to 1023 more by chance; or as h_stir says */
+static uint32_t chance = 1, set_cycles; static int cycles_set;
+uint32_t btc_host_cycles(void)
+{
+    if (cycles_set) return set_cycles;
+    chance ^= chance << 13; chance ^= chance >> 17; chance ^= chance << 5;
+    return (uint32_t)(uint64_t)(t * 1280.0 / 3.0) + (chance & 1023u);
+}
 uint32_t gp5_ms(void) { return (uint32_t)(t / 1000.0); }
 unsigned gp5_irq_global_state(void) { return !irqs_off; }
 void gp5_irq_global(int on) { irqs_off = !on; }
@@ -244,4 +252,9 @@ API void h_delete(uint8_t n) { uint8_t a[6] = { n, 2, 3, 4, 5, 6 }; key_delete(0
 API int h_find(uint8_t n) { uint8_t a[6] = { n, 2, 3, 4, 5, 6 }, k[16]; return key_find(0, a, k) ? k[15] : 0; }
 API unsigned h_keys_get(uint8_t *p) { return frost_btc_keys_get(p); }
 API void h_keys_put(const uint8_t *p) { frost_btc_keys_put(p); }
+API void h_power_on(void) { memset(&noise, 0, sizeof noise); memset(secret, 0, sizeof secret); cycles_set = 0; }
+API void h_stir(uint32_t cycles_later, uint32_t v) { if (!cycles_set) { cycles_set = 1; set_cycles = 0; } set_cycles += cycles_later; frost_btc_stir(v); }
+API int h_random(uint8_t *p, unsigned n) { return random_bytes(0, p, (uint8_t)n); }
+API uint32_t h_random_state(void) { return frost_btc_random_state(); }
+API void h_secret(uint8_t *p) { memcpy(p, secret, 32); }
 API unsigned h_keys_held(void) { return frost_btc_keys_held(); }

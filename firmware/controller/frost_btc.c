@@ -892,7 +892,7 @@ void frost_btc_poll(void)
 }
 /* 7E 5B 0E page, the state, then 64 bytes. Pages 0 to 2: 16 words of the counters each, low byte first. Page 3: the start
  * of the link structure; 4: its end and the send descriptors, as the core left them. Page 5: the link manager's events;
- * 9: what L2CAP and the audio got; 8: the first kinds of packet after the cipher; 6: how many, the cipher asked for, pairing allowed, keys held (never a key). */
+ * 9: what L2CAP and the audio got; 8: the first kinds of packet after the cipher; 6: how many, the cipher asked for, pairing allowed, keys held (never a key), the randomness gathered. */
 unsigned frost_btc_report(uint8_t *p, unsigned max, unsigned page)
 {
     uint32_t v[48];
@@ -906,6 +906,7 @@ unsigned frost_btc_report(uint8_t *p, unsigned max, unsigned page)
     if (page == 6u) {
         for (i = 0; i < 4u; i++) { p[8u + i] = (uint8_t)(frost_btc_events.n >> 8u * i); p[12u + i] = (uint8_t)(frost_btc_events.cipher >> 8u * i); }
         p[16] = frost_btc_events.pairing; p[17] = frost_btc_events.keys; p[18] = frost_btc_afters;
+        for (i = 0; i < 4u; i++) p[68u + i] = (uint8_t)(frost_btc_random_state() >> 8u * i);
         for (i = 0; i < 48u; i++) p[20u + i] = (uint8_t)(frost_btc_after[i / 4u] >> (i & 3u) * 8u);
         return 72;
     }

@@ -308,22 +308,20 @@ static void ssp_fail(frost_lmp *l, uint8_t err, int counts)
     settle_wait(l);
 }
 
-static void random_bytes(frost_lmp *l, uint8_t *p, unsigned n)
-{
-    if (l->ops.random) l->ops.random(l->ops.ctx, p, (uint8_t)n);
-    else memset(p, 0, n);
-}
+/* 0: there are none (yet), and nothing that needs them may go on */
+static int random_bytes(frost_lmp *l, uint8_t *p, unsigned n) { return l->ops.random && l->ops.random(l->ops.ctx, p, (uint8_t)n); }
 
-static void start_keygen(frost_lmp *l)
+static int start_keygen(frost_lmp *l)
 {
     unsigned tries;
     for (tries = 0; tries < 8; tries++) {              /* a uniform private key in [1, n-1] */
-        random_bytes(l, l->priv, 24);
+        if (!random_bytes(l, l->priv, 24)) return 0;
         if (frost_p192_private_ok(l->priv)) break;
     }
-    if (!frost_p192_private_ok(l->priv)) { ssp_fail(l, FROST_ERR_AUTH_FAILURE, 0); return; }
+    if (!frost_p192_private_ok(l->priv)) return 0;
     frost_ecc_start(&l->ecc, l->priv, frost_p192_gx, frost_p192_gy);
     l->ecc_task = ECC_KEYGEN;
+    return 1;
 }
 
 /* A public key goes over the air as X then Y, each least significant octet first (Part C
@@ -442,7 +440,7 @@ static uint8_t on_au_rand(frost_lmp *l, uint8_t tid, const uint8_t *rand)
 
 static void send_own_au_rand(frost_lmp *l)
 {
-    random_bytes(l, l->au_rand, 16);
+    if (!random_bytes(l, l->au_rand, 16)) return;      /* asked again at the next poll */
     l->own_auth_tries++;
     send_pdu(l, PDU(l->own_auth_tid, OP_AU_RAND), l->au_rand, 16);
     l->own_auth = OWN_SENT;
@@ -480,6 +478,7 @@ static uint8_t on_io_cap_req(frost_lmp *l, uint8_t tid, const uint8_t *p)
     if (p[0] > 3 || p[1] > 1 || p[2] > 5) return FROST_ERR_INVALID_PARAMETERS;
     if (p[1]) return FROST_ERR_PAIRING_NOT_ALLOWED;                    /* no OOB here */
     wipe_pairing(l);
+    if (!random_bytes(l, l->nb, 16) || !start_keygen(l)) { wipe_pairing(l); return FROST_ERR_PAIRING_NOT_ALLOWED; }
     memcpy(l->io_peer, p, 3);
     l->io_own[0] = IO_NO_INPUT_NO_OUTPUT;
     l->io_own[1] = 0;                                                  /* no OOB data received */
@@ -488,8 +487,6 @@ static uint8_t on_io_cap_req(frost_lmp *l, uint8_t tid, const uint8_t *p)
     l->ssp_tid = tid;
     send_pdu(l, PDU_EXT(tid, EX_IO_CAP_RES), l->io_own, 3);
     l->ssp = SSP_PEER_HEADER;
-    random_bytes(l, l->nb, 16);
-    start_keygen(l);
     arm_wait(l);
     notify(l, FROST_LMP_EV_PAIRING_STARTED, p[2]);
     return 0;
