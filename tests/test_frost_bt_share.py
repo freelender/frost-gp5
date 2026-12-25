@@ -144,7 +144,7 @@ class MemoryMap(unittest.TestCase):
     def test_the_receiver_ends_its_start_up_with_bit_3_off(self):
         p = MEDIA / 'platform/nds32/bt/radio.c'
         if not p.exists(): self.skipTest('no .deps/OpenGP5Media')
-        s = mc.receiver(p.read_text(encoding='utf-8'))
+        s = mc.adapt('bt/radio.c', p.read_text(encoding='utf-8').replace('\r\n', '\n'))
         last = s[s.index('static void digital_outputs(void)'):]; last = last[:last.index('\n}')]
         self.assertEqual(re.findall(r'rf_wr\(0x32, (0x\w+)\)', last), ['0x0013'])
         start = s[s.index('int radio_start(void)'):]; after = start[start.index('digital_outputs();'):]

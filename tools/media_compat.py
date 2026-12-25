@@ -106,12 +106,6 @@ def own_name(name,s):
     s=replace(s,"0x06, 0x09, 'F', 'r', 'o', 's', 't'","0x0B, 0x09, 'F', 'r', 'o', 's', 't', ' ', 'M', 'I', 'D', 'I'")
     return s.replace('advertising as Frost (','advertising as Frost MIDI (')
 
-def receiver(s):
-    """radio.c in a --bt-own image: radio register 0x32 ends the start-up at 0x13, not 0x1B. With bit 3 set the receiver
-    breaks packets as soon as the phone is a metre or two away. Measured with music, both values in turn at one spot
-    (-57..-59 dBm): 65 % of 2,280 packets broken with 0x1B, 4 % of 2,451 with 0x13."""
-    return replace(s,'rf_wr(0x32, 0x001B);','rf_wr(0x32, 0x0013);')
-
 def own(s):
     """ble.c (after adapt) in a --bt-own image: line 18 goes to the own classic link while it is on."""
     s='#define FROST_BT_OWN 1\n'+s
@@ -243,7 +237,6 @@ def apply(stage,source,bt_own=False,ble_beside=False):
         s=s.replace('#define LOWRAM __attribute__((section(".lowram")))','#define LOWRAM')
         s=adapt(name,s)
         if bt_own and name in('bt/ble.c','bt/gp5_bt.c'):s=own_name(name,s)
-        if bt_own and name=='bt/radio.c':s=receiver(s)
         if bt_own and name=='bt/ble.c':
             s=own(s)
             if ble_beside:s=long_packets(beside(s))
