@@ -120,9 +120,10 @@ the bordered **Preset** control has a chevron that turns when its list opens.
 Click its name to open
 a list of all 60 slots, including **Empty** slots, with a search box (name or
 number). The Frost dropdown sits directly beneath the name control at the
-same width. A saved slot loads its preset; an empty slot marked **Save here**
-opens **Save as…** with that destination selected. Nothing is written until
-you confirm the save. ↑/↓, Enter and Esc work from the keyboard. Like **Load**,
+same width. A saved slot loads its preset; an empty slot loads as an empty chain,
+like with the arrows. To store the sound you hear in another slot, use **Save as…**.
+(On regular 44.1 kHz Frost an empty slot is marked **Save here** and opens **Save as…**
+with that slot selected.) ↑/↓, Enter and Esc work from the keyboard. Like **Load**,
 the arrows and the list ask first when you have unsaved changes from this page.
 
 The chain strip shows the pedal's blocks (nine; six with older firmware) in input-to-output order. Click a block

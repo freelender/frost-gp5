@@ -1301,7 +1301,7 @@ function renderPresetNav() {
   if (!pick.el.hidden) { if (state.op) pickOpen(false); else pickRender(); }
   renderDirty(); studioTitle();
 }
-// Preset picker: stored slots load; empty slots open Save as without writing.
+// Preset picker: every slot loads, like the arrows; where the pedal refuses empty slots (regular Frost) they open Save as without writing.
 const pick = { el: $('preset-pick'), list: $('preset-pick-list'), search: $('preset-pick-search'), active: -1, rows: [] };
 function pickRender() {
   const q = pick.search.value.trim().toLowerCase(), all = Array.from({length: PRESETS}, (_, i) => i);
@@ -1325,13 +1325,13 @@ function pickRender() {
     const t = document.createElement('span'); t.className = 'pickname'; keepName(t, !!preset?.name); t.textContent = preset ? preset.name || '(no name)' : 'Empty';
     li.append(n, t);
     if (i === state.current) { const m = document.createElement('span'); m.className = 'pickmark'; m.textContent = 'playing'; li.append(m); }
-    else if (!preset) { const m = document.createElement('span'); m.className = 'pickmark empty'; m.textContent = 'Save here'; li.append(m); }
-    if (!preset && $('save-as-toggle').disabled) li.setAttribute('aria-disabled', 'true');
+    else if (!preset && !stepsEmpty()) { const m = document.createElement('span'); m.className = 'pickmark empty'; m.textContent = 'Save here'; li.append(m); }
+    if (!preset && !stepsEmpty() && $('save-as-toggle').disabled) li.setAttribute('aria-disabled', 'true');
     li.onclick = () => pickChoose(i);
     pick.list.appendChild(li);
   });
   if (!pick.rows.some(i => i >= 0)) { const li = document.createElement('li'); li.className = 'pickempty'; li.textContent = all.length ? 'No preset matches.' : 'No presets saved yet.'; pick.list.appendChild(li); }
-  $('preset-pick-count').textContent = `${pick.rows.filter(i => i >= 0).length} of ${all.length} slots${q ? ' match' : ''} · select to load or save`;
+  $('preset-pick-count').textContent = `${pick.rows.filter(i => i >= 0).length} of ${all.length} slots${q ? ' match' : ''} · ${stepsEmpty() ? 'select to load' : 'select to load or save'}`;
   const a = pick.rows[pick.active]; pick.search.setAttribute('aria-activedescendant', a == null ? '' : a < 0 ? 'pick-new' : `pick-${a}`);
   pick.list.querySelector('.active')?.scrollIntoView({ block: 'nearest' });
 }
@@ -1342,7 +1342,7 @@ function pickOpen(on) {
 }
 function pickChoose(i) {
   if (i < 0) { pickOpen(false); $('preset-nav-open').focus(); newPreset(); return; }   // 00 New preset
-  if (!state.presets[i]) {
+  if (!state.presets[i] && !stepsEmpty()) {
     if ($('save-as-toggle').disabled) return;
     pickOpen(false); saveAsOpen(true);
     $('save-slot').value = String(i); delete $('save-name').dataset.edited; fillPresetSlots();

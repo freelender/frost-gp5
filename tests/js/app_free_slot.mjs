@@ -151,5 +151,21 @@ assert.equal(cab.value, '0');
 assert.equal(cabNote.hidden, false);
 assert.match(cabNote.textContent, /Every CAB number is taken: writing replaces "FOURTH" in CAB 01/);
 
+// ---------- the preset list: an empty slot loads like the arrows do, and Save as stays closed ----------
+const rows = [], pickList = byId('preset-pick-list'), navNum = byId('preset-nav-num');
+pickList.appendChild = li => rows.push(li);
+byId('preset-pick').hidden = true; byId('save-as').hidden = true;
+await until(() => byId('preset-nav-open').disabled === false, 'the preset list can open');
+byId('preset-nav-open').onclick();
+const vacant = rows.findLast(li => / vacant/.test(li.className));
+assert.ok(vacant, 'the demo has an empty slot');
+assert.match(byId('preset-pick-count').textContent, /60 of 60 slots · select to load$/);
+const target = String(vacant.dataset.i + 1).padStart(2, '0');
+assert.notEqual(navNum.textContent, target);
+vacant.onclick();
+await until(() => navNum.textContent === target, 'the empty slot is the current one');
+assert.equal(byId('preset-nav-name').textContent, 'empty');
+assert.equal(byId('save-as').hidden, true, 'Save as did not open');
+
 console.log('Single model/cabinet uploads default to the first free number; replacing is explicit and warned (host only).');
 process.exit(0);
