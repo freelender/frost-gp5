@@ -3,10 +3,11 @@
 // and output.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
 const root = new URL('../../web/', import.meta.url);
 const app = await fs.readFile(new URL('app.js', root), 'utf8');
 const version = app.match(/export const VERSION = '([^']+)'/)[1];
-const { loopRegion, loopPosition, clock, DiPlayer, MIN_LOOP } = await import(new URL(`di_player.js?v=${version}`, root));
+const { loopRegion, loopPosition, clock, DiPlayer, MIN_LOOP, reserveRoom } = await import(new URL(`di_player.js?v=${version}`, root));
 const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, `${msg}: ${a} vs ${b}`);
 
 assert.deepEqual(loopRegion(10, 2, 4), { start: 2, end: 4 });
@@ -59,4 +60,13 @@ await assert.rejects(q.load(new Uint8Array(0)));
 // Loading a new file stops the old one.
 p.play(); const last = c.sources.at(-1); await p.load(new Uint8Array(300));
 assert.equal(last.stopped, true); assert.deepEqual(p.region, { start: 0, end: 3 });
+// On a computer the looper fills the window: the page grows by the panel's height, or the panel covers the looper.
+let resized; const set = {}, panel = { offsetHeight: 688 };
+reserveRoom(panel, { setProperty: (k, v) => { set[k] = v; } }, class { constructor(f) { resized = f; } observe(e) { assert.equal(e, panel); } });
+resized(); assert.equal(set['--di-h'], '698px');
+panel.offsetHeight = 0; resized(); assert.equal(set['--di-h'], '698px', 'another page is open: nothing changes');
+const rig = readFileSync(new URL('../../web/rig.css', import.meta.url), 'utf8');
+const heights = rig.match(/\.main:has\(#view-looper:not\(\[hidden\]\)\) \{ height:[^;]*;/g);
+assert.equal(heights.length, 2);
+for (const h of heights) assert.match(h, /\+ var\(--di-h, 0px\)/);
 console.log('di_player ok');

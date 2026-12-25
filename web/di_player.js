@@ -62,6 +62,12 @@ export class DiPlayer {
   stop() { this.pause(); this.offset = this.region.start; }
 }
 
+/** On a computer the looper fills the window (rig.css): --di-h adds the height of this panel and the gap over it to the
+ *  page, so the panel comes below the looper instead of taking its room. A hidden page (height 0) changes nothing. */
+export function reserveRoom(root, style = document.documentElement.style, Observer = globalThis.ResizeObserver) {
+  if (Observer) new Observer(() => { if (root.offsetHeight) style.setProperty('--di-h', `${root.offsetHeight + 10}px`); }).observe(root);
+}
+
 /** The player's panel. hooks: { toast(text, kind) }. */
 export function mountDiPlayer(root, hooks = {}, player = new DiPlayer()) {
   root.replaceChildren();
@@ -82,6 +88,7 @@ export function mountDiPlayer(root, hooks = {}, player = new DiPlayer()) {
   const ctrls = el('div', 'blendgrid');
   ctrls.append(row('Loop start (s)', start), row('Loop end (s)', end, len), row('Volume', vol), outRow);
   root.append(head, drop, ctrls, acts, el('p', 'hint', 'The file stays on this computer. With the GP-5 as the output, the loop comes out of the pedal in its USB playback mix, after the effects chain: the preset does not change it.'));
+  reserveRoom(root);
   const enable = on => { for (const e of [start, end, playBtn, stopBtn]) e.disabled = !on; };
   enable(false);
   const show = () => { const r = player.region; len.textContent = `${(r.end - r.start).toFixed(2)} s loop`; playBtn.textContent = player.playing ? 'Pause' : 'Play'; };
