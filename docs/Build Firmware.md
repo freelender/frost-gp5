@@ -436,6 +436,17 @@ remains experimental: long-session audio continuity and heavy-chain headroom
 are not qualified. Host tests do not measure physical real-time load. It supports BLE MIDI, not
 Bluetooth audio streaming. The build in section 6 has both features.
 
+### Bluetooth audio (test images only)
+
+`tools/build_native_frost.py --bt-own --ble-beside` adds Frost's own Bluetooth
+Classic link: a phone plays music into the pedal's sound as "Frost Audio" while
+Bluetooth MIDI goes on as "Frost MIDI". Both options are off by default, and with
+them off the image does not change. It is a test, not for a release: the randomness its
+pairing uses has not been measured. SYSTEM > BLUETOOTH turns it on and off, and
+turning it on lets a new device pair for two minutes. Up to four paired devices
+are kept in the flash store, whose keys no command reads out.
+`tools/bt_own.py` shows the link's counters over USB.
+
 Native integration tests use `FROST_MEDIA_PLATFORM=/path/to/OpenGP5Media` in
 the environment; without the checkout those integration tests skip.
 Upstream's `platform/nds32/test/usb_audio_test.sh` checks resampling and clock
