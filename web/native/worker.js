@@ -1,6 +1,6 @@
 // Converts one file off the page's main thread: { kind, name, bytes } -> { file, kept?, levelDb? } or { error }.
-import { convertNam } from './nam.js?v=1.21.15';
-import { convertCab } from './cab.js?v=1.21.15';
+import { convertNam } from './nam.js?v=1.21.16';
+import { convertCab } from './cab.js?v=1.21.16';
 
 self.onmessage = ({ data: { kind, name, bytes } }) => {
   try {

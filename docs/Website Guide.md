@@ -58,6 +58,25 @@ from a phone see the [User Guide](User%20Guide.md#play-music-from-a-phone).
 
 <p align="center"><img src="../assets/docs/website-frost-detected.webp" alt="Frost detected on your GP-5, with Connect GP-5 as the main blue button and no install prompt" width="760"><br><sub>Frost confirmed: Connect GP-5 becomes the main action (simulated pedal)</sub></p>
 
+## Install the studio and keep it updated
+
+On a published HTTPS build, use your supported browser's Install app option (or
+About & credits → Application updates → Install app, when offered). The installed
+app opens in its own window. It still needs a browser/device combination that
+supports the chosen USB-MIDI or Bluetooth connection. Installation does not add
+device APIs to unsupported browsers or install Frost firmware.
+
+The site downloads a versioned editor shell for offline use. After the initial
+download, the main editor can open without internet access; external services,
+web fonts and firmware downloads still need a connection. About & credits shows
+the web version and build identity, and Check for updates checks the published
+site. A new editor release downloads in the background and displays Update
+available. Save any live edits, conversions or audio sessions, stop audio and
+disconnect the pedal before selecting Update and reload. Close other Frost
+windows if asked. The app never reloads an open session automatically to apply
+an update. Closing all Frost windows allows a downloaded update to activate
+normally. No firmware image or firmware manifest is cached by the app.
+
 ## Find your way around
 
 The main navigation has **Editor**, **NAMs & IRs**, **Presets**, **Setlists**,

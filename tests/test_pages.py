@@ -18,6 +18,8 @@ class PagesTests(unittest.TestCase):
         image=self.work/f'Frost_GP5_{version}.bin';shutil.copy2(IMAGE,image)
         sums=self.work/'SHA256SUMS.txt';sums.write_text(hashlib.sha256(image.read_bytes()).hexdigest()+'  '+image.name+'\n',encoding='utf-8')
         return image,sums,('--firmware',image,'--checksums',sums,'--version',version)
+    def test_pwa_staging_and_worker(self):
+        subprocess.run(['node',str(ROOT/'tests/js/pwa.mjs')],cwd=ROOT,check=True,capture_output=True,text=True,timeout=120)
     def test_editor_only_is_portable_and_cannot_advertise_firmware(self):
         self.run_stage();self.assertTrue((self.out/'.nojekyll').exists())
         self.assertTrue((self.out/'LICENSE').exists());self.assertTrue((self.out/'index.html').exists())

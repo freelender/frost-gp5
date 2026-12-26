@@ -6,6 +6,7 @@ does not provide a supported Web MIDI connection.
 
 | Files | Responsibility |
 |---|---|
+| manifest.webmanifest, icon-*.png, pwa.js, pwa-worker.js | Installed app metadata, update UI and generated service worker template |
 | index.html, style.css | Page structure and approved Frost appearance |
 | studio.css | Default Frost workbench: horizontal navigation, compact chain cards and selected-block controls; reuses shared theme tokens |
 | app.js | Navigation, connection state and serialized transfers |
@@ -42,3 +43,10 @@ custom source builds can have different hashes and identification strings.
 
 The GitHub Pages workflow is manual. Publishing this directory does not
 publish the rest of the repository, build output or private assets.
+
+The manual Pages staging command generates sw.js and version.json with an
+editor-only content fingerprint. The existing web VERSION remains the source
+version; staging appends the fingerprint to versioned resource URLs and embeds
+it in the main HTML. The worker verifies each shell asset before activation;
+firmware manifests/images and external requests bypass its cache. To exercise
+the PWA locally, serve the staged output on localhost (not the raw source).

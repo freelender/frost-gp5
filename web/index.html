@@ -6,22 +6,25 @@
 <title>Frost for GP-5</title>
 <meta name="description" content="Install the Frost firmware on a Valeton GP-5, edit effects live, and load AMP models and cabinet IRs from your browser.">
 <meta name="theme-color" content="#080d16">
+<meta name="frost-build" content="">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="frost_mark.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=1.21.15">
-<link rel="stylesheet" href="rig.css?v=1.21.15">
-<link rel="stylesheet" href="color-shell.css?v=1.21.15">
-<link rel="stylesheet" href="color-kit.css?v=1.21.15">
-<link rel="stylesheet" href="color.css?v=1.21.15">
-<link rel="stylesheet" href="color-ui.css?v=1.21.15">
-<link rel="stylesheet" href="color-dark.css?v=1.21.15">
-<link rel="stylesheet" href="color-poster.css?v=1.21.15">
-<link rel="stylesheet" href="studio.css?v=1.21.15">
-<link rel="stylesheet" href="usage.css?v=1.21.15">
-<link rel="stylesheet" href="mobile.css?v=1.21.15">
-<link rel="stylesheet" href="studio-phone.css?v=1.21.15">
+<link rel="stylesheet" href="style.css?v=1.21.16">
+<link rel="stylesheet" href="rig.css?v=1.21.16">
+<link rel="stylesheet" href="color-shell.css?v=1.21.16">
+<link rel="stylesheet" href="color-kit.css?v=1.21.16">
+<link rel="stylesheet" href="color.css?v=1.21.16">
+<link rel="stylesheet" href="color-ui.css?v=1.21.16">
+<link rel="stylesheet" href="color-dark.css?v=1.21.16">
+<link rel="stylesheet" href="color-poster.css?v=1.21.16">
+<link rel="stylesheet" href="studio.css?v=1.21.16">
+<link rel="stylesheet" href="usage.css?v=1.21.16">
+<link rel="stylesheet" href="mobile.css?v=1.21.16">
+<link rel="stylesheet" href="studio-phone.css?v=1.21.16">
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
@@ -59,6 +62,7 @@
     <div class="studiopreset" id="studio-preset-slot"></div>
     <div class="breadcrumb" id="breadcrumb">STUDIO / LIVE EDITOR</div>
     <div class="topright">
+      <a href="#about" id="pwa-badge" class="btn small primary" hidden>Update available</a>
       <button class="studiosearch" id="studio-search" type="button" title="Search presets (Ctrl+K)"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l4 4"/></svg><span>Search</span><kbd>Ctrl K</kbd></button>
       <select class="skinpick" id="skin" aria-label="Skin"><option value="frost">Skin · Frost</option><option value="poster">Skin · Flat Lite</option><option value="posterdark">Skin · Flat Noir</option></select>
       <label class="lang"><span class="langicon" aria-hidden="true"><span class="navglyph">🌐</span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg></span><select data-lang-select aria-label="Language"><option value="en">English</option></select></label>
@@ -403,6 +407,16 @@
     <!-- About -->
     <section id="view-about" class="view" aria-labelledby="h-about" hidden>
       <div class="heading"><div><div class="eyebrow">Open, experimental, community-driven</div><h1 id="h-about">About Frost.</h1><p>Custom firmware for the Valeton GP-5: a nine-slot effects chain with AMP models, cabinet IRs, presets, tuner and drop tune.</p></div></div>
+      <div id="pwa-panel" class="panel pad" hidden>
+        <div class="paneltitle">Application updates</div>
+        <p class="hint">Web version <span id="pwa-version" data-i18n-skip></span></p>
+        <p id="pwa-status" class="hint" role="status" aria-live="polite"></p>
+        <div class="actions">
+          <button id="pwa-install" class="btn primary" type="button" hidden>Install app</button>
+          <button id="pwa-check" class="btn ghost" type="button">Check for updates</button>
+          <button id="pwa-update" class="btn primary" type="button" hidden>Update and reload</button>
+        </div>
+      </div>
       <div class="grid2">
         <div class="panel pad support">
           <div class="paneltitle">Support Frost</div>
@@ -449,6 +463,6 @@
   <div class="limithint">REMOVE AN EFFECT</div>
   <button class="btn small ghost" id="limit-close" type="button">OK</button>
 </div>
-<script type="module" src="app.js?v=1.21.15"></script>
+<script type="module" src="app.js?v=1.21.16"></script>
 </body>
 </html>

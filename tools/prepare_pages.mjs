@@ -1,12 +1,56 @@
 // Stage the public editor and an optional verified GitHub Release firmware.
 // This creates local files only; it never publishes or accesses a pedal.
-import { readFile, writeFile, cp, mkdir, access } from 'node:fs/promises';
+import { readFile, writeFile, cp, mkdir, access, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { webcrypto } from 'node:crypto';
+import { webcrypto, createHash } from 'node:crypto';
 import { identifyVerified } from '../web/firmware.js';
 globalThis.crypto ??= webcrypto;
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+const digest = bytes => createHash('sha256').update(bytes).digest('hex');
+const isShell = name => !name.startsWith('firmware/') &&
+  !['pwa-worker.js', 'sw.js', 'package.json', 'version.json', 'tone3000_callback.js'].includes(name) &&
+  (['index.html', 'native.html', 'stats.html'].includes(name) || /\.(?:js|css|json|svg|png|webp|webmanifest)$/.test(name));
+
+async function shellFiles(dir, relative = '') {
+  const files = [];
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    const name = relative + entry.name;
+    if (entry.isDirectory() && name !== 'firmware') files.push(...await shellFiles(path.join(dir, entry.name), name + '/'));
+    else if (entry.isFile() && isShell(name)) files.push(name);
+  }
+  return files.sort();
+}
+
+// Retain the source version convention, but fingerprint each published editor
+// even when the maintainer has not bumped VERSION. All generated URLs and the
+// service worker agree on the content-derived build, independent of firmware.
+export async function stagePwa(target) {
+  const files = await shellFiles(target);
+  const template = await readFile(path.join(target, 'pwa-worker.js'), 'utf8');
+  const app = await readFile(path.join(target, 'app.js'), 'utf8');
+  const version = app.match(/export const VERSION = '([^']+)'/)?.[1];
+  if (!version) throw new Error('Missing web VERSION');
+  const original = await Promise.all(files.map(async name => [name, digest(await readFile(path.join(target, name)))]));
+  const build = digest(JSON.stringify([original, digest(template), digest(await readFile(fileURLToPath(import.meta.url)))])).slice(0, 24);
+  const token = version + '-' + build;
+  // Version the auxiliary entries with the main shell. The authentication
+  // callback remains online-only and is never cached.
+  for (const name of [...files, 'tone3000_callback.html', 'tone3000_callback.js']) {
+    if (!/\.(?:html|js|css)$/.test(name)) continue;
+    const file = path.join(target, name);
+    const source = await readFile(file, 'utf8');
+    let output = source.replaceAll('?v=' + version, '?v=' + token);
+    if (name === 'index.html') output = output.replace('name="frost-build" content=""', 'name="frost-build" content="' + build + '"');
+    await writeFile(file, output);
+  }
+  const assets = await Promise.all(files.map(async name => [name, digest(await readFile(path.join(target, name)))]));
+  await writeFile(path.join(target, 'sw.js'), 'const BUILD = ' + JSON.stringify(build) +
+    ';\nconst WEB_VERSION = ' + JSON.stringify(token) + ';\nconst ASSETS = ' + JSON.stringify(assets) + ';\n' + template);
+  await writeFile(path.join(target, 'version.json'), JSON.stringify({ version, build }, null, 2) + '\n');
+  return { version, build };
+}
 
 export async function preparePages({ out, firmware, checksums, version }) {
   if (!out) throw new Error('--out is required');
@@ -46,7 +90,8 @@ export async function preparePages({ out, firmware, checksums, version }) {
     Object.assign(entry, { version, file: verified.name, sha256: verified.sha });
   } else Object.assign(entry, { file: '', sha256: '' });
   await writeFile(path.join(target, 'firmware/manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
-  return { output: target, firmware: verified?.name ?? null, sha256: verified?.sha ?? null };
+  const web = await stagePwa(target);
+  return { output: target, firmware: verified?.name ?? null, sha256: verified?.sha ?? null, web };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
