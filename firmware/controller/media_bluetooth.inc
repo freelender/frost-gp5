@@ -159,6 +159,16 @@ static void frost_ble_ask_interval(uint32_t now)
     frost_ble_upd_conn = ble.connects; frost_ble_upd_asked++;
 }
 
+/* A pairing request (n bytes from its code 0x01 on) that gets no answer. Frost cannot pair and says so, which phones and
+ * computers take well. A footswitch controller that connects by itself (M-VAVE Chocolate Plus) leaves at that answer,
+ * lists the services and tries again, for ever; without an answer it stays and sends its MIDI. It is known by what it
+ * says it can do: no screen and no keys (3), and no Secure Connections (bit 3 of its wishes), which phones and
+ * computers have. */
+static int frost_ble_no_answer(const uint8_t *m, unsigned n)
+{
+    return n >= 7u && m[0] == 0x01u && m[1] == 0x03u && !(m[3] & 0x08u);
+}
+
 /* A new connection starts with clean BLE-MIDI parser state. conn_start (ble.c) kept the last connection's
  * half-filled reply notification (ox/oxn: the link dropped between two parts of a reply, which the main loop
  * writes 16 events at a time) and a SysEx or channel message half collected (in_sx/sxn, ch_n/ch_status). The

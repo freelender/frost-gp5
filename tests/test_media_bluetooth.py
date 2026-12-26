@@ -6,7 +6,9 @@ import sys
 import unittest
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
+import media_compat
 from host import build
+MEDIA=Path(os.environ.get('FROST_MEDIA_PLATFORM',ROOT/'.deps/OpenGP5Media'))/'platform/nds32/bt/ble.c'
 class BluetoothDriverTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -72,4 +74,23 @@ class NewConnectionTests(unittest.TestCase):
     def test_queued_events_and_notifications_are_kept(self):
         c=self.lib;c.stale();c.fresh()
         self.assertEqual([c.parser(i) for i in range(5,8)],[3,1,1])
+class PairingAnswerTests(unittest.TestCase):
+    """frost_ble_no_answer: only a device without screen and keys, and without Secure Connections, waits in vain."""
+    @classmethod
+    def setUpClass(cls):NewConnectionTests.setUpClass.__func__(cls)
+    def no_answer(self,h):b=bytes.fromhex(h);return self.lib.no_answer(b,len(b))
+    def test_the_chocolate_plus_gets_no_answer(self):
+        self.assertEqual(self.no_answer('01030001100707'),1)      # its own request, recorded on the pedal
+        self.assertEqual(self.no_answer('01030000100000'),1)      # the same abilities, nothing to keep
+    def test_phones_and_computers_are_still_refused(self):
+        for h in('01040005100303','0104000d100f0f','0104002d100f0f','01010001100707','01000001100707','01020005100707',   # a screen, or keys
+                 '01030009100707','0103002d100f0f'):self.assertEqual(self.no_answer(h),0,h)                              # Secure Connections
+    def test_short_and_other_messages(self):
+        for h in('','01','010300011007','02030001100707','03030001100707'):self.assertEqual(self.no_answer(h),0,h)
+    @unittest.skipUnless(MEDIA.exists(),'the locked media platform is not here')
+    def test_in_ble_c(self):
+        s=media_compat.adapt('bt/ble.c',MEDIA.read_text(encoding='utf-8'))
+        silent=s.index('else if (cid == 6 && frost_ble_no_answer(p + 4, plen)) { }');refused=s.index('else if (cid == 6 && plen && p[4] == 0x01) { r[0] = 0x05; r[1] = 0x05;')
+        self.assertLess(s.index('if (plen > len - 4u) return;'),silent);self.assertLess(silent,refused)
+        self.assertLess(s.index('static int frost_ble_no_answer(const uint8_t *m, unsigned n);'),silent)
 if __name__=='__main__':unittest.main()

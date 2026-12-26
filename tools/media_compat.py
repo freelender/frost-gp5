@@ -66,7 +66,7 @@ static void system_on(void)''')
         s=replace(s,'BIT_SET(0x40021070u, 0x3FFu, (TRIM & 0x1Fu) | ((TRIM & 0x1Fu) << 5));',
             'frost_bt_pick_trim();\n    BIT_SET(0x40021070u, 0x3FFu, (frost_bt_trim & 0x1Fu) | ((frost_bt_trim & 0x1Fu) << 5));')
         s=replace(s,'struct ble_cfg ble_cfg = { 100, 0 };',
-            'struct ble_cfg ble_cfg = { 100, 0 };\nstatic void frost_ble_ask_interval(uint32_t now);   /* media_bluetooth.inc */\nstatic void frost_ble_conn_fresh(void);   /* media_bluetooth.inc */\nextern uint8_t frost_ble_upd_result;')
+            'struct ble_cfg ble_cfg = { 100, 0 };\nstatic void frost_ble_ask_interval(uint32_t now);   /* media_bluetooth.inc */\nstatic void frost_ble_conn_fresh(void);   /* media_bluetooth.inc */\nstatic int frost_ble_no_answer(const uint8_t *m, unsigned n);   /* media_bluetooth.inc */\nextern uint8_t frost_ble_upd_result;')
         # A new connection starts with clean BLE-MIDI parser state (media_bluetooth.inc says why).
         s=replace(s,'    tx_reset();\n    ble.state = BLE_CONNECTED; ble.connects++;',
             '    tx_reset();\n    frost_ble_conn_fresh();\n    ble.state = BLE_CONNECTED; ble.connects++;')
@@ -85,6 +85,9 @@ static void system_on(void)''')
         # The central's answer to that request (code 0x13): accepted (0) or rejected (1).
         s=replace(s,'    if (cid == 4) att(p + 4, plen);',
             '    if (cid == 5 && plen >= 6u && p[4] == 0x13) frost_ble_upd_result = (uint8_t)(0x80u | (p[8] & 1u));\n    if (cid == 4) att(p + 4, plen);')
+        # "Pairing not supported" makes a footswitch controller leave: such a request stays unanswered.
+        s=replace(s,'    else if (cid == 6 && plen && p[4] == 0x01) {',
+            '    else if (cid == 6 && frost_ble_no_answer(p + 4, plen)) { }\n    else if (cid == 6 && plen && p[4] == 0x01) {')
         s=replace(s,'    tr(0x10 | was, st);',
             '    if (was == BLE_OFF) return;\n    tr(0x10 | was, st);')
         s=replace(s,'    tr(0x20, st);',

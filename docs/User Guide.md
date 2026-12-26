@@ -1370,8 +1370,9 @@ USB MIDI controllers can recall presets, switch blocks, control parameters
 and expression, tap tempo, open the tuner, change scene masks, bypass globally
 and supply MIDI Clock. Blocks 7–9 have their own CC numbers (block on/off
 CC 7–9, a second scene CC 107). Use channel 1 and the mappings in
-[MIDI commands](MIDI%20Command.md). A Chocolate Plus uses its USB host port;
-controllers without a host need a computer or compatible MIDI host/router.
+[MIDI commands](MIDI%20Command.md). A Chocolate Plus connects
+by itself [over Bluetooth](MIDI%20Command.md#chocolate-plus-over-bluetooth) or uses
+its USB host port; controllers without a host need a computer or compatible MIDI host/router.
 These new functions require physical testing with your controller setup.
 
 The website's **Presets → Load** button also recalls a saved sound without

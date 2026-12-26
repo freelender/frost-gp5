@@ -399,8 +399,9 @@ pedal to finish loading. See the
 ## Connect a controller
 
 1. Save your presets on the GP-5 first and start at low listening volume.
-2. For **M-VAVE Chocolate Plus**, connect its **USB HOST** port to the GP-5
-   USB port with a data cable and select its host operating mode. Power both
+2. **M-VAVE Chocolate Plus** can connect without a cable: see
+   [Chocolate Plus over Bluetooth](#chocolate-plus-over-bluetooth). With a cable,
+   connect its **USB HOST** port to the GP-5 USB port with a data cable and select its host operating mode. Power both
    devices as their manufacturers require. The Plus has a host interface;
    see the [manufacturer's product page](https://www.sincoaudio.com/product?id=chocolate-plus)
    for its manual. Its ordinary computer/data port is a different connection.
@@ -415,13 +416,28 @@ pedal to finish loading. See the
 
 Frost is a USB MIDI **device**, not a USB host. DIN/TRS MIDI controllers need
 a host/bridge that routes USB MIDI to it. Frost receives BLE MIDI from a
-connected client when SYSTEM → BLUETOOTH is ON. Direct Bluetooth pairing with the Chocolate Plus has not been verified;
-stock Valeton pairing/SysEx instructions do not establish Frost compatibility.
+connected client when SYSTEM → BLUETOOTH is ON.
 USB MIDI receives cable 0, channel 1; BLE MIDI uses channel 1 too. Channel 16
 carries [footswitch gestures](#footswitch-gestures-press-double-press-and-hold).
 Other channels are ignored.
 There is no MIDI learn, channel menu, outgoing MIDI clock or parameter feedback. Do not route the GP-5's own outgoing control messages back
 to its input; that can create feedback.
+
+### Chocolate Plus over Bluetooth
+
+1. On the GP-5, set **SYSTEM → BLUETOOTH** to **ON** (the default).
+2. Switch the Chocolate Plus on near the pedal, with its Bluetooth on. It finds
+   Frost and connects by itself; there is no device list and nothing to pair.
+3. Press a footswitch to check. It sends the same messages as over USB.
+
+It connects again by itself after either device was switched off. The pedal holds
+one Bluetooth connection at a time: while the Chocolate Plus is connected, a phone
+or the website cannot connect over Bluetooth, and while one of those is connected,
+the Chocolate Plus cannot. If it does not connect, disconnect it from any phone
+first (forget **FootCtrlPlus** in the phone's Bluetooth settings).
+
+This was tested on one Chocolate Plus. Other controllers that connect to a
+Bluetooth MIDI device by themselves may work too, but have not been tested.
 
 ### Check whether a Chocolate Plus footswitch setting survives unplugging
 
