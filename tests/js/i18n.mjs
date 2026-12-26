@@ -120,4 +120,10 @@ assert.equal(es('Connect GP-5'), 'Conectar GP-5');
 assert.equal(es('Preset 05 loaded.'), 'Preset 05 cargado.');
 assert.equal(es('Waiting for "Saving a preset" to finish.'), 'Esperando a que termine "Guardando un preset".');
 assert.equal(es('"MY CLEAN" is now preset 04.'), '"MY CLEAN" ahora es el preset 04.');
+// The editor's screen-reader lines (2026-12-21): the effect name stays as written inside every sentence.
+assert.equal(es('DUCKING REVERB, block 2 of 7'), 'DUCKING REVERB, bloque 2 de 7');
+assert.equal(es('DUCKING REVERB added in block 3'), 'DUCKING REVERB agregado en el bloque 3');
+assert.equal(es('TUBE SCREAMER replaced by RAT'), 'TUBE SCREAMER reemplazado por RAT');
+assert.equal(pt('DUCKING REVERB moved to block 4'), 'DUCKING REVERB movido para o bloco 4');
+assert.equal(es('More controls'), 'Más controles');assert.equal(es('Kick 3'), 'Bombo 3');
 console.log(`Version ${version}: ${Object.keys(PT.text).length} texts and ${Object.keys(PT.patterns).length} patterns checked; ${names.size} pedal and preset names left untouched`);

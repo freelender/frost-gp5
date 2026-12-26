@@ -15,7 +15,7 @@
 .skinpick { flex-shrink: 0; width: auto; min-width: 0; height: 34px; border: 1px solid var(--stroke2); border-radius: 30px; background: transparent; color: var(--muted); font: 700 11px var(--head); letter-spacing: .04em; padding: 0 10px; }
 
 /* While the rig is shown, the editor fits the window: nothing scrolls and nothing is cut. */
-@media (min-width: 761px) {
+@media (min-width: 761px) and (min-height: 501px), (min-width: 1001px) {
   /* Never shorter than 640px: under that the knobs no longer fit, so a very short window scrolls the page instead
      of cutting the pedals or putting the hint on the knobs. */
   .main:has(#view-live:not([hidden]) > #live-panel:not([hidden])) { height: max(100dvh, 640px); }
@@ -24,7 +24,7 @@
 }
 /* Short windows (laptops with the browser's bars, 600-820px): the footer line keeps 8px above it instead of 40px,
    as on the controller and looper pages, so the knobs get that height. */
-@media (min-width: 761px) and (max-height: 820px) {
+@media (min-width: 761px) and (max-height: 820px) and (min-height: 501px), (min-width: 761px) and (max-height: 820px) and (min-width: 1001px) {
   .main:has(#view-live:not([hidden]) > #live-panel:not([hidden])) .footer { padding-top: 8px; }
 }
 #view-live .editor-heading { display: flex; align-items: center; gap: 14px; margin: 0; flex-wrap: wrap; }
@@ -125,7 +125,7 @@
 .rig .block-sw[aria-checked="true"] .block-sw-thumb { transform: translateX(14px); }
 .rig .block.off .block-model, .rig .block.off .block-state-text { opacity: .55; }   /* bypassed pedals stay dimmed (the switch stays readable) */
 /* Narrow desktops: slimmer input/output ends leave the pedals more of the row. */
-@media (min-width: 761px) and (max-width: 1180px) { .rig .chainend { min-width: 52px; padding: 8px 6px; } .rig .signal { padding-inline: 10px; } }
+@media (min-width: 761px) and (max-width: 1180px) and (min-height: 501px), (min-width: 761px) and (max-width: 1180px) and (min-width: 1001px) { .rig .chainend { min-width: 52px; padding: 8px 6px; } .rig .signal { padding-inline: 10px; } }
 
 .rig .inspector { min-height: 0; overflow: hidden; display: grid; grid-template-rows: auto auto minmax(0, 1fr); margin: 0; padding: 0; border: 1px solid var(--rig-line); border-radius: 14px; background: var(--rig-bg); }
 .rig .inspectorhead { display: flex; align-items: center; gap: 12px; margin: 0; padding: 8px 12px; background: linear-gradient(90deg, color-mix(in srgb, var(--effect-color, #56606b) 30%, #0b1016), color-mix(in srgb, var(--effect-color, #56606b) 12%, #0b1016)); border-left: 4px solid var(--effect-color, #56606b); border-bottom: 1px solid #0008; }
@@ -292,13 +292,13 @@
 .ctlnote { margin: 10px 0 0; font-size: 11px; opacity: .9; }
 .ctlhelp { margin: 0; font-size: 11.5px; line-height: 1.4; color: var(--muted); max-width: 980px; text-align: center; }
 .ctlpanel[disabled] { opacity: .55; }
-@media (max-width: 760px) { .ctlrow { gap: 6px; } .ctlbody { padding: 26px 10px 28px; } .ctlplate { font-size: 10px; } .ctlpair { min-width: 54px; padding: 3px 6px; } .ctlpairdo { display: none; } .ctlpairs { height: 26px; } }
+@media (max-width: 760px), (max-width: 1000px) and (max-height: 500px) { .ctlrow { gap: 6px; } .ctlbody { padding: 26px 10px 28px; } .ctlplate { font-size: 10px; } .ctlpair { min-width: 54px; padding: 3px 6px; } .ctlpairdo { display: none; } .ctlpairs { height: 26px; } }
 /* Like the editor, the controller page fits the window on a computer: the drawing shrinks before anything scrolls. */
 #view-controller .heading { margin-bottom: 0; align-items: center; }
 #view-controller .heading h1 { font-size: clamp(24px, 2.4vw, 32px); margin: 0 0 2px; }
 #view-controller .heading .eyebrow { margin-bottom: 4px; }
 #view-controller .heading p { font-size: 13px; line-height: 1.45; }
-@media (min-width: 761px) {
+@media (min-width: 761px) and (min-height: 501px), (min-width: 1001px) {
   /* Never shorter than the drawing, the light row and the setup help need, measured in English and Portuguese at
      each width (the help wraps differently): a shorter window scrolls the page instead of cutting the drawing or
      hiding the help. The floors for wider screens follow this block. */
@@ -311,13 +311,13 @@
   #view-controller .ctlstage { min-height: 0; overflow: auto; align-content: safe center; scrollbar-width: thin; }
   #view-controller .ctlfs .fsart { width: clamp(46px, min(8vw, 9vh), 100px); }
 }
-@media (min-width: 761px) and (max-width: 959px) { .main:has(#view-controller:not([hidden])) { height: max(100dvh, 960px); } }
+@media (min-width: 761px) and (max-width: 959px) and (min-height: 501px) { .main:has(#view-controller:not([hidden])) { height: max(100dvh, 960px); } }
 @media (min-width: 1280px) { .main:has(#view-controller:not([hidden])) { height: max(100dvh, 850px); } }
 @media (min-width: 1366px) { .main:has(#view-controller:not([hidden])) { height: max(100dvh, 800px); } }
 @media (min-width: 1600px) {
   .main:has(#view-controller:not([hidden])) { height: max(100dvh, 770px); }
 }
-@media (min-width: 761px) and (max-height: 820px) {
+@media (min-width: 761px) and (max-height: 820px) and (min-height: 501px), (min-width: 761px) and (max-height: 820px) and (min-width: 1001px) {
   #view-controller .ctlbody { padding: 18px 20px 20px; }
   #view-controller .ctlstage { padding: 14px 16px 8px; gap: 6px; }
   #view-controller .ctlhelp { font-size: 11px; line-height: 1.3; }
@@ -347,7 +347,7 @@
 .ctlmini { display: flex !important; align-items: center; gap: 4px; font-size: 11px; }
 .ctlhint { font-size: 11px; opacity: .75; }
 .ctlremove { margin-left: auto; padding: 0 9px; }
-@media (min-width: 761px) {
+@media (min-width: 761px) and (min-height: 501px), (min-width: 1001px) {
   #view-controller .ctlstage { container-type: size; }
   #view-controller .ctlfs .fsart { width: clamp(34px, min(8vw, 30cqh), 100px); }
 }
@@ -356,7 +356,7 @@
 @container (max-height: 260px) { .ctlglownote { display: none; } }
 @container (max-height: 240px) { .ctlbody { padding: 14px 16px 14px; } .ctlrow { gap: 10px; } .ctlfs { padding: 3px 4px 4px; gap: 2px; } .ctlplate { padding: 3px 6px; font-size: 11px; } }
 /* The drawing keeps its room; on wide screens the footswitch panel sits beside it, with the whole height for long lists. */
-@media (min-width: 761px) {
+@media (min-width: 761px) and (min-height: 501px), (min-width: 1001px) {
   #view-controller:not([hidden]) .ctl { grid-template-rows: auto minmax(170px, 1fr) minmax(0, auto); }
   #view-controller .ctlpanel { min-height: 0; overflow: auto; }
 }
@@ -409,6 +409,7 @@
 .lp.lploop { --mode-c: #ff3b5c; }
 .lp.lpdrums { --mode-c: #b050ff; }
 .lp.lpdrums .lpstage { border-color: #b050ff88; }
+.lpmodesname { font: 700 11px var(--head); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }   /* the modes are what the footswitches do; the drum machine's own settings are at the side */
 .lpmodes { display: inline-flex; gap: 4px; padding: 3px; border-radius: 12px; background: #0007; border: 1px solid var(--stroke2); }
 .lpmodes button { all: unset; cursor: pointer; padding: 7px 12px; border-radius: 9px; font: 800 13px var(--head); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
 .lpmodes button:hover { color: var(--txt); }
@@ -432,8 +433,13 @@
 .lpfspair .lpfsrow b { width: auto; }
 @media (max-width: 1400px) { .lpfspair .lpfsrow b { display: none; } }   /* "Together": the B+C pill says it */
 @media (max-width: 1100px) { .lpfeet2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 1180px) { .lpmodesname { display: none; } }
+/* One Start at a time: the bar's leaves while the Audio part, with its own, is open; where every part shows at once
+   (up to 900 px) the bar has Start and the Audio part has Stop. */
+@media (min-width: 901px) and (min-height: 501px), (min-width: 1001px) { .lp[data-tab="audio"] .lpbar [data-role="start"] { display: none; } }
+@media (min-width: 761px) and (max-width: 900px) and (min-height: 501px) { .lp:not(.lpon) .lpaudio [data-role="audio"] { display: none; } }
 /* 901–1100 px: the bar takes two lines and the controller two rows; the page scrolls rather than cut the tracks. */
-@media (min-width: 901px) and (max-width: 1100px) { .main:has(#view-looper:not([hidden])) { height: calc(max(100dvh, 820px) + var(--di-h, 0px)) !important; } }
+@media (min-width: 901px) and (max-width: 1100px) and (min-height: 501px), (min-width: 901px) and (max-width: 1100px) and (min-width: 1001px) { .main:has(#view-looper:not([hidden])) { height: calc(max(100dvh, 820px) + var(--di-h, 0px)) !important; } }
 /* The tuner on the page: over the tracks, the note large, a needle from −50 to +50 cents, green when in tune. */
 .lpstage { position: relative; }
 .lptuner { position: absolute; inset: 0; z-index: 4; display: grid; place-content: center; justify-items: center; gap: 16px; border-radius: inherit; background: radial-gradient(ellipse at 50% 40%, #142235f5, #0b1320fa); --tc: #8fa5c0; }
@@ -497,7 +503,7 @@
 .lpmap tr:first-child th { font: 700 10px var(--head); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .lpmap tr > th:first-child { font: 800 13px var(--head); width: 22px; }
 .lp.lploop .lpstage { border-color: #ff3b5c88; }
-@media (max-width: 900px) { .lptracks { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 900px), (max-width: 1000px) and (max-height: 500px) { .lptracks { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* On a computer the looper fits the window, like the editor: tracks on the left, one settings tab on the right. */
 #view-looper .heading { margin-bottom: 0; align-items: center; }
 #view-looper .heading h1 { font-size: clamp(24px, 2.4vw, 32px); margin: 0 0 2px; }
@@ -505,8 +511,8 @@
 #view-looper .heading p { font-size: 13px; line-height: 1.45; }
 /* A short window keeps its height for the tracks and the controller under the bar: the intro line goes. */
 @media (min-width: 901px) and (max-height: 800px) { #view-looper .heading p { display: none; } }
-@media (min-width: 901px) and (max-height: 760px) { #view-looper .lpring { width: min(100%, clamp(56px, 22cqh, 200px)) !important; } }   /* smaller rings: the sections and Play all stay inside */
-@media (min-width: 901px) {
+@media (min-width: 901px) and (max-height: 760px) and (min-height: 501px), (min-width: 901px) and (max-height: 760px) and (min-width: 1001px) { #view-looper .lpring { width: min(100%, clamp(56px, 22cqh, 200px)) !important; } }   /* smaller rings: the sections and Play all stay inside */
+@media (min-width: 901px) and (min-height: 501px), (min-width: 1001px) {
   /* Never shorter than the tracks need (measured 640px from 1024 to 2560px wide, in English and Portuguese): a
      shorter window scrolls the page instead of cutting the section buttons and Play all. The DI riff player comes
      below that, its own height (--di-h, set by di_player.js) added, so it never takes the looper's room. */
@@ -519,6 +525,11 @@
   #view-looper .lpbar, #view-looper .lpfeet2 { grid-column: 1 / -1; }
   #view-looper .lpstage { grid-column: 1; grid-row: 3; min-height: 0; overflow: hidden; align-content: center; padding: 12px; gap: 10px; container-type: size; }
   #view-looper .lpside { grid-column: 2; grid-row: 3; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+  /* the DI riff player sits under the looper: the looper keeps a window's height and the page scrolls down to the player
+     (before, the player took the room and squeezed the tracks to nothing) */
+  :where(html[data-palette="poster"]) .main:has(#view-looper:not([hidden]) > #di-player) { height: auto; min-height: max(100dvh, 640px); }   /* Flat; Frost keeps Alex's */
+  :where(html[data-palette="poster"]) #view-looper:not([hidden]) > #di-player ~ .lp, :where(html[data-palette="poster"]) #view-looper:not([hidden]):has(> #di-player) > .lp { flex: none; height: max(520px, calc(100dvh - 190px)); }
+  :where(html[data-palette="poster"]) #view-looper:not([hidden]) > #di-player { flex: none; }
   #view-looper .lptabs { display: flex; gap: 4px; padding: 3px; border-radius: 10px; background: #0005; border: 1px solid var(--rig-line); }
   #view-looper .lptabs button { all: unset; cursor: pointer; flex: 1; text-align: center; padding: 6px 8px; border-radius: 7px; font: 700 11px var(--head); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
   #view-looper .lptabs button[aria-selected="true"] { background: var(--surface3); color: var(--txt); box-shadow: inset 0 0 0 1px var(--stroke2); }
@@ -590,7 +601,7 @@
 .mtloopmodes { display: flex; flex-wrap: wrap; gap: 6px 16px; }
 .mtdrumloops.dragging { outline: 2px dashed var(--blue); outline-offset: -6px; }
 .mtdrumloops label[hidden] { display: none; }
-.mtlooplist { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; }
+.mtlooplist { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; align-content: start; }   /* a short list (3/4) keeps its rows tight, not stretched to the tall one's height */
 .mtloop { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 10px; border: 1px solid var(--rig-line); border-radius: 10px; }
 .mtloop.on { border-color: var(--blue); box-shadow: inset 4px 0 0 var(--blue); }
 .mtloopselect { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 220px; cursor: pointer; }
@@ -623,7 +634,7 @@
 #view-metronome .mtsettings > label:not(.lpcheck):not(.mtvol) { margin-bottom: 4px; }
 /* The whole page on one screen (wide): tempo and click on the left, your loops top right, the built-in
    library filling the rest with its two lists scrolling inside it instead of the page scrolling. */
-@media (min-width: 901px) {
+@media (min-width: 901px) and (min-height: 501px), (min-width: 1001px) {
   #view-metronome .mt { height: calc(100dvh - 284px); grid-template-columns: minmax(320px, 34%) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .mtstage { grid-column: 1; grid-row: 1; }
   .mtsettings { grid-column: 1; grid-row: 2; align-self: start; }
@@ -635,7 +646,7 @@
 /* Narrow screens (tablets, phones): the chain scrolls sideways instead of squeezing the pedals until their tags
    overlap or cutting the input and output off (live.js layoutChain keeps a minimum pedal size there), and the save
    bar and the inspector wrap onto more lines instead of running off the right edge. */
-@media (max-width: 900px) {
+@media (max-width: 900px), (max-width: 1000px) and (max-height: 500px) {
   .rigbar { flex-wrap: wrap; }
   .savebar { flex-wrap: wrap; margin-left: 0; width: 100%; }
   .savebar label { flex: 1 1 150px; }
@@ -697,7 +708,7 @@ button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
 .edittools { display: flex; align-items: center; gap: 6px; margin-left: auto; flex: none; }
 .edittools .btn { height: 32px; padding: 0 12px; white-space: nowrap; }
 .edittools .iconbtn { width: 34px; padding: 0; font-size: 18px; line-height: 1; }
-.edittools #compare-saved[aria-pressed="true"] { background: var(--blue); border-color: var(--blue); color: #06121c; }
+.edittools :is(#compare-saved, #all-bass)[aria-pressed="true"] { background: var(--blue); border-color: var(--blue); color: #06121c; }
 .savebar { position: relative; margin-left: 0; flex: none; }
 .savesplit { display: flex; align-items: stretch; }
 .savesplit .btn { height: 32px; white-space: nowrap; }
@@ -706,7 +717,7 @@ button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
 .saveas { position: absolute; top: calc(100% + 8px); right: 0; z-index: 30; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--stroke2); border-radius: 12px; background: #0d1726; box-shadow: var(--shadow); }
 .saveas select { min-width: 150px; }
 .saveas input { width: 150px; }
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 1000px) and (max-height: 500px) {
   .edittools { margin-left: 0; width: 100%; }
   .saveas { left: 0; right: 0; flex-wrap: wrap; }
 }
@@ -856,12 +867,12 @@ button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
   #view-live .rig .block-model { bottom: calc(100% + 8px); }
   .rig .stripright .bandtitle h2 { font-size: 26px; }
 }
-@media (max-width: 900px) {
+@media (max-width: 900px), (max-width: 1000px) and (max-height: 500px) {
   .rig .stripright { flex: 1 1 100%; border-left: 0; padding-left: 0; }
 }
 
 /* the title line: preset switcher, state and the edit tools stay on one row (the rig keeps its height) */
-@media (min-width: 900px) {
+@media (min-width: 900px) and (min-height: 501px), (min-width: 1001px) {
   #view-live .editor-heading { flex-wrap: nowrap; gap: 12px; }
   #view-live .editor-heading .headingbuttons { flex-wrap: nowrap; min-width: 0; gap: 10px; }
   #view-live .editor-heading .presetmeta { flex: 0 1 auto; min-width: 0; }
@@ -869,9 +880,9 @@ button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
   .savebar .why { position: absolute; right: 0; top: calc(100% + 3px); flex: none; max-width: none; white-space: nowrap; z-index: 5; }
   .edittools .btn { padding: 0 10px; }
 }
-@media (min-width: 761px) and (max-width: 1500px) { #view-live .editor-heading .presetmeta .presetstate, #view-live .editor-heading .presetmeta .demobadge { display: none; } }
-@media (min-width: 761px) and (max-width: 1300px) { #view-live .editor-heading .presetnavname { width: clamp(150px, 16vw, 240px); } .edittools { gap: 4px; } .edittools .iconbtn { width: 30px; } }
-@media (min-width: 900px) and (max-width: 1100px) { #view-live .editor-heading .presetnavname { width: 112px; } .edittools .btn, .savebar .btn { padding: 0 8px; font-size: 12px; } .savebar .savesplit #save-as-toggle { padding: 0 8px; } #view-live .editor-heading { gap: 8px; } #view-live .editor-heading .headingbuttons { gap: 6px; } }
+@media (min-width: 761px) and (max-width: 1500px) and (min-height: 501px), (min-width: 761px) and (max-width: 1500px) and (min-width: 1001px) { #view-live .editor-heading .presetmeta .presetstate, #view-live .editor-heading .presetmeta .demobadge { display: none; } }
+@media (min-width: 761px) and (max-width: 1300px) and (min-height: 501px), (min-width: 761px) and (max-width: 1300px) and (min-width: 1001px) { #view-live .editor-heading .presetnavname { width: clamp(150px, 16vw, 240px); } .edittools { gap: 4px; } .edittools .iconbtn { width: 30px; } }
+@media (min-width: 900px) and (max-width: 1100px) and (min-height: 501px), (min-width: 900px) and (max-width: 1100px) and (min-width: 1001px) { #view-live .editor-heading .presetnavname { width: 112px; } .edittools .btn, .savebar .btn { padding: 0 8px; font-size: 12px; } .savebar .savesplit #save-as-toggle { padding: 0 8px; } #view-live .editor-heading { gap: 8px; } #view-live .editor-heading .headingbuttons { gap: 6px; } }
 
 /* Every non-empty block is a size container: the controls on a pedal scale with its width (cqw). */
 .rig .chainstrip .block:not(.empty) { container-type: inline-size; }
@@ -901,6 +912,7 @@ button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
 /* one line, cut with "…" when the preset name is long ("01 · Acoustic (replace)" used to wrap out of the box) */
 #view-presets .libimportslot select { height: 36px; width: 100%; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #view-presets .libimportslot select option { white-space: nowrap; }
+#view-presets .libphone { display: none; }   /* the phone's Backup section (mobile.css) */
 #view-presets .libnote { font-size: 11.5px; color: var(--muted); line-height: 1.5; margin: 4px 0 0; }
 #view-presets .libside .why:empty { display: none; }
 #view-presets .libmain { display: flex; flex-direction: column; overflow: hidden; }
@@ -989,7 +1001,7 @@ button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
 #view-presets .libacts2 .btn { flex: 1 1 auto; min-width: 0; height: 36px; padding: 0 10px; white-space: nowrap; }
 #view-presets .libacts2 .btn.narrow { flex: 0 0 34px; width: 34px; padding: 0; }
 #view-presets .libacts2 .btn svg { display: block; }
-@media (min-width: 761px) {
+@media (min-width: 761px) and (min-height: 501px), (min-width: 1001px) {
   .main:has(#view-presets:not([hidden])) { height: max(100dvh, 640px); }
   .main:has(#view-presets:not([hidden])) .container { flex: 1; min-height: 0; max-width: none; padding: 12px 18px 14px; display: flex; flex-direction: column; }
   .main:has(#view-presets:not([hidden])) .footer { padding-top: 8px; }
@@ -1019,7 +1031,7 @@ button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
   #view-presets .libside .why { margin: 0; }
   #view-presets .libsearch { width: 190px; }
 }
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 1000px) and (max-height: 500px) {
   #view-presets .lib { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
   #view-presets .libscroll { max-height: 60vh; }
   #view-presets .libdetail { min-height: 360px; }
@@ -1143,5 +1155,22 @@ button.ghlink { padding: 0; font: inherit; background: none; cursor: pointer; }
 .inputseg button.on { background: var(--blue); color: #fff; }
 .inputseg button:disabled { cursor: default; opacity: .55; }
 .inputseg button:focus-visible { outline: 2px solid var(--focus, var(--blue)); outline-offset: -3px; }
+
+/* the duplicates hidden in the markup (Back up now, Import preset + Import into, the slot count) stay hidden in every skin */
+#view-presets [hidden] { display: none !important; }
+/* Flat Lite / Flat Noir leave out the duplicates (Back up now, Import preset + Import into, the slot count); the Frost skin
+   shows them, as Alex's 1.20.0 does */
+html[data-palette="poster"] #view-presets :is(#lib-count, #backup, #import-label, .libimportslot) { display: none !important; }
+/* Flat skins: no start page (the demo runs instead) and the Looper's short title */
+html[data-palette="poster"] #live-empty { display: none !important; }
+html[data-palette="poster"] #view-looper > .heading :is(.eyebrow, p) { display: none !important; }
+/* the Looper's parts that belong to one family of skins: Frost (Alex's 1.20.0: Tuner, Start audio) or Flat (ours) */
+html[data-palette="poster"] .lp .frostonly, html:not([data-palette="poster"]) .lp .flatonly { display: none !important; }
+
+/* the drum pattern settings sit at the end of the Metronome panel (the patterns column keeps only the lists) */
+.mtsettings .mtloopcontrols { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--stroke, #0003); gap: 6px 18px; }
+.mtsettings .mtloopcontrols .mtloopvol { flex: 1 1 100%; margin: 0; }
+.mtsettings .mtloopcontrols ~ .ctlnote:empty { display: none; }
+
 #view-live .rig .knobrow > .cabbreak { flex: 0 0 100%; height: 0; margin-top: -22px; }   /* 22px: the row's gap (studio.css) */
 #view-live .rig .knobrow > :is(.cabknob, .cabbreak)[hidden] { display: none; }   /* a NAM without a cab (live.js showCabKnobs) */

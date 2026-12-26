@@ -5,11 +5,11 @@
 // play the looper); holding D in Loop mode enters drum mode, where A, B and C play drums. Loops keep running in Effects
 // mode, so you can change presets and come back to overdub. Sections (A, B, C), a drum machine, track effects, WAV
 // export and a saved session complete it. The GP-5 shows the looper on its light and screen (CC 42-44 on channel 16).
-import { TRACKS, FOOT_MAP, DRUM_MAP, PIECES, DRUM_PAGES, footMapNow } from './looper_engine.js?v=1.20.0';
-import { detectPitch, noteOf } from './tuner.js?v=1.20.0';
-import { DRUM_PATTERNS } from './drum_patterns.js?v=1.20.0';
-import { tempo as globalTempo, clampTempoBpm } from './tempo.js?v=1.20.0';
-import { GP5_AUDIO, RAW_AUDIO, audioError, fillDeviceSelect, listAudioDevices, probeAudioInput } from './audio_input.js?v=1.20.0';
+import { TRACKS, FOOT_MAP, DRUM_MAP, PIECES, DRUM_PAGES, footMapNow } from './looper_engine.js?v=1.21.2';
+import { detectPitch, noteOf } from './tuner.js?v=1.21.2';
+import { DRUM_PATTERNS } from './drum_patterns.js?v=1.21.2';
+import { tempo as globalTempo, clampTempoBpm } from './tempo.js?v=1.21.2';
+import { GP5_AUDIO, RAW_AUDIO, audioError, fillDeviceSelect, listAudioDevices, probeAudioInput } from './audio_input.js?v=1.21.2';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const STATE_LABEL = { empty: 'Empty', count: 'Count-in', arm: 'Waiting for the bar', rec: 'Recording', dub: 'Overdubbing', play: 'Playing', stop: 'Stopped' };
@@ -75,6 +75,7 @@ export class LooperView {
   build() {
     this.root.innerHTML = `
       <div class="lpbar">
+        <span class="lpmodesname flatonly" aria-hidden="true">Footswitches</span>
         <div class="lpmodes" role="group" aria-label="Looper mode" data-role="modes">
           <button type="button" data-set="effects" title="The footswitches go to the GP-5, as the Controller page set them. Loops keep playing.">Effects</button>
           <button type="button" data-set="loop" title="The footswitches play the looper.">Loop</button>
@@ -82,9 +83,10 @@ export class LooperView {
         </div>
         <span class="lpstatus" data-role="status" role="status"></span>
         <span class="ctlgap"></span>
-        <button class="btn ghost small" type="button" data-role="tuner" aria-pressed="false" title="The note of the guitar that comes in from the GP-5 by USB, on this screen">Tuner</button>
+        <button class="btn ghost small frostonly" type="button" data-role="tuner" aria-pressed="false" title="The note of the guitar that comes in from the GP-5 by USB, on this screen">Tuner</button>
+        <button class="btn primary small flatonly" type="button" data-role="start" title="Plug the GP-5 in by USB, then start the audio.">Start</button>
         <button class="btn ghost small" type="button" data-role="find">Find controller</button>
-        <button class="btn primary small" type="button" data-role="audio">Start audio</button>
+        <button class="btn primary small frostonly" type="button" data-role="baraudio">Start audio</button>
       </div>
       <div class="lpfeet2" role="group" aria-label="What each footswitch does now" data-role="feet"></div>
       <div class="lpstage">
@@ -105,7 +107,7 @@ export class LooperView {
       </div>
       <div class="lpside">
         <div class="lptabs" role="tablist" aria-label="Looper settings">
-          <button type="button" role="tab" data-tab="tempo">Tempo</button><button type="button" role="tab" data-tab="drums">Drums</button><button type="button" role="tab" data-tab="audio">Audio</button><button type="button" role="tab" data-tab="feet">Footswitches</button>
+          <button type="button" role="tab" data-tab="tempo">Tempo</button><button type="button" role="tab" data-tab="drums"><span class="frostonly">Drums</span><span class="flatonly">Drum machine</span></button><button type="button" role="tab" data-tab="audio">Audio</button><button type="button" role="tab" data-tab="feet">Footswitches</button>
         </div>
         <fieldset class="ctlpanel lptempo" data-panel="tempo"><legend>Tempo and count-in</legend>
           <div class="lptemporow">
@@ -137,6 +139,7 @@ export class LooperView {
           <p class="ctlnote" data-role="drumNote"></p>
         </fieldset>
         <fieldset class="ctlpanel lpaudio" data-panel="audio"><legend>Audio</legend>
+          <div class="lptemporow flatonly"><button class="btn primary small" type="button" data-role="audio" title="Plug the GP-5 in by USB, then start the audio.">Start</button></div>
           <label><span class="ctllabel">GP-5 input (guitar)</span><select data-role="in"></select></label>
           <label><span class="ctllabel">GP-5 output (loops)</span><select data-role="out"></select></label>
           <label><span class="ctllabel">Timing correction</span><span class="lpoffset"><input type="range" min="-40" max="40" step="1" data-role="offset"><output data-role="offsetv"></output></span></label>
@@ -243,8 +246,16 @@ export class LooperView {
       if (sw === 4) this.q('modes').after(card); else feet.append(card);   // B+C sits beside the modes it switches
     });
     this.q('find').onclick = () => this.hooks.findController?.();
-    this.q('tuner').onclick = () => this.toggleTuner(); this.q('tclose').onclick = () => this.toggleTuner(false);
+    // Start and Stop live in the Audio part. While the audio is off a second, small Start waits in the bar, so the way in
+    // shows from the tracks; it leaves when the audio runs, or while the Audio part (with its own Start) is open.
     this.q('audio').onclick = () => (this.ctx ? this.stopAudio() : this.startAudio());
+    // Skin Frost (Alex's 1.20.0): the tuner over the tracks and one Start audio / Stop audio button in the bar
+    this.q('baraudio').onclick = () => (this.ctx ? this.stopAudio() : this.startAudio());
+    this.q('tuner').onclick = () => this.toggleTuner(); this.q('tclose').onclick = () => this.toggleTuner(false);
+    this.q('start').onclick = async () => {
+      await this.startAudio();
+      if (this.ctx && (document.activeElement === document.body || document.activeElement === this.q('start'))) this.root.querySelector('.lptrack .lprec')?.focus({ preventScroll: true });   // the button is gone: on to the first track
+    };
     const off = this.q('offset'); off.value = this.offset;
     off.oninput = () => { this.offset = Number(off.value); localStorage.setItem(OFFSET_KEY, String(this.offset)); this.sendLatency(); this.render(); };
     this.q('in').onchange = this.q('out').onchange = () => { if (this.ctx) this.startAudio(); };
@@ -266,6 +277,7 @@ export class LooperView {
   showTab() {
     this.root.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === this.tab)));
     this.root.querySelectorAll('[data-panel]').forEach(p => p.classList.toggle('lpshown', p.dataset.panel === this.tab));
+    this.root.dataset.tab = this.tab;
   }
   // ---- tempo: kept in this browser and sent to the engine
   showTempo() {
@@ -320,7 +332,7 @@ export class LooperView {
       let ctx;
       try { ctx = new AudioContext({ latencyHint: 'interactive', sampleRate: rate, sinkId: outId || '' }); }
       catch { ctx = new AudioContext({ latencyHint: 'interactive', sampleRate: rate }); if (outId && ctx.setSinkId) await ctx.setSinkId(outId); }
-      await ctx.audioWorklet.addModule(new URL('./looper_worklet.js?v=1.20.0', import.meta.url));
+      await ctx.audioWorklet.addModule(new URL('./looper_worklet.js?v=1.21.2', import.meta.url));
       const node = new AudioWorkletNode(ctx, 'frost-looper', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit' });
       node.port.onmessage = ({ data }) => this.receive(data);
       ctx.createMediaStreamSource(this.stream).connect(node); node.connect(ctx.destination);
@@ -418,7 +430,7 @@ export class LooperView {
   }
   send(m) { this.node?.port.postMessage(m); }
 
-  // ---- the GP-5: its light and screen show the looper in Loop mode; a footswitch action can be run on it (the tuner)
+  // ---- the GP-5: its light and screen show the looper in Loop mode; a footswitch action can be run on it (its tuner)
   ledValue() {
     if (this.mode !== 'loop') return 0;
     if (this.state?.drumMode) return 6;
@@ -511,11 +523,16 @@ export class LooperView {
     this.q('modes').querySelectorAll('[data-set]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.set === shown)));
     this.root.classList.toggle('lploop', shown === 'loop'); this.root.classList.toggle('lpdrums', shown === 'drums');
     this.renderFeet();
-    this.q('audio').textContent = this.ctx ? 'Stop audio' : 'Start audio';
+    this.root.classList.toggle('lpon', !!this.ctx);
+    this.q('start').hidden = !!this.ctx;
+    this.q('audio').textContent = this.ctx ? 'Stop' : 'Start';
     this.q('audio').className = 'btn small ' + (this.ctx ? 'ghost' : 'primary');
     const ready = this.hooks.controllerReady?.();
     this.q('find').hidden = !!ready;
-    this.q('status').textContent = !this.ctx ? 'Audio off. Plug the GP-5 in by USB and choose Start audio.'
+    const flat = typeof document !== 'undefined' && document.documentElement?.dataset?.palette === 'poster';
+    this.q('baraudio').textContent = this.ctx ? 'Stop audio' : 'Start audio';
+    this.q('baraudio').className = 'btn small frostonly ' + (this.ctx ? 'ghost' : 'primary');
+    this.q('status').textContent = !this.ctx ? (flat ? '' : 'Audio off. Plug the GP-5 in by USB and choose Start audio.')   // Flat: the bar's Start says it; what went wrong is a notice (startAudio)
       : this.warn || (ready ? 'Ready. Press B+C together on the controller for Loop mode.' : 'Ready. Find the controller to play the looper with your feet, or use the buttons.');
     this.q('offsetv').textContent = `${this.offset > 0 ? '+' : ''}${this.offset} ms`;
     this.q('latency').textContent = this.lat ? `Measured delay: in ${this.lat.in.toFixed(1)} ms, out ${this.lat.out.toFixed(1)} ms.` : '';
@@ -536,7 +553,7 @@ export class LooperView {
       const cut = t.querySelector('[data-cut]'); if (document.activeElement !== cut) cut.value = k.cut;
       t.querySelectorAll('[data-cmd], [data-cut]').forEach(b => { b.disabled = !this.ctx; });
     });
-    this.root.querySelectorAll('.lpall [data-cmd], .lpdrums button, .lpdrums select, .lpaudio button').forEach(b => { b.disabled = !this.ctx; });
+    this.root.querySelectorAll('.lpall [data-cmd], .lpdrums button, .lpdrums select, .lpaudio button:not([data-role="audio"])').forEach(b => { b.disabled = !this.ctx; });
     this.renderGrid();
   }
 }
