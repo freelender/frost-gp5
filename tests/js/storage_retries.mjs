@@ -123,7 +123,9 @@ for (const lasting of [false, true]) {
     await assert.rejects(p.store.ampPut(3, record(400, 'NEW')), /could not be read correctly/);
     assert.equal(writes(), before, 'nothing erased or written');
     assert.deepEqual((await p.store.amps()).models, {}); assert.deepEqual([...p.store.damaged], ['amp-0'], 'the list says what is missing');
+    assert.deepEqual(JSON.parse(await p.store.backup()).files, []); assert.deepEqual(p.store.backupMissing, ['amp-0'], 'a backup says what it lacks');
     bad = 0; assert.equal(Object.keys((await p.store.amps()).models).length, 2); assert.equal(p.store.damaged.size, 0);
+    assert.equal(JSON.parse(await p.store.backup()).files.length, 1); assert.deepEqual(p.store.backupMissing, [], 'and a complete one lacks nothing');
   } else {
     await p.store.ampPut(3, record(400, 'NEW'));
     assert.deepEqual(Object.values((await p.store.amps()).models).map(m => m.label), ['KEEP A', 'KEEP B', 'NEW']);

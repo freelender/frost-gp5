@@ -1,43 +1,43 @@
 // Frost web: connection, navigation, live editor, AMP models, cabinets, presets, firmware.
 // Device protocols live in pedal.js / store.js / live.js / firmware.js; this file is the page glue.
-import { MidiPedal, PedalFiles, checkRecord, recordLabel, crc32 } from './pedal.js?v=1.21.2';
-import { BlePedal } from './ble.js?v=1.21.2';
-import { Store, groupCache, PRESETS, parsePresetFile, recordCrc, assetName } from './store.js?v=1.21.2';
-import { convertIr, readWav, irWav } from './ir.js?v=1.21.2';
-import { LiveView, loadCatalog, useCatalog, isNative, hasCab, formatValue } from './live.js?v=1.21.2';
-import { chainColor } from './color.js?v=1.21.2';
-import { niceName, gearKind } from './gear.js?v=1.21.2';
-import { initFirmware, isBusy } from './firmware.js?v=1.21.2';
-import { SetlistView } from './setlist_view.js?v=1.21.2';
-import { SetlistStore } from './setlist.js?v=1.21.2';
-import { simulatedPedal } from './sim.js?v=1.21.2';
-import { DemoStore, readPresetRecord, buildPresetRecord } from './demo_store.js?v=1.21.2';
-import { isOld, playedBlock, wholeCatalog } from './gain_filters.js?v=1.21.2';
-import { storedValuesToHuman } from './stored_units.js?v=1.21.2';
-import { NativeLibrary } from './native/library.js?v=1.21.2';
-import { CAPTURES } from './native/files.js?v=1.21.2';
-import { libraryRoute, fileKind, matchingSlots, useLibraryFile, suggestedSlot } from './model_library.js?v=1.21.2';
-import { startI18n, keepName, translate } from './i18n.js?v=1.21.2';
-import { startSkins } from './skin.js?v=1.21.2';
-import { startPoster } from './poster.js?v=1.21.2';
-import { needsSecureAddress, showBluetoothHelp } from './bluetooth_help.js?v=1.21.2';
-import { startPhoneMenu } from './phone_menu.js?v=1.21.2';
-import { startSections } from './phone_sections.js?v=1.21.2';
-import { ControllerView } from './controller_view.js?v=1.21.2';
-import { LooperView } from './looper_view.js?v=1.21.2';
-import { TunerPedal } from './tuner_view.js?v=1.21.2';
-import { MetronomeView } from './metronome_view.js?v=1.21.2';
-import { UsageView } from './usage_view.js?v=1.21.2';
-import { LevelMeters } from './level_meter.js?v=1.21.2';
-import { afterConnect as reportUsage } from './telemetry.js?v=1.21.2';
-import { tempo, attachPedalTapSender } from './tempo.js?v=1.21.2';
-import { detectFrost } from './onboarding.js?v=1.21.2';
-import { startDiagnostics, openDiagnostic } from './diagnostic.js?v=1.21.2';
-import { openBugReport } from './bug_report.js?v=1.21.2';
-import { openInputPanel } from './input_panel.js?v=1.21.2';
-import { firmwareVersion } from './telemetry.js?v=1.21.2';
+import { MidiPedal, PedalFiles, checkRecord, recordLabel, crc32 } from './pedal.js?v=1.21.3';
+import { BlePedal } from './ble.js?v=1.21.3';
+import { Store, groupCache, PRESETS, parsePresetFile, recordCrc, assetName } from './store.js?v=1.21.3';
+import { convertIr, readWav, irWav } from './ir.js?v=1.21.3';
+import { LiveView, loadCatalog, useCatalog, isNative, hasCab, formatValue } from './live.js?v=1.21.3';
+import { chainColor } from './color.js?v=1.21.3';
+import { niceName, gearKind } from './gear.js?v=1.21.3';
+import { initFirmware, isBusy } from './firmware.js?v=1.21.3';
+import { SetlistView } from './setlist_view.js?v=1.21.3';
+import { SetlistStore } from './setlist.js?v=1.21.3';
+import { simulatedPedal } from './sim.js?v=1.21.3';
+import { DemoStore, readPresetRecord, buildPresetRecord } from './demo_store.js?v=1.21.3';
+import { isOld, playedBlock, wholeCatalog } from './gain_filters.js?v=1.21.3';
+import { storedValuesToHuman } from './stored_units.js?v=1.21.3';
+import { NativeLibrary } from './native/library.js?v=1.21.3';
+import { CAPTURES } from './native/files.js?v=1.21.3';
+import { libraryRoute, fileKind, matchingSlots, useLibraryFile, suggestedSlot } from './model_library.js?v=1.21.3';
+import { startI18n, keepName, translate } from './i18n.js?v=1.21.3';
+import { startSkins } from './skin.js?v=1.21.3';
+import { startPoster } from './poster.js?v=1.21.3';
+import { needsSecureAddress, showBluetoothHelp } from './bluetooth_help.js?v=1.21.3';
+import { startPhoneMenu } from './phone_menu.js?v=1.21.3';
+import { startSections } from './phone_sections.js?v=1.21.3';
+import { ControllerView } from './controller_view.js?v=1.21.3';
+import { LooperView } from './looper_view.js?v=1.21.3';
+import { TunerPedal } from './tuner_view.js?v=1.21.3';
+import { MetronomeView } from './metronome_view.js?v=1.21.3';
+import { UsageView } from './usage_view.js?v=1.21.3';
+import { LevelMeters } from './level_meter.js?v=1.21.3';
+import { afterConnect as reportUsage } from './telemetry.js?v=1.21.3';
+import { tempo, attachPedalTapSender } from './tempo.js?v=1.21.3';
+import { detectFrost } from './onboarding.js?v=1.21.3';
+import { startDiagnostics, openDiagnostic } from './diagnostic.js?v=1.21.3';
+import { openBugReport } from './bug_report.js?v=1.21.3';
+import { openInputPanel } from './input_panel.js?v=1.21.3';
+import { firmwareVersion } from './telemetry.js?v=1.21.3';
 
-export const VERSION = '1.21.2';
+export const VERSION = '1.21.3';
 const $ = id => document.getElementById(id);
 const pad2 = i => String(i).padStart(2, '0');
 const state = {
@@ -268,7 +268,7 @@ const looper = new LooperView($('looper'), {
   feet: () => controller?.feet() || null,
 });
 const metronome = new MetronomeView($('metronome'), { toast: (text, kind) => toast(text, kind) });
-import('./di_player.js?v=1.21.2').then(m => m.mountDiPlayer($('di-player'), { toast: (text, kind) => toast(text, kind) })).catch(() => { $('di-player').hidden = true; });
+import('./di_player.js?v=1.21.3').then(m => m.mountDiPlayer($('di-player'), { toast: (text, kind) => toast(text, kind) })).catch(() => { $('di-player').hidden = true; });
 // The one global tempo, tapped to the pedal when the "Send to pedal" option is on: on the pedal's own
 // already-open MIDI output (the same one the editor and controller use, never a second connection), and
 // only while a real pedal is connected -- in the demo (or with nothing connected) getOutput() is null and
@@ -409,12 +409,13 @@ async function exclusive(what, fn, refresh = refreshAll) {
   finally { state.op = null; live.pause(false); showStatus(); if (state.store) await refresh(); updateButtons(); }
 }
 
+let reconnecting = false;   // an install that worked connects again by itself
 initFirmware({
   blocked: () => state.op ? `Wait until "${state.op}" finishes before installing firmware.` : null,
   confirm: (title, text, ok) => ask(title, text, ok),
-  before: async () => { disconnect(); state.op = 'firmware'; showStatus(); updateButtons(); },
-  after: async mode => { if (mode) setTimeout(connect, 2500); },
-  done: (ok, text) => { state.op = null; showStatus(); updateButtons(); toast(text, ok ? 'ok' : 'bad'); },
+  before: async () => { reconnecting = false; disconnect(); state.op = 'firmware'; showStatus(); updateButtons(); },
+  after: async mode => { if (mode) { reconnecting = true; setTimeout(connect, 2500); } },
+  done: (ok, text) => { state.op = null; showStatus(); updateButtons(); toast(text, ok ? 'ok' : 'bad'); if (!reconnecting) backToDemo(); },
 });
 
 async function refreshAll() {
@@ -711,7 +712,7 @@ $('amp-name').oninput = () => { $('amp-name').value = $('amp-name').value.replac
  *  { record, quality }; state.stopConversion() rejects it with an error marked cancelled. */
 function convertNam(nam, name, { progress = () => {}, info = () => {} } = {}) {
   const workers = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1));
-  const w = new Worker(new URL('./convert_worker.js?v=1.21.2', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('./convert_worker.js?v=1.21.3', import.meta.url), { type: 'module' });
   const t = state.train, trainAudio = t ? { x: Float32Array.from(t.x), rate: t.rate } : null;
   const cabIr = state.bakeCab ? Float32Array.from(state.bakeCab.h) : null;
   return new Promise((resolve, reject) => {
@@ -1030,7 +1031,7 @@ function processCab() {
 async function cabLevel(cab) {
   const out = $('cab-level'); out.hidden = true;
   if (!$('cab-autolevel').checked || !cab) return;
-  const { irLoudness, suggestVol } = await import('./level_match.js?v=1.21.2');
+  const { irLoudness, suggestVol } = await import('./level_match.js?v=1.21.3');
   if (state.cab !== cab) return;
   const s = suggestVol(irLoudness(cab.h)), db = `${s.offsetDb >= 0 ? '+' : ''}${s.offsetDb.toFixed(1)}`;
   out.textContent = s.clamped ? `Auto-level: this cabinet plays ${db} dB from the common level, more than the CAB block VOL can make up. Set VOL to ${s.vol} to come closest.`
@@ -1061,7 +1062,7 @@ $('cab-write').onclick = async () => {
 // then handed to the cabinet import above as a 32-bit float WAV, so it is converted and written like any other file.
 const blendIr = { a: null, b: null };
 let blendTimer = 0, blendName = '';
-const blendModule = () => import('./ir_blend.js?v=1.21.2');
+const blendModule = () => import('./ir_blend.js?v=1.21.3');
 const blendNum = (id, lo, hi) => { const v = Number($(id).value); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : 0; };
 function blendOptions() {
   return { mix: blendNum('blend-mix', 0, 100), invertB: $('blend-invert').checked, delayMs: blendNum('blend-delay', -20, 20),
@@ -1108,7 +1109,7 @@ $('blend-align').onclick = async () => {
 // Pick a capture or an IR on tone3000.com and load it here (web/tone3000.js). Without a registered TONE3000 app the
 // button opens tone3000.com in a new tab: download the file there and drop it on this page.
 async function tone3000Pick(kind) {
-  const T = await import('./tone3000.js?v=1.21.2'), note = $(`${libraryPrefix(kind)}-tone3000-note`);
+  const T = await import('./tone3000.js?v=1.21.3'), note = $(`${libraryPrefix(kind)}-tone3000-note`);
   if (!T.CLIENT_ID) {
     window.open(T.SITE, '_blank', 'noopener');
     note.textContent = kind === 'cabs' ? 'TONE3000 opened in a new tab. Download an IR (.wav) there, then drop it here.'
@@ -1152,7 +1153,7 @@ const leveledRecords = new WeakMap();
 async function outRecord(r) {
   if (!$('amp-autolevel').checked) return r;
   if (!leveledRecords.has(r)) {
-    const { levelMatchFcm } = await import('./level_match.js?v=1.21.2');
+    const { levelMatchFcm } = await import('./level_match.js?v=1.21.3');
     try { leveledRecords.set(r, levelMatchFcm(r)); } catch { leveledRecords.set(r, { record: r, applied: false }); }
   }
   return leveledRecords.get(r).record;
@@ -1945,7 +1946,16 @@ $('import-file').onchange = async e => {
 function save(bytes, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes])); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
 $('backup').onclick = () => exclusive('Backing up', async () => {
   $('backup-state').textContent = 'Reading everything from the pedal…';
-  try { const name = `frost-${new Date().toISOString().slice(0, 10)}.frostbackup`; save(new TextEncoder().encode(await state.store.backup()), name); noteBackup(name, Object.keys(state.presets).length); renderBackupLog(); $('backup-state').textContent = 'Backup saved to your downloads.'; try { localStorage.setItem('frost.lastBackup', new Date().toISOString()); } catch {} libHead(); toast('Backup saved.', 'ok'); }
+  try {
+    const text = await state.store.backup(), missing = state.store.backupMissing || [];
+    const name = `frost-${new Date().toISOString().slice(0, 10)}${missing.length ? '-incomplete' : ''}.frostbackup`;
+    save(new TextEncoder().encode(text), name); noteBackup(name, Object.keys(state.presets).length); renderBackupLog();
+    if (missing.length) {   // restoring erases what the file does not hold: never call it a finished backup
+      const why = `This backup is incomplete: the pedal's files ${missing.join(', ')} could not be read. Restoring it would erase them. Reconnect the pedal and back up again.`;
+      $('backup-state').textContent = why; notice(why); toast('Backup incomplete.', 'bad'); return;
+    }
+    $('backup-state').textContent = 'Backup saved to your downloads.'; try { localStorage.setItem('frost.lastBackup', new Date().toISOString()); } catch {} libHead(); toast('Backup saved.', 'ok');
+  }
   catch (e) { $('backup-state').textContent = 'Backup failed: ' + (e.message || e); throw e; }
 });
 $('restore-file').onchange = async e => {

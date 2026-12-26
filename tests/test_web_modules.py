@@ -25,8 +25,10 @@ class WebModuleTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which('node'),'Node.js needed')
     def test_bluetooth_help(self):
+        """the guide shown where the browser blocks Bluetooth"""
         subprocess.run(['node',str(ROOT/'tests/js/bluetooth_help.mjs')],cwd=ROOT,check=True,capture_output=True,text=True,timeout=60)
 
+    @unittest.skipUnless(shutil.which('node'),'Node.js needed')
     def test_tempo(self):
         """one global tempo"""
         subprocess.run(['node',str(ROOT/'tests/js/tempo.mjs')],cwd=ROOT,check=True,capture_output=True,text=True,timeout=60)

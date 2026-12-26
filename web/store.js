@@ -8,8 +8,8 @@
 // Legacy single amp-NN files (Frost 31s/31t3) are migrated into the groups.
 //   storage 5, the experimental 48 kHz firmware with native NAM: the files of storage 4, presets saved there as record
 //   version 4, and NAM captures in a store of their own (native/files.js). It has no use for the amp-* files.
-import { FILES, crc32, fileHeader, parseHeader, recordLabel, checkRecord } from './pedal.js?v=1.21.2';
-import { CaptureFiles, CAPTURES, KINDS, cleanName } from './native/files.js?v=1.21.2';
+import { FILES, crc32, fileHeader, parseHeader, recordLabel, checkRecord } from './pedal.js?v=1.21.3';
+import { CaptureFiles, CAPTURES, KINDS, cleanName } from './native/files.js?v=1.21.3';
 
 export const GROUPS = {
   amp: { firm: 0x4d434646, prefix: 'amp-', files: 7, slots: 10, size: 400 },
@@ -451,9 +451,12 @@ export class Store {
     return changed.filter(Boolean).length;
   }
   // ---- backup / restore (all group files) ----
+  /** Everything as one text. `backupMissing` then names the groups that could not be read: they are not in it. */
   async backup() {
+    this.backupMissing = [];
     await this.migrate(); const files = await this.scan(), out = [];
     for (const kind of Object.keys(GROUPS)) for (let g = 0; g < this.group(kind).files; g++) { const d = await this.listGroup(kind, g, files); if (d) out.push({ kind, g, data: b64enc(d) }); }
+    this.backupMissing = [...this.damaged];   // every group was just read, so this is what failed now
     if (this.native) {
       const held = await this.nativeFiles();
       for (const n of Object.keys(held.nam).map(Number)) { const h = await this.library.get('nam', n); if (h) out.push({ kind: 'native-nam', g: n, name: h.name, crc: h.crc, data: b64enc(h.data) }); }

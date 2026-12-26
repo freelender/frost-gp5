@@ -561,6 +561,8 @@ export default {
     'Reading everything from the pedal…': 'Lendo tudo do pedal…',
     'Backup saved to your downloads.': 'Backup salvo nos seus downloads.',
     'Backup saved.': 'Backup salvo.',
+    'Backup incomplete.': 'Backup incompleto.',
+    'This backup is incomplete: the pedal\'s files {} could not be read. Restoring it would erase them. Reconnect the pedal and back up again.': 'Este backup está incompleto: não foi possível ler os arquivos {0} do pedal. Restaurá-lo apagaria esses arquivos. Reconecte o pedal e faça o backup de novo.',
     'Backup failed:': 'O backup falhou:',
     'This replaces all presets, AMP models, cabinets and any included settings/setlist on the pedal with the ones in the backup.': 'Isto substitui todos os presets, modelos de AMP, gabinetes e os ajustes/setlist incluídos no pedal pelos do backup.',
     'Restoring a backup': 'Restaurando um backup',

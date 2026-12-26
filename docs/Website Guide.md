@@ -567,6 +567,8 @@ counts are on the website's `stats.html` page, with **Download CSV**.
 ### Back up everything
 
 Click **Back up everything** and keep the downloaded `.frostbackup` file.
+If some files on the pedal cannot be read, the page says so and the file name
+ends in `-incomplete`: do not restore that one, reconnect and back up again.
 It contains stored presets, AMP models, IRs, global settings and songs/setlist.
 Use a dated backup before firmware updates or large reorganizations.
 
