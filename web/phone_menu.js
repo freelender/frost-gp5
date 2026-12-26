@@ -71,12 +71,15 @@ export function startPhoneMenu() {
   for (const host of [document.querySelector('.posterfoot'), document.querySelector('.sidebar')].filter(Boolean)) {
     const btn = button('mpagebtn'), icon = el('span', 'mpicon'), name = el('span', 'mpname'), caret = el('span', 'mpcaret', '☰');
     btn.setAttribute('aria-haspopup', 'dialog'); icon.setAttribute('aria-hidden', 'true'); caret.setAttribute('aria-hidden', 'true');
-    name.setAttribute('data-i18n-skip', ''); btn.append(icon, name, caret); host.prepend(btn);
+    const tab = host.classList.contains('sidebar');   // Skin Frost: the first tab of the bar at the bottom, always called Menu
+    if (tab) name.textContent = 'Menu'; else name.setAttribute('data-i18n-skip', '');
+    btn.append(icon, name, caret); host.prepend(btn);
     // Flat: on the Editor the button says the preset's name, the headline of a computer (app.js studioTitle)
     const title = host.classList.contains('posterfoot') ? document.getElementById('studio-title-name') : null, panel = document.getElementById('live-panel');
     const label = () => {
       const a = links().find(l => l.classList.contains('active')) || links()[0];
       if (!a) return;
+      if (tab) { btn.dataset.page = a.dataset.view; return; }
       const preset = title && a.dataset.view === 'live' && !panel.hidden ? title.textContent.trim() : '', text = preset || pageName(a);
       if (name.textContent === text && btn.dataset.page === a.dataset.view && btn.hasAttribute('data-preset') === !!preset) return;
       btn.dataset.page = a.dataset.view; btn.toggleAttribute('data-preset', !!preset); name.textContent = text;

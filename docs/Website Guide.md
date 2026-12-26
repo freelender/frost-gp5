@@ -83,8 +83,7 @@ and a full control panel for the selected block. The inspector gradient and
 its header icon follow that effect's category colour. Input and output markers show
 the signal direction on wider screens. Knobs use larger blue value arcs.
 The welcome screen separates installation from connecting an existing Frost
-pedal or trying the demo. On phones, navigation scrolls horizontally;
-the signal chain scrolls horizontally to keep its controls usable. Keyboard
+pedal or trying the demo. Keyboard
 shortcuts appear below the active editor. In demo mode, use **Firmware** in
 the navigation to reach the installer.
 
@@ -97,8 +96,13 @@ On a phone, Flat Lite and Flat Noir work like an app: one large pedal per screen
 that slides sideways, a full-screen effect library and menu (the button at the foot
 names the page), and long pages split in sections picked at the top. They open on
 the demo; **Bluetooth** or **USB cable** in the menu switch to the pedal, and where
-the browser blocks Bluetooth the button explains how to allow it. The Frost skin
-keeps its own layout on phones and computers.
+the browser blocks Bluetooth the button explains how to allow it.
+
+On a phone, the Frost skin has a short bar at the top with the connection state and
+**Bluetooth**, and the pages in a bar at the bottom (at the left with the phone on its
+side); **Menu** there has the other pages, **USB cable**, the skin and the language. In
+the Editor the signal chain slides sideways and stays above two sections: tap a block
+for its **Knobs**, or **Effects** to add one. In Presets, tap a preset to open its chain.
 
 Each effect keeps its category colour, the same as on the pedal's
 screen: orange overdrive, red distortion, green delay, purple reverb, cyan
@@ -749,5 +753,7 @@ available. Website deployment does not update a connected pedal.
 
 The editor also connects over Bluetooth LE in Chrome or Edge on a computer or
 Android (not on iPhone or iPad). On the GP-5 turn on **SYSTEM > BLUETOOTH**,
-open the page, press **Bluetooth** and choose **Frost**. It is slower than USB.
+open the page, press **Bluetooth** and choose **Frost**. It is slower than USB. The pedal keeps one
+Bluetooth connection at a time: if **Frost** is not in the list, disconnect other
+controllers and apps from it.
 Firmware installation still needs a USB cable.

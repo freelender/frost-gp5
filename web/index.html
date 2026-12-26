@@ -10,17 +10,18 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=1.21.3">
-<link rel="stylesheet" href="rig.css?v=1.21.3">
-<link rel="stylesheet" href="color-shell.css?v=1.21.3">
-<link rel="stylesheet" href="color-kit.css?v=1.21.3">
-<link rel="stylesheet" href="color.css?v=1.21.3">
-<link rel="stylesheet" href="color-ui.css?v=1.21.3">
-<link rel="stylesheet" href="color-dark.css?v=1.21.3">
-<link rel="stylesheet" href="color-poster.css?v=1.21.3">
-<link rel="stylesheet" href="studio.css?v=1.21.3">
-<link rel="stylesheet" href="usage.css?v=1.21.3">
-<link rel="stylesheet" href="mobile.css?v=1.21.3">
+<link rel="stylesheet" href="style.css?v=1.21.4">
+<link rel="stylesheet" href="rig.css?v=1.21.4">
+<link rel="stylesheet" href="color-shell.css?v=1.21.4">
+<link rel="stylesheet" href="color-kit.css?v=1.21.4">
+<link rel="stylesheet" href="color.css?v=1.21.4">
+<link rel="stylesheet" href="color-ui.css?v=1.21.4">
+<link rel="stylesheet" href="color-dark.css?v=1.21.4">
+<link rel="stylesheet" href="color-poster.css?v=1.21.4">
+<link rel="stylesheet" href="studio.css?v=1.21.4">
+<link rel="stylesheet" href="usage.css?v=1.21.4">
+<link rel="stylesheet" href="mobile.css?v=1.21.4">
+<link rel="stylesheet" href="studio-phone.css?v=1.21.4">
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
@@ -115,7 +116,8 @@
         <div class="onboarding-existing welcome-connect" id="onboarding-existing">
           <div class="welcome-label">Your workspace</div>
           <h2 class="welcome-title">Make yourself at home.</h2>
-          <p>Frost is already on your pedal? Plug it in with a USB data cable and open this page in Chrome, Edge or Opera on a computer.</p>
+          <p class="phoneonly">Frost is already on your pedal? On the GP-5, set SYSTEM → BLUETOOTH to ON, then press Bluetooth above and choose Frost (Chrome or Edge on Android; an iPhone or iPad cannot). If Frost is not in the list, disconnect other controllers and apps from the pedal: it keeps one Bluetooth connection at a time.</p>
+          <p class="deskonly">Frost is already on your pedal? Plug it in with a USB data cable and open this page in Chrome, Edge or Opera on a computer.</p>
           <div class="actions center"><button class="btn ghost" data-connect>Already installed? Connect GP-5</button><button class="btn ghost" data-connect-ble hidden>Bluetooth</button><button class="btn ghost" id="demo">Try the demo</button></div>
           <p class="hint">On stock Valeton firmware? Do not press that — use Install Frost first; it puts the pedal into update mode for you.</p>
         </div>
@@ -423,7 +425,7 @@
       </div>
     </section>
 
-    <footer class="footer"><span class="stled" id="studio-led" title="Experimental software. Not affiliated with or endorsed by Valeton. &quot;Valeton&quot; and &quot;GP-5&quot; are Valeton's trademarks. Needs Chrome, Edge or Opera on a computer (Web MIDI)."></span><span class="legal">Experimental software. Not affiliated with or endorsed by Valeton. "Valeton" and "GP-5" are Valeton's trademarks. Needs Chrome, Edge or Opera on a computer (Web MIDI).</span><span class="stline"><span class="livedot" id="live-dirty-dot" hidden aria-hidden="true" title="Unsaved changes"></span><span id="studio-live-text">Live: every change plays on the pedal, nothing is stored until you save</span><i aria-hidden="true">|</i><span id="studio-device">No pedal connected</span></span><span class="stkeys" aria-label="Keyboard shortcuts"><span><kbd>&larr; &rarr;</kbd> block</span><span><kbd>Space</kbd> on/off</span><span><kbd>M</kbd> change model</span><span><kbd>Ctrl Z</kbd> undo</span></span></footer>
+    <footer class="footer"><span class="stled" id="studio-led" title="Experimental software. Not affiliated with or endorsed by Valeton. &quot;Valeton&quot; and &quot;GP-5&quot; are Valeton's trademarks. Needs Chrome, Edge or Opera on a computer, or Chrome on Android."></span><span class="legal">Experimental software. Not affiliated with or endorsed by Valeton. "Valeton" and "GP-5" are Valeton's trademarks. Needs Chrome, Edge or Opera on a computer, or Chrome on Android.</span><span class="stline"><span class="livedot" id="live-dirty-dot" hidden aria-hidden="true" title="Unsaved changes"></span><span id="studio-live-text">Live: every change plays on the pedal, nothing is stored until you save</span><i aria-hidden="true">|</i><span id="studio-device">No pedal connected</span></span><span class="stkeys" aria-label="Keyboard shortcuts"><span><kbd>&larr; &rarr;</kbd> block</span><span><kbd>Space</kbd> on/off</span><span><kbd>M</kbd> change model</span><span><kbd>Ctrl Z</kbd> undo</span></span></footer>
   </main>
 </div>
 </div>
@@ -445,6 +447,6 @@
   <div class="limithint">REMOVE AN EFFECT</div>
   <button class="btn small ghost" id="limit-close" type="button">OK</button>
 </div>
-<script type="module" src="app.js?v=1.21.3"></script>
+<script type="module" src="app.js?v=1.21.4"></script>
 </body>
 </html>

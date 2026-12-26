@@ -2,10 +2,10 @@
 // so nothing scrolls but the section on screen. This only builds the buttons and keeps the choice on the page as
 // data-section; mobile.css hides the other sections, and hides the buttons on anything wider than a phone.
 // The Looper has six sections and needs the height for its loops: there one button names the section and opens the list.
-import { dropMenu } from './drop_menu.js?v=1.21.3';
+import { dropMenu } from './drop_menu.js?v=1.21.4';
 
 export const SECTIONS = {
-  live: [['chain', 'Pedals'], ['knobs', 'Knobs'], ['effects', 'Effects']],
+  live: [['knobs', 'Knobs'], ['effects', 'Effects']],
   presets: [['list', 'Presets'], ['detail', 'Chain'], ['backup', 'Backup']],
   setlists: [['songs', 'Songs'], ['setlist', 'Setlist']],
   controller: [['buttons', 'Buttons'], ['light', 'Lights'], ['connect', 'Connection']],
@@ -29,6 +29,7 @@ export function startSections(doc = document) {
     }
     if (view === 'live') { doc.getElementById('live-panel').prepend(row); followChain(doc, pick); }
     else page.querySelector(':scope > :is(.heading, .libhead)').after(row);
+    if (view === 'presets') followList(doc, pick);
     pick(list[0][0]);
   }
 }
@@ -48,19 +49,29 @@ function sectionMenu(doc, page, list) {
   pick(list[0][0]); return box;
 }
 
-/** Skin Frost: the chain has its own section (big pedals) and stays as a row of names over the other two. A tap on a pedal
- *  opens its knobs, one on the empty block opens the effects, and an effect that was added shows in the chain. */
+/** The Frost skin on a phone (studio-phone.css). */
+const frostPhone = doc => doc.documentElement.dataset.skin === 'frost' && matchMedia('(max-width: 760px), (max-width: 1000px) and (max-height: 500px)').matches;
+
+/** Skin Frost: the chain stays over the two sections. A tap on a pedal opens its knobs, one on the empty block opens the
+ *  effects, and an effect that was added shows in the chain with its knobs. */
 function followChain(doc, pick) {
   const strip = doc.getElementById('chain-strip'), page = doc.getElementById('view-live');
-  const frost = () => doc.documentElement.dataset.skin === 'frost' && matchMedia('(max-width: 760px), (max-width: 1000px) and (max-height: 500px)').matches;
-  const show = () => strip.querySelector('.block.active')?.scrollIntoView({ inline: 'center', block: 'nearest' });
   strip.addEventListener('click', ev => {
-    const b = ev.target.closest('.block'); if (!b || !frost()) return;
+    const b = ev.target.closest('.block'); if (!b || !frostPhone(doc)) return;
     if (b.classList.contains('empty')) pick('effects');   // before the block's own handler: it opens the list only if it shows
-    else if (!ev.target.closest('button') && page.dataset.section === 'chain') { pick('knobs'); setTimeout(show, 60); }
+    else if (!ev.target.closest('button')) pick('knobs');
   }, true);
   doc.getElementById('fx-palette').addEventListener('click', ev => {
-    const b = ev.target.closest('.fxp-item'); if (!b || !frost() || b.classList.contains('wontfit') || ev.target.closest('.fxp-item > :is(button, [role="button"])')) return;
-    pick('chain'); for (const ms of [500, 1000, 1700]) setTimeout(show, ms);   // the pedal answers, then the chain is drawn again
+    const b = ev.target.closest('.fxp-item'); if (!b || !frostPhone(doc) || b.classList.contains('wontfit') || ev.target.closest('.fx-infobtn')) return;
+    pick('knobs'); page.scrollIntoView({ block: 'start' });
+    for (const ms of [500, 1000, 1700]) setTimeout(() => strip.querySelector('.block.active')?.scrollIntoView({ inline: 'center', block: 'nearest' }), ms);   // the pedal answers, then the chain is drawn again
+  });
+}
+
+/** Skin Frost: a tap on a preset in the list opens it (its chain and what can be done with it). */
+function followList(doc, pick) {
+  doc.getElementById('preset-list').addEventListener('click', ev => {
+    if (!frostPhone(doc) || !ev.target.closest('tr[data-i]') || ev.target.closest('.c-check')) return;
+    pick('detail'); doc.getElementById('view-presets').scrollIntoView({ block: 'start' });
   });
 }

@@ -301,7 +301,7 @@
 :root[data-skin="frost"] .stkeys > span { white-space: nowrap; }
 :root[data-skin="frost"] .stkeys kbd { font: 10px/1.5 ui-monospace, Consolas, monospace; padding: 2px 4px; margin-right: 3px; color: var(--txt); background: var(--surface); border: 1px solid var(--stroke); border-radius: 3px; }
 :root[data-skin="frost"] .main:not(:has(#view-live:not([hidden]) > #live-panel:not([hidden]))) .footer :is(.stline, .stkeys) { display: none; }
-@media (max-width: 1320px) and (min-width: 761px) {
+@media (max-width: 1320px) and (min-width: 761px) and (min-height: 501px), (max-width: 1320px) and (min-width: 1001px) {
   :root[data-skin="frost"] .sidebar { flex-wrap: wrap; gap: 8px 20px; padding-block: 10px; }
   :root[data-skin="frost"] .brand { margin-right: auto; }
   :root[data-skin="frost"] #nav { order: 2; flex-basis: 100%; }
@@ -318,7 +318,7 @@
   :root[data-skin="frost"] .workbench-description { display: none; }
   :root[data-skin="frost"] .workbench-title { grid-template-columns: 62px minmax(0, 1fr); }
 }
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 1000px) and (max-height: 500px) {
   :root[data-skin="frost"] .sidebar { position: static; flex-wrap: wrap; gap: 12px; padding: 16px 16px 8px; }
   :root[data-skin="frost"] .brand { margin-right: auto; }
   :root[data-skin="frost"] .brand img { width: 44px; }
@@ -388,6 +388,6 @@
 :root[data-skin="frost"] .workbench-about .fx-about-name { color: var(--txt); }
 :root[data-skin="frost"] .workbench-aboutbtn { position: absolute; top: 10px; right: 12px; width: 26px; height: 26px; }
 :root[data-skin="frost"] .fxp-item:has(.fx-infobtn) { grid-template-columns: 8px 30px minmax(0, 1fr) 22px 22px; }
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 1000px) and (max-height: 500px) {
   :root[data-skin="frost"] .rig .workbench-about { margin: 0 10px 12px; padding: 10px 44px 10px 12px; }
 }

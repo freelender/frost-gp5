@@ -1,0 +1,196 @@
+/* The Frost skin on a phone (up to 760px wide, or on its side: up to 1000px wide and 500px high). One short bar at the
+   top (logo, state, connect), the pages in a tab bar at the bottom (phone_menu.js: Menu has the rest), and long pages cut
+   in sections (phone_sections.js). Everything is inside the phone query and scoped to the Frost skin: computers, tablets
+   and the Flat skins (mobile.css) are untouched. */
+.phoneonly { display: none; }
+@media (max-width: 760px), (max-width: 1000px) and (max-height: 500px) {
+  :root[data-skin="frost"] {
+    --tabbar: 60px; --topbar: 56px; --safe-b: env(safe-area-inset-bottom, 0px);
+    --safe-l: max(12px, env(safe-area-inset-left, 0px)); --safe-r: max(12px, env(safe-area-inset-right, 0px));
+    -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
+    scroll-padding: calc(var(--topbar) + 60px) 0 calc(var(--tabbar) + var(--safe-b) + 12px);
+  }
+  :root[data-skin="frost"] body { overflow-x: clip; -webkit-tap-highlight-color: transparent; }
+  :root[data-skin="frost"] .phoneonly { display: revert; }
+  :root[data-skin="frost"] .deskonly { display: none; }
+  /* under 16px, iOS zooms the page in when a field gets the focus */
+  :root[data-skin="frost"] :is(input:not([type="range"], [type="checkbox"], [type="radio"], [type="file"]), select, textarea) { font-size: 16px; }
+
+  /* ---------- the bar at the top ---------- */
+  :root[data-skin="frost"] .topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 10px; box-sizing: border-box; min-height: var(--topbar); padding: 6px var(--safe-r) 6px var(--safe-l); background: var(--bg); border-bottom: 1px solid var(--stroke); }
+  :root[data-skin="frost"] .topbar .studiobrand { display: grid; place-items: center; flex: none; width: 44px; height: 44px; }
+  :root[data-skin="frost"] .topbar .studiobrand img { width: 36px; height: 36px; }
+  :root[data-skin="frost"] .topright { flex: 1 1 auto; display: flex; flex-wrap: nowrap; justify-content: flex-end; min-width: 0; gap: 8px; }
+  :root[data-skin="frost"] .topright > :is(.skinpick, .lang, .ghlink, #install-start, .studiosearch) { display: none; }   /* in the menu, or on the start page */
+  :root[data-skin="frost"] .topright .status { flex: 1 1 auto; min-width: 0; height: 44px; box-sizing: border-box; margin: 0; }
+  :root[data-skin="frost"] .topright #status-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  :root[data-skin="frost"] .topright > .btn { flex: none; min-height: 44px; margin: 0; padding-inline: 14px; }
+  /* one way to connect at a time: Bluetooth here, the cable in the menu; once connected, Reconnect */
+  :root[data-skin="frost"] .topright:has(> [data-connect-ble]:not([hidden])) > #connect { display: none; }
+  :root[data-skin="frost"] .topright > [data-connect-ble]:not([hidden]) { background: var(--blue); border-color: var(--blue); color: #06121c; }
+
+  /* ---------- the pages at the bottom ---------- */
+  :root[data-skin="frost"] .sidebar { position: fixed; inset: auto 0 0 0; z-index: 21; display: flex; flex-flow: row nowrap; gap: 0; box-sizing: border-box; width: auto; height: calc(var(--tabbar) + var(--safe-b)); padding: 0 var(--safe-r) var(--safe-b) var(--safe-l); background: var(--bg); border: 0; border-top: 1px solid var(--stroke); }
+  :root[data-skin="frost"] .sidebar > :is(.brand, .navlabel, .utilitynav, .sidebarfoot) { display: none; }
+  :root[data-skin="frost"] #nav { order: 0; flex: 4 1 0; display: flex; gap: 0; min-width: 0; margin: 0; padding: 0; overflow: visible; }
+  :root[data-skin="frost"] #nav a:is([data-view="controller"], [data-view="looper"], [data-view="metronome"]) { display: none; }
+  :root[data-skin="frost"] :is(#nav a, .sidebar > .mpagebtn) { display: flex; flex: 1 1 0; flex-direction: column; align-items: center; justify-content: center; gap: 4px; box-sizing: border-box; width: auto; min-width: 0; height: var(--tabbar); margin: 0; padding: 0 2px; border: 0; border-top: 2px solid transparent; border-radius: 0; background: none; box-shadow: none; color: var(--muted); font: 600 11px/1.1 var(--head); text-align: center; cursor: pointer; }
+  :root[data-skin="frost"] #nav a.active, :root[data-skin="frost"] .sidebar > .mpagebtn:is([data-page="controller"], [data-page="looper"], [data-page="metronome"], [data-page="firmware"], [data-page="about"]) { border-top-color: var(--blue); color: var(--blue); }
+  :root[data-skin="frost"] .sidebar > .mpagebtn .mpicon { display: none; }
+  :root[data-skin="frost"] .sidebar > .mpagebtn .mpcaret { order: -1; font-size: 20px; line-height: 20px; }
+  :root[data-skin="frost"] :is(#nav a, .mpagebtn):focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; }
+  :root[data-skin="frost"] .main { padding-bottom: calc(var(--tabbar) + var(--safe-b)); }
+  :root[data-skin="frost"] .toasts { inset: auto 12px calc(var(--tabbar) + var(--safe-b) + 12px) 12px; width: auto; max-width: none; }
+
+  /* ---------- the menu ---------- */
+  :root[data-skin="frost"] .phonemenu[open] { display: flex; flex-direction: column; gap: 14px; box-sizing: border-box; width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; padding: 6px var(--safe-r) calc(12px + var(--safe-b)) var(--safe-l); overflow-y: auto; border: 0; border-radius: 0; background: var(--bg); color: var(--txt); }
+  :root[data-skin="frost"] .phonemenu > * { flex: none; }
+  :root[data-skin="frost"] .pmhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-weight: 700; }
+  :root[data-skin="frost"] .pmclose { width: 44px; height: 44px; padding: 0; border: 1px solid var(--stroke); border-radius: 8px; background: var(--surface); color: inherit; font-size: 24px; line-height: 1; }
+  :root[data-skin="frost"] .pmrow { display: flex; gap: 8px; }
+  :root[data-skin="frost"] .pmtitle { margin: 0 0 6px; color: var(--muted); font-size: 12px; font-weight: 600; }
+  :root[data-skin="frost"] .pmbtn { flex: 1 1 0; display: grid; place-items: center; box-sizing: border-box; min-width: 0; min-height: 44px; padding: 4px 8px; border: 1px solid var(--stroke2); border-radius: 8px; background: var(--surface); color: var(--txt); font: 600 14px/1.2 var(--head); text-align: center; text-decoration: none; }
+  :root[data-skin="frost"] .pmbtn[hidden] { display: none; }
+  :root[data-skin="frost"] .pmbtn:disabled { opacity: .5; }
+  :root[data-skin="frost"] .pmbtn.pmmain { background: var(--blue); border-color: var(--blue); color: #06121c; }
+  :root[data-skin="frost"] .pmbtn[aria-pressed="true"] { border-color: var(--blue); background: var(--surface3); color: var(--blue); }
+  :root[data-skin="frost"] .pmpages { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  :root[data-skin="frost"] .pmpage { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 52px; padding: 0 12px; border: 1px solid var(--stroke); border-radius: 8px; background: var(--surface); color: var(--txt); font-weight: 600; text-decoration: none; }
+  :root[data-skin="frost"] .pmpage[aria-current="page"] { border-color: var(--blue); background: var(--surface3); color: var(--blue); }
+  :root[data-skin="frost"] .pmpage svg { flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  :root[data-skin="frost"] .pmglyph { display: none; }
+  :root[data-skin="frost"] .phonemenu :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+  /* ---------- sections of a long page ---------- */
+  :root[data-skin="frost"] :is(#view-live, #view-presets, #view-setlists, #view-metronome) .phonesections { display: flex; gap: 0; margin: 0 0 12px; padding: 3px; border: 1px solid var(--stroke); border-radius: 10px; background: var(--surface); }
+  :root[data-skin="frost"] .phonesections button { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 4px 6px; border: 0; border-radius: 8px; background: none; color: var(--muted); font: 600 14px/1.1 var(--head); cursor: pointer; }
+  :root[data-skin="frost"] .phonesections button[aria-pressed="true"] { background: var(--surface3); color: var(--blue); box-shadow: inset 0 0 0 1px var(--stroke2); }
+  :root[data-skin="frost"] :is(.phonesections button, .phonepick button):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  :root[data-skin="frost"] .phonepick { position: relative; z-index: 6; display: block; margin: 0 0 12px; }
+  :root[data-skin="frost"] .ppbtn { display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; width: 100%; min-height: 48px; padding: 0 16px; border: 1px solid var(--stroke2); border-radius: 10px; background: var(--surface); color: var(--txt); font: 600 16px/1.2 var(--head); }
+  :root[data-skin="frost"] .ppmenu:not([hidden]) { position: absolute; inset: calc(100% + 6px) 0 auto; display: grid; gap: 2px; padding: 6px; border: 1px solid var(--stroke2); border-radius: 10px; background: var(--surface); box-shadow: var(--shadow); }
+  :root[data-skin="frost"] .ppitem { min-height: 44px; padding: 4px 12px; border: 0; border-radius: 8px; background: none; color: var(--txt); font: 600 15px/1.2 var(--head); text-align: left; }
+  :root[data-skin="frost"] .ppitem[aria-checked="true"] { background: var(--surface3); color: var(--blue); }
+
+  /* ---------- every page ---------- */
+  :root[data-skin="frost"] .container, :root[data-skin="frost"] .main:has(#view-live:not([hidden]) > #live-panel:not([hidden])) .container { padding: 12px var(--safe-r) 16px var(--safe-l); }
+  :root[data-skin="frost"] .view > .heading h1 { font-size: 26px; }
+  :root[data-skin="frost"] .view > .heading { margin-bottom: 14px; }
+  :root[data-skin="frost"] .view :is(.btn, .libact) { min-height: 44px; }
+  :root[data-skin="frost"] .view :is(select, input[type="number"], input[type="search"], input[type="text"]) { min-height: 44px; }
+  /* the start page: Bluetooth is a phone's way in, so it comes first */
+  :root[data-skin="frost"] #live-empty [data-connect-ble]:not([hidden]) { order: -1; background: var(--blue); border-color: var(--blue); color: #06121c; }
+
+  /* ---------- Editor ---------- */
+  :root[data-skin="frost"] #view-live .editor-heading .headingbuttons { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; width: 100%; }
+  :root[data-skin="frost"] #view-live .editor-heading { margin-bottom: 8px; }
+  :root[data-skin="frost"] #view-live .presetmeta:not(:has(> :not([hidden]):not(.demobadge):not(.sr-only))) { display: none; }   /* the bar at the top already says Demo */
+  :root[data-skin="frost"] #view-live .presetnav > .btn { width: 48px; min-height: 48px; }
+  :root[data-skin="frost"] #view-live .editor-heading .presetnavname { min-height: 48px; }
+  :root[data-skin="frost"] #view-live .rig { display: flex; flex-direction: column; gap: 10px; }
+  :root[data-skin="frost"] #view-live .rig > .rigstage { order: 0; width: 100%; }
+  :root[data-skin="frost"] #view-live .rig > .phonesections { order: 1; margin: 0; }
+  :root[data-skin="frost"] #view-live .rig > .inspector { order: 2; width: 100%; min-height: 0; }
+  :root[data-skin="frost"] #view-live .rig > .fx-palette { order: 3; max-height: none; }
+  :root[data-skin="frost"] #view-live:not([data-section="effects"]) .fx-palette, :root[data-skin="frost"] #view-live[data-section="effects"] .rig > .inspector { display: none; }
+  :root[data-skin="frost"] #view-live .edittools { display: flex; gap: 8px; width: 100%; }
+  :root[data-skin="frost"] #view-live .edittools .btn { flex: 1 1 auto; min-width: 44px; height: 44px; padding-inline: 8px; }
+  :root[data-skin="frost"] #view-live .savebar { width: 100%; margin: 0; }
+  :root[data-skin="frost"] #view-live .savesplit { display: flex; width: 100%; }
+  :root[data-skin="frost"] #view-live .savesplit .btn { height: 44px; }
+  :root[data-skin="frost"] #view-live .savesplit #save-preset { flex: 1 1 auto; }
+  :root[data-skin="frost"] .rigbar { padding: 8px 12px; }
+  :root[data-skin="frost"] .rigbar .boardtitle { display: none; }
+  :root[data-skin="frost"] .rig .signal { min-height: 0; padding: 12px; }
+  :root[data-skin="frost"] #view-live .rig .block-sw::after { content: ""; position: absolute; inset: -12px -8px; }   /* the switch keeps its size, a thumb gets 44px */
+  :root[data-skin="frost"] .rig .chainstrip .chain-ctl { width: 44px; height: 32px; font-size: 12px; }
+  :root[data-skin="frost"] .rig .workbench-controls .knobrow > .field input:not([type="range"]) { min-height: 36px; }
+  :root[data-skin="frost"] .rig .workbench-aboutbtn { width: 40px; height: 40px; top: 4px; right: 4px; }
+  :root[data-skin="frost"] .rig .headbtns { gap: 8px; flex-wrap: wrap; }
+  /* the effects: the page scrolls, not a list inside it; the search and the kinds stay in reach */
+  :root[data-skin="frost"] .fxp-list { display: block; overflow: visible; max-height: none; }
+  :root[data-skin="frost"] .fxp-hint { display: none; }
+  :root[data-skin="frost"] #fxp-search { position: sticky; top: calc(var(--topbar) + 4px); z-index: 4; flex: none; }
+  :root[data-skin="frost"] .fxp-filters { flex: none; gap: 6px; }
+  :root[data-skin="frost"] .fxp-filters .fxp-filter { min-height: 40px; padding-inline: 12px; font-size: 12px; }
+  :root[data-skin="frost"] .fxp-item, :root[data-skin="frost"] .fxp-item:has(.fx-infobtn) { grid-template-columns: 0 30px minmax(0, 1fr) 40px 40px; min-height: 52px; }
+  :root[data-skin="frost"] .fxp-item .fx-infobtn { width: 40px; height: 40px; }
+  :root[data-skin="frost"] #view-live .presetmeta .comparebanner:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; box-sizing: border-box; width: 100%; }
+  :root[data-skin="frost"] #view-live .presetmeta { width: 100%; justify-items: stretch; }
+  :root[data-skin="frost"] #view-live .presetmeta .comparebanner > :is(b, small) { flex: 1 1 100%; }
+  :root[data-skin="frost"] #view-live .presetmeta .comparebanner > .btn { flex: 1 1 0; margin: 0; }
+  /* the library fills the screen; its kinds are one row that slides sideways */
+  :root[data-skin="frost"] .fx-dialog { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border: 0; border-radius: 0; }
+  :root[data-skin="frost"] .fx-dialog[open] { grid-template-columns: minmax(0, 1fr); }
+  :root[data-skin="frost"] .fx-dialoghead { gap: 8px; padding: 8px var(--safe-r) 8px var(--safe-l); }
+  :root[data-skin="frost"] .fx-dialoghead > div { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }   /* the search field says what this is; the title stays for screen readers */
+  :root[data-skin="frost"] .fx-dialoghead input { flex: 1 1 0; width: auto; min-width: 0; height: 44px; margin: 0; }
+  :root[data-skin="frost"] .fx-dialoghead .btn { flex: none; width: 44px; height: 44px; padding: 0; }
+  :root[data-skin="frost"] .fx-dialog .fx-filters { flex-wrap: nowrap; margin: 0; padding: 4px var(--safe-r) 10px var(--safe-l); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+  :root[data-skin="frost"] .fx-dialog .fx-filter { flex: none; min-height: 40px; }
+  :root[data-skin="frost"] .fx-dialog .fx-results-head { margin: 0; padding: 0 var(--safe-r) 6px var(--safe-l); }
+  :root[data-skin="frost"] .fx-dialog .fx-results-head > :last-child { display: none; }
+  :root[data-skin="frost"] .fx-dialog .fx-results { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); grid-auto-rows: 212px; gap: 10px; padding: 4px var(--safe-r) 0 var(--safe-l); }
+  :root[data-skin="frost"] .fx-dialog :is(.fx-star, .fx-infobtn) { width: 36px; height: 36px; opacity: 1; }
+  :root[data-skin="frost"] .fx-pager { padding: 6px 10px calc(6px + var(--safe-b)); }
+  :root[data-skin="frost"] .fx-pager .btn { width: 56px; height: 44px; }
+
+  /* ---------- Presets ---------- */
+  :root[data-skin="frost"] #view-presets:not([data-section="list"]) .libmain, :root[data-skin="frost"] #view-presets:not([data-section="detail"]) .libdetail, :root[data-skin="frost"] #view-presets:not([data-section="backup"]) .libside { display: none; }
+  :root[data-skin="frost"] #view-presets:has(> #usage:not([hidden])) > .phonesections { display: none; }
+  :root[data-skin="frost"] #view-presets .libscroll { max-height: none; overflow: visible; }
+  :root[data-skin="frost"] #view-presets .libtable { width: 100%; }
+  :root[data-skin="frost"] #view-presets .librow > td { height: 48px; }
+  :root[data-skin="frost"] #view-presets .libtable .c-name { max-width: 0; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  :root[data-skin="frost"] #view-presets .libseg button { min-height: 44px; padding-inline: 14px; }
+  :root[data-skin="frost"] #view-presets .libsearch { box-sizing: border-box; flex: 1 1 100%; width: 100%; max-width: none; min-height: 44px; }
+  :root[data-skin="frost"] #view-presets .libsearch input { flex: 1 1 auto; width: 100%; }
+  :root[data-skin="frost"] #view-presets .libcheck input { inset: -14px -10px; width: 38px; height: 46px; }   /* the tick keeps its size, a thumb gets more */
+  :root[data-skin="frost"] #view-presets .libdetail { min-height: 0; }
+  :root[data-skin="frost"] #view-presets .libacts2 { flex-wrap: wrap; gap: 8px; }
+  :root[data-skin="frost"] #view-presets .libacts2 .btn { height: 44px; padding: 0 12px; }
+  :root[data-skin="frost"] #view-presets .libacts2 .btn.narrow { flex: 1 1 44px; width: auto; min-width: 44px; }
+
+  /* ---------- Setlists, Drums, Looper ---------- */
+  :root[data-skin="frost"] #view-setlists:not([data-section="songs"]) #setlist-editor > .grid2 > :nth-child(1), :root[data-skin="frost"] #view-setlists:not([data-section="setlist"]) #setlist-editor > .grid2 > :nth-child(2) { display: none; }
+  :root[data-skin="frost"] #view-metronome:not([data-section="play"]) .mtsettings, :root[data-skin="frost"] #view-metronome:not([data-section="patterns"]) .mtlibrary { display: none; }
+  :root[data-skin="frost"] #view-looper:not([data-section="tracks"]) #looper > :is(.lpstage, .lpbar), :root[data-skin="frost"] #view-looper:not([data-section="feet"]) #looper > .lpfeet2, :root[data-skin="frost"] #view-looper:not([data-section="file"]) #di-player, :root[data-skin="frost"] #view-looper[data-section="file"] #looper { display: none; }
+  :root[data-skin="frost"] #view-looper[data-section="tracks"] #looper > .lpside { display: none; }
+  :root[data-skin="frost"] #view-looper[data-section="tempo"] .lpside > :not(.lptempo), :root[data-skin="frost"] #view-looper[data-section="drums"] .lpside > :not(.lpdrums), :root[data-skin="frost"] #view-looper[data-section="audio"] .lpside > :not(.lpaudio), :root[data-skin="frost"] #view-looper[data-section="feet"] .lpside > :not(.lpfeet) { display: none; }
+  /* the drum steps are as big as a fingertip: the grid slides sideways under the names */
+  :root[data-skin="frost"] #view-looper .lpgrid { grid-template-columns: 72px repeat(var(--steps, 16), 34px); gap: 4px; overflow-x: auto; overscroll-behavior-x: contain; padding-bottom: 8px; }
+  :root[data-skin="frost"] #view-looper .lpgname { position: sticky; left: 0; z-index: 1; display: flex; align-items: center; height: 34px; background: var(--surface); font-size: 12px; }
+  :root[data-skin="frost"] #view-looper .lpstep { height: 34px; border-radius: 6px; }
+  :root[data-skin="frost"] #view-looper .lpdrums { min-width: 0; }
+  :root[data-skin="frost"] #view-looper :is(.lpsection, .lpmodes button) { min-height: 40px; box-sizing: border-box; }
+  :root[data-skin="frost"] #view-looper .lpsection { min-width: 56px; padding-block: 0; line-height: 38px; }
+  :root[data-skin="frost"] #view-looper > .heading { margin-bottom: 14px; }
+
+  /* ---------- Controller ---------- */
+  :root[data-skin="frost"] #view-controller .ctlglowrow { flex-wrap: wrap; justify-content: center; min-width: 0; max-width: 100%; }
+  :root[data-skin="frost"] #view-controller .ctlswatches { flex-wrap: wrap; justify-content: center; gap: 10px; min-width: 0; padding: 4px; }
+  :root[data-skin="frost"] #view-controller .ctlswatch { width: 34px; height: 34px; }
+  :root[data-skin="frost"] #view-controller .ctlglow { gap: 12px 16px; font-size: 13px; }
+  :root[data-skin="frost"] #view-controller :is(.ctlglownote, .ctlglowtitle) { font-size: 12px; }
+  :root[data-skin="frost"] #view-controller .ctlpair { min-height: 40px; }
+  :root[data-skin="frost"] #view-controller .linkbtn { min-height: 32px; }
+  :root[data-skin="frost"] :is(.ctlbridge, .mtcheck, #view-live .tempo label) { min-height: 40px; }
+  :root[data-skin="frost"] :is(.ctlbridge, .mtcheck) input { width: 20px; height: 20px; }
+}
+
+/* on its side: the pages at the left, so the height goes to the page */
+@media (max-width: 1000px) and (max-height: 500px) and (orientation: landscape) {
+  :root[data-skin="frost"] { --topbar: 48px; --tabbar: 0px; --rail: calc(80px + env(safe-area-inset-left, 0px)); }
+  :root[data-skin="frost"] .sidebar { inset: 0 auto 0 0; flex-direction: column; width: var(--rail); height: auto; padding: 0 0 var(--safe-b) env(safe-area-inset-left, 0px); border-top: 0; border-right: 1px solid var(--stroke); }
+  :root[data-skin="frost"] #nav { flex-direction: column; }
+  :root[data-skin="frost"] :is(#nav a, .sidebar > .mpagebtn) { height: auto; min-height: 0; border-top: 0; border-left: 2px solid transparent; }
+  :root[data-skin="frost"] #nav a.active, :root[data-skin="frost"] .sidebar > .mpagebtn:is([data-page="controller"], [data-page="looper"], [data-page="metronome"], [data-page="firmware"], [data-page="about"]) { border-left-color: var(--blue); }
+  :root[data-skin="frost"] .main { padding-left: var(--rail); }
+  :root[data-skin="frost"] .topbar { padding-block: 2px; }
+  :root[data-skin="frost"] .toasts { left: calc(var(--rail) + 12px); }
+  :root[data-skin="frost"] #view-live .editor-heading .headingbuttons { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  :root[data-skin="frost"] .fx-dialog .fx-results { grid-auto-rows: 198px; }
+  :root[data-skin="frost"] .fx-dialog .fx-results-head { display: none; }
+  :root[data-skin="frost"] .fx-pager { padding-block: 2px calc(2px + var(--safe-b)); }
+  :root[data-skin="frost"] .phonemenu .pmpages { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
