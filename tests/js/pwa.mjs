@@ -27,6 +27,17 @@ try {
   assert.ok(html.includes('app.js?v=' + first.web.version + '-' + first.web.build));
   const manifest = JSON.parse(await readFile(path.join(a, 'manifest.webmanifest'), 'utf8'));
   assert.equal(manifest.scope, './'); assert.equal(manifest.start_url, './'); assert.equal(manifest.display, 'standalone');
+  // Manifest IDs resolve relative to the start URL's ORIGIN, not the app's
+  // directory. "./" collides with other apps sharing a GitHub Pages origin.
+  const manifestUrl = new URL('manifest.webmanifest', scope);
+  const start = new URL(manifest.start_url, manifestUrl);
+  const identity = new URL(manifest.id, start.origin);
+  const otherAppStart = new URL('/Fuel-and-Flow/', start.origin);
+  const otherIdentity = new URL('./', otherAppStart.origin);
+  assert.equal(identity.href, scope, 'dedicated Frost installed-app identity');
+  assert.notEqual(identity.href, otherIdentity.href, 'must not replace a same-origin sibling app');
+  assert.ok(html.includes('manifest.webmanifest?v=' + first.web.version + '-' + first.web.build), 'manifest shares release fingerprint');
+
   for (const icon of manifest.icons) {
     const bytes = await readFile(path.join(a, icon.src));
     const size = parseInt(icon.sizes);
