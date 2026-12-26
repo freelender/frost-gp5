@@ -93,6 +93,13 @@ panels: **Frost** (the default), **Flat Lite** or **Flat Noir**. Browsers
 that previously selected Vintage or Noir now use Frost. It only changes the
 website, never the pedal.
 
+On a phone, Flat Lite and Flat Noir work like an app: one large pedal per screen
+that slides sideways, a full-screen effect library and menu (the button at the foot
+names the page), and long pages split in sections picked at the top. They open on
+the demo; **Bluetooth** or **USB cable** in the menu switch to the pedal, and where
+the browser blocks Bluetooth the button explains how to allow it. The Frost skin
+keeps its own layout on phones and computers.
+
 Each effect keeps its category colour, the same as on the pedal's
 screen: orange overdrive, red distortion, green delay, purple reverb, cyan
 modulation, yellow dynamics and EQ, silver utility and cabinet, gold amp and

@@ -50,7 +50,9 @@ export class MidiPedal {
   /** Send `payload` (7E xx ...) and resolve with the reply payload starting with the same two bytes, or null on timeout. */
   ask(payload, timeout = 1500) {
     return new Promise(resolve => {
-      const w = { match: pl => pl[0] === payload[0] && pl[1] === payload[1], resolve };
+      // a block (7E 14) and its cabinet (7E 19) name their slot: a late answer about another one is not taken for this one
+      const slot = (payload[1] === 0x14 || payload[1] === 0x19) && payload.length === 3 ? payload[2] : null;
+      const w = { match: pl => pl[0] === payload[0] && pl[1] === payload[1] && (slot == null || pl.length < 4 || pl[3] === slot), resolve };
       this.waiters.push(w);
       setTimeout(() => { const i = this.waiters.indexOf(w); if (i >= 0) { this.waiters.splice(i, 1); resolve(null); } }, timeout);
       try { this.out.send(buildSysex(payload)); } catch { /* port gone: the timeout answers null */ }
@@ -111,7 +113,8 @@ export class PedalFiles {
    *  the pedal re-sync AMP/IR data with its DSP between chunks; that traffic can
    *  hold the link longer than a short retry window. A refused erase/program
    *  never touches flash, so it is retried with growing pauses (~2.8 s total). */
-  constructor(ask, tries = 3, { writeTries = 8, writeDelay = ms => new Promise(resolve => setTimeout(resolve, ms)) } = {}) {
+  constructor(ask, tries = 3, { piece = 64, writeTries = 8, writeDelay = ms => new Promise(resolve => setTimeout(resolve, ms)) } = {}) {
+    this.piece = piece;   // bytes per read question: more than 64 only where the transport parts them (ble.js)
     this.ask = async p => {
       const writing = p[0] === 0x7e && (p[1] === 0x07 || p[1] === 0x08), limit = writing ? writeTries : tries;
       for (let i = 0; i < limit; i++) {
@@ -135,8 +138,8 @@ export class PedalFiles {
   }
   async read(addr, n) {
     const out = new Uint8Array(n);
-    for (let o = 0; o < n; o += 64) {
-      const k = Math.min(64, n - o), r = await this.ask([0x7e, 0x05, ...le32(addr + o), k]);
+    for (let o = 0; o < n; o += this.piece) {
+      const k = Math.min(this.piece, n - o), r = await this.ask([0x7e, 0x05, ...le32(addr + o), k]);
       if (!r || r.length !== 3 + k || r[2] !== 1) throw new Error(`flash read failed at 0x${(addr + o).toString(16)} (${r ? 'bad reply' : 'no reply'})`);
       out.set(r.subarray(3), o);
     }
@@ -153,7 +156,11 @@ export class PedalFiles {
   async changed() { await this.ask([0x7e, 0x0e, ...le32(FILES.FIRM)]); }
   async files(onProgress) {
     const out = [];
-    for (let s = 0; s < FILES.SECTORS; s++) { const h = parseHeader(await this.read(FILES.BASE + s * FILES.SECTOR, 64), s); if (h) out.push(h); if (onProgress) onProgress((s + 1) / FILES.SECTORS); }
+    for (let s = 0; s < FILES.SECTORS; s++) {
+      let raw = await this.read(FILES.BASE + s * FILES.SECTOR, 64), h = parseHeader(raw, s);
+      // a header that starts right but fails its checksum: read again before its file is taken as missing
+      for (let i = 0; i < 2 && !h && u32(raw, 0) === FILES.MAGIC; i++) { raw = await this.read(FILES.BASE + s * FILES.SECTOR, 64); h = parseHeader(raw, s); }
+      if (h) out.push(h); if (onProgress) onProgress((s + 1) / FILES.SECTORS); }
     return out;
   }
   /** {index: {file header, label}} of the newest copy of each amp-NN. */
