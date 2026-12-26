@@ -3,15 +3,35 @@
 // any effect, presets, raw MIDI), write it into the controller (it keeps the setup when plugged straight into the GP-5
 // by its USB HOST port), watch each press light its switch and, while both are on this computer, pass the presses on
 // to the GP-5.
-import { CHOC, SWITCH_MIDI_BYTES, SWITCH_NAMES, SINGLE, ALTERNATE, HOLD, REPEAT, SHORT_LONG, KINDS, QUICK, QUICK_DEFAULTS, quickSetup, recognize, toMessage, setupOfRecord, recordOfSetup, parseRecord, buildRecord, describe, switchFor, recordAddress, pedalValue, usesRawValues, choiceValue, ChocolateLink, SimulatedChocolate, GESTURE_KINDS, gestureRecord, gesturesOf, actionOfQuick, describeAction, PairGate } from './chocolate.js?v=1.21.18';
-import { loadCatalog, formatValue } from './live.js?v=1.21.18';
-import { Tour } from './tour.js?v=1.21.18';
-import { keepName } from './i18n.js?v=1.21.18';
+import { CHOC, SWITCH_MIDI_BYTES, SWITCH_NAMES, SINGLE, ALTERNATE, HOLD, REPEAT, SHORT_LONG, KINDS, QUICK, QUICK_DEFAULTS, quickSetup, recognize, toMessage, setupOfRecord, recordOfSetup, parseRecord, buildRecord, describe, switchFor, recordAddress, pedalValue, usesRawValues, choiceValue, ChocolateLink, SimulatedChocolate, GESTURE_KINDS, gestureRecord, gesturesOf, actionOfQuick, describeAction, PairGate } from './chocolate.js?v=1.21.19';
+import { loadCatalog, formatValue } from './live.js?v=1.21.19';
+import { Tour } from './tour.js?v=1.21.19';
+import { keepName } from './i18n.js?v=1.21.19';
 
 // Pairs offered on this page (p: footswitches p and p+1 together). The Chocolate Plus keeps A+B and C+D for itself (its
 // E and F keys, which change its group) and sends nothing for them, so only B+C reaches Frost.
 const PAIRS = [1];
 const PORT = /FootCtrl|Chocolate/i, GP5 = /GP-5|Open FW|Frost|OpenGP5/i;
+// Some Chocolate Plus controllers expose their USB chipset name on macOS.
+// Only accept the observed alias pair, then verify its protocol identity
+// before reading or enabling any writes.
+const sincoPort = p => /^SINCO$/i.test(p.name?.trim()) && /^Jieli Technology$/i.test(p.manufacturer?.trim());
+export function findChocolatePorts(access) {
+  const connected = ports => [...ports.values()].filter(p => p.state === 'connected');
+  const inputs = connected(access.inputs), outputs = connected(access.outputs);
+  const namedIn = inputs.filter(p => PORT.test(p.name)), namedOut = outputs.filter(p => PORT.test(p.name));
+  const aliasIn = inputs.filter(sincoPort), aliasOut = outputs.filter(sincoPort);
+  const ambiguous = () => { throw new Error('Multiple Chocolate Plus MIDI ports found. Disconnect other controllers and try again.'); };
+  if (namedIn.length || namedOut.length) {
+    if (namedIn.length > 1 || namedOut.length > 1 || aliasIn.length || aliasOut.length) ambiguous();
+    if (namedIn.length === 1 && namedOut.length === 1) return { inp: namedIn[0], out: namedOut[0], alias: false };
+  } else {
+    if (aliasIn.length > 1 || aliasOut.length > 1) ambiguous();
+    if (aliasIn.length === 1 && aliasOut.length === 1) return { inp: aliasIn[0], out: aliasOut[0], alias: true };
+  }
+  return null;
+}
+
 const pad2 = i => String(i).padStart(2, '0');
 const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -174,14 +194,20 @@ export class ControllerView {
     try {
       if (!navigator.requestMIDIAccess) throw new Error('This browser has no Web MIDI. Use Chrome or Edge on a computer.');
       const access = await navigator.requestMIDIAccess({ sysex: true });
-      const out = [...access.outputs.values()].find(p => PORT.test(p.name)), inp = [...access.inputs.values()].find(p => PORT.test(p.name));
-      if (!out || !inp) throw new Error('No Chocolate Plus on USB. Plug it into this computer with its switch on U, then try again.');
-      this.access = access; this.input = inp; this.link = new ChocolateLink(out); this.demo = false;
-      inp.onmidimessage = e => this.link?.receive(e.data);
-      access.onstatechange = e => { if (e.port.id === inp.id && e.port.state === 'disconnected') this.lost(); };
+      const ports = findChocolatePorts(access);
+      if (!ports) throw new Error('No Chocolate Plus on USB. Plug it into this computer with its switch on U, then try again.');
+      const { inp, out, alias } = ports;
+      const link = new ChocolateLink(out);
+      this.access = access; this.input = inp; this.link = link; this.demo = false;
+      inp.onmidimessage = e => { if (this.link === link) link.receive(e.data); };
+      access.onstatechange = e => {
+        if (this.link === link && (e.port.id === inp.id || e.port.id === out.id) && e.port.state === 'disconnected') this.lost();
+      };
       this.link.onshort = d => this.pressed(d);
-      const name = await this.link.who();
+      const name = await link.who();
+      if (link !== this.link) return;
       if (!name) throw new Error('The controller did not answer. Unplug it, plug it in again (switch on U) and try again.');
+      if (alias && !/^FootCtrlPlus(?:_|$)/i.test(name)) throw new Error('The SINCO device did not identify as a Chocolate Plus. No settings were changed.');
       this.q('name').textContent = name.startsWith('FootCtrlPlus') ? 'Chocolate Plus · ' + name.replace('FootCtrlPlus_', 'firmware ') : name;
       await this.read();
     } catch (e) { this.stop(); this.say(e.message || String(e), 'bad'); }

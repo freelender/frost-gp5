@@ -7,9 +7,73 @@ const root = new URL('../../web/', import.meta.url);
 const app = await fs.readFile(new URL('app.js', root), 'utf8');
 const version = app.match(/export const VERSION = '([^']+)'/)[1];
 const C = await import(new URL(`chocolate.js?v=${version}`, root));
-const { ControllerView, controllerHasWork } = await import(new URL(`controller_view.js?v=${version}`, root));
+const { ControllerView, controllerHasWork, findChocolatePorts } = await import(new URL(`controller_view.js?v=${version}`, root));
+// USB discovery accepts the observed Mac alias only as one matched pair.
+{
+  const port = (name, type, manufacturer = '', state = 'connected') => ({ name, type, manufacturer, state });
+  const access = (inputs, outputs) => ({ inputs: new Map(inputs.map((p, i) => [i, p])), outputs: new Map(outputs.map((p, i) => [i, p])) });
+  const normalIn = port('FootCtrlPlus', 'input'), normalOut = port('FootCtrlPlus', 'output');
+  const sincoIn = port('SINCO', 'input', 'Jieli Technology'), sincoOut = port('SINCO', 'output', 'Jieli Technology');
+  const gpIn = port('GP-5 Open FW', 'input'), gpOut = port('GP-5 Open FW', 'output');
+  assert.deepEqual(findChocolatePorts(access([gpIn, normalIn], [normalOut, gpOut])), { inp: normalIn, out: normalOut, alias: false });
+  assert.deepEqual(findChocolatePorts(access([gpIn, sincoIn], [sincoOut, gpOut])), { inp: sincoIn, out: sincoOut, alias: true });
+  assert.equal(findChocolatePorts(access([sincoIn], [gpOut])), null);
+  assert.equal(findChocolatePorts(access([gpIn], [gpOut])), null);
+  assert.equal(findChocolatePorts(access([port('SINCO', 'input', 'other')], [sincoOut])), null);
+  assert.equal(findChocolatePorts(access([port('SINCO', 'input', 'Jieli Technology', 'disconnected')], [sincoOut])), null);
+  assert.throws(() => findChocolatePorts(access([normalIn, sincoIn], [sincoOut, normalOut])), /Multiple Chocolate Plus/);
+  assert.throws(() => findChocolatePorts(access([normalIn, port('Chocolate Plus B', 'input')], [port('Chocolate Plus B', 'output'), normalOut])), /Multiple Chocolate Plus/);
+  assert.throws(() => findChocolatePorts(access([sincoIn, sincoIn], [sincoOut, sincoOut])), /Multiple Chocolate Plus/);
+}
+
 const bytes = s => Uint8Array.from(s.trim().split(/\s+/), h => parseInt(h, 16));
 const unhex = s => Uint8Array.from(s.match(/../g), h => parseInt(h, 16));
+
+// Exercise the real Find Controller path: identity then read, never write.
+{
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  for (const identity of ['FootCtrlPlus_013', 'Unrelated', null]) {
+    const requests = [];
+    const input = { id: 'in', name: 'SINCO', manufacturer: 'Jieli Technology', state: 'connected' };
+    const device = new C.SimulatedChocolate();
+    const output = { id: 'out', name: 'SINCO', manufacturer: 'Jieli Technology', state: 'connected',
+      send(bytes) {
+        const { cmd } = C.decode(bytes);
+        requests.push(cmd);
+        if (cmd === 0x11) {
+          if (identity === null) return;
+          const payload = Array.from(identity, c => c.charCodeAt(0));
+          input.onmidimessage({ data: C.encode(C.packet(0x11, [...payload, 0])) });
+        } else device.send(bytes);
+      }
+    };
+    device.onmessage = data => input.onmidimessage({ data });
+    const access = { inputs: new Map([[input.id, input]]), outputs: new Map([[output.id, output]]) };
+    Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { requestMIDIAccess: async () => access } });
+    const view = Object.assign(Object.create(ControllerView.prototype), {
+      group: 0, busy: false, hooks: {}, q() { return this.name ??= {}; },
+      say(message) { this.note = message; }, stop() { this.link = null; this.records = null; this.groupSetups = null; },
+    });
+    await view.find();
+    if (identity === 'FootCtrlPlus_013') {
+      assert.equal(view.groupSetups.length, C.CHOC.GROUPS);
+      assert.equal(view.name.textContent, 'Chocolate Plus · firmware 013');
+      assert.ok(requests.includes(0x23));
+      access.onstatechange({ port: { id: 'other', state: 'disconnected' } });
+      assert.ok(view.link, 'unrelated port does not disconnect the controller');
+      access.onstatechange({ port: { id: output.id, state: 'disconnected' } });
+      assert.equal(view.link, null, 'output disconnect clears the controller');
+      assert.match(view.note, /controller was unplugged/);
+    } else {
+      assert.match(view.note, identity === null ? /controller did not answer/ : /did not identify as a Chocolate Plus/);
+      assert.equal(view.records, null);
+      assert.deepEqual(requests, [0x11]);
+    }
+    assert.ok(!requests.includes(0x22), 'discovery never writes device memory');
+  }
+  if (previous) Object.defineProperty(globalThis, 'navigator', previous);
+  else delete globalThis.navigator;
+}
 
 // Captured from CubeSuite 2.8.10 and a Chocolate Plus ("FootCtrlPlus_012"), 2026-11-27.
 assert.deepEqual(C.whoRequest(), bytes('F0 00 32 45 00 00 00 40 7F F7'));

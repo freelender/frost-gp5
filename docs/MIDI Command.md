@@ -442,6 +442,17 @@ been tested on the pedal yet.
 This was tested on one Chocolate Plus. Other controllers that connect to a
 Bluetooth MIDI device by themselves may work too, but have not been tested.
 
+### Chocolate Plus USB detection on macOS
+
+Some Chocolate Plus units appear in macOS MIDI Studio and Chromium's MIDI
+ports as SINCO (manufacturer Jieli Technology). The Controller page accepts
+a single connected input/output pair with that name and manufacturer, and
+checks the Chocolate Plus protocol identity before reading its settings.
+If other matching controllers are connected, disconnect them and try again.
+If no MIDI port appears at all, check U mode, the USB data cable, and macOS
+Audio MIDI Setup (Window → Show MIDI Studio); the editor cannot read a
+device that the browser does not expose.
+
 ### Check whether a Chocolate Plus footswitch setting survives unplugging
 
 With the GP-5 disconnected, connect the Chocolate Plus to the computer in **U**

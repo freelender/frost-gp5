@@ -4,17 +4,17 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { spawn } from 'node:child_process';
-import { PedalFiles, crc32 } from '../../web/pedal.js?v=1.21.18';
-import { Store, NATIVE_STORAGE, isNativePreset, parsePresetFile, presetAssets, remapPreset } from '../../web/store.js?v=1.21.18';
-import { LiveChain, LiveView, useCatalog, loadCatalog, isNative, hasCab } from '../../web/live.js?v=1.21.18';
-import { convertIr } from '../../web/ir.js?v=1.21.18';
-import { simulatedPedal } from '../../web/sim.js?v=1.21.18';
-import { buildPresetRecord, readPresetRecord } from '../../web/demo_store.js?v=1.21.18';
-import { pairOrder, refusal, tailCap, loadedCost, costText } from '../../web/dsp_cost.js?v=1.21.18';
-import { pedalLayout, namCells } from '../../web/gear.js?v=1.21.18';
-import { colorLayout, colorFace } from '../../web/color.js?v=1.21.18';
-import { assignSlots } from '../../web/native/library.js?v=1.21.18';
-import { useLibraryFile } from '../../web/model_library.js?v=1.21.18';
+import { PedalFiles, crc32 } from '../../web/pedal.js?v=1.21.19';
+import { Store, NATIVE_STORAGE, isNativePreset, parsePresetFile, presetAssets, remapPreset } from '../../web/store.js?v=1.21.19';
+import { LiveChain, LiveView, useCatalog, loadCatalog, isNative, hasCab } from '../../web/live.js?v=1.21.19';
+import { convertIr } from '../../web/ir.js?v=1.21.19';
+import { simulatedPedal } from '../../web/sim.js?v=1.21.19';
+import { buildPresetRecord, readPresetRecord } from '../../web/demo_store.js?v=1.21.19';
+import { pairOrder, refusal, tailCap, loadedCost, costText } from '../../web/dsp_cost.js?v=1.21.19';
+import { pedalLayout, namCells } from '../../web/gear.js?v=1.21.19';
+import { colorLayout, colorFace } from '../../web/color.js?v=1.21.19';
+import { assignSlots } from '../../web/native/library.js?v=1.21.19';
+import { useLibraryFile } from '../../web/model_library.js?v=1.21.19';
 
 const now = async () => {}, web = new URL('../../web/', import.meta.url);
 globalThis.fetch = async name => ({ json: async () => JSON.parse(fs.readFileSync(new URL(name, web))) });

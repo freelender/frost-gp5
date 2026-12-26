@@ -735,6 +735,8 @@ export default {
     "The controller was unplugged.": "El controlador se desconectó.",
     "This browser has no Web MIDI. Use Chrome or Edge on a computer.": "Este navegador no tiene Web MIDI. Usa Chrome o Edge en una computadora.",
     "No Chocolate Plus on USB. Plug it into this computer with its switch on U, then try again.": "No hay ningún Chocolate Plus en el USB. Conéctalo a esta computadora con la llave en U e inténtalo de nuevo.",
+    "Multiple Chocolate Plus MIDI ports found. Disconnect other controllers and try again.": "Se encontraron varios puertos MIDI de Chocolate Plus. Desconecta los otros controladores e inténtalo de nuevo.",
+    "The SINCO device did not identify as a Chocolate Plus. No settings were changed.": "El dispositivo SINCO no se identificó como Chocolate Plus. No se cambió ninguna configuración.",
     "The controller did not answer. Unplug it, plug it in again (switch on U) and try again.": "El controlador no respondió. Desconecta el cable, vuelve a conectarlo (llave en U) e inténtalo otra vez.",
     "The controller did not answer a read. Check its USB cable and that it is on U.": "El controlador no respondió a una lectura. Revisa el cable USB y que la llave esté en U.",
     "The controller did not confirm the write.": "El controlador no confirmó la grabación.",
