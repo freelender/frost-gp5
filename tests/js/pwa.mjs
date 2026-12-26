@@ -5,6 +5,7 @@ import { readFile, writeFile, mkdtemp, rm, cp } from 'node:fs/promises';
 import { createHash, webcrypto } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 import { preparePages, stagePwa } from '../../tools/prepare_pages.mjs';
 
@@ -86,6 +87,39 @@ try {
   assert.equal(await (await old('fetch', { request: req('', 'navigate') })).text(), html);
   assert.ok((await old('fetch', { request: req('app.js?v=' + first.web.version + '-' + first.web.build) })).ok);
   assert.ok((await old('fetch', { request: req('effects-48k.json') })).ok);
+  // A cold offline skin switch must use the same fingerprint as the cached
+  // shell, including dynamically generated knob, switch and enclosure URLs.
+  const query = '?v=' + first.web.version + '-' + first.web.build;
+  const C = await import(pathToFileURL(path.join(a, 'color.js')).href + query);
+  const { isGraphicEq } = await import(pathToFileURL(path.join(a, 'gear.js')).href + query);
+  const { effects, colors } = JSON.parse(await readFile(path.join(a, 'effects.json'), 'utf8'));
+  const artwork = new Set();
+  const collect = markup => {
+    for (const m of markup.matchAll(/(?:src|href)="(gear\/[^"]+\.webp[^"]*)"/g)) artwork.add(m[1]);
+  };
+  try {
+    for (const palette of ['poster', 'dark']) {
+      globalThis.document = { documentElement: { dataset: { gear: 'color', palette } } };
+      collect(C.colorKnobHtml());
+      for (const eff of Object.values(effects)) {
+        collect(C.colorPedal(eff, colors[eff.category], true, false, C.colorLayout(eff, isGraphicEq(eff))));
+      }
+    }
+  } finally { delete globalThis.document; }
+  const poster = await readFile(path.join(a, 'color-poster.css'), 'utf8');
+  for (const m of poster.matchAll(/url\("(gear\/poster-board\.webp[^"]*)"\)/g)) artwork.add(m[1]);
+  assert.ok(artwork.size > 40, 'covers both skin enclosures, knobs and switches');
+  assert.ok(artwork.has('gear/poster-board.webp' + query));
+  assert.ok(artwork.has('gear/color/knob-base.webp' + query));
+  assert.ok([...artwork].some(url => url.startsWith('gear/color/dark/')));
+  const beforeArtwork = network.length;
+  for (const url of artwork) {
+    assert.equal(new URL(url, scope).search, query, 'exact staged version: ' + url);
+    const reply = old('fetch', { request: req(url) });
+    assert.ok(reply, 'worker intercepted: ' + url);
+    assert.ok((await reply).ok, 'cached artwork: ' + url);
+  }
+  assert.equal(network.length, beforeArtwork, 'offline artwork never goes to the network');
   for (const request of [req('firmware/manifest.json'), req('firmware/Frost_GP5_test.bin'),
     req('tone3000_callback.html', 'navigate'), req('version.json'), req('app.js?v=unexpected'),
     req('app.js', 'cors', 'POST'), { ...req('app.js'), url: 'https://another.test/app.js' }])
@@ -146,7 +180,9 @@ Object.assign(globalThis, {
   setInterval: () => 0
 });
 const { initPwa } = await import('../../web/pwa.js');
-await initPwa({ version: '1.21.16', blocked: () => blocked, confirm: async () => { confirms++; return true; } });
+const { controllerHasWork } = await import('../../web/controller_view.js');
+const controller = { dirty: false, busy: false };
+await initPwa({ version: '1.21.16', blocked: () => blocked || controllerHasWork(controller), confirm: async () => { confirms++; return true; } });
 assert.equal(byId('pwa-badge').hidden, true);
 swEvents.controllerchange(); assert.equal(reloads, 0);
 await byId('pwa-check').onclick();
@@ -158,6 +194,13 @@ assert.equal(byId('pwa-badge').hidden, false);
 await byId('pwa-update').onclick();
 assert.equal(sent, 0); assert.equal(confirms, 0);
 blocked = false;
+controller.dirty = true;
+await byId('pwa-update').onclick();
+assert.equal(sent, 0); assert.equal(confirms, 0);
+controller.dirty = false; controller.busy = true;
+await byId('pwa-update').onclick();
+assert.equal(sent, 0); assert.equal(confirms, 0);
+controller.busy = false;
 await byId('pwa-update').onclick();
 assert.equal(sent, 1); assert.equal(document.body.inert, true);
 swEvents.message({ source: waiting, data: { type: 'FROST_UPDATE_CLOSE_OTHERS' } });

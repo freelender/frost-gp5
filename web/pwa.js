@@ -61,7 +61,7 @@ export async function initPwa({ version, blocked, confirm }) {
   check.onclick = () => checkNow(true);
   update.onclick = async () => {
     if (!reg?.waiting || applying) return;
-    if (blocked()) { say('Save your work, stop audio and disconnect the pedal before updating.'); return; }
+    if (blocked()) { say('Save your work, finish controller operations, stop audio and disconnect the pedal before updating.'); return; }
     if (!await confirm() || blocked() || !reg.waiting) return;
     applying = true; update.disabled = true; document.body.inert = true;
     say('Preparing the application update…');

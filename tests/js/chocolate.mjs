@@ -7,7 +7,7 @@ const root = new URL('../../web/', import.meta.url);
 const app = await fs.readFile(new URL('app.js', root), 'utf8');
 const version = app.match(/export const VERSION = '([^']+)'/)[1];
 const C = await import(new URL(`chocolate.js?v=${version}`, root));
-const { ControllerView } = await import(new URL(`controller_view.js?v=${version}`, root));
+const { ControllerView, controllerHasWork } = await import(new URL(`controller_view.js?v=${version}`, root));
 const bytes = s => Uint8Array.from(s.trim().split(/\s+/), h => parseInt(h, 16));
 const unhex = s => Uint8Array.from(s.match(/../g), h => parseInt(h, 16));
 
@@ -237,25 +237,37 @@ assert.ok(changed.every(i => i >= C.recordAddress(2) && i < C.recordAddress(3)),
     link: connection, busy: false, group: 2, writes: 0,
     say(text) { this.note = text; }, hooks: { toast: (message, kind) => notices.push(kind) },
   });
-  await view.read();
+  assert.equal(controllerHasWork(null), false);
+  const reading = view.read();
+  assert.equal(view.busy, true);
+  assert.equal(controllerHasWork(view), true, 'controller-only read blocks a PWA update');
+  await reading;
+  assert.equal(controllerHasWork(view), false);
   const originalB = view.records[1];
   const draftA = C.quickSetup({ ...D, id: 'preset', preset: 19 });
   const draftB = C.quickSetup({ ...D, id: 'preset', preset: 20 });
   view.setups[0] = draftA;
   view.setups[1] = draftB;
-  await view.write();
+  assert.equal(view.busy, false);
+  assert.equal(controllerHasWork(view), true, 'unsaved controller-only edits block a PWA update');
+  const writing = view.write();
+  assert.equal(view.busy, true);
+  assert.equal(controllerHasWork(view), true, 'asynchronous controller-only write blocks activation');
+  await writing;
   assert.match(view.note, /Footswitch B in group 3/);
   assert.equal(view.setups[1], draftB);
   assert.deepEqual(view.saved[0], C.recordOfSetup(draftA));
   assert.deepEqual(view.records[1], originalB);
   assert.equal(view.dirty, true);
   assert.deepEqual(notices, ['bad']);
+  assert.equal(controllerHasWork(view), true, 'failed write keeps unverified edits protected');
   dropB = false;
   await view.write();
   assert.deepEqual(writes, [C.recordAddress(0, 2), 3584, addressB, addressB]);
   assert.deepEqual(view.saved[1], C.recordOfSetup(draftB));
   assert.equal(view.dirty, false);
   assert.deepEqual(notices, ['bad', 'ok']);
+  assert.equal(controllerHasWork(view), false, 'verified write releases the blocker');
 }
 // Firmware 013 hardware readback showed group 1 B reverting from byte 512 onward,
 // and group 2 A keeping only the first 31 bytes of its record (through byte 1791).

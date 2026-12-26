@@ -23,7 +23,7 @@ import { startPoster } from './poster.js?v=1.21.16';
 import { isApple, needsSecureAddress, showBluetoothHelp } from './bluetooth_help.js?v=1.21.16';
 import { startPhoneMenu } from './phone_menu.js?v=1.21.16';
 import { startSections } from './phone_sections.js?v=1.21.16';
-import { ControllerView } from './controller_view.js?v=1.21.16';
+import { ControllerView, controllerHasWork } from './controller_view.js?v=1.21.16';
 import { LooperView } from './looper_view.js?v=1.21.16';
 import { TunerPedal } from './tuner_view.js?v=1.21.16';
 import { MetronomeView } from './metronome_view.js?v=1.21.16';
@@ -956,7 +956,7 @@ $('amp-queue-clear').onclick = async () => {
   renderQueue();
 };
 // Leaving the page loses running conversions and converted models not yet written or downloaded.
-addEventListener('beforeunload', e => { if (state.dirty || state.worker || queue.some(q => q.status === 'waiting' || (q.status === 'done' && !q.saved)) || nativeLibrary.waiting) e.preventDefault(); });
+addEventListener('beforeunload', e => { if (isBusy() || controllerHasWork(controller) || state.dirty || state.worker || queue.some(q => q.status === 'waiting' || (q.status === 'done' && !q.saved)) || nativeLibrary.waiting) e.preventDefault(); });
 // Training audio: the user's own copy of NAM's official input.wav (not redistributable, so not bundled).
 function renderTrain() {
   const t = state.train, s = $('train-state');
@@ -2089,7 +2089,7 @@ document.addEventListener('keydown', e => {
 // Only the staged Pages build has an immutable app shell and a generated worker.
 initPwa({
   version: VERSION,
-  blocked: () => state.op || isBusy() || $('confirm').open || state.checking || state.mode === 'connecting' ||
+  blocked: () => state.op || isBusy() || controllerHasWork(controller) || $('confirm').open || state.checking || state.mode === 'connecting' ||
     state.mode === 'frost' || state.dirty || state.worker || queueBusy() ||
     queue.some(q => q.status === 'waiting' || (q.status === 'done' && !q.saved)) ||
     nativeLibrary.waiting || setlists.dirty || looper.ctx || metronome.scheduler.running,

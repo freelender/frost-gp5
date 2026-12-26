@@ -44,6 +44,9 @@ function select(options, value, onchange) {
 function labeled(text, control, cls = '') { const l = el('label', cls); l.append(el('span', 'ctllabel', text), control); return l; }
 function button(text, onclick, cls = 'btn ghost small') { const b = el('button', cls, text); b.type = 'button'; b.onclick = onclick; return b; }
 
+// Controller reads/writes and unsaved setups are independent of the GP-5 connection.
+export const controllerHasWork = controller => !!(controller?.busy || controller?.dirty);
+
 export class ControllerView {
   /** hooks: presets() -> {index: {name}}, chain() -> the live chain {order, types} or null, gp5Out() -> MIDIOutput|null, toast(text, kind). */
   constructor(root, hooks) {
