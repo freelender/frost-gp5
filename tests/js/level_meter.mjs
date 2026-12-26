@@ -1,7 +1,7 @@
 // The Live board's level meters (web/level_meter.js): the windowed DSP meter reads (version 2 of 0x7f36 /
 // 0x7f35, firmware/dsp/firmware.h frost_meter_read) through the platform's DSP bridge (7E 03 stage, 7E 04 send).
 import assert from 'node:assert/strict';
-import { INPUT, OUTPUT, meterRequest, decodeMeter, readMeter, toDb, dbText, fill, LevelMeters } from '../../web/level_meter.js';
+import { INPUT, OUTPUT, meterRequest, decodeMeter, readMeter, GLOBAL, gainRequest, decodeGain, readGain, toDb, dbText, fill, LevelMeters } from '../../web/level_meter.js';
 
 const le32 = x => [x & 255, (x >>> 8) & 255, (x >>> 16) & 255, (x >>> 24) & 255];
 const f32 = x => { const b = new Uint8Array(4); new DataView(b.buffer).setFloat32(0, x, true); return [...b]; };
@@ -45,7 +45,7 @@ function bridge(dsp) {
     log.push(p.slice(0, 2).join());
     if (p[1] === 0x03) { staged = p.slice(4); return Uint8Array.from([0x7e, 0x03, p[2] === 0 && p[3] === 0 ? 1 : 0]); }
     if (p[1] === 0x04) {
-      assert.deepEqual(p, [0x7e, 0x04, 12, 0, 30]);
+      assert.deepEqual(p, [0x7e, 0x04, staged.length, 0, 30]);
       const cmd = staged[0] | (staged[1] << 8), token = staged[8] | (staged[9] << 8) | (staged[10] << 16) | (staged[11] * 2 ** 24);
       const r = dsp(cmd, token, staged); return r ? Uint8Array.from([0x7e, 0x04, 0x14, r.length, ...r]) : null;
     }
@@ -64,7 +64,7 @@ assert.equal(await readMeter(async () => null, INPUT, 1), null, 'no pedal answer
 
 // The meters: polling only while ready(), "n/a" and no more reads on an old firmware, ballistics.
 class Node {
-  constructor() { this.children = []; this.style = {}; this.hidden = false; this.textContent = ''; this.title = ''; this.className = ''; const set = new Set(); this.classList = { toggle: (c, on) => { on ? set.add(c) : set.delete(c); }, remove: (...c) => c.forEach(x => set.delete(x)), contains: c => set.has(c) }; }
+  constructor() { this.children = []; this.style = {}; this.hidden = false; this.textContent = ''; this.title = ''; this.className = ''; const set = new Set(); this.setAttribute = (k, v) => { this[k] = v; }; this.classList = { toggle: (c, on) => { on ? set.add(c) : set.delete(c); }, remove: (...c) => c.forEach(x => set.delete(x)), contains: c => set.has(c) }; }
   append(...n) { this.children.push(...n); }
 }
 globalThis.document = { createElement: () => new Node() };
@@ -97,5 +97,51 @@ const tick = () => new Promise(r => setImmediate(r));
   assert.equal(reads, 1, 'an old firmware is asked once');
   assert.equal(host.children[0].children[2].textContent, 'n/a');
   assert.match(host.children[1].title, /newer Frost firmware/);
+}
+
+// The input gain the DSP plays with (firmware/protocol/global_wire.h): a GET only, tenths of a dB, signed.
+const gainReply = (token, tenths, status = 0) => [0x4a, 0x7f, 32, 0, ...[1, token, status, tenths, 0, 0, 0].flatMap(le32)];
+{
+  const q = gainRequest(7);
+  assert.equal(q.length, 28); assert.deepEqual(q.slice(0, 12), [0x4a, 0x7f, 28, 0, 1, 0, 0, 0, 7, 0, 0, 0]);
+  assert.ok(q.slice(12).every(b => b === 0), 'operation 0 is GET: nothing is set');
+  assert.equal(decodeGain(gainReply(7, -80), 7), -8); assert.equal(decodeGain(gainReply(7, 0), 7), 0); assert.equal(decodeGain(gainReply(7, 200), 7), 20);
+  assert.equal(decodeGain(gainReply(6, -80), 7), null); assert.equal(decodeGain(gainReply(7, -80, 3), 7), null);
+  assert.equal(decodeGain(gainReply(7, 201), 7), null); assert.equal(decodeGain(null, 7), null);
+  assert.equal(await readGain(bridge((cmd, token) => cmd === GLOBAL ? gainReply(token, -80) : null).ask, 9), -8);
+}
+// Red on a clipping input at either end of the converter; the output only from full scale. Amber is loud, not clipping.
+{
+  const host = new Node(), m = new LevelMeters(host, { now: () => 0 }), [inp, out] = host.children;
+  const colour = (cmd, box, peak) => { m.lanes[cmd].peak = -Infinity; m.show(cmd, peak); return box.classList.contains('clip') ? 'red' : box.classList.contains('hot') ? 'amber' : 'blue'; };
+  for (const q of [0x80000000, 0x7fffffff, 0x7fffff00]) assert.equal(colour(INPUT, inp, q / 2 ** 31), 'red');
+  assert.equal(colour(INPUT, inp, 0.97), 'amber'); assert.equal(colour(INPUT, inp, 0.25), 'blue');
+  assert.equal(colour(OUTPUT, out, 0.999), 'amber'); assert.equal(colour(OUTPUT, out, 1), 'red');
+}
+// IN follows the input gain, also on a level already shown; OUT does not. Red is about the measured input only.
+{
+  const host = new Node(), m = new LevelMeters(host, { now: () => 0 }), [inp, out] = host.children;
+  m.show(INPUT, 0.5); m.show(OUTPUT, 0.5); assert.equal(inp.children[2].textContent, '-6 dB');
+  m.showGain(-8); assert.equal(inp.children[2].textContent, '-14 dB'); assert.equal(out.children[2].textContent, '-6 dB');
+  m.showGain(-20); assert.equal(inp.children[2].textContent, '-26 dB');
+  m.show(INPUT, 0.9); assert.ok(!inp.classList.contains('hot') && !inp.classList.contains('clip'), 'turned down: not loud any more');
+  m.show(INPUT, 1); assert.ok(inp.classList.contains('clip')); assert.equal(inp.children[2].textContent, '-20 dB');
+  m.showGain(10); m.lanes[INPUT].peak = -Infinity; m.show(INPUT, 0.5); assert.ok(inp.classList.contains('hot') && !inp.classList.contains('clip'));
+  assert.equal(inp.children[2].textContent, '+4 dB');
+}
+// The gain beside IN: read now and then, followed when it changes on the pedal, hidden at 0 dB, kept over one lost reply.
+{
+  let t = 0, tenths = -80, gets = 0, opened = 0;
+  const { ask } = bridge((cmd, token) => { if (cmd !== GLOBAL) return reply(cmd, token); gets++; return tenths === null ? null : gainReply(token, tenths); });
+  const host = new Node(), m = new LevelMeters(host, { now: () => t, wait: () => tick(), onInput: () => opened++ });
+  const inp = host.children[0], gain = inp.children[3], turns = async () => { for (let i = 0; i < 30; i++) await tick(); };
+  assert.equal(gain.hidden, true);
+  m.start(ask); await turns();
+  assert.equal(gain.textContent, 'GAIN -8 dB'); assert.equal(gain.hidden, false); assert.equal(gets, 1, 'not with every meter reading');
+  t = 2000; tenths = null; await turns(); assert.equal(gain.textContent, 'GAIN -8 dB'); assert.equal(gets, 2);
+  t = 4000; tenths = 30; await turns(); assert.equal(gain.textContent, 'GAIN +3 dB');
+  t = 6000; tenths = 0; await turns(); assert.equal(gain.hidden, true);
+  inp.onclick(); assert.equal(opened, 1); assert.equal(host.children[1].onclick, undefined);
+  m.stop();
 }
 console.log('level meters ok');

@@ -1,4 +1,5 @@
-// The INPUT end of the signal chain, pressed: GLOBAL SETTINGS -> AUDIO -> INSTRUMENT (GTR / BASS), as on the pedal.
+// The INPUT end of the signal chain (or the IN meter), pressed: GLOBAL SETTINGS -> AUDIO -> INSTRUMENT (GTR / BASS), as on
+// the pedal, and the input gain (AUDIO -> INPUT), shown only: it is set on the pedal.
 // Read from the global settings record (glb-0 byte 31: choice + 1, 0 = not saved by a firmware that has it) and set
 // with CC 45 on channel 16 (0 GTR, 127 BASS; docs/MIDI Command.md), like the footswitch light colours. The pedal
 // saves it 1.5 s later; the panel reads the record back to confirm, so a firmware without INSTRUMENT, which ignores
@@ -10,6 +11,11 @@ export const INSTRUMENT_BYTE = 31, INSTRUMENT_CC = 45, SAVE_WAIT_MS = 2300;
 export function instrumentOf(group) {
   const b = group?.[INSTRUMENT_BYTE];
   return b === 1 ? 'gtr' : b === 2 ? 'bass' : null;
+}
+/** The saved input gain, as "-8 dB" (glb-0 byte 4, a signed byte in dB). */
+export function gainOf(group) {
+  const db = (group?.[4] ?? 0) << 24 >> 24;
+  return `${db > 0 ? '+' : ''}${db} dB`;
 }
 /** The channel-16 message that sets it. */
 export const instrumentMessage = bass => [0xbf, INSTRUMENT_CC, bass ? 127 : 0];
@@ -45,6 +51,9 @@ export function openInputPanel(hooks) {
       </div>
       <p class="hint">With BASS, every amp and drive you add from now on starts with INSTR at BASS. GTR is the default. Effects already in your chain and presets keep their own INSTR. Same as GLOBAL SETTINGS → AUDIO → INSTRUMENT on the pedal.</p>
       <p class="micro" data-role="state" role="status"></p>
+      <div class="paneltitle">Input gain</div>
+      <p data-role="gain">—</p>
+      <p class="hint">Change it on the pedal: GLOBAL SETTINGS → AUDIO → INPUT. The IN meter follows it. Amber is loud, not clipping. Red means the signal clips before this gain: turn the guitar or microphone down, because a lower gain cannot repair it.</p>
       <div class="diagrow"><button class="btn ghost" value="close">Close</button></div>
     </form>`;
     document.body.append(dlg);
@@ -67,13 +76,16 @@ export function openInputPanel(hooks) {
       else { enable(true); state.textContent = 'The pedal did not answer. Try again.'; }
     };
   });
+  const gain = dlg.querySelector('[data-role="gain"]'); gain.textContent = '—';
   show(null); enable(false);
   if (!dlg.open) dlg.showModal();
   if (!hooks.connected()) { off('Connect the GP-5 to see and change its input.'); return dlg; }
-  if (ignoredBy !== null && (ignoredBy === true || ignoredBy === hooks.device?.())) { off(NOT_YET); return dlg; }
+  const noInstrument = ignoredBy !== null && (ignoredBy === true || ignoredBy === hooks.device?.());
   state.textContent = 'Reading the pedal…';
   Promise.resolve().then(hooks.read).then(group => {
     if (!group) { off('Could not read the pedal\'s settings.'); return; }
+    gain.textContent = gainOf(group);
+    if (noInstrument) { off(NOT_YET); return; }
     const v = instrumentOf(group);
     show(v || 'gtr'); enable(true);
     state.textContent = v ? '' : 'Not set on this pedal yet (GTR). An older firmware has no INSTRUMENT setting: then a choice here is not kept.';

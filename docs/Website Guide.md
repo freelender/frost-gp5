@@ -166,10 +166,14 @@ to select it; the inspector below shows its controls. Left/right keyboard
 arrows also move the selection between blocks.
 
 Over USB, the **IN** and **OUT** meters beside the **Signal chain** title show
-the guitar's level at the GP-5 input and the level at its outputs (after VOL),
+the level going into the effects and the level at the outputs (after VOL),
 as peaks in dB below full scale. A thin tick holds the loudest peak for a
-moment. The bar turns amber within 6 dB of full scale and red at full scale,
-where the output clips. The meters read the pedal's own measurements a few
+moment. The bar turns amber within 6 dB of full scale (loud, not clipping) and
+red when the signal clips. **IN** follows **INPUT GAIN** (GLOBAL SETTINGS →
+AUDIO → INPUT), which is shown beside the meter when it is not 0 dB. IN turns red
+when the signal already clips before that gain, whatever level it shows: turn the
+guitar or microphone down, because a lower INPUT GAIN cannot repair it. Click **IN**
+or the chain's INPUT end to see this and the saved gain. The meters read the pedal's own measurements a few
 times a second and pause while a transfer runs. Firmware without them shows
 **n/a**.
 

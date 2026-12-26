@@ -1657,6 +1657,11 @@ button.presetnavname:disabled { cursor:default; opacity:.6; }
 .lvlbar i { position:absolute; inset:0 auto 0 0; width:0; background:var(--blue); transition:width .08s linear; }
 .lvlbar b { position:absolute; top:0; bottom:0; width:2px; margin-left:-1px; background:var(--ice); }
 .lvlvalue { min-width:42px; font-variant-numeric:tabular-nums; text-align:right; }
+.lvlmeter[role="button"] { cursor:pointer; }
+.lvlmeter[role="button"]:focus-visible { outline:2px solid var(--focus, var(--blue)); outline-offset:3px; }
+.lvlgain { white-space:nowrap; font-variant-numeric:tabular-nums; }
+.lvlgain[hidden] { display:none; }
+@media (max-width:560px) { .levels:has(.lvlgain:not([hidden])) { gap:8px; } .levels:has(.lvlgain:not([hidden])) .lvlbar { width:36px; } }   /* room for the gain on a phone */
 .lvlmeter.hot .lvlbar i { background:var(--warn); }
 .lvlmeter.clip .lvlbar i, .lvlmeter.clip .lvlbar b { background:var(--bad); }
 .lvlmeter.clip .lvlvalue { color:var(--bad); }

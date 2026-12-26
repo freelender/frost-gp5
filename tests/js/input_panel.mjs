@@ -13,6 +13,10 @@ assert.equal(P.instrumentOf(rec(1)), 'gtr'); assert.equal(P.instrumentOf(rec(2))
 assert.equal(P.instrumentOf(rec(3)), null); assert.equal(P.instrumentOf(null), null);
 assert.deepEqual(P.instrumentMessage(true), [0xbf, 45, 127]); assert.deepEqual(P.instrumentMessage(false), [0xbf, 45, 0]);
 
+// The input gain, a signed byte in dB.
+const withGain = db => { const g = rec(1); g[4] = db & 255; return g; };
+assert.equal(P.gainOf(withGain(-8)), '-8 dB'); assert.equal(P.gainOf(withGain(0)), '0 dB'); assert.equal(P.gainOf(withGain(20)), '+20 dB');
+
 // A firmware with INSTRUMENT: the CC changes the setting and the record follows after the save delay.
 const pedal = (supports, byte = 1) => ({ byte, sent: [], send(m) { this.sent.push(m); if (supports && m[1] === 45) this.byte = m[2] >= 64 ? 2 : 1; }, async read() { return rec(this.byte); } });
 const nowait = async () => {};
