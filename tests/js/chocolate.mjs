@@ -418,3 +418,137 @@ await assert.rejects(mute.read(0, 10), /did not answer/);
   feed([cc(29, 1)], { pairs: false }); assert.deepEqual(sent, [cc(29, 1)], 'a later release of B is not swallowed');
 }
 console.log('Chocolate Plus protocol, records and round trip checks passed');
+
+// Automatic detection through real Find / Read / Write, with synthetic memory
+// for firmware 010 and existing 417-byte layouts. Keep opaque bytes as canaries.
+// Physical Group 1 offsets on 010: A=93, B=654, C=1215, D=1776.
+{
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  const offsets = [93, 654, 1215, 1776];
+  const fresh010 = () => {
+    const m = new Uint8Array(C.CHOC.SIZE).fill(0x55);
+    m[0] = C.CHOC.ADVANCED;
+    offsets.forEach((at, i) => m.set(C.buildRecord(new Uint8Array(C.SWITCH_MIDI_BYTES), {
+      mode: C.SINGLE, a: [{ channel: 1, type: 1, d1: 50 + i, d2: 127 }], b: [],
+    }), at));
+    return m;
+  };
+  const q = new Map();
+  const view = Object.assign(Object.create(ControllerView.prototype), {
+    group: 0, busy: false, writes: 0, hooks: { toast() {} },
+    q(role) { if (!q.has(role)) q.set(role, {}); return q.get(role); },
+    render() {}, say(message) { this.note = message; },
+  });
+  const attach = (identity, memory, alias = true, fault = {}) => {
+    const requests = [], persisted = memory.slice();
+    const input = { id: 'in', name: alias ? 'SINCO' : 'FootCtrlPlus', manufacturer: 'Jieli Technology', state: 'connected' };
+    const device = new C.SimulatedChocolate(memory.slice());
+    const output = { id: 'out', name: input.name, manufacturer: input.manufacturer, state: 'connected',
+      send(bytes) {
+        const p = C.decode(bytes), { cmd, payload } = p;
+        requests.push(p);
+        if (cmd === 0x11) {
+          input.onmidimessage({ data: C.encode(C.packet(0x11, [...Array.from(identity, c => c.charCodeAt(0)), 0])) });
+          return;
+        }
+        if (cmd === 0x22) {
+          const at = new DataView(Uint8Array.from(payload).buffer).getUint32(1, true);
+          const data = payload.slice(8);
+          assert.ok(data.length && at % 256 + data.length <= 256, 'write never crosses a flash page');
+          if (fault.ackWithoutWrite) {
+            input.onmidimessage({data: C.encode(C.packet(0, [0]))});
+            return;
+          }
+          persisted.set(data, at);
+        }
+        device.send(bytes);
+      },
+    };
+    device.onmessage = data => input.onmidimessage?.({ data });
+    const access = { inputs: new Map([[input.id, input]]), outputs: new Map([[output.id, output]]) };
+    Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { requestMIDIAccess: async () => access } });
+    return { device, requests, persisted, access, input, output };
+  };
+  const legacy = attach('FootCtrlPlus_010', fresh010(), true);
+  const original = legacy.device.memory.slice();
+  await view.find();
+  assert.equal(view.layout010, true);
+  assert.equal(view.groupSetups.length, 1);
+  assert.deepEqual(view.records.map(r => r.length), [161, 161, 161, 161]);
+  assert.deepEqual(view.records.map(r => C.parseRecord(r).a[0].d1), [50, 51, 52, 53]);
+  assert.deepEqual(legacy.device.memory, original);
+  assert.ok(!legacy.requests.some(p => p.cmd === 0x22), 'identity discovery is read-only');
+  view.showGroup(1); view.showGroup(-1); view.showGroup(0.5); view.copyToAll();
+  assert.equal(view.group, 0);
+  assert.equal(view.groupSetups.length, 1);
+  assert.throws(() => C.recordAddress010(4), /Group 1/);
+  assert.throws(() => C.recordAddress010(0, 1), /Group 1/);
+  // First test a partial save, then program all four assignments including B+C.
+  const tuner = C.gestureRecord(1, { tap: { kind: 'tuner', mode: 'toggle' } });
+  view.setups[1] = C.setupOfRecord(tuner);
+  await view.write();
+  assert.equal(view.dirty, false, view.note);
+  let expected = original.slice();
+  expected.set(C.buildRecord(original.slice(654, 654 + 161), tuner), 654);
+  assert.deepEqual(legacy.device.memory, expected, 'single-switch write touches only B MIDI prefix');
+  const desired = [
+    C.gestureRecord(0, { tap: { kind: 'ctl' } }),
+    C.gestureRecord(1, { tap: { kind: 'tuner', mode: 'toggle' }, pair: { kind: 'bypass', mode: 'toggle' }, joins: true }),
+    C.gestureRecord(2, { tap: { kind: 'prev' }, joins: true }),
+    C.gestureRecord(3, { tap: { kind: 'next' } }),
+  ];
+  desired.forEach((r, i) => { view.setups[i] = C.setupOfRecord(r); expected.set(C.buildRecord(original.slice(offsets[i], offsets[i] + 161), r), offsets[i]); });
+  await view.write();
+  assert.equal(view.dirty, false, view.note);
+  assert.deepEqual(legacy.device.memory, expected, 'only four verified MIDI prefixes may change');
+  assert.deepEqual(legacy.persisted, expected);
+  for (const p of legacy.requests.filter(p => p.cmd === 0x22)) {
+    const a = new DataView(Uint8Array.from(p.payload).buffer).getUint32(1, true);
+    assert.ok(offsets.some(at => a >= at && a + p.payload.length - 8 <= at + 161));
+  }
+  // New link after simulated power cycle; firmware is detected again.
+  legacy.access.onstatechange({ port: { id: 'out', state: 'disconnected' } });
+  assert.equal(view.link, null); assert.equal(view.layout010, false);
+  const rebooted = attach('FootCtrlPlus_010', legacy.persisted, false);
+  await view.find();
+  assert.deepEqual(view.records.map(C.parseRecord), desired);
+  assert.ok(!rebooted.requests.some(p => p.cmd === 0x22));
+  // Non-Advanced Custom mode must not write either settings or header.
+  rebooted.device.memory[0] = 1;
+  view.setups[0] = C.quickSetup({ ...D, id: 'preset', preset: 12 });
+  await view.write();
+  assert.match(view.note, /Advanced Custom/);
+  assert.ok(!rebooted.requests.some(p => p.cmd === 0x22));
+  // A malformed legacy prefix disables all memory writes.
+  const malformed = fresh010(); malformed[offsets[2]] = 255;
+  const badLegacy = attach('FootCtrlPlus_010', malformed);
+  await view.find();
+  assert.equal(view.records, null); assert.match(view.note, /Unexpected firmware 010 MIDI record/);
+  await view.write();
+  assert.ok(!badLegacy.requests.some(p => p.cmd === 0x22));
+  // Acknowledging a write without actually storing it must leave the edit dirty.
+  const failing = attach('FootCtrlPlus_010', fresh010(), true, { ackWithoutWrite: true });
+  await view.find();
+  view.setups[3] = C.quickSetup({ ...D, id: 'preset', preset: 12 });
+  await view.write(); assert.equal(view.dirty, true); assert.match(view.note, /Footswitch D in group 1/);
+  assert.deepEqual(failing.device.memory, fresh010());
+  // The same view can discover newer controllers and still edit all eight groups.
+  for (const [identity, alias] of [['FootCtrlPlus_012', false], ['FootCtrlPlus_013', true], ['FootCtrlPlus_016', false]]) {
+    const m = C.defaultMemory(), newer = attach(identity, m, alias);
+    await view.find();
+    assert.equal(view.layout010, false);
+    assert.equal(view.groupSetups.length, 8);
+    assert.ok(view.groups.flat().every(r => r.length === 417));
+    view.showGroup(7);
+    const record = C.recordAddress(3, 7), chosen = C.quickSetup({ ...D, id: 'preset', preset: 38 });
+    view.setups[3] = chosen;
+    await view.write();
+    const want = m.slice(); want.set(C.buildRecord(m.slice(record, record + 417), C.recordOfSetup(chosen)), record);
+    assert.equal(view.dirty, false, view.note); assert.deepEqual(newer.device.memory, want);
+    assert.deepEqual(newer.persisted, want);
+  }
+  view.stop();
+  if (previous) Object.defineProperty(globalThis, 'navigator', previous);
+  else delete globalThis.navigator;
+  console.log('Firmware 010 automatic detection, bounded Group 1 writes, simulated restart, failures and newer firmware regressions passed');
+}

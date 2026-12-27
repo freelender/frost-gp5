@@ -3,10 +3,10 @@
 // any effect, presets, raw MIDI), write it into the controller (it keeps the setup when plugged straight into the GP-5
 // by its USB HOST port), watch each press light its switch and, while both are on this computer, pass the presses on
 // to the GP-5.
-import { CHOC, SWITCH_MIDI_BYTES, SWITCH_NAMES, SINGLE, ALTERNATE, HOLD, REPEAT, SHORT_LONG, KINDS, QUICK, QUICK_DEFAULTS, quickSetup, recognize, toMessage, setupOfRecord, recordOfSetup, parseRecord, buildRecord, describe, switchFor, recordAddress, pedalValue, usesRawValues, choiceValue, ChocolateLink, SimulatedChocolate, GESTURE_KINDS, gestureRecord, gesturesOf, actionOfQuick, describeAction, PairGate } from './chocolate.js?v=1.21.19';
-import { loadCatalog, formatValue } from './live.js?v=1.21.19';
-import { Tour } from './tour.js?v=1.21.19';
-import { keepName } from './i18n.js?v=1.21.19';
+import { CHOC, SWITCH_MIDI_BYTES, SWITCH_NAMES, SINGLE, ALTERNATE, HOLD, REPEAT, SHORT_LONG, KINDS, QUICK, QUICK_DEFAULTS, quickSetup, recognize, toMessage, setupOfRecord, recordOfSetup, parseRecord, buildRecord, describe, switchFor, recordAddress, recordAddress010, checkMidiPrefix010, pedalValue, usesRawValues, choiceValue, ChocolateLink, SimulatedChocolate, GESTURE_KINDS, gestureRecord, gesturesOf, actionOfQuick, describeAction, PairGate } from './chocolate.js?v=1.21.20';
+import { loadCatalog, formatValue } from './live.js?v=1.21.20';
+import { Tour } from './tour.js?v=1.21.20';
+import { keepName } from './i18n.js?v=1.21.20';
 
 // Pairs offered on this page (p: footswitches p and p+1 together). The Chocolate Plus keeps A+B and C+D for itself (its
 // E and F keys, which change its group) and sends nothing for them, so only B+C reaches Frost.
@@ -72,7 +72,7 @@ export class ControllerView {
   constructor(root, hooks) {
     this.root = root; this.hooks = hooks;
     this.link = null; this.access = null; this.input = null; this.demo = false; this.busy = false; this.catalog = null;
-    this.records = null; this.saved = []; this.setups = []; this.custom = [false, false, false, false]; this.sel = 0;
+    this.layout010 = false; this.records = null; this.saved = []; this.setups = []; this.custom = [false, false, false, false]; this.sel = 0;
     this.group = 0; this.groupSetups = null;                    // the controller's 8 groups; the page shows this.group
     this.lit = [false, false, false, false]; this.toggled = [false, false, false, false];
     // Effects mode: the footswitches go on to the GP-5, except B+C while the looper runs (they switch it to Loop mode).
@@ -117,6 +117,7 @@ export class ControllerView {
           <label class="ctlgroup" title="A+B and C+D on the controller change its group (1 to 8). Each group keeps its own setup: choose here the one to set."><span>Group</span><select data-role="group"></select></label>
           <button class="btn ghost small" type="button" data-role="copyall" title="Put the setup of the group shown in all 8 groups. Nothing is written until Write to controller.">Copy to every group</button>
         </div>
+        <p class="ctlnote" data-role="layoutnote" hidden>Firmware 010: Group 1 only. Groups 2–8 and other controller modes are not supported for writing.</p>
         <div data-role="body"></div></fieldset>`;
     const row = this.q('row');
     SWITCH_NAMES.forEach((name, i) => {
@@ -163,11 +164,11 @@ export class ControllerView {
   }
   /** The page edits one group at a time; each keeps its own changes until Write. */
   useGroup() { const g = this.group; this.records = this.groups[g]; this.setups = this.groupSetups[g]; this.saved = this.groupSaved[g]; this.custom = this.groupCustom[g]; }
-  showGroup(g) { if (!this.groupSetups || this.busy || g === this.group) return; this.group = g; this.useGroup(); this.render(); }
+  showGroup(g) { if (!this.groupSetups || !Number.isInteger(g) || g < 0 || g >= this.groupSetups.length || this.busy || g === this.group) return; this.group = g; this.useGroup(); this.render(); }
   /** The setup of the group shown, in all 8 groups: on this page until Write. A choice, for players who want the
    * controller to play the same whatever group A+B or C+D left it in. */
   copyToAll() {
-    if (!this.groupSetups || this.busy) return;
+    if (!this.groupSetups || this.layout010 || this.busy) return;
     this.groupSetups.forEach((set, g) => { if (g === this.group) return; this.setups.forEach((s, i) => { set[i] = setupOfRecord(recordOfSetup(s)); }); this.groupCustom[g] = this.custom.slice(); });
     this.render();
     this.hooks.toast?.(`The setup of group ${this.group + 1} is now in every group. Choose Write to controller to keep it.`);
@@ -208,6 +209,7 @@ export class ControllerView {
       if (link !== this.link) return;
       if (!name) throw new Error('The controller did not answer. Unplug it, plug it in again (switch on U) and try again.');
       if (alias && !/^FootCtrlPlus(?:_|$)/i.test(name)) throw new Error('The SINCO device did not identify as a Chocolate Plus. No settings were changed.');
+      this.layout010 = name === 'FootCtrlPlus_010';
       this.q('name').textContent = name.startsWith('FootCtrlPlus') ? 'Chocolate Plus · ' + name.replace('FootCtrlPlus_', 'firmware ') : name;
       await this.read();
     } catch (e) { this.stop(); this.say(e.message || String(e), 'bad'); }
@@ -231,14 +233,19 @@ export class ControllerView {
       // its Group list and writes every group that changed.
       const header = await link.readHeader();
       if (link !== this.link) return;
-      const groups = await link.readGroups();
+      const groups = this.layout010 ? [[]] : await link.readGroups();
+      if (this.layout010) for (let i = 0; i < CHOC.SWITCHES; i++) {
+        const prefix = await link.read(recordAddress010(i), SWITCH_MIDI_BYTES);
+        if (link !== this.link) return;
+        groups[0].push(checkMidiPrefix010(prefix));
+      }
       if (link !== this.link) return;
       this.header = header;
       this.groups = groups;
       this.groupSetups = this.groups.map(set => set.map(r => setupOfRecord(parseRecord(r))));
       this.groupSaved = this.groupSetups.map(set => set.map(recordOfSetup));
       this.groupCustom = this.groupSetups.map(set => set.map(s => recognize(s).id === 'custom'));
-      if (!(this.group >= 0 && this.group < CHOC.GROUPS)) this.group = 0;
+      if (!(this.group >= 0 && this.group < groups.length)) this.group = 0;
       this.useGroup();
       this.busy = false; this.say('');
     } catch (e) {
@@ -255,6 +262,14 @@ export class ControllerView {
     // still written (they play once the controller is in Advanced Custom), and the mode stays as it is.
     try {
       let switchMode = false;
+      if (this.layout010) {
+        if (this.groupSetups.length !== 1 || this.group !== 0) throw new Error('Only Group 1 is verified for firmware 010.');
+        // Recheck the mode immediately before writing; 010 mode changes have not been verified.
+        const header = await link.readHeader();
+        if (link !== this.link) return;
+        this.header = header;
+        if (!this.advanced) throw new Error('Firmware 010: select Advanced Custom in CubeSuite, then reconnect to write Group 1.');
+      }
       if (!this.advanced) {
         const title = 'Switch the controller to Advanced Custom?', text = 'The controller is in another of its modes (such as Program Change), where its footswitches ignore the setups this page writes. Write can switch it to Advanced Custom, as its own app does, after writing the setups. Only that setting changes.';
         switchMode = !!(await (this.hooks.ask ? this.hooks.ask(title, text, 'Switch and write') : confirm(`${title}\n\n${text}`)));
@@ -264,16 +279,19 @@ export class ControllerView {
           return;
         }
       }
-      for (let g = 0; g < CHOC.GROUPS; g++) for (let i = 0; i < CHOC.SWITCHES; i++) {
+      for (let g = 0; g < this.groupSetups.length; g++) for (let i = 0; i < CHOC.SWITCHES; i++) {
         const want = recordOfSetup(this.groupSetups[g][i]);
         if (same(this.groupSaved[g][i], want)) continue;
-        const address = recordAddress(i, g);
+        const address = this.layout010 ? recordAddress010(i, g) : recordAddress(i, g);
         const updated = buildRecord(this.groups[g][i], want);
         await link.write(address, updated.subarray(0, SWITCH_MIDI_BYTES));
         if (link !== this.link) return;
-        const stored = await link.read(address, CHOC.RECORD);
+        const stored = await link.read(address, this.layout010 ? SWITCH_MIDI_BYTES : CHOC.RECORD);
         if (link !== this.link) return;
         // Keep the edited setup in place. Update the saved copy so a retry skips verified writes.
+        if (this.layout010 && !same(stored, updated)) {
+          throw new Error(`Footswitch ${SWITCH_NAMES[i]} in group ${g + 1} did not match after writing. Choose Write to controller to retry.`);
+        }
         this.groups[g][i] = stored;
         this.groupSaved[g][i] = parseRecord(stored);
         if (!same(this.groupSaved[g][i], want)) {
@@ -301,7 +319,7 @@ export class ControllerView {
   stop() {
     if (this.input) this.input.onmidimessage = null;
     if (this.access) this.access.onstatechange = null;
-    this.link = null; this.input = null; this.access = null; this.records = null; this.groupSetups = null; this.header = null; this.group = 0; this.demo = false; this.busy = false;
+    this.layout010 = false; this.link = null; this.input = null; this.access = null; this.records = null; this.groupSetups = null; this.header = null; this.group = 0; this.demo = false; this.busy = false;
     this.lit = [false, false, false, false]; this.toggled = [false, false, false, false];
     this.q('name').textContent = 'Chocolate Plus'; this.q('last').textContent = ''; this.say('');
   }
@@ -464,6 +482,7 @@ export class ControllerView {
     const n = this.note || (this.busy ? { text: '', kind: '' }
       : !this.link ? { text: 'Not connected. Plug the controller in by USB (switch on U).', kind: '' }
       : !this.records ? { text: 'Could not read the controller.', kind: 'bad' }
+      : this.layout010 && !this.advanced ? { text: 'Firmware 010: select Advanced Custom in CubeSuite, then reconnect to write Group 1.', kind: 'warn' }
       : this.dirty ? { text: 'Changes not written to the controller yet.', kind: 'warn' }
       : !this.advanced ? { text: 'The controller is not in its Advanced Custom mode (it may be in Program Change or Custom Control): in those modes it ignores what this page writes. Choose Write to switch it to Advanced Custom and put this setup in it.', kind: 'warn' }
       : { text: this.demo ? 'Demo controller.' : 'Controller ready.', kind: 'ok' });
@@ -532,18 +551,21 @@ export class ControllerView {
     });
     this.root.classList.toggle('offline', !on);
     this.q('reread').disabled = !on || this.busy;
-    this.q('write').disabled = !on || this.busy || !this.pending;
+    this.q('write').disabled = !on || this.busy || !this.pending || (this.layout010 && !this.advanced);
     this.q('find').disabled = this.q('demo').disabled = this.busy;
     // The Group list: which group the page shows, and what the others hold (changed here, or PC 0 on every footswitch).
     const groups = this.q('group');
-    groups.disabled = this.q('copyall').disabled = !on || this.busy;
+    groups.disabled = this.q('copyall').disabled = !on || this.busy || this.layout010;
+    this.q('layoutnote').hidden = !on || !this.layout010;
     if (on && groups.value !== String(this.group)) groups.value = String(this.group);
     [...groups.options].forEach((o, g) => {
+      o.hidden = this.layout010 && g !== 0;
+      o.disabled = o.hidden;
       const en = !on ? `Group ${g + 1}` : this.groupDirty(g) ? `Group ${g + 1} · not written` : this.pcZero(g) ? `Group ${g + 1} · PC 0 on every footswitch` : `Group ${g + 1}`;
       if (o.dataset.en !== en) { o.dataset.en = en; o.text = en; }   // only on a change: the page's translator rewrites it
     });
     this.q('legend').textContent = this.sel < 4 ? `Footswitch ${SWITCH_NAMES[this.sel]}` : `Footswitches ${SWITCH_NAMES[this.sel - 4]}+${SWITCH_NAMES[this.sel - 3]} together`;
-    this.q('panel').disabled = !on || this.busy;
+    this.q('panel').disabled = !on || this.busy || (this.layout010 && !this.advanced);
     this.renderPanel();
   }
   renderPanel() {

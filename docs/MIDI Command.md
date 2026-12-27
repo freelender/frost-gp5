@@ -453,6 +453,18 @@ If no MIDI port appears at all, check U mode, the USB data cable, and macOS
 Audio MIDI Setup (Window → Show MIDI Studio); the editor cannot read a
 device that the browser does not expose.
 
+### Chocolate Plus firmware 010
+
+The Controller page reads the firmware identity automatically; there is no
+firmware selector. Units reporting FootCtrlPlus_010 use a different record
+stride (561 bytes instead of 417). Group 1 (A–D) is supported in Advanced
+Custom mode. Frost Studio reads and writes only the 161-byte MIDI portion of
+changed footswitch records, splits writes at 256-byte boundaries, and reads
+each prefix back. Other groups, non-MIDI bytes, and the controller mode are
+left untouched; additional 010 group addresses have not been verified.
+Use CubeSuite to set Advanced Custom first if needed. The existing group
+editor remains unchanged for other firmware versions.
+
 ### Check whether a Chocolate Plus footswitch setting survives unplugging
 
 With the GP-5 disconnected, connect the Chocolate Plus to the computer in **U**

@@ -59,6 +59,27 @@ export const whoRequest = () => encode(packet(0x11));
 export const readRequest = (addr, len) => encode(packet(0x23, [4, ...le(addr, 4), ...le(len, 3)]));
 export const writeRequest = (addr, data) => encode(packet(0x22, [4, ...le(addr, 4), ...le(data.length, 3), ...data]));
 export const recordAddress = (sw, group = 0) => CHOC.BASE + (group * CHOC.SWITCHES + sw) * CHOC.RECORD;
+// FootCtrlPlus_010 uses a 561-byte stride. The four Group 1 addresses were
+// confirmed by physical switch messages; the rest of the layout is unverified.
+export function recordAddress010(sw, group = 0) {
+  if (group !== 0 || !Number.isInteger(sw) || sw < 0 || sw >= CHOC.SWITCHES)
+    throw new Error('Only Group 1 is verified for firmware 010.');
+  return CHOC.BASE + sw * 561;
+}
+/** Reject unexpected legacy records rather than reinterpret arbitrary memory as MIDI. */
+export function checkMidiPrefix010(r) {
+  if (r.length !== SWITCH_MIDI_BYTES || r[0] > SHORT_LONG)
+    throw new Error('Unexpected firmware 010 MIDI record. No settings were written.');
+  for (const at of [1, 1 + CHOC.BANK_B]) {
+    for (let i = 0; i < CHOC.MAX_MESSAGES; i++) {
+      const o = at + CHOC.ENTRY * i;
+      if (r[o] === 0) break;
+      if (r[o] !== 1 || r[o + 1] > 15 || r[o + 2] > 3 || r[o + 3] > 127 || r[o + 4] > 127)
+        throw new Error('Unexpected firmware 010 MIDI record. No settings were written.');
+    }
+  }
+  return r;
+}
 
 // ---- footswitch records ----
 function bank(r, at) {
@@ -70,7 +91,7 @@ export function parseRecord(r) { return { mode: r[0], a: bank(r, 1), b: bank(r, 
 /** A new record: `old` with the behaviour and both banks replaced; every other byte stays as it was. */
 export function buildRecord(old, { mode, a, b }) {
   const r = Uint8Array.from(old);
-  if (r.length !== CHOC.RECORD) throw new Error('a Chocolate footswitch record is 417 bytes');
+  if (r.length !== CHOC.RECORD && r.length !== SWITCH_MIDI_BYTES) throw new Error('A Chocolate footswitch record must be 417 bytes or a 161-byte MIDI prefix.');
   r[0] = mode;
   for (const [at, list] of [[1, a], [1 + CHOC.BANK_B, b]]) {
     if (list.length > CHOC.MAX_MESSAGES) throw new Error('too many messages for one footswitch');
