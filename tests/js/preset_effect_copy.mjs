@@ -57,3 +57,75 @@ await store.presetReplaceChecked(1,dst,patch);
 assert.equal(writes,1);assert.deepEqual(data.subarray(0,G.size),src);assert.deepEqual(data.subarray(G.size,2*G.size),patch);
 await assert.rejects(store.presetReplaceChecked(1,dst,patch),/changed since preview/);assert.equal(writes,1);
 console.log('Preset effect copy: exact slot data, CTL, untouched blocks, stale write guard and validation passed');
+
+// Review regression: DUALECHO's appended QUALITY is absent in an older
+// version-4 record. The controller recalls its default (STD), not eff.load.
+import { validatePresetChain, chainCost } from '../../web/dsp_cost.js?v=1.21.21';
+import { storedValuesToHuman, GATE_KNOB } from '../../web/stored_units.js?v=1.21.21';
+import { FILES, PedalFiles } from '../../web/pedal.js?v=1.21.21';
+const nativeCatalog=JSON.parse(readFileSync(new URL('../../web/effects-48k.json',import.meta.url)));
+const legacyTypes=[80,51,8,3,22,255,255,255,255];
+const legacyValues=legacyTypes.map(t=>(nativeCatalog.effects[t]?.params||[]).map(p=>p.initial/p.scale));
+legacyValues[0].pop(); // prior seven-parameter DUALECHO
+const identity=legacyTypes.map((_,k)=>k);
+const legacy=buildPresetRecord('OLD DUAL',{native:true,types:legacyTypes,enabled:legacyTypes.map(t=>t!==255),order:identity,values:legacyValues,cabs:Array(9).fill(0)});
+const gate=buildPresetRecord('GATE',{native:true,types:[1,...Array(8).fill(255)],enabled:[1,...Array(8).fill(0)],order:identity,values:[[GATE_KNOB[50]],...Array(8).fill([])]});
+function human(rec) { const d=readPresetRecord(rec,{floats:true});d.values=d.values.map((v,k)=>storedValuesToHuman(d.types[k],v));return d; }
+validatePresetChain(nativeCatalog,human(legacy)); // 207,600 fits
+const legacyCopy=copyPresetEffects(gate,legacy,[{from:0,to:5}]).record, beforeValidation=legacyCopy.slice();
+const oldD=human(legacyCopy), oldVals=oldD.values.map((values,k)=>({type:oldD.types[k],values}));
+assert.equal(chainCost(nativeCatalog,oldD.types,oldVals),205200);
+assert.throws(()=>validatePresetChain(nativeCatalog,oldD),/DSP limit/);
+assert.equal(oldD.values[0].length,7,'validation must not pad originals');
+assert.deepEqual(legacyCopy,beforeValidation,'raw bytes remain unchanged');
+oldD.values[0].push(0);assert.equal(chainCost(nativeCatalog,oldD.types,oldVals),213900);
+assert.throws(()=>validatePresetChain(nativeCatalog,oldD),/DSP limit/);
+oldD.values[0][7]=NaN;assert.throws(()=>validatePresetChain(nativeCatalog,oldD),/DSP limit/);
+
+// A real Store/PedalFiles path with NOR-like flash. Recall during the slow
+// initial file reads must refuse prior to erase; recall after data programming
+// and before publishing the header must keep the prior committed preset.
+{
+  const flash=new Uint8Array(FILES.SECTOR*FILES.SECTORS).fill(255), calls=[];
+  let phase='seed', active=0, queued=255, wrote=false, denyGuard=false;
+  const ask=async q=>{
+    const command=q[1], addr=(q[2]|q[3]<<8|q[4]<<16|q[5]<<24)>>>0, offset=addr-FILES.BASE;
+    calls.push(command);
+    if(command===0x0e) return Uint8Array.of(0x7e,command,denyGuard?0:1);
+    if(command===0x1c){assert.equal(calls.at(-2),0x0e,'status must follow refreshed controller guard');return Uint8Array.of(0x7e,command,1,active,queued,0,0,0,100,1);}
+    if(command===5){
+      if(phase==='initial-read' && offset%FILES.SECTOR >=64) active=1;
+      if(phase==='readback' && wrote) active=1;
+      return Uint8Array.of(0x7e,command,1,...flash.subarray(offset,offset+q[6]));
+    }
+    if(command===7){wrote=true;flash.fill(255,offset,offset+FILES.SECTOR);}
+    if(command===8){
+      // A refused header write followed by a queued recall must not be
+      // blindly retried after the guard might have elapsed.
+      if(phase==='header-retry' && offset%FILES.SECTOR===0){queued=1;return Uint8Array.of(0x7e,command,0);}
+      wrote=true;q.slice(6).forEach((v,k)=>flash[offset+k]&=v);
+    }
+    return Uint8Array.of(0x7e,command,1);
+  };
+  const real=new Store(new PedalFiles(ask,1,{writeDelay:async()=>{}}),4);
+  await real.presetPut(0,src);await real.presetPut(1,dst);
+  const countWrites=()=>calls.filter(c=>c===7||c===8).length;
+  let count=countWrites();phase='initial-read';active=0;wrote=false;
+  await assert.rejects(real.presetReplaceChecked(1,dst,patch),/may now be playing/);
+  assert.equal(countWrites(),count,'no flash writes when recalled during pre-write read');
+  phase='idle';active=0;queued=1;await assert.rejects(real.presetReplaceChecked(1,dst,patch),/may now be playing/);
+  assert.equal(countWrites(),count,'no writes when preset is queued');
+  queued=255;denyGuard=true;await assert.rejects(real.presetReplaceChecked(1,dst,patch),/storage guard/);
+  assert.equal(countWrites(),count,'no writes without guard acknowledgement');denyGuard=false;
+  phase='readback';wrote=false;active=0;
+  await assert.rejects(real.presetReplaceChecked(1,dst,patch),/may now be playing/);
+  assert.ok(countWrites()>count,'uncommitted data was written');
+  phase='idle';active=0;assert.ok(samePresetRecord(await real.presetGet(1),dst),'old preset remains because the new header was not published');
+  assert.ok(samePresetRecord(await real.presetGet(0),src),'other preset unchanged');
+  phase='header-retry';queued=255;active=0;wrote=false;
+  await assert.rejects(real.presetReplaceChecked(1,dst,patch),/may now be playing/);
+  phase='idle';queued=255;assert.ok(samePresetRecord(await real.presetGet(1),dst),'refused header retry was not committed');
+  await real.presetReplaceChecked(1,dst,patch);
+  assert.ok(samePresetRecord(await real.presetGet(1),patch),'idle write succeeds');
+}
+console.log('Review regressions passed: legacy firmware defaults and guarded pre-write/commit recall checks');

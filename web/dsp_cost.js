@@ -194,3 +194,27 @@ export function tailCap(catalog, types, vals, s) {
   const ms = Math.floor(most * (t === TAPE && value(s, t, 7) === 1 ? 40 : 20) / (at48 ? 480 : 441));
   return ms < catalog.effects[t].params[p].max ? { p, ms, owner } : null;
 }
+
+/** Validate a complete saved preset in knob units, as firmware recall does.
+ * Older records can omit appended parameters; the firmware supplies each
+ * missing parameter's initial value, not the base cost for an unspecified
+ * mode. This normalizes only an admission view, never the stored record. */
+export function validatePresetChain(catalog, { types, values, order }) {
+  if (types.some(t => t !== EMPTY && !catalog.effects[t])) throw new Error('The resulting chain contains an unsupported effect.');
+  const vals = types.map((type, k) => ({ type, values: (catalog.effects[type]?.params || []).map((p, i) => {
+    const v = values[k]?.[i];
+    return v == null || Number.isNaN(v) ? p.initial : v;
+  }) }));
+  // Test the full chain with each occupied slot temporarily absent, so
+  // replacing a block with the same type still checks its memory admission.
+  for (const [k, t] of types.entries()) {
+    if (t === EMPTY) continue;
+    const without = [...types]; without[k] = EMPTY;
+    const r = refusal(catalog, without, vals, k, t);
+    if (r && r.kind !== 'dsp') throw new Error('The copied effects cannot share this chain’s effect memory. Choose another destination or fewer effects.');
+    const cap = tailCap(catalog, types, vals, k);
+    if (cap && vals[k].values[cap.p] > cap.ms) throw new Error('The resulting chain would shorten a delay. Choose another block or effect combination.');
+  }
+  if (catalog.dsp && chainCost(catalog, types, vals) > catalog.dsp.limit) throw new Error('The resulting chain exceeds the DSP limit. Choose fewer effects.');
+  if (pairOrder(catalog, types, order).some((v, k) => v !== order[k])) throw new Error('The resulting chain would move a cabinet block. Choose another position.');
+}

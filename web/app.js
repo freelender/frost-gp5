@@ -37,7 +37,7 @@ import { startDiagnostics, openDiagnostic } from './diagnostic.js?v=1.21.21';
 import { openBugReport } from './bug_report.js?v=1.21.21';
 import { openInputPanel } from './input_panel.js?v=1.21.21';
 import { firmwareVersion } from './telemetry.js?v=1.21.21';
-import { chainCost, refusal, pairOrder, tailCap } from './dsp_cost.js?v=1.21.21';
+import { validatePresetChain } from './dsp_cost.js?v=1.21.21';
 import { initPwa } from './pwa.js?v=1.21.21';
 
 export const VERSION = '1.21.21';
@@ -1498,13 +1498,18 @@ function libChain(i) {
   return { blocks, amp: ampName };
 }
 /** A pedal record keeps DSP-unit floats (cabinet VOL 100 is 2.0): show the knob values the pedal screen shows. The demo's are human already. */
-function libHuman(d, stored) {
+function libHuman(d, stored, forValidation = false) {
   if (!stored) return d;
   d.values = d.values.map((v, k) => {
     if (d.types[k] === 255) return v;
-    if (isOld(lib.catalog)) return d.types[k] === 0 ? v.slice(0, 1).map(x => Math.round(Math.max(0, Math.min(4, x)) * 25)) : storedValuesToHuman(d.types[k], v);
+    if (isOld(lib.catalog)) {
+      const h = d.types[k] === 0 ? v.slice(0, 1).map(x => Math.round(Math.max(0, Math.min(4, x)) * 25)) : storedValuesToHuman(d.types[k], v);
+      return forValidation ? h.map((x, i) => Number.isNaN(v[i]) ? NaN : x) : h;
+    }
     const b = playedBlock(d.types[k], v); d.types[k] = b.type;
-    const h = storedValuesToHuman(b.type, b.values); if (!isNative()) return h;
+    const h = storedValuesToHuman(b.type, b.values);
+    if (forValidation) b.values.forEach((x, i) => { if (Number.isNaN(x)) h[i] = NaN; });
+    if (!isNative()) return h;
     // the 48 kHz firmware plays a regular preset's NAM block without a capture, switched off, and has shorter delays
     if (b.type === 33 && !d.native) { d.enabled[k] = 0; h[0] = 0; }
     return h.map((x, i) => Math.min(x, lib.catalog.effects[b.type]?.params[i]?.max ?? x));
@@ -1658,21 +1663,8 @@ async function copyEffectsTo(i) {
   let plan;
   try {
     plan = copyPresetEffects(source, destination, selection.checks.map((a, k) => ({ from: a, to: positions[k] })));
-    const d = libHuman(readPresetRecord(plan.record, { floats: stored }), stored);
-    if (d.types.some(t => t !== 255 && !catalog.effects[t])) throw new Error('The resulting chain contains an unsupported effect.');
-    const vals = d.values.map((values, k) => ({ type: d.types[k], values }));
-    // A complete chain can be checked one block at a time, with its own
-    // slot empty, so same-type replacements still get memory checks.
-    for (const [k, t] of d.types.entries()) {
-      if (t === 255) continue;
-      const without = [...d.types]; without[k] = 255;
-      const r = refusal(catalog, without, vals, k, t);
-      if (r && r.kind !== 'dsp') throw new Error('The copied effects cannot share this chain’s effect memory. Choose another destination or fewer effects.');
-      const cap = tailCap(catalog, d.types, vals, k);
-      if (cap && vals[k].values[cap.p] > cap.ms) throw new Error('The resulting chain would shorten a delay. Choose another block or effect combination.');
-    }
-    if (catalog.dsp && chainCost(catalog, d.types, vals) > catalog.dsp.limit) throw new Error('The resulting chain exceeds the DSP limit. Choose fewer effects.');
-    if (pairOrder(catalog, d.types, d.order).some((v, k) => v !== d.order[k])) throw new Error('The resulting chain would move a cabinet block. Choose another position.');
+    const d = libHuman(readPresetRecord(plan.record, { floats: stored }), stored, true);
+    validatePresetChain(catalog, d);
   } catch (e) { toast(e.message, 'bad'); return; }
   const replace = plan.changes.some(c => c.replaced != null), lines = plan.changes.map(c => `Block ${c.to + 1}: ${label(c.type)}${c.replaced != null ? ` replaces ${label(c.replaced)}` : ' → empty'}`);
   const message = `${lines.join('\n')}\n\n${replace ? 'WARNING: the listed existing effects, settings and CTL assignments will be overwritten. ' : ''}Only these blocks in preset ${pad2(j + 1)} will change. Its name and other effects stay unchanged. Songs using this preset will play its updated chain.`;

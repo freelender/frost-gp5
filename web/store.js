@@ -253,7 +253,7 @@ export class Store {
   /** For lists and backups: a damaged group is left out and named in `damaged`, the others are still shown. */
   async listGroup(kind, g, files) { try { return await this.readGroup(kind, g, files); } catch (e) { if (e.damaged) return null; throw e; } }
   /** Write data as the new copy of kind/g; null or all-zero data removes the group file. */
-  async writeGroup(kind, g, data, say = () => {}, expected) {
+  async writeGroup(kind, g, data, say = () => {}, expected, beforeWrite = null) {
     const G = this.group(kind);
     if (kind === 'glb') {
       const r = await this.f.ask([0x7e, 0x1b]);
@@ -271,10 +271,13 @@ export class Store {
       if (free === undefined) throw new Error('Storage full: all 33 places are used.');
       const seq = Math.max(0, ...files.map(h => h.seq)) + 1, addr = FILES.BASE + free * FILES.SECTOR;
       say(`writing ${name}`);
-      await this.f.erase(addr); await this.f.program(addr + FILES.HEADER, data);
+      await this.f.erase(addr, beforeWrite); await this.f.program(addr + FILES.HEADER, data);
       const back = await this.f.read(addr + FILES.HEADER, data.length);
       if (back.some((b, i) => b !== data[i])) throw new Error('read-back failed; the old copy is untouched');
-      await this.f.program(addr, fileHeader(seq, G.firm, name, data).subarray(0, 60));
+      // A long read-back (notably over BLE) can outlast the timed guard.
+      // Check again before publishing the new header, while the old copy
+      // remains intact. The callback can refuse with no committed change.
+      await this.f.program(addr, fileHeader(seq, G.firm, name, data).subarray(0, 60), beforeWrite);
       if (!parseHeader(await this.f.read(addr, 64), free)) throw new Error('header read-back failed');
     }
     for (const h of others) await this.f.erase(FILES.BASE + h.sector * FILES.SECTOR);
@@ -421,7 +424,15 @@ export class Store {
     if (!h || !data || !samePresetRecord(expected, data.subarray(o, o + G.size))) throw new Error('Destination changed since preview. Nothing was copied.');
     if (rec.length !== G.size || !this.plays(rec)) throw new Error('Preset format does not match the pedal.');
     const updated = Uint8Array.from(data); updated.set(rec, o);
-    await this.writeGroup('pst', g, updated, undefined, h.seq);
+    await this.writeGroup('pst', g, updated, undefined, h.seq, async () => {
+      // Controller host-write guard is 2000 ms. Refresh after the slow
+      // scan/group read, and reject missing/delayed acknowledgements.
+      const started = performance.now();
+      await this.f.changed(true);
+      const status = await this.f.ask([0x7e, 0x1c]);
+      if (performance.now() - started >= 1500 || !status || status.length !== 10 || status[0] !== 0x7e || status[1] !== 0x1c || status[2] !== 1 || status[4] !== 255 || status[5] || status[3] === i)
+        throw new Error('The destination may now be playing or loading. Refresh the preset list, load a different preset and retry.');
+    });
     if (!samePresetRecord(rec, await this.presetGet(i))) throw new Error('Could not verify the copied preset. Refresh the preset list before retrying.');
   }
   async presetRename(i, name) { const r = await this.presetGet(i); if (!r) throw new Error('empty preset'); await this.presetPut(i, renamePreset(r, name)); }
