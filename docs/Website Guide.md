@@ -526,6 +526,15 @@ value, and these actions:
   keeping single sounds. The file also contains the AMP models (NAM) and
   cabinet IRs the preset plays, so it is complete on another pedal.
 - **Duplicate to…:** copy it to another slot (asks before replacing one).
+- **Copy effects…:** select one or more saved ordinary effect blocks, pick an
+  existing destination preset, and choose each destination block (the same
+  chain position by default). Review the exact replacements before confirming.
+  Copies parameters, power/bypass and CTL settings; leaves the source and all
+  other destination blocks, order and name unchanged. The destination cannot
+  be the preset currently playing; load another first. Save unsaved source
+  edits first. NAM captures and cab blocks are excluded; use the full preset
+  tools for them. A preset that uses an incompatible record format should be
+  saved again with the current firmware. Incompatible chains are refused.
 - **↑ / ↓:** swap it with the slot above or below.
 - The bin deletes it after confirmation.
 

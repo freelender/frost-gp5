@@ -8,8 +8,8 @@
 // Legacy single amp-NN files (Frost 31s/31t3) are migrated into the groups.
 //   storage 5, the experimental 48 kHz firmware with native NAM: the files of storage 4, presets saved there as record
 //   version 4, and NAM captures in a store of their own (native/files.js). It has no use for the amp-* files.
-import { FILES, crc32, fileHeader, parseHeader, recordLabel, checkRecord } from './pedal.js?v=1.21.20';
-import { CaptureFiles, CAPTURES, KINDS, cleanName } from './native/files.js?v=1.21.20';
+import { FILES, crc32, fileHeader, parseHeader, recordLabel, checkRecord } from './pedal.js?v=1.21.21';
+import { CaptureFiles, CAPTURES, KINDS, cleanName } from './native/files.js?v=1.21.21';
 
 export const GROUPS = {
   amp: { firm: 0x4d434646, prefix: 'amp-', files: 7, slots: 10, size: 400 },
@@ -55,6 +55,41 @@ const isPreset = r => r[0] === 0x46 && r[1] === 0x50 && (r[2] === 1 || ((r[2] >=
 export const isNativePreset = r => r[2] === 4;
 export function presetName(rec) { let e = 4; while (e < 20 && rec[e]) e++; return new TextDecoder().decode(rec.subarray(4, e)); }
 export function checkPreset(rec) { if (!(rec instanceof Uint8Array) || !isPreset(rec)) throw new Error('not a Frost preset'); }
+// Copy ordinary effect records by visible chain position, not their stable
+// storage slot. The two asset reference fields belong to the entire preset;
+// leave capture and cabinet blocks to the existing complete-preset tools.
+export const samePresetRecord = (a, b) => !!a && !!b && a.length === b.length && a.every((x, i) => x === b[i]);
+export function presetEffectPositions(rec) {
+  checkPreset(rec);
+  const n = recordSlots(rec), stride = recordStride(rec), order = [...rec.subarray(21, 21 + n)];
+  if (new Set(order).size !== n || order.some(s => s >= n)) throw new Error('Invalid preset block order.');
+  return order.map((slot, position) => ({ position, slot, type: rec[32 + stride * slot] }));
+}
+export function copyPresetEffects(source, destination, mappings) {
+  const from = presetEffectPositions(source), to = presetEffectPositions(destination);
+  if (source[2] !== destination[2] || recordStride(source) !== recordStride(destination)) throw new Error('These presets use different record formats. Save both in the current firmware before copying effects.');
+  if (!Array.isArray(mappings) || !mappings.length) throw new Error('Select at least one effect.');
+  const srcs = new Set(), dsts = new Set(), stride = recordStride(destination), out = Uint8Array.from(destination);
+  let ctl = recordCtl(destination);
+  // Older native NAM records can generate an implicit cabinet in an empty
+  // slot at recall. Require an explicit, current-format cab before modifying.
+  if (isNativePreset(destination) && nativeNam(destination) && !to.some(b => b.type === 3) && new DataView(destination.buffer, destination.byteOffset, destination.length).getUint16(recordRefs(destination), true)) throw new Error('Save the destination preset in the current firmware first to preserve its cabinet.');
+  const changes = mappings.map(({ from: a, to: b }) => {
+    const src = from[a], dst = to[b];
+    if (!Number.isInteger(a) || !Number.isInteger(b) || !src || !dst || srcs.has(a) || dsts.has(b)) throw new Error('Choose a different valid destination block for each effect.');
+    if (src.type === 255) throw new Error('An empty block cannot be copied.');
+    if ([3, 33].includes(src.type) || [3, 33].includes(dst.type)) throw new Error('Capture and cabinet blocks cannot be copied or replaced here. Use the complete preset tools.');
+    srcs.add(a); dsts.add(b);
+    const o = 32 + stride * src.slot;
+    if (source[o + 3] > (stride - 4) / 4) throw new Error('Invalid effect parameter count.');
+    out.set(source.subarray(o, o + stride), 32 + stride * dst.slot);
+    ctl = (ctl & ~(1 << dst.slot)) | (((recordCtl(source) >>> src.slot) & 1) << dst.slot);
+    return { from: a, to: b, type: src.type, replaced: dst.type === 255 ? null : dst.type };
+  });
+  const ctlAt = destination[2] >= 2 ? 30 : 27;
+  out[ctlAt] = ctl & 255; if (destination[2] >= 2) out[ctlAt + 1] = ctl >>> 8;
+  return { record: sealPreset(out), changes };
+}
 export function renamePreset(rec, name) {
   checkPreset(rec);
   const r = Uint8Array.from(rec), n = new TextEncoder().encode(name.replace(/[^\x20-\x7e]/g, '?')).subarray(0, 16);
@@ -375,6 +410,20 @@ export class Store {
   plays(r) { return isPreset(r) && (this.native || !isNativePreset(r)); }
   presetGet(i) { return this.slot('pst', i); }
   async presetPut(i, rec) { if (!(i >= 0 && i < PRESETS)) throw new Error('preset must be 1..60'); await this.putSlot('pst', i, rec ? convertPreset(rec, this.slots, this.layout.storage >= 4 ? 10 : 8, this.native) : null); }
+  /** Compare the preview against the same group that will be written, then
+   * use its sequence as a compare-and-swap guard. Never recreate a missing slot. */
+  async presetReplaceChecked(i, expected, rec) {
+    if (!Number.isInteger(i) || i < 0 || i >= PRESETS) throw new Error('preset must be 1..60');
+    checkPreset(expected); checkPreset(rec);
+    const G = this.group('pst'), g = Math.floor(i / G.slots), o = (i % G.slots) * G.size;
+    const files = await this.scan(), h = this.newest(files, G.firm, G.prefix + String(g).padStart(G.digits || 1, '0'));
+    const data = await this.readGroup('pst', g, files);
+    if (!h || !data || !samePresetRecord(expected, data.subarray(o, o + G.size))) throw new Error('Destination changed since preview. Nothing was copied.');
+    if (rec.length !== G.size || !this.plays(rec)) throw new Error('Preset format does not match the pedal.');
+    const updated = Uint8Array.from(data); updated.set(rec, o);
+    await this.writeGroup('pst', g, updated, undefined, h.seq);
+    if (!samePresetRecord(rec, await this.presetGet(i))) throw new Error('Could not verify the copied preset. Refresh the preset list before retrying.');
+  }
   async presetRename(i, name) { const r = await this.presetGet(i); if (!r) throw new Error('empty preset'); await this.presetPut(i, renamePreset(r, name)); }
   presetDelete(i) { return this.presetPut(i, null); }
   /** Preset i as a .frostpreset object, with the AMP models and cabinets it uses. */

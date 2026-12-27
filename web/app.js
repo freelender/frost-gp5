@@ -1,45 +1,46 @@
 // Frost web: connection, navigation, live editor, AMP models, cabinets, presets, firmware.
 // Device protocols live in pedal.js / store.js / live.js / firmware.js; this file is the page glue.
-import { MidiPedal, PedalFiles, checkRecord, recordLabel, crc32 } from './pedal.js?v=1.21.20';
-import { BlePedal } from './ble.js?v=1.21.20';
-import { Store, groupCache, PRESETS, parsePresetFile, recordCrc, assetName } from './store.js?v=1.21.20';
-import { convertIr, readWav, irWav } from './ir.js?v=1.21.20';
-import { LiveView, loadCatalog, useCatalog, isNative, hasCab, formatValue } from './live.js?v=1.21.20';
-import { chainColor } from './color.js?v=1.21.20';
-import { niceName, gearKind } from './gear.js?v=1.21.20';
-import { initFirmware, isBusy } from './firmware.js?v=1.21.20';
-import { SetlistView } from './setlist_view.js?v=1.21.20';
-import { SetlistStore } from './setlist.js?v=1.21.20';
-import { simulatedPedal } from './sim.js?v=1.21.20';
-import { DemoStore, readPresetRecord, buildPresetRecord } from './demo_store.js?v=1.21.20';
-import { isOld, playedBlock, wholeCatalog } from './gain_filters.js?v=1.21.20';
-import { storedValuesToHuman } from './stored_units.js?v=1.21.20';
-import { NativeLibrary } from './native/library.js?v=1.21.20';
-import { CAPTURES } from './native/files.js?v=1.21.20';
-import { libraryRoute, fileKind, matchingSlots, useLibraryFile, suggestedSlot } from './model_library.js?v=1.21.20';
-import { startI18n, keepName, translate } from './i18n.js?v=1.21.20';
-import { startSkins } from './skin.js?v=1.21.20';
-import { startPoster } from './poster.js?v=1.21.20';
-import { isApple, needsSecureAddress, showBluetoothHelp } from './bluetooth_help.js?v=1.21.20';
-import { startPhoneMenu } from './phone_menu.js?v=1.21.20';
-import { startSections } from './phone_sections.js?v=1.21.20';
-import { startPhoneKeyboard } from './phone_keyboard.js?v=1.21.20';
-import { ControllerView, controllerHasWork } from './controller_view.js?v=1.21.20';
-import { LooperView } from './looper_view.js?v=1.21.20';
-import { TunerPedal } from './tuner_view.js?v=1.21.20';
-import { MetronomeView } from './metronome_view.js?v=1.21.20';
-import { UsageView } from './usage_view.js?v=1.21.20';
-import { LevelMeters } from './level_meter.js?v=1.21.20';
-import { afterConnect as reportUsage } from './telemetry.js?v=1.21.20';
-import { tempo, attachPedalTapSender } from './tempo.js?v=1.21.20';
-import { detectFrost } from './onboarding.js?v=1.21.20';
-import { startDiagnostics, openDiagnostic } from './diagnostic.js?v=1.21.20';
-import { openBugReport } from './bug_report.js?v=1.21.20';
-import { openInputPanel } from './input_panel.js?v=1.21.20';
-import { firmwareVersion } from './telemetry.js?v=1.21.20';
-import { initPwa } from './pwa.js?v=1.21.20';
+import { MidiPedal, PedalFiles, checkRecord, recordLabel, crc32 } from './pedal.js?v=1.21.21';
+import { BlePedal } from './ble.js?v=1.21.21';
+import { Store, groupCache, PRESETS, parsePresetFile, recordCrc, assetName, presetEffectPositions, copyPresetEffects, samePresetRecord, presetName } from './store.js?v=1.21.21';
+import { convertIr, readWav, irWav } from './ir.js?v=1.21.21';
+import { LiveView, loadCatalog, useCatalog, isNative, hasCab, formatValue } from './live.js?v=1.21.21';
+import { chainColor } from './color.js?v=1.21.21';
+import { niceName, gearKind } from './gear.js?v=1.21.21';
+import { initFirmware, isBusy } from './firmware.js?v=1.21.21';
+import { SetlistView } from './setlist_view.js?v=1.21.21';
+import { SetlistStore } from './setlist.js?v=1.21.21';
+import { simulatedPedal } from './sim.js?v=1.21.21';
+import { DemoStore, readPresetRecord, buildPresetRecord } from './demo_store.js?v=1.21.21';
+import { isOld, playedBlock, wholeCatalog } from './gain_filters.js?v=1.21.21';
+import { storedValuesToHuman } from './stored_units.js?v=1.21.21';
+import { NativeLibrary } from './native/library.js?v=1.21.21';
+import { CAPTURES } from './native/files.js?v=1.21.21';
+import { libraryRoute, fileKind, matchingSlots, useLibraryFile, suggestedSlot } from './model_library.js?v=1.21.21';
+import { startI18n, keepName, translate } from './i18n.js?v=1.21.21';
+import { startSkins } from './skin.js?v=1.21.21';
+import { startPoster } from './poster.js?v=1.21.21';
+import { isApple, needsSecureAddress, showBluetoothHelp } from './bluetooth_help.js?v=1.21.21';
+import { startPhoneMenu } from './phone_menu.js?v=1.21.21';
+import { startSections } from './phone_sections.js?v=1.21.21';
+import { startPhoneKeyboard } from './phone_keyboard.js?v=1.21.21';
+import { ControllerView, controllerHasWork } from './controller_view.js?v=1.21.21';
+import { LooperView } from './looper_view.js?v=1.21.21';
+import { TunerPedal } from './tuner_view.js?v=1.21.21';
+import { MetronomeView } from './metronome_view.js?v=1.21.21';
+import { UsageView } from './usage_view.js?v=1.21.21';
+import { LevelMeters } from './level_meter.js?v=1.21.21';
+import { afterConnect as reportUsage } from './telemetry.js?v=1.21.21';
+import { tempo, attachPedalTapSender } from './tempo.js?v=1.21.21';
+import { detectFrost } from './onboarding.js?v=1.21.21';
+import { startDiagnostics, openDiagnostic } from './diagnostic.js?v=1.21.21';
+import { openBugReport } from './bug_report.js?v=1.21.21';
+import { openInputPanel } from './input_panel.js?v=1.21.21';
+import { firmwareVersion } from './telemetry.js?v=1.21.21';
+import { chainCost, refusal, pairOrder, tailCap } from './dsp_cost.js?v=1.21.21';
+import { initPwa } from './pwa.js?v=1.21.21';
 
-export const VERSION = '1.21.20';
+export const VERSION = '1.21.21';
 const $ = id => document.getElementById(id);
 const pad2 = i => String(i).padStart(2, '0');
 const state = {
@@ -107,28 +108,36 @@ function notice(text, { firmware = false, title = 'Something went wrong' } = {})
 }
 $('notice-close').onclick = () => notice('');
 /** Promise<bool> (or the typed text when `input` is given, or the chosen numbers
- * when `selects` [{label, options: [[value, text]], value}] is given; null on cancel). */
-function ask(title, text, ok = 'OK', { danger = false, input = null, selects = null } = {}) {
+ * when `selects` [{label, options: [[value, text]], value}] is given; null on cancel.
+ * `checks` [[value, text]] returns { picks, checks } and requires a selection. */
+function ask(title, text, ok = 'OK', { danger = false, input = null, selects = null, checks = null } = {}) {
   const d = $('confirm');
   $('confirm-title').textContent = title; $('confirm-text').textContent = text;
   $('confirm-ok').textContent = ok; $('confirm-ok').className = 'btn ' + (danger ? 'danger' : 'primary');
   $('confirm-input-label').hidden = !input;
   $('confirm-input').setCustomValidity('');
   if (input) { $('confirm-input-name').textContent = input.label; $('confirm-input').value = input.value; $('confirm-input').maxLength = input.maxLength ?? 16; }
-  const box = $('confirm-selects'); box.textContent = ''; box.hidden = !selects;
+  const box = $('confirm-selects'); box.textContent = ''; box.hidden = !selects && !checks;
   const picks = (selects || []).map(s => {
     const label = document.createElement('label'), name = document.createElement('span'), sel = document.createElement('select');
     name.className = 'inputlabel'; name.textContent = s.label;
     for (const [v, t] of s.options) sel.add(new Option(t, v));
     sel.value = String(s.value); label.append(name, sel); box.append(label); return sel;
   });
+  const checked = (checks || []).map(([value, text]) => {
+    const label = document.createElement('label'), cb = document.createElement('input'), name = document.createElement('span');
+    label.className = 'copy-effect-choice'; cb.type = 'checkbox'; cb.value = String(value); name.textContent = text;
+    label.append(cb, name); box.append(label); return cb;
+  });
+  const enabled = () => { $('confirm-ok').disabled = !!checks && !checked.some(c => c.checked); };
+  checked.forEach(c => c.onchange = enabled); enabled();
   d.returnValue = '';
   // Resolved from the buttons themselves (the dialog's close event alone proved unreliable),
   // with Escape (cancel) and a close from elsewhere as fallbacks; settles exactly once.
   return new Promise(resolve => {
     let settled = false;
     const finish = yes => {
-      if (settled) return;
+      if (settled || (yes && checks && !checked.some(c => c.checked))) return;
       if (yes && input?.validate) {
         const error = input.validate($('confirm-input').value);
         $('confirm-input').setCustomValidity(error || '');
@@ -136,7 +145,8 @@ function ask(title, text, ok = 'OK', { danger = false, input = null, selects = n
       }
       settled = true;
       d.onclose = d.oncancel = $('confirm-ok').onclick = $('confirm-cancel').onclick = null;
-      const value = input ? (yes ? $('confirm-input').value : null) : selects ? (yes ? picks.map(p => Number(p.value)) : null) : yes;
+      $('confirm-ok').disabled = false;
+      const value = checks ? (yes ? { picks: picks.map(p => Number(p.value)), checks: checked.filter(c => c.checked).map(c => Number(c.value)) } : null) : input ? (yes ? $('confirm-input').value : null) : selects ? (yes ? picks.map(p => Number(p.value)) : null) : yes;
       if (d.open) d.close(yes ? 'ok' : 'cancel');
       resolve(value);
     };
@@ -145,7 +155,8 @@ function ask(title, text, ok = 'OK', { danger = false, input = null, selects = n
     d.oncancel = () => finish(false);
     $('confirm-input').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); finish(true); } };   // Enter renames
     $('confirm-input').oninput = () => $('confirm-input').setCustomValidity('');
-    d.onclose = () => finish(d.returnValue === 'ok');
+    // A previous dialog's queued close event can arrive after the next step opens.
+    d.onclose = () => { if (!d.open) finish(d.returnValue === 'ok'); };
     if (!d.open) d.showModal();
     (input ? $('confirm-input') : picks[0] || $('confirm-ok')).focus();
   });
@@ -273,7 +284,7 @@ const looper = new LooperView($('looper'), {
   feet: () => controller?.feet() || null,
 });
 const metronome = new MetronomeView($('metronome'), { toast: (text, kind) => toast(text, kind) });
-import('./di_player.js?v=1.21.20').then(m => m.mountDiPlayer($('di-player'), { toast: (text, kind) => toast(text, kind) })).catch(() => { $('di-player').hidden = true; });
+import('./di_player.js?v=1.21.21').then(m => m.mountDiPlayer($('di-player'), { toast: (text, kind) => toast(text, kind) })).catch(() => { $('di-player').hidden = true; });
 // The one global tempo, tapped to the pedal when the "Send to pedal" option is on: on the pedal's own
 // already-open MIDI output (the same one the editor and controller use, never a second connection), and
 // only while a real pedal is connected -- in the demo (or with nothing connected) getOutput() is null and
@@ -717,7 +728,7 @@ $('amp-name').oninput = () => { $('amp-name').value = $('amp-name').value.replac
  *  { record, quality }; state.stopConversion() rejects it with an error marked cancelled. */
 function convertNam(nam, name, { progress = () => {}, info = () => {} } = {}) {
   const workers = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1));
-  const w = new Worker(new URL('./convert_worker.js?v=1.21.20', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('./convert_worker.js?v=1.21.21', import.meta.url), { type: 'module' });
   const t = state.train, trainAudio = t ? { x: Float32Array.from(t.x), rate: t.rate } : null;
   const cabIr = state.bakeCab ? Float32Array.from(state.bakeCab.h) : null;
   return new Promise((resolve, reject) => {
@@ -1036,7 +1047,7 @@ function processCab() {
 async function cabLevel(cab) {
   const out = $('cab-level'); out.hidden = true;
   if (!$('cab-autolevel').checked || !cab) return;
-  const { irLoudness, suggestVol } = await import('./level_match.js?v=1.21.20');
+  const { irLoudness, suggestVol } = await import('./level_match.js?v=1.21.21');
   if (state.cab !== cab) return;
   const s = suggestVol(irLoudness(cab.h)), db = `${s.offsetDb >= 0 ? '+' : ''}${s.offsetDb.toFixed(1)}`;
   out.textContent = s.clamped ? `Auto-level: this cabinet plays ${db} dB from the common level, more than the CAB block VOL can make up. Set VOL to ${s.vol} to come closest.`
@@ -1067,7 +1078,7 @@ $('cab-write').onclick = async () => {
 // then handed to the cabinet import above as a 32-bit float WAV, so it is converted and written like any other file.
 const blendIr = { a: null, b: null };
 let blendTimer = 0, blendName = '';
-const blendModule = () => import('./ir_blend.js?v=1.21.20');
+const blendModule = () => import('./ir_blend.js?v=1.21.21');
 const blendNum = (id, lo, hi) => { const v = Number($(id).value); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : 0; };
 function blendOptions() {
   return { mix: blendNum('blend-mix', 0, 100), invertB: $('blend-invert').checked, delayMs: blendNum('blend-delay', -20, 20),
@@ -1114,7 +1125,7 @@ $('blend-align').onclick = async () => {
 // Pick a capture or an IR on tone3000.com and load it here (web/tone3000.js). Without a registered TONE3000 app the
 // button opens tone3000.com in a new tab: download the file there and drop it on this page.
 async function tone3000Pick(kind) {
-  const T = await import('./tone3000.js?v=1.21.20'), note = $(`${libraryPrefix(kind)}-tone3000-note`);
+  const T = await import('./tone3000.js?v=1.21.21'), note = $(`${libraryPrefix(kind)}-tone3000-note`);
   if (!T.CLIENT_ID) {
     window.open(T.SITE, '_blank', 'noopener');
     note.textContent = kind === 'cabs' ? 'TONE3000 opened in a new tab. Download an IR (.wav) there, then drop it here.'
@@ -1158,7 +1169,7 @@ const leveledRecords = new WeakMap();
 async function outRecord(r) {
   if (!$('amp-autolevel').checked) return r;
   if (!leveledRecords.has(r)) {
-    const { levelMatchFcm } = await import('./level_match.js?v=1.21.20');
+    const { levelMatchFcm } = await import('./level_match.js?v=1.21.21');
     try { leveledRecords.set(r, levelMatchFcm(r)); } catch { leveledRecords.set(r, { record: r, applied: false }); }
   }
   return leveledRecords.get(r).record;
@@ -1606,6 +1617,75 @@ async function duplicateTo(i) {
   if (state.presets[j] && !(await ask(`Replace preset ${pad2(j + 1)}?`, `"${state.presets[j].name}" is overwritten with the copy.`, 'Replace', { danger: true }))) return;
   if (await exclusive('Duplicating a preset', async () => { const r = await state.store.presetGet(i); if (!r) throw new Error('the preset could not be read'); await state.store.presetPut(j, r); }, refreshPresets)) { lib.sel = j; renderPresets(); toast(`Copied to preset ${pad2(j + 1)}.`, 'ok'); }
 }
+/** Transfer saved effects without loading either preset or touching any other
+ * preset. Preview actual records; an active destination is excluded because
+ * the pedal's live chain can otherwise overwrite the copied stored sound. */
+async function copyEffectsTo(i) {
+  const store = state.store, catalog = lib.catalog, stored = state.mode !== 'demo';
+  if (!store || !catalog || state.op || lib.pending) return;
+  await lib.reading;
+  if (state.store !== store || lib.pending) return;
+  let source, destination, current;
+  if (!await exclusive('Reading source preset', async () => {
+    source = await store.presetGet(i); if (!source) throw new Error('The source preset could not be read.');
+    const status = await live.live?.presetStatus();
+    if (!status || status.busy || status.queued !== 255) throw new Error('Wait for the playing preset to finish loading.');
+    current = status.current;
+  }, async () => {})) return;
+  if (state.store !== store) return;
+  const label = type => niceName(catalog.effects[type]?.name || (type === 255 ? 'Empty' : `Effect ${type}`));
+  const from = presetEffectPositions(source), sourceName = presetName(source) || pad2(i + 1);
+  const selectable = from.filter(b => b.type !== 255 && ![3, 33].includes(b.type) && catalog.effects[b.type]);
+  const targets = Object.keys(state.presets).map(Number).filter(j => j !== i && j !== current).sort((a, b) => a - b);
+  if (!selectable.length || !targets.length) { toast('Choose a preset with copyable effects and another saved, inactive destination preset.', 'bad'); return; }
+  const selection = await ask(`Copy effects from ${pad2(i + 1)} · ${sourceName}`, 'Select one or more saved effects. The currently playing preset is not a destination; load another preset first if needed. NAM captures and cabinets are not copied here.', 'Continue', {
+    selects: [{ label: 'Destination preset', value: targets[0], options: targets.map(j => [j, `${pad2(j + 1)} · ${state.presets[j].name}`]) }],
+    checks: selectable.map(b => [b.position, `Block ${b.position + 1} · ${label(b.type)}`]),
+  });
+  if (!selection || state.store !== store || lib.pending) return;
+  const j = selection.picks[0]; if (!targets.includes(j)) return;
+  if (!await exclusive('Reading destination preset', async () => { destination = await store.presetGet(j); if (!destination) throw new Error('The destination preset could not be read.'); }, async () => {})) return;
+  if (state.store !== store) return;
+  const to = presetEffectPositions(destination), options = to.filter(b => ![3, 33].includes(b.type));
+  if (options.length < selection.checks.length) { toast('Not enough destination blocks. Choose fewer effects or another preset.', 'bad'); return; }
+  const reserved = new Set(), mapping = selection.checks.map(a => {
+    const same = options.find(b => b.position === a && !reserved.has(b.position)), free = options.find(b => b.type === 255 && !reserved.has(b.position)), next = options.find(b => !reserved.has(b.position));
+    const pos = (same || free || next).position; reserved.add(pos);
+    return { label: `Block ${a + 1} · ${label(from[a].type)} →`, value: pos, options: options.map(b => [b.position, `Block ${b.position + 1} · ${label(b.type)}${b.type === 255 ? '' : ' (replace)'}`]) };
+  });
+  const positions = await ask(`Destination ${pad2(j + 1)} · ${presetName(destination)}`, 'Choose where each effect goes. Matching block positions keep MIDI assignments consistent. Occupied blocks are marked replace.', 'Review copy', { selects: mapping });
+  if (!positions || state.store !== store || lib.pending) return;
+  let plan;
+  try {
+    plan = copyPresetEffects(source, destination, selection.checks.map((a, k) => ({ from: a, to: positions[k] })));
+    const d = libHuman(readPresetRecord(plan.record, { floats: stored }), stored);
+    if (d.types.some(t => t !== 255 && !catalog.effects[t])) throw new Error('The resulting chain contains an unsupported effect.');
+    const vals = d.values.map((values, k) => ({ type: d.types[k], values }));
+    // A complete chain can be checked one block at a time, with its own
+    // slot empty, so same-type replacements still get memory checks.
+    for (const [k, t] of d.types.entries()) {
+      if (t === 255) continue;
+      const without = [...d.types]; without[k] = 255;
+      const r = refusal(catalog, without, vals, k, t);
+      if (r && r.kind !== 'dsp') throw new Error('The copied effects cannot share this chain’s effect memory. Choose another destination or fewer effects.');
+      const cap = tailCap(catalog, d.types, vals, k);
+      if (cap && vals[k].values[cap.p] > cap.ms) throw new Error('The resulting chain would shorten a delay. Choose another block or effect combination.');
+    }
+    if (catalog.dsp && chainCost(catalog, d.types, vals) > catalog.dsp.limit) throw new Error('The resulting chain exceeds the DSP limit. Choose fewer effects.');
+    if (pairOrder(catalog, d.types, d.order).some((v, k) => v !== d.order[k])) throw new Error('The resulting chain would move a cabinet block. Choose another position.');
+  } catch (e) { toast(e.message, 'bad'); return; }
+  const replace = plan.changes.some(c => c.replaced != null), lines = plan.changes.map(c => `Block ${c.to + 1}: ${label(c.type)}${c.replaced != null ? ` replaces ${label(c.replaced)}` : ' → empty'}`);
+  const message = `${lines.join('\n')}\n\n${replace ? 'WARNING: the listed existing effects, settings and CTL assignments will be overwritten. ' : ''}Only these blocks in preset ${pad2(j + 1)} will change. Its name and other effects stay unchanged. Songs using this preset will play its updated chain.`;
+  if (!await ask(replace ? 'Overwrite existing effects?' : 'Copy selected effects?', message, replace ? 'Overwrite & copy' : 'Copy effects', { danger: replace })) return;
+  if (state.store !== store || lib.pending) { toast('The pedal or preset list changed. Start the copy again.', 'bad'); return; }
+  if (await exclusive('Copying preset effects', async () => {
+    if (!samePresetRecord(source, await store.presetGet(i))) throw new Error('The source changed since preview. Nothing was copied.');
+    const status = await live.live?.presetStatus();
+    if (!status || status.busy || status.queued !== 255 || status.current === j) throw new Error('The destination may now be playing or loading. Load a different preset and retry.');
+    if (state.store !== store) throw new Error('The pedal connection changed.');
+    await store.presetReplaceChecked(j, destination, plan.record);
+  }, refreshPresets)) { lib.sel = j; renderPresets(); toast(`Copied ${plan.changes.length} effect${plan.changes.length === 1 ? '' : 's'} to preset ${pad2(j + 1)}.`, 'ok'); }
+}
 async function openInEditor(i) { if (i === state.current || await libLoad(i)) go('live'); }
 function libDetail() {
   libDetailBuild();
@@ -1639,6 +1719,9 @@ function libDetailBuild() {
     li.append(sw, hx('span', 'code', b.code), hx('span', 'fx', niceName(b.eff.name)), hx('span', 'val', b.param), hx('i', 'led' + (b.on ? ' on' : ''))); ul.append(li);
   }
   box.append(ul);
+  const copy = hx('button', 'btn ghost copy-effects-btn', 'Copy effects…'); copy.type = 'button';
+  copy.disabled = !!state.op || !c?.blocks.some(b => b.eff && ![3, 33].includes(b.type)); copy.onclick = () => copyEffectsTo(i).catch(e => toast(e.message || String(e), 'bad'));
+  box.append(copy);
   const open = hx('button', 'btn primary', 'Open in Editor'); open.type = 'button'; open.disabled = !!state.op; open.onclick = () => openInEditor(i); acts.append(open);
   const row = hx('div', 'libacts2'); acts.append(row);
   const sub = (txt, fn, label, cls = 'ghost') => { const b = hx('button', 'btn ' + cls, txt); b.type = 'button'; b.disabled = !!state.op; if (label) b.setAttribute('aria-label', label); b.onclick = fn; row.append(b); return b; };
