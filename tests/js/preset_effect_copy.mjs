@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { crc32 } from '../../web/pedal.js?v=1.21.21';
-import { Store, checkPreset, copyPresetEffects, presetEffectPositions, recordStride, samePresetRecord } from '../../web/store.js?v=1.21.21';
-import { DemoStore, buildPresetRecord, readPresetRecord } from '../../web/demo_store.js?v=1.21.21';
+import { crc32 } from '../../web/pedal.js?v=1.21.22';
+import { Store, checkPreset, copyPresetEffects, defaultCopyPositions, presetEffectPositions, recordStride, samePresetRecord } from '../../web/store.js?v=1.21.22';
+import { DemoStore, buildPresetRecord, readPresetRecord } from '../../web/demo_store.js?v=1.21.22';
 const seal = r => { new DataView(r.buffer).setUint32(r.length - 4, crc32(r.subarray(0, -4)), true); return r; };
 function fixture(name, n, native, source) {
   const types = source ? [29, 42, 3, 255, 1, 19] : [1, 3, 8, 255, 29, 255];
@@ -60,9 +60,9 @@ console.log('Preset effect copy: exact slot data, CTL, untouched blocks, stale w
 
 // Review regression: DUALECHO's appended QUALITY is absent in an older
 // version-4 record. The controller recalls its default (STD), not eff.load.
-import { validatePresetChain, chainCost } from '../../web/dsp_cost.js?v=1.21.21';
-import { storedValuesToHuman, GATE_KNOB } from '../../web/stored_units.js?v=1.21.21';
-import { FILES, PedalFiles } from '../../web/pedal.js?v=1.21.21';
+import { validatePresetChain, chainCost, tailCap } from '../../web/dsp_cost.js?v=1.21.22';
+import { storedValuesToHuman, GATE_KNOB } from '../../web/stored_units.js?v=1.21.22';
+import { FILES, PedalFiles } from '../../web/pedal.js?v=1.21.22';
 const nativeCatalog=JSON.parse(readFileSync(new URL('../../web/effects-48k.json',import.meta.url)));
 const legacyTypes=[80,51,8,3,22,255,255,255,255];
 const legacyValues=legacyTypes.map(t=>(nativeCatalog.effects[t]?.params||[]).map(p=>p.initial/p.scale));
@@ -81,6 +81,57 @@ assert.deepEqual(legacyCopy,beforeValidation,'raw bytes remain unchanged');
 oldD.values[0].push(0);assert.equal(chainCost(nativeCatalog,oldD.types,oldVals),213900);
 assert.throws(()=>validatePresetChain(nativeCatalog,oldD),/DSP limit/);
 oldD.values[0][7]=NaN;assert.throws(()=>validatePresetChain(nativeCatalog,oldD),/DSP limit/);
+
+// Maintainer regression: a previously capped delay remains playable at the same
+// effective time. Test the complete copy plan including non-identity slot order.
+for (const cat of [catalog, nativeCatalog]) {
+  const chain = (types, order = [0,1,2,3,4,5,6,7,8]) => ({
+    native: cat.rate === 48000, types: [...types,...Array(9-types.length).fill(255)],
+    enabled: [...types.map(t=>t !== 255),...Array(9-types.length).fill(0)],
+    values: [...types.map(t=>(cat.effects[t]?.params||[]).map(p=>p.initial)),...Array(9-types.length).fill([])],
+    order,
+  });
+  const copy = (srcChain, dstChain, instructions) => {
+    const sr=buildPresetRecord('SRC',srcChain),dr=buildPresetRecord('DST',dstChain);
+    const plan=copyPresetEffects(sr,dr,instructions);
+    const source=readPresetRecord(sr,{floats:true}),destination=readPresetRecord(dr,{floats:true}),after=readPresetRecord(plan.record,{floats:true});
+    return {after, destination, source, changes:plan.changes, check:()=>validatePresetChain(cat,after,{source,destination,changes:plan.changes})};
+  };
+  const capped = chain([68,17,255],[2,1,0,3,4,5,6,7,8]), gain=chain([0]);
+  const max = d => tailCap(cat,d.types,d.types.map((type,k)=>({type,values:d.values[k]})),1)?.ms;
+  const same=copy(gain,capped,[{from:0,to:0}]);
+  assert.ok(max(same.destination)<same.destination.values[1][2]);
+  assert.equal(max(same.destination),max(same.after)); same.check();
+  assert.equal(same.after.values[1][2],same.destination.values[1][2],'stored TIME unchanged');
+  // Replacing the owner with the high-quality version really reduces playback.
+  const hq=chain([68]); hq.values[0][6]=1;
+  const short=copy(hq,capped,[{from:0,to:2}]);
+  assert.ok(max(short.after)<max(short.destination)); assert.throws(short.check,/shorten a delay/);
+  const shortTime=structuredClone(capped); shortTime.values[1][2]=80;
+  const ok=copy(hq,shortTime,[{from:0,to:2}]);
+  assert.ok(max(ok.after)<max(ok.destination) && max(ok.after)>=80); ok.check();
+  // Newly adding SHIMMER reduces an otherwise uncapped delay.
+  const uncapped=chain([255,17,255]);
+  assert.throws(copy(chain([68]),uncapped,[{from:0,to:0}]).check,/shorten a delay/);
+  // Incoming delays use their own source baseline, never the prior target's
+  // shorter unrelated TIME. Copying the already-capped source is permitted
+  // if its actual sound isn't shortened further.
+  const src=chain([68,17,255],[1,2,0,3,4,5,6,7,8]);
+  const dst=chain([68,17,255],[2,0,1,3,4,5,6,7,8]); dst.values[1][2]=80;
+  copy(src,dst,[{from:0,to:2}]).check();
+  const d=chain([68,17]); d.values[1][2]=80;
+  assert.throws(copy(chain([17]),d,[{from:0,to:1}]).check,/shorten a delay/);
+  // Missing parameter defaults are applied to both sides.
+  const missing=structuredClone(capped); missing.values[0].pop();
+  copy(gain,missing,[{from:0,to:0}]).check();
+}
+// Reserve exact matches before assigning unmatched effects to empties or
+// replacements: early position 0 is protected, position 1 is an exact match.
+assert.deepEqual(defaultCopyPositions([0,1],[{position:1,type:1},{position:2,type:2}]),[2,1]);
+assert.deepEqual(defaultCopyPositions([0,1],[{position:1,type:1},{position:2,type:2},{position:3,type:255}]),[3,1]);
+assert.deepEqual(defaultCopyPositions([0,1],[{position:0,type:2},{position:1,type:1}]),[0,1]);
+assert.throws(()=>defaultCopyPositions([0,1],[{position:1,type:1}]),/Not enough/);
+console.log('Effect-copy review: retained and incoming delay baselines, normalized defaults, exact position reservation passed');
 
 // A real Store/PedalFiles path with NOR-like flash. Recall during the slow
 // initial file reads must refuse prior to erase; recall after data programming

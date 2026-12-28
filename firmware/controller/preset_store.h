@@ -68,8 +68,9 @@ static uint32_t store_group(uint32_t firm,const char *name,unsigned bytes)
 }
 static uint32_t store_crc_ram(const uint8_t *b,unsigned n)
 {uint32_t c=0xffffffffu;unsigned k;while(n--){c^=*b++;for(k=0;k<8u;++k)c=(c>>1)^(0xedb88320u&(0u-(c&1u)));}return ~c;}
-static int store_sector_blank(unsigned s)
-{uint32_t a=FROST_FILES_BASE+s*FROST_FILES_SECTOR,i;for(i=0;i<FROST_FILES_SECTOR;i+=4)if(files_word(a+i)!=0xffffffffu)return 0;return 1;}
+static int flash_sector_blank(uint32_t a)
+{unsigned i;for(i=0;i<FROST_FILES_SECTOR;i+=4)if(files_word(a+i)!=0xffffffffu)return 0;return 1;}
+static int store_sector_blank(unsigned s){return flash_sector_blank(FROST_FILES_BASE+s*FROST_FILES_SECTOR);}
 /* The NAM leaves the flash only short gaps between audio blocks: 4 KB take some seconds. So a write runs in the background,
  * a piece per main-loop pass, in the same order as regular Frost's: a free sector, the data, read back, the header, and only
  * then the older copies go. Until the header is there the old copy counts. store_buf belongs to the job while it runs. */

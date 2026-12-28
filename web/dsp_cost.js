@@ -195,16 +195,29 @@ export function tailCap(catalog, types, vals, s) {
   return ms < catalog.effects[t].params[p].max ? { p, ms, owner } : null;
 }
 
-/** Validate a complete saved preset in knob units, as firmware recall does.
- * Older records can omit appended parameters; the firmware supplies each
- * missing parameter's initial value, not the base cost for an unspecified
- * mode. This normalizes only an admission view, never the stored record. */
-export function validatePresetChain(catalog, { types, values, order }) {
-  if (types.some(t => t !== EMPTY && !catalog.effects[t])) throw new Error('The resulting chain contains an unsupported effect.');
-  const vals = types.map((type, k) => ({ type, values: (catalog.effects[type]?.params || []).map((p, i) => {
+/** Defaults used on recall, in a separate view that never changes a stored record. */
+function recallValues(catalog, { types, values }) {
+  return types.map((type, k) => ({ type, values: (catalog.effects[type]?.params || []).map((p, i) => {
     const v = values[k]?.[i];
     return v == null || Number.isNaN(v) ? p.initial : v;
   }) }));
+}
+function effectiveDelay(catalog, types, vals, slot) {
+  const p = RING.tails[types[slot]];
+  if (p === undefined) return null;
+  const time = vals[slot].values[p], cap = tailCap(catalog, types, vals, slot);
+  return cap ? Math.min(time, cap.ms) : time;
+}
+/** Validate a complete saved preset in knob units, as firmware recall does.
+ * Delay TIME can already exceed the ring's cap in a playable saved preset.
+ * Reject only a new loss of effective delay time: retained blocks compare to
+ * the original destination, copied blocks to the original source (not the
+ * unrelated effect they replace). Changes use visible chain positions. */
+export function validatePresetChain(catalog, { types, values, order }, { destination, source, changes = [] } = {}) {
+  if (types.some(t => t !== EMPTY && !catalog.effects[t])) throw new Error('The resulting chain contains an unsupported effect.');
+  const vals = recallValues(catalog, { types, values });
+  const original = destination && recallValues(catalog, destination), incoming = source && recallValues(catalog, source);
+  const copied = new Map(changes.map(c => [order[c.to], source?.order[c.from]]));
   // Test the full chain with each occupied slot temporarily absent, so
   // replacing a block with the same type still checks its memory admission.
   for (const [k, t] of types.entries()) {
@@ -212,8 +225,14 @@ export function validatePresetChain(catalog, { types, values, order }) {
     const without = [...types]; without[k] = EMPTY;
     const r = refusal(catalog, without, vals, k, t);
     if (r && r.kind !== 'dsp') throw new Error('The copied effects cannot share this chain’s effect memory. Choose another destination or fewer effects.');
-    const cap = tailCap(catalog, types, vals, k);
-    if (cap && vals[k].values[cap.p] > cap.ms) throw new Error('The resulting chain would shorten a delay. Choose another block or effect combination.');
+    const after = effectiveDelay(catalog, types, vals, k);
+    if (after != null) {
+      const fromCopy = copied.has(k), beforeSlot = fromCopy ? copied.get(k) : k;
+      const baseline = fromCopy ? source : destination, beforeVals = fromCopy ? incoming : original;
+      const before = baseline?.types[beforeSlot] === t
+        ? effectiveDelay(catalog, baseline.types, beforeVals, beforeSlot) : vals[k].values[RING.tails[t]];
+      if (after < before) throw new Error('The resulting chain would shorten a delay. Choose another block or effect combination.');
+    }
   }
   if (catalog.dsp && chainCost(catalog, types, vals) > catalog.dsp.limit) throw new Error('The resulting chain exceeds the DSP limit. Choose fewer effects.');
   if (pairOrder(catalog, types, order).some((v, k) => v !== order[k])) throw new Error('The resulting chain would move a cabinet block. Choose another position.');

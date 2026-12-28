@@ -1,46 +1,46 @@
 // Frost web: connection, navigation, live editor, AMP models, cabinets, presets, firmware.
 // Device protocols live in pedal.js / store.js / live.js / firmware.js; this file is the page glue.
-import { MidiPedal, PedalFiles, checkRecord, recordLabel, crc32 } from './pedal.js?v=1.21.21';
-import { BlePedal } from './ble.js?v=1.21.21';
-import { Store, groupCache, PRESETS, parsePresetFile, recordCrc, assetName, presetEffectPositions, copyPresetEffects, samePresetRecord, presetName } from './store.js?v=1.21.21';
-import { convertIr, readWav, irWav } from './ir.js?v=1.21.21';
-import { LiveView, loadCatalog, useCatalog, isNative, hasCab, formatValue } from './live.js?v=1.21.21';
-import { chainColor } from './color.js?v=1.21.21';
-import { niceName, gearKind } from './gear.js?v=1.21.21';
-import { initFirmware, isBusy } from './firmware.js?v=1.21.21';
-import { SetlistView } from './setlist_view.js?v=1.21.21';
-import { SetlistStore } from './setlist.js?v=1.21.21';
-import { simulatedPedal } from './sim.js?v=1.21.21';
-import { DemoStore, readPresetRecord, buildPresetRecord } from './demo_store.js?v=1.21.21';
-import { isOld, playedBlock, wholeCatalog } from './gain_filters.js?v=1.21.21';
-import { storedValuesToHuman } from './stored_units.js?v=1.21.21';
-import { NativeLibrary } from './native/library.js?v=1.21.21';
-import { CAPTURES } from './native/files.js?v=1.21.21';
-import { libraryRoute, fileKind, matchingSlots, useLibraryFile, suggestedSlot } from './model_library.js?v=1.21.21';
-import { startI18n, keepName, translate } from './i18n.js?v=1.21.21';
-import { startSkins } from './skin.js?v=1.21.21';
-import { startPoster } from './poster.js?v=1.21.21';
-import { isApple, needsSecureAddress, showBluetoothHelp } from './bluetooth_help.js?v=1.21.21';
-import { startPhoneMenu } from './phone_menu.js?v=1.21.21';
-import { startSections } from './phone_sections.js?v=1.21.21';
-import { startPhoneKeyboard } from './phone_keyboard.js?v=1.21.21';
-import { ControllerView, controllerHasWork } from './controller_view.js?v=1.21.21';
-import { LooperView } from './looper_view.js?v=1.21.21';
-import { TunerPedal } from './tuner_view.js?v=1.21.21';
-import { MetronomeView } from './metronome_view.js?v=1.21.21';
-import { UsageView } from './usage_view.js?v=1.21.21';
-import { LevelMeters } from './level_meter.js?v=1.21.21';
-import { afterConnect as reportUsage } from './telemetry.js?v=1.21.21';
-import { tempo, attachPedalTapSender } from './tempo.js?v=1.21.21';
-import { detectFrost } from './onboarding.js?v=1.21.21';
-import { startDiagnostics, openDiagnostic } from './diagnostic.js?v=1.21.21';
-import { openBugReport } from './bug_report.js?v=1.21.21';
-import { openInputPanel } from './input_panel.js?v=1.21.21';
-import { firmwareVersion } from './telemetry.js?v=1.21.21';
-import { validatePresetChain } from './dsp_cost.js?v=1.21.21';
-import { initPwa } from './pwa.js?v=1.21.21';
+import { MidiPedal, PedalFiles, checkRecord, recordLabel, crc32 } from './pedal.js?v=1.21.22';
+import { BlePedal } from './ble.js?v=1.21.22';
+import { Store, groupCache, PRESETS, parsePresetFile, recordCrc, assetName, presetEffectPositions, defaultCopyPositions, copyPresetEffects, samePresetRecord, presetName } from './store.js?v=1.21.22';
+import { convertIr, readWav, irWav } from './ir.js?v=1.21.22';
+import { LiveView, loadCatalog, useCatalog, isNative, hasCab, formatValue } from './live.js?v=1.21.22';
+import { chainColor } from './color.js?v=1.21.22';
+import { niceName, gearKind } from './gear.js?v=1.21.22';
+import { initFirmware, isBusy } from './firmware.js?v=1.21.22';
+import { SetlistView } from './setlist_view.js?v=1.21.22';
+import { SetlistStore } from './setlist.js?v=1.21.22';
+import { simulatedPedal } from './sim.js?v=1.21.22';
+import { DemoStore, readPresetRecord, buildPresetRecord } from './demo_store.js?v=1.21.22';
+import { isOld, playedBlock, wholeCatalog } from './gain_filters.js?v=1.21.22';
+import { storedValuesToHuman } from './stored_units.js?v=1.21.22';
+import { NativeLibrary } from './native/library.js?v=1.21.22';
+import { CAPTURES } from './native/files.js?v=1.21.22';
+import { libraryRoute, fileKind, matchingSlots, useLibraryFile, suggestedSlot } from './model_library.js?v=1.21.22';
+import { startI18n, keepName, translate } from './i18n.js?v=1.21.22';
+import { startSkins } from './skin.js?v=1.21.22';
+import { startPoster } from './poster.js?v=1.21.22';
+import { isApple, needsSecureAddress, showBluetoothHelp } from './bluetooth_help.js?v=1.21.22';
+import { startPhoneMenu } from './phone_menu.js?v=1.21.22';
+import { startSections } from './phone_sections.js?v=1.21.22';
+import { startPhoneKeyboard } from './phone_keyboard.js?v=1.21.22';
+import { ControllerView, controllerHasWork } from './controller_view.js?v=1.21.22';
+import { LooperView } from './looper_view.js?v=1.21.22';
+import { TunerPedal } from './tuner_view.js?v=1.21.22';
+import { MetronomeView } from './metronome_view.js?v=1.21.22';
+import { UsageView } from './usage_view.js?v=1.21.22';
+import { LevelMeters } from './level_meter.js?v=1.21.22';
+import { afterConnect as reportUsage } from './telemetry.js?v=1.21.22';
+import { tempo, attachPedalTapSender } from './tempo.js?v=1.21.22';
+import { detectFrost } from './onboarding.js?v=1.21.22';
+import { startDiagnostics, openDiagnostic } from './diagnostic.js?v=1.21.22';
+import { openBugReport } from './bug_report.js?v=1.21.22';
+import { openInputPanel } from './input_panel.js?v=1.21.22';
+import { firmwareVersion } from './telemetry.js?v=1.21.22';
+import { validatePresetChain } from './dsp_cost.js?v=1.21.22';
+import { initPwa } from './pwa.js?v=1.21.22';
 
-export const VERSION = '1.21.21';
+export const VERSION = '1.21.22';
 const $ = id => document.getElementById(id);
 const pad2 = i => String(i).padStart(2, '0');
 const state = {
@@ -110,9 +110,18 @@ $('notice-close').onclick = () => notice('');
 /** Promise<bool> (or the typed text when `input` is given, or the chosen numbers
  * when `selects` [{label, options: [[value, text]], value}] is given; null on cancel.
  * `checks` [[value, text]] returns { picks, checks } and requires a selection. */
-function ask(title, text, ok = 'OK', { danger = false, input = null, selects = null, checks = null } = {}) {
+function ask(title, text, ok = 'OK', { danger = false, input = null, selects = null, checks = null, validatePicks = null } = {}) {
   const d = $('confirm');
-  $('confirm-title').textContent = title; $('confirm-text').textContent = text;
+  $('confirm-title').textContent = title;
+  const description = $('confirm-text');
+  // Separate the review lines so the language tables can translate each
+  // sentence while retaining its line breaks and the user's preset names.
+  if (Array.isArray(text)) {
+    description.replaceChildren(...text.flatMap((line, k) => {
+      const part = document.createElement('span'); part.textContent = line;
+      return k ? [document.createTextNode('\n'), part] : [part];
+    }));
+  } else description.textContent = text;
   $('confirm-ok').textContent = ok; $('confirm-ok').className = 'btn ' + (danger ? 'danger' : 'primary');
   $('confirm-input-label').hidden = !input;
   $('confirm-input').setCustomValidity('');
@@ -129,6 +138,14 @@ function ask(title, text, ok = 'OK', { danger = false, input = null, selects = n
     label.className = 'copy-effect-choice'; cb.type = 'checkbox'; cb.value = String(value); name.textContent = text;
     label.append(cb, name); box.append(label); return cb;
   });
+  const error = document.createElement('p'); error.className = 'confirm-pick-error'; error.setAttribute('role', 'alert'); error.hidden = true;
+  if (validatePicks) box.append(error);
+  const validate = () => {
+    const message = validatePicks?.(picks.map(p => Number(p.value)));
+    error.textContent = message || ''; error.hidden = !message;
+    return !message;
+  };
+  if (validatePicks) picks.forEach(p => p.onchange = () => { if (!error.hidden) validate(); });
   const enabled = () => { $('confirm-ok').disabled = !!checks && !checked.some(c => c.checked); };
   checked.forEach(c => c.onchange = enabled); enabled();
   d.returnValue = '';
@@ -138,6 +155,7 @@ function ask(title, text, ok = 'OK', { danger = false, input = null, selects = n
     let settled = false;
     const finish = yes => {
       if (settled || (yes && checks && !checked.some(c => c.checked))) return;
+      if (yes && validatePicks && !validate()) return;
       if (yes && input?.validate) {
         const error = input.validate($('confirm-input').value);
         $('confirm-input').setCustomValidity(error || '');
@@ -284,7 +302,7 @@ const looper = new LooperView($('looper'), {
   feet: () => controller?.feet() || null,
 });
 const metronome = new MetronomeView($('metronome'), { toast: (text, kind) => toast(text, kind) });
-import('./di_player.js?v=1.21.21').then(m => m.mountDiPlayer($('di-player'), { toast: (text, kind) => toast(text, kind) })).catch(() => { $('di-player').hidden = true; });
+import('./di_player.js?v=1.21.22').then(m => m.mountDiPlayer($('di-player'), { toast: (text, kind) => toast(text, kind) })).catch(() => { $('di-player').hidden = true; });
 // The one global tempo, tapped to the pedal when the "Send to pedal" option is on: on the pedal's own
 // already-open MIDI output (the same one the editor and controller use, never a second connection), and
 // only while a real pedal is connected -- in the demo (or with nothing connected) getOutput() is null and
@@ -728,7 +746,7 @@ $('amp-name').oninput = () => { $('amp-name').value = $('amp-name').value.replac
  *  { record, quality }; state.stopConversion() rejects it with an error marked cancelled. */
 function convertNam(nam, name, { progress = () => {}, info = () => {} } = {}) {
   const workers = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1));
-  const w = new Worker(new URL('./convert_worker.js?v=1.21.21', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('./convert_worker.js?v=1.21.22', import.meta.url), { type: 'module' });
   const t = state.train, trainAudio = t ? { x: Float32Array.from(t.x), rate: t.rate } : null;
   const cabIr = state.bakeCab ? Float32Array.from(state.bakeCab.h) : null;
   return new Promise((resolve, reject) => {
@@ -1047,7 +1065,7 @@ function processCab() {
 async function cabLevel(cab) {
   const out = $('cab-level'); out.hidden = true;
   if (!$('cab-autolevel').checked || !cab) return;
-  const { irLoudness, suggestVol } = await import('./level_match.js?v=1.21.21');
+  const { irLoudness, suggestVol } = await import('./level_match.js?v=1.21.22');
   if (state.cab !== cab) return;
   const s = suggestVol(irLoudness(cab.h)), db = `${s.offsetDb >= 0 ? '+' : ''}${s.offsetDb.toFixed(1)}`;
   out.textContent = s.clamped ? `Auto-level: this cabinet plays ${db} dB from the common level, more than the CAB block VOL can make up. Set VOL to ${s.vol} to come closest.`
@@ -1078,7 +1096,7 @@ $('cab-write').onclick = async () => {
 // then handed to the cabinet import above as a 32-bit float WAV, so it is converted and written like any other file.
 const blendIr = { a: null, b: null };
 let blendTimer = 0, blendName = '';
-const blendModule = () => import('./ir_blend.js?v=1.21.21');
+const blendModule = () => import('./ir_blend.js?v=1.21.22');
 const blendNum = (id, lo, hi) => { const v = Number($(id).value); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : 0; };
 function blendOptions() {
   return { mix: blendNum('blend-mix', 0, 100), invertB: $('blend-invert').checked, delayMs: blendNum('blend-delay', -20, 20),
@@ -1125,7 +1143,7 @@ $('blend-align').onclick = async () => {
 // Pick a capture or an IR on tone3000.com and load it here (web/tone3000.js). Without a registered TONE3000 app the
 // button opens tone3000.com in a new tab: download the file there and drop it on this page.
 async function tone3000Pick(kind) {
-  const T = await import('./tone3000.js?v=1.21.21'), note = $(`${libraryPrefix(kind)}-tone3000-note`);
+  const T = await import('./tone3000.js?v=1.21.22'), note = $(`${libraryPrefix(kind)}-tone3000-note`);
   if (!T.CLIENT_ID) {
     window.open(T.SITE, '_blank', 'noopener');
     note.textContent = kind === 'cabs' ? 'TONE3000 opened in a new tab. Download an IR (.wav) there, then drop it here.'
@@ -1169,7 +1187,7 @@ const leveledRecords = new WeakMap();
 async function outRecord(r) {
   if (!$('amp-autolevel').checked) return r;
   if (!leveledRecords.has(r)) {
-    const { levelMatchFcm } = await import('./level_match.js?v=1.21.21');
+    const { levelMatchFcm } = await import('./level_match.js?v=1.21.22');
     try { leveledRecords.set(r, levelMatchFcm(r)); } catch { leveledRecords.set(r, { record: r, applied: false }); }
   }
   return leveledRecords.get(r).record;
@@ -1625,11 +1643,16 @@ async function duplicateTo(i) {
 /** Transfer saved effects without loading either preset or touching any other
  * preset. Preview actual records; an active destination is excluded because
  * the pedal's live chain can otherwise overwrite the copied stored sound. */
+function copyOrderPending() {
+  if (!lib.pending) return false;
+  toast('Apply or discard the pending preset order before copying effects.', 'bad');
+  return true;
+}
 async function copyEffectsTo(i) {
   const store = state.store, catalog = lib.catalog, stored = state.mode !== 'demo';
-  if (!store || !catalog || state.op || lib.pending) return;
+  if (copyOrderPending() || !store || !catalog || state.op) return;
   await lib.reading;
-  if (state.store !== store || lib.pending) return;
+  if (copyOrderPending() || state.store !== store) return;
   let source, destination, current;
   if (!await exclusive('Reading source preset', async () => {
     source = await store.presetGet(i); if (!source) throw new Error('The source preset could not be read.');
@@ -1637,7 +1660,7 @@ async function copyEffectsTo(i) {
     if (!status || status.busy || status.queued !== 255) throw new Error('Wait for the playing preset to finish loading.');
     current = status.current;
   }, async () => {})) return;
-  if (state.store !== store) return;
+  if (copyOrderPending() || state.store !== store) return;
   const label = type => niceName(catalog.effects[type]?.name || (type === 255 ? 'Empty' : `Effect ${type}`));
   const from = presetEffectPositions(source), sourceName = presetName(source) || pad2(i + 1);
   const selectable = from.filter(b => b.type !== 255 && ![3, 33].includes(b.type) && catalog.effects[b.type]);
@@ -1647,33 +1670,38 @@ async function copyEffectsTo(i) {
     selects: [{ label: 'Destination preset', value: targets[0], options: targets.map(j => [j, `${pad2(j + 1)} · ${state.presets[j].name}`]) }],
     checks: selectable.map(b => [b.position, `Block ${b.position + 1} · ${label(b.type)}`]),
   });
-  if (!selection || state.store !== store || lib.pending) return;
+  if (!selection || copyOrderPending() || state.store !== store) return;
   const j = selection.picks[0]; if (!targets.includes(j)) return;
   if (!await exclusive('Reading destination preset', async () => { destination = await store.presetGet(j); if (!destination) throw new Error('The destination preset could not be read.'); }, async () => {})) return;
-  if (state.store !== store) return;
+  if (copyOrderPending() || state.store !== store) return;
   const to = presetEffectPositions(destination), options = to.filter(b => ![3, 33].includes(b.type));
   if (options.length < selection.checks.length) { toast('Not enough destination blocks. Choose fewer effects or another preset.', 'bad'); return; }
-  const reserved = new Set(), mapping = selection.checks.map(a => {
-    const same = options.find(b => b.position === a && !reserved.has(b.position)), free = options.find(b => b.type === 255 && !reserved.has(b.position)), next = options.find(b => !reserved.has(b.position));
-    const pos = (same || free || next).position; reserved.add(pos);
-    return { label: `Block ${a + 1} · ${label(from[a].type)} →`, value: pos, options: options.map(b => [b.position, `Block ${b.position + 1} · ${label(b.type)}${b.type === 255 ? '' : ' (replace)'}`]) };
+  const defaults = defaultCopyPositions(selection.checks, options);
+  const mapping = selection.checks.map((a, k) => ({
+    label: `Block ${a + 1} · ${label(from[a].type)} →`, value: defaults[k],
+    options: options.map(b => [b.position, `Block ${b.position + 1} · ${label(b.type)}${b.type === 255 ? '' : ' (replace)'}`]),
+  }));
+  const positions = await ask(`Destination ${pad2(j + 1)} · ${presetName(destination)}`, 'Choose where each effect goes. Matching block positions keep MIDI assignments consistent. Occupied blocks are marked replace.', 'Review copy', {
+    selects: mapping, validatePicks: picks => new Set(picks).size !== picks.length ? 'Choose a different destination block for each effect.' : '',
   });
-  const positions = await ask(`Destination ${pad2(j + 1)} · ${presetName(destination)}`, 'Choose where each effect goes. Matching block positions keep MIDI assignments consistent. Occupied blocks are marked replace.', 'Review copy', { selects: mapping });
-  if (!positions || state.store !== store || lib.pending) return;
+  if (!positions || copyOrderPending() || state.store !== store) return;
   let plan;
   try {
     plan = copyPresetEffects(source, destination, selection.checks.map((a, k) => ({ from: a, to: positions[k] })));
-    const d = libHuman(readPresetRecord(plan.record, { floats: stored }), stored, true);
-    validatePresetChain(catalog, d);
+    const human = record => libHuman(readPresetRecord(record, { floats: stored }), stored, true);
+    validatePresetChain(catalog, human(plan.record), { destination: human(destination), source: human(source), changes: plan.changes });
   } catch (e) { toast(e.message, 'bad'); return; }
   const replace = plan.changes.some(c => c.replaced != null), lines = plan.changes.map(c => `Block ${c.to + 1}: ${label(c.type)}${c.replaced != null ? ` replaces ${label(c.replaced)}` : ' → empty'}`);
-  const message = `${lines.join('\n')}\n\n${replace ? 'WARNING: the listed existing effects, settings and CTL assignments will be overwritten. ' : ''}Only these blocks in preset ${pad2(j + 1)} will change. Its name and other effects stay unchanged. Songs using this preset will play its updated chain.`;
+  const message = [...lines, '', ...(replace ? ['WARNING: the listed existing effects, settings and CTL assignments will be overwritten.'] : []),
+    `Only these blocks in preset ${pad2(j + 1)} will change. Its name and other effects stay unchanged. Songs using this preset will play its updated chain.`];
   if (!await ask(replace ? 'Overwrite existing effects?' : 'Copy selected effects?', message, replace ? 'Overwrite & copy' : 'Copy effects', { danger: replace })) return;
-  if (state.store !== store || lib.pending) { toast('The pedal or preset list changed. Start the copy again.', 'bad'); return; }
+  if (copyOrderPending()) return;
+  if (state.store !== store) { toast('The pedal or preset list changed. Start the copy again.', 'bad'); return; }
   if (await exclusive('Copying preset effects', async () => {
     if (!samePresetRecord(source, await store.presetGet(i))) throw new Error('The source changed since preview. Nothing was copied.');
     const status = await live.live?.presetStatus();
     if (!status || status.busy || status.queued !== 255 || status.current === j) throw new Error('The destination may now be playing or loading. Load a different preset and retry.');
+    if (lib.pending) throw new Error('Apply or discard the pending preset order before copying effects.');
     if (state.store !== store) throw new Error('The pedal connection changed.');
     await store.presetReplaceChecked(j, destination, plan.record);
   }, refreshPresets)) { lib.sel = j; renderPresets(); toast(`Copied ${plan.changes.length} effect${plan.changes.length === 1 ? '' : 's'} to preset ${pad2(j + 1)}.`, 'ok'); }
@@ -1683,8 +1711,8 @@ function libDetail() {
   libDetailBuild();
   if (!lib.pending) return;   // a new order not sent: the slots it shows are not the pedal's yet, so nothing else is done to them
   const box = $('lib-detail');
-  for (const b of box.querySelectorAll('button')) b.disabled = true;
-  box.querySelector('.libdsub')?.after(hx('p', 'libnone', 'Send the new order to the pedal (or discard it) to use these buttons.'));
+  for (const b of box.querySelectorAll('button:not(.copy-effects-btn)')) b.disabled = true;
+  box.querySelector('.libdsub')?.after(hx('p', 'libnone', 'Apply or discard the pending preset order before using these actions.'));
 }
 function libDetailBuild() {
   const box = $('lib-detail'), i = lib.sel; box.textContent = '';

@@ -187,19 +187,33 @@ static void globals_service(uint32_t now)
     globals_due=0;
     if(!globals_write(now)){globals_due=1;globals_next=now+FROST_GLOBALS_RETRY_MS;}
 }
-/* Factory reset: erase the whole storage area (presets, AMP models, IRs, settings) in one go, which takes seconds.
+/* Factory reset: erase the whole storage area (presets, IRs, settings) and the NAM files in one go, which takes seconds.
  * The platform's LED code turns the footswitch red until a restart when the main loop is silent for a second (led.c),
  * so it hears from here after every piece. */
 void led_set_effect(uint32_t on);
+static void globals_erase_screen(unsigned done,unsigned total);   /* slot_editor.h */
+static unsigned globals_used(uint32_t from,uint32_t to)
+{unsigned n=0;for(;from<to;from+=FROST_FILES_SECTOR){led_set_effect(fw_active());n+=!flash_sector_blank(from);}return n;}
+static void globals_erase_used(uint32_t from,uint32_t to,unsigned *done,unsigned total)
+{
+    for(;from<to;from+=FROST_FILES_SECTOR){
+        led_set_effect(fw_active());
+        if(flash_sector_blank(from))continue;
+        (void)gp5_flash_erase_begin(from,FROST_STORE_SLICE_US);
+        do led_set_effect(fw_active());while(gp5_flash_service(FROST_STORE_SLICE_US));
+        globals_erase_screen(++*done,total);
+    }
+}
 static void globals_factory_erase(void)
 {
-    unsigned s;
+    unsigned done=0,total;
+    globals_erase_screen(0,1);
     while(store_job.step){store_job_tick();led_set_effect(fw_active());}
     store_job_failed=0;
-    for(s=0;s<FROST_FILES_SECTORS;++s)if(!store_sector_blank(s)){
-        (void)gp5_flash_erase_begin(FROST_FILES_BASE+s*FROST_FILES_SECTOR,FROST_STORE_SLICE_US);
-        do led_set_effect(fw_active());while(gp5_flash_service(FROST_STORE_SLICE_US));
-    }
+    total=globals_used(FROST_FILES_BASE,FROST_FILES_END)+globals_used(FROST_CAPTURES_BASE,FROST_CAPTURES_END);
+    globals_erase_used(FROST_FILES_BASE,FROST_FILES_END,&done,total);
+    globals_erase_used(FROST_CAPTURES_BASE,FROST_CAPTURES_END,&done,total);
+    frost_store_scan();
     gp5_uart0_rx_err_clear();gp5_uart0_rx_int_clear();++files_epoch;
     globals_defaults(&globals);globals_instrument_kept=0;
 #ifdef FROST_BT_OWN

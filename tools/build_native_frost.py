@@ -4,10 +4,13 @@ import hashlib
 import json
 import os
 import random
+import re
 import shutil
 import struct
+import subprocess
 import sys
 import zlib
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from build_native_nam import (
@@ -26,6 +29,7 @@ HOT = tuple(name for old in HOT_CODE for name in SWAPPED.get(old, (old,)))
 HOT_PRESENT = ("gp5_link_irq", "irl_work", "frost_native_unpack20*", "nam_conv*", "cabq_run*", "usb_audio_link_block")
 FILES = 0x13F000, 0x160000               # firmware/controller/flash_files.h
 STORE = 0x060000, 0x13C000               # captures, firmware/native_nam/nds32/storage.h
+CHECK_MEMORY_MB = 700
 
 
 def edit(path, *changes):
@@ -125,23 +129,24 @@ def test_files(work, capture, cabinet):
     return paths
 
 
-def host_tests(work, source, stage, files):
-    """Both processors' real link code joined by a simulated wire, then the screens with the DSP's admission."""
+def host_check_commands(work, source, stage, files):
+    """The commands that test both processors' real link code joined by a simulated wire, and the screens with the DSP's admission."""
     tests = source / "tests/native_frost"
     cc = (os.environ.get("CC", "clang"), "-std=gnu11", "-O1", "-w", "-ffp-contract=off")
     checked = (*cc, "-g", "-fsanitize=address,undefined", "-fno-sanitize=alignment,shift,float-cast-overflow")
     include = ("-I", tests / "shim", "-I", tests, "-I", source, "-I", source / "firmware/controller",
                "-I", source / "firmware/native_link", "-I", source / "firmware/native_link/ctl",
                "-I", stage / "platform/nds32")
-    env = dict(os.environ, ASAN_OPTIONS="detect_leaks=0")
+    no_leak_check = ("env", "ASAN_OPTIONS=detect_leaks=0")
+    link = []
     objects = []
     for name, prefix in (("dsp", "ds_"), ("controller", "ct_"), ("reference", "rf_"), ("main", None)):
         objects.append(work / f"link-{name}.o")
-        run(*checked, *(include if name == "controller" else include[4:]), "-c", tests / f"link_{name}.c", "-o", objects[-1], cwd=work)
+        link.append((*checked, *(include if name == "controller" else include[4:]), "-c", tests / f"link_{name}.c", "-o", objects[-1]))
         if prefix:
-            run("objcopy", "-w", "-G", prefix + "*", objects[-1], cwd=work)      # each side has its own a2r.c
-    run(*checked, *objects, "-lm", "-o", work / "link-host", cwd=work)
-    run(work / "link-host", *files, cwd=work, env=env)
+            link.append(("objcopy", "-w", "-G", prefix + "*", objects[-1]))      # each side has its own a2r.c
+    link.append((*checked, *objects, "-lm", "-o", work / "link-host"))
+    link.append((*no_leak_check, work / "link-host", *files))
 
     shim = work / "screens-shim"
     (shim / "tests").mkdir(parents=True)
@@ -151,22 +156,41 @@ def host_tests(work, source, stage, files):
     (shim / "host.c").write_text(text.replace('#include "../', '#include "'))
     screens = work / "screens"
     screens.mkdir()
-    run(*cc, "-I", shim, "-I", source / "tests/stubs", *include, tests / "screens.c", "-lm", "-o", work / "screens-host",
-        cwd=work)
-    run(work / "screens-host", *files, screens, cwd=work, env=env)
-    for name in ("storage", "factory", "foot", "midi", "web", "keys"):
-        run(*checked, "-O2", "-I", shim, "-I", source / "tests/stubs", *include, tests / f"{name}.c", "-lm", "-o", work / f"{name}-host",
-            cwd=work)
-        run(work / f"{name}-host", *files, screens, cwd=work, env=env)
+    include = ("-I", shim, "-I", source / "tests/stubs", *include)
+    checks = [((*checked, "-O2", *include, tests / f"{name}.c", "-lm", "-o", work / f"{name}-host"),
+               (*no_leak_check, work / f"{name}-host", *files, screens))
+              for name in ("storage", "factory", "foot", "midi", "web", "keys")]
+    draw = ((*cc, *include, tests / "screens.c", "-lm", "-o", work / "screens-host"),
+            (*no_leak_check, work / "screens-host", *files, screens))
+    return [*checks, link, draw]
 
 
-def kernel_test(work, source, andes):
-    """The controller's NAM kernel is partly assembler, which no host test runs: compare it in the chip's simulator."""
+def kernel_check_commands(work, source, andes):
+    """The commands that compare the controller's NAM kernel in the chip's simulator: it is partly assembler, which no host test runs."""
     program = work / "kernel-test.elf"
-    run(andes / "nds32le-elf-gcc", "-std=gnu99", "-mcpu=d1088-spu", "-mext-dsp", "-mext-zol", "-mcmodel=medium", "-O2",
-        "-fsingle-precision-constant", "-I", source / "firmware/native_link/ctl", "-I", source / "firmware/controller",
-        source / "tests/native_frost/kernel.c", "-o", program, cwd=work)
-    run(andes / "nds32le-elf-run", program, cwd=work)
+    return ((andes / "nds32le-elf-gcc", "-std=gnu99", "-mcpu=d1088-spu", "-mext-dsp", "-mext-zol", "-mcmodel=medium", "-O2",
+             "-fsingle-precision-constant", "-I", source / "firmware/native_link/ctl", "-I", source / "firmware/controller",
+             source / "tests/native_frost/kernel.c", "-o", program),
+            (andes / "nds32le-elf-run", program))
+
+
+def run_commands_in_order(commands, work):
+    """Runs one check's commands in order and returns their output, so that checks side by side do not mix their lines."""
+    output = ""
+    for command in commands:
+        result = subprocess.run(command, cwd=work, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                text=True, errors="replace")
+        output += result.stdout
+        if result.returncode:
+            print(output, end="", flush=True)
+            raise subprocess.CalledProcessError(result.returncode, command)
+    return output
+
+
+def parallel_check_limit():
+    """One check per processor core, fewer when the free memory does not hold that many compilers."""
+    free = re.search(r"^MemAvailable:\s+(\d+) kB", Path("/proc/meminfo").read_text(), re.M)
+    return max(1, min(len(os.sched_getaffinity(0)), int(free[1]) // 1024 // CHECK_MEMORY_MB))
 
 
 def main():
@@ -203,10 +227,16 @@ def main():
     hot_bt = ("frost_bts_pull", "bts_feed") if options.bluetooth_audio else ()
     adapt_controller(stage, platform, HOT + hot_bt)
     andes = tools / "andes/v3s/nds32le-elf-mculib-v3s/bin"
-    kernel_test(work, source, andes)
-    host_tests(work, source, stage, test_files(work, test, cabinet))
-
-    run("bash", source / "tools/build_gp5.sh", stage, tools, cwd=stage, env=env)
+    checks = [*host_check_commands(work, source, stage, test_files(work, test, cabinet)), kernel_check_commands(work, source, andes)]
+    with ThreadPoolExecutor(parallel_check_limit()) as pool:
+        results = [pool.submit(run_commands_in_order, commands, work) for commands in checks]
+        try:
+            run("bash", source / "tools/build_gp5.sh", stage, tools, cwd=stage, env=env)
+            for result in results:
+                print(result.result(), end="", flush=True)
+        except BaseException:
+            pool.shutdown(wait=False, cancel_futures=True)
+            raise
     image = shutil.copyfile(stage / "build/GP5_Frost_line_test.bin", work / "GP-5_Frost_Merged_48k.bin")
     elf = stage / "platform/nds32/out/app.elf"
     hot = check_hot_code(tool_output(andes / "nds32le-elf-nm", "--defined-only", elf),

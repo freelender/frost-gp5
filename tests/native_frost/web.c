@@ -74,5 +74,15 @@ int main(int c,char **v)
         k=p?files_word(p+32+44*9):0;check("a preset keeps the IR's cab as its number, the NAM's as none",p && FROST_FILE_AT(p)[2]==4 && FROST_FILE_AT(p)[32]==FROST_IR && FROST_FILE_AT(p)[76]==FROST_NAM && (k&0xffffu)==0u && k>>16==41u);
     }
     files_writing=1;check("no write while the pedal saves",!flash(7,0x060000,0,0));files_writing=0;
+    /* factory reset: the NAM files go too, also an older bank, a last sector and a write that never got its header */
+    check("a second capture is written",put(FROST_STORE_CAPTURE,1,capture,captured,"First capture") && ask(changed,6)==3 && frost_store_crc(FROST_STORE_CAPTURE,1));
+    memset(web_store+0x2000,0x5a,4096);web_store[sizeof web_store-1]=0;for(ok=i=0;i<sizeof web_store;i+=4096u)ok+=!flash_sector_blank(0x060000u+i);
+    for(i=0;i<33u;++i)ok+=!store_sector_blank(i);
+    memset(web_nothing,0,sizeof web_nothing);fp_erases=fp_silent=fp_silent_most=0;globals_factory_erase();
+    check("a factory reset forgets the captures",!frost_store_crc(FROST_STORE_CAPTURE,1) && !frost_store_crc(FROST_STORE_CAPTURE,55));
+    for(i=0;i<sizeof web_store && web_store[i]==0xff;++i){}check("  and leaves none of their data",i==sizeof web_store);
+    for(i=0;i<sizeof host_files && host_files[i]==0xff;++i){}check("  nor presets and IRs",i==sizeof host_files);
+    check("  erases only used sectors, and the footswitch light hears from it",ok>=7u && fp_erases==ok && fp_silent_most<=2u);
+    for(i=0;i<sizeof web_nothing && !web_nothing[i];++i){}check("  and nothing outside",i==sizeof web_nothing);
     printf("%s\n",bad?"FAILED":"PASSED");return bad;
 }

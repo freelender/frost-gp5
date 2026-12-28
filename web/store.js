@@ -8,8 +8,8 @@
 // Legacy single amp-NN files (Frost 31s/31t3) are migrated into the groups.
 //   storage 5, the experimental 48 kHz firmware with native NAM: the files of storage 4, presets saved there as record
 //   version 4, and NAM captures in a store of their own (native/files.js). It has no use for the amp-* files.
-import { FILES, crc32, fileHeader, parseHeader, recordLabel, checkRecord } from './pedal.js?v=1.21.21';
-import { CaptureFiles, CAPTURES, KINDS, cleanName } from './native/files.js?v=1.21.21';
+import { FILES, crc32, fileHeader, parseHeader, recordLabel, checkRecord } from './pedal.js?v=1.21.22';
+import { CaptureFiles, CAPTURES, KINDS, cleanName } from './native/files.js?v=1.21.22';
 
 export const GROUPS = {
   amp: { firm: 0x4d434646, prefix: 'amp-', files: 7, slots: 10, size: 400 },
@@ -64,6 +64,18 @@ export function presetEffectPositions(rec) {
   const n = recordSlots(rec), stride = recordStride(rec), order = [...rec.subarray(21, 21 + n)];
   if (new Set(order).size !== n || order.some(s => s >= n)) throw new Error('Invalid preset block order.');
   return order.map((slot, position) => ({ position, slot, type: rec[32 + stride * slot] }));
+}
+/** Reserve all exact positions first, then allocate empty blocks, then occupied
+ * ones. The list contains only eligible destination positions. */
+export function defaultCopyPositions(selected, options) {
+  if (options.length < selected.length) throw new Error('Not enough destination blocks. Choose fewer effects or another preset.');
+  const reserved = new Set(selected.filter(a => options.some(b => b.position === a)));
+  return selected.map(a => {
+    if (reserved.has(a) && options.some(b => b.position === a)) return a;
+    const available = options.filter(b => !reserved.has(b.position));
+    const pos = (available.find(b => b.type === 255) || available[0]).position;
+    reserved.add(pos); return pos;
+  });
 }
 export function copyPresetEffects(source, destination, mappings) {
   const from = presetEffectPositions(source), to = presetEffectPositions(destination);

@@ -1746,6 +1746,19 @@ static void settings_leave(void)
     if(settings_dirty || last_preset_dirty){if(current_preset>=FROST_PRESETS || store_preset(current_preset))globals.last_preset=current_preset;if(globals_save(gp5_ms()))settings_dirty=last_preset_dirty=0;}
     view=home_view();
 }
+/* The factory reset holds the main loop, so it draws its own screen: all of it first, then the bar's band as it grows. */
+static void globals_erase_screen(unsigned done,unsigned total)
+{
+    static unsigned shown;unsigned y,w=done<total?done*126u/total:126u;
+    if(done && w==shown)return;
+    shown=w;
+    if(!done){
+        rect(0,0,160,80,BG);text_bold(21,10,"RESET IN PROGRESS",LIST_ALERT);text_center(27,"PLEASE WAIT",INK,2);
+        rect(15,48,130,8,WIRE);rect(16,49,128,6,BG);text_center(66,"KEEP THE POWER ON",MUTED,1);
+    }
+    rect(17,50,(int)w,4,FOCUS);
+    for(y=done?48u:0u;y<(done?56u:80u);y+=8u){band_sent[y>>3]=band_hash(framebuffer+y*160u);gp5_blit(0,y,160,8,framebuffer+y*160u);}
+}
 static void settings_press(void)
 {
     if(view==SETTINGS){

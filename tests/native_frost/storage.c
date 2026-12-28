@@ -9,8 +9,14 @@ static unsigned bad;static const char *dir;
 static void check(const char *w,int ok){printf("%-74s %s\n",w,ok?"ok":"FAIL");bad|=!ok;}
 static void run(unsigned n){while(n--){ge_pump(1);(void)ge_paint();}}
 static void settle(void){unsigned i,k=0;for(i=0;i<3000 && k<4;++i){run(1);k=ge_ready() && !save_running() && !store_job.step?k+1:0;}if(k<4){printf("not idle\n");bad=1;}}
-static void snap(const char *name){char p[400];(void)ge_paint();snprintf(p,sizeof p,"%s/s-%s.ppm",dir,name);FILE *f=fopen(p,"wb");fprintf(f,"P6 160 80 255\n");
+static void picture(const char *name){char p[400];snprintf(p,sizeof p,"%s/s-%s.ppm",dir,name);FILE *f=fopen(p,"wb");fprintf(f,"P6 160 80 255\n");
  for(unsigned i=0;i<12800;++i){unsigned v=pixels[i];uint8_t c[3]={(uint8_t)((v>>11)*255/31),(uint8_t)(((v>>5)&63)*255/63),(uint8_t)((v&31)*255/31)};fwrite(c,1,3,f);}fclose(f);if(bad_blit){printf("drew outside the screen at %s\n",name);bad=1;}}
+static void snap(const char *name){(void)ge_paint();picture(name);}
+/* the factory reset's bar: its filled pixels, which only grow */
+static unsigned bar,bar_steps,bar_back,bar_half;
+static void bar_watch(void)
+{unsigned i,n=0;for(i=17;i<143u;++i)n+=pixels[51*160+i]==FOCUS;if(n<bar)++bar_back;if(n>bar)++bar_steps;bar=n;
+ if(!n)bar_half=0;else if(n>=60u && !bar_half){bar_half=1;picture("factory-reset");}}
 /* power off and on: only the flash stays */
 static void restart(void)
 {static uint8_t keep[sizeof host_files];if(fp_left)fp_end(1);memcpy(keep,host_files,sizeof keep);fp_dead=fp_cut=fp_pieces=0;ge_init();host_load_budget=211000u;
@@ -177,7 +183,10 @@ int main(int c,char **v)
  /* factory reset */
  for(i=20;i<26u;++i)host_files[i*4096u]=0;   /* six more sectors in use */
  fp_silent=fp_silent_most=0;fp_erases=0;
- globals_factory_erase();check("a factory reset empties the storage",!store_preset(0) && !globals_record() && !globals.factory_state);
+ bar=bar_steps=bar_back=0;for(i=0;i<0xdc000u;i+=0x8000u)host_captures[i]=0;fp_erases=0;fp_watch=bar_watch;view=SETTINGS_CONFIRM;(void)ge_paint();
+ globals_factory_erase();fp_watch=0;bar_watch();check("a factory reset empties the storage",!store_preset(0) && !globals_record() && !globals.factory_state);
  for(i=0;i<sizeof host_files && host_files[i]==0xff;++i){}check("every sector is blank",i==sizeof host_files);
+ check("its bar grows to the end, once a sector",bar==126u && !bar_back && bar_steps==fp_erases && bar_half);
+ view=SETTINGS;++generation;(void)ge_paint();check("  and the menu comes back over it",!memcmp(pixels,framebuffer,sizeof framebuffer));
  check("the footswitch light hears from it all the time, not once a sector",fp_erases>=6u && fp_silent_most<=2u);
  printf("%s\n",bad?"FAILED":"PASSED");return bad;}
