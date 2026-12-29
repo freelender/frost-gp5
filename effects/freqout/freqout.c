@@ -4,7 +4,12 @@
 #include "../../engine/hot_code.h"
 #include "../../engine/overlay_far_on.h"
 
-#define FO_HYST 0.004f        /* detector hysteresis */
+#define FO_HYST 0.002f        /* detector hysteresis floor */
+#define FO_REL 0.6f           /* hysteresis as a part of the detector's recent peak: only the main lobe of a period counts */
+#define FO_PEAKDEC 0.9993f    /* that peak's fall per sample (30 ms) */
+#define FO_TRACK 0.06f        /* locked: periods within 6 % move f0 (vibrato, bends) */
+#define FO_NEW 8u             /* periods in a row that move a locked note elsewhere (legato) */
+#define FO_HOLD 0.3f          /* below this part of the note's loudest, f0 is held */
 #define FO_PMIN 46            /* 1050 Hz */
 #define FO_PMAX 697           /* 69 Hz */
 #define FO_NOTE 0.0045f       /* note on above this envelope */
@@ -22,7 +27,7 @@ static inline __attribute__((always_inline)) float fo_sin01(float phase)
 
 void frost_freqout_reset(FrostFreqout *s)
 {
-    s->lp1=s->lp2=s->hp1=0.0f;s->since_zc=0;s->last_period=0;s->prev_pos=0;
+    s->lp1=s->lp2=s->hp1=0.0f;s->since_zc=0;s->last_period=0.0f;s->zc_frac=s->zc_at=s->prev_det=s->peak=s->note_peak=0.0f;s->zc_since=-1;s->locked=s->other=0u;s->prev_pos=0;
     s->f0=110.0f;s->harm=2.0f;s->osc_phase=0.0f;s->osc_inc=0.0f;s->svf_f=0.0f;s->svf_bp=s->svf_lp=0.0f;
     s->env_fast=s->env_slow=0.0f;s->onset=0.0f;s->sus=0.0f;s->count=0u;
 }
@@ -42,44 +47,64 @@ FROST_HOT FROST_NOINLINE FROST_OVL(freqout) void frost_freqout_block(void *state
         a_up=frost_onepole(35.0f),a_dn=frost_onepole(3.2f);
     float lp1=s->lp1,lp2=s->lp2,hp1=s->hp1,f0=s->f0,harm=s->harm,ph=s->osc_phase,inc=s->osc_inc,
         sf=s->svf_f,bp=s->svf_bp,lp=s->svf_lp,ef=s->env_fast,es=s->env_slow,on=s->onset,sus=s->sus;
-    int32_t since=s->since_zc,last=s->last_period,pos=s->prev_pos;uint32_t cnt=s->count;
+    int32_t since=s->since_zc,pos=s->prev_pos,zs=s->zc_since;uint32_t cnt=s->count,locked=s->locked,other=s->other;
+    float last=s->last_period,zfrac=s->zc_frac,zat=s->zc_at,pdet=s->prev_det,peak=s->peak,npk=s->note_peak;
     (void)p_start;
     for(i=0;i<n;++i){
         const float xi=x[i],ax=xi<0.0f?-xi:xi;
-        float det;int32_t now;
+        float det,h;int32_t now;
         /* note and pick */
         ef+=(ax>ef?a_att:a_rel)*(ax-ef);
         es+=a_slow*(ef-es);
-        if(ef>FO_PICK && ef>2.1f*es)on*=0.85f;            /* a new pick restarts the swell */
-        /* fundamental: band-pass, zero crossings with hysteresis */
+        if(ef>FO_PICK && ef>2.1f*es){on*=0.85f;locked=0u;other=0u;npk=ef;}   /* a new pick: swell and lock start again */
+        if(ef>npk)npk=ef;
+        if(ef<=FO_NOTE){locked=0u;other=0u;npk=0.0f;}
+        /* fundamental: band-pass, then upward zero crossings (placed between samples) that reach the main lobe */
         lp1+=a_lp*(xi-lp1);lp2+=a_lp*(lp1-lp2);hp1+=a_hp*(lp2-hp1);det=lp2-hp1;
-        if(since<4096)++since;
-        now=pos?(det>-FO_HYST):(det>FO_HYST);
-        if(now && !pos){
-            if(since>=FO_PMIN && since<=FO_PMAX){
-                int32_t d=since-last;if(d<0)d=-d;
-                if(last>0 && d*7<last){
-                    float fh,w,err;
-                    f0+=0.35f*(FROST_FS/(float)since-f0);    /* the one divide, once a cycle */
-                    if(type==0)harm=0.5f;else if(type==1)harm=1.0f;else if(type==2)harm=2.0f;
-                    else if(type==3)harm=3.0f;else if(type==4)harm=5.0f;
-                    else if(type==5)harm=f0<150.0f?2.0f:ef>0.08f?3.0f:1.0f;                       /* NAT LOW */
-                    else harm=on<0.35f?2.0f:(on>0.75f && f0<320.0f)?5.0f:3.0f;                     /* NAT HI */
-                    fh=frost_clampf(f0*harm,40.0f,3600.0f);
-                    inc=fh*(1.0f/FROST_FS);
-                    w=FROST_PI*inc;sf=2.0f*w*(1.0f-0.16666667f*w*w);   /* 2 sin(pi f / fs) */
-                    /* soft PLL: the harmonic's phase toward 0 at the fundamental's crossing (mod 1/2 for SUB) */
-                    if(harm<1.0f){float q=ph<0.5f?ph:ph-0.5f;err=q<0.25f?-q:0.5f-q;}
-                    else err=ph<0.5f?-ph:1.0f-ph;
-                    ph+=FO_LOCK*err;if(ph<0.0f)ph+=1.0f;else if(ph>=1.0f)ph-=1.0f;
+        if(since<4096){++since;if(zs>=0)++zs;}
+        peak*=FO_PEAKDEC;if(det>peak)peak=det;else if(-det>peak)peak=-det;
+        h=FO_REL*peak;if(h<FO_HYST)h=FO_HYST;
+        if(pdet<=0.0f && det>0.0f){zs=0;zat=pdet/(pdet-det);}            /* one divide, at a crossing */
+        pdet=det;
+        now=pos?(det>-h):(det>h);
+        if(now && !pos && zs>=0){
+            const float per=(float)(since-zs)+zat-zfrac;          /* from the crossing before to this one */
+            if(per>=(float)FO_PMIN && per<=(float)FO_PMAX){
+                float d=per-last;if(d<0.0f)d=-d;
+                if(last>0.0f && d*14.0f<last){
+                    const float f=FROST_FS/per,r=f-f0;int take=0;
+                    if(!locked){f0=f;locked=1u;other=0u;take=1;}
+                    else if(ef>FO_HOLD*npk){
+                        if(r<FO_TRACK*f0 && r>-FO_TRACK*f0){f0+=0.25f*r;other=0u;take=1;}
+                        else if(++other>=FO_NEW){f0=f;other=0u;take=1;}
+                    }
+                    if(take){
+                        float fh,w;
+                        if(type==0)harm=0.5f;else if(type==1)harm=1.0f;else if(type==2)harm=2.0f;
+                        else if(type==3)harm=3.0f;else if(type==4)harm=5.0f;
+                        else if(type==5)harm=f0<150.0f?2.0f:npk>0.08f?3.0f:1.0f;                      /* NAT LOW */
+                        else harm=on<0.35f?2.0f:(on>0.75f && f0<320.0f)?5.0f:3.0f;                     /* NAT HI */
+                        fh=frost_clampf(f0*harm,40.0f,3600.0f);
+                        inc=fh*(1.0f/FROST_FS);
+                        w=FROST_PI*inc;sf=2.0f*w*(1.0f-0.16666667f*w*w);   /* 2 sin(pi f / fs) */
+                    }
+                }else other=0u;
+                if(locked){   /* soft PLL: the harmonic's phase toward 0 at the fundamental's crossing (mod 1/2 for SUB) */
+                    float err,dd=per*f0-FROST_FS;
+                    if(dd<FO_TRACK*FROST_FS && dd>-FO_TRACK*FROST_FS){
+                        if(harm<1.0f){float q=ph<0.5f?ph:ph-0.5f;err=q<0.25f?-q:0.5f-q;}
+                        else err=ph<0.5f?-ph:1.0f-ph;
+                        ph+=FO_LOCK*err;if(ph<0.0f)ph+=1.0f;else if(ph>=1.0f)ph-=1.0f;
+                    }
                 }
-                last=since;
+                last=per;
             }
-            since=0;
+            zfrac=zat;since=zs;zs=-1;
+            /* since counts from the crossing just used */
         }
         pos=now;
         /* swell and sustain */
-        if(ef>FO_NOTE){on+=up;if(on>1.0f)on=1.0f;sus+=a_up*(1.0f-sus);}
+        if(ef>FO_NOTE && locked){on+=up;if(on>1.0f)on=1.0f;sus+=a_up*(1.0f-sus);}
         else{on-=dn;if(on<0.0f)on=0.0f;sus-=a_dn*sus;}
         /* the harmonic */
         ph+=inc;if(ph>=1.0f)ph-=1.0f;
@@ -99,7 +124,7 @@ FROST_HOT FROST_NOINLINE FROST_OVL(freqout) void frost_freqout_block(void *state
     }
     s->lp1=lp1;s->lp2=lp2;s->hp1=hp1;s->f0=f0;s->harm=harm;s->osc_phase=ph;s->osc_inc=inc;
     s->svf_f=sf;s->svf_bp=bp;s->svf_lp=lp;s->env_fast=ef;s->env_slow=es;s->onset=on;s->sus=sus;
-    s->since_zc=since;s->last_period=last;s->prev_pos=pos;s->count=cnt;
+    s->since_zc=since;s->last_period=last;s->prev_pos=pos;s->zc_since=zs;s->zc_frac=zfrac;s->zc_at=zat;s->prev_det=pdet;s->peak=peak;s->note_peak=npk;s->locked=locked;s->other=other;s->count=cnt;
 }
 FROST_HOT FROST_NOINLINE FROST_OVL(freqout) float frost_freqout_sample(FrostFreqout *s,float x,const float *p)
 {float y;frost_freqout_block(s,&x,&y,1u,p,0);return y;}

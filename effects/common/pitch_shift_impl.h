@@ -19,6 +19,9 @@
 #if defined(__arm__) && defined(GP5_FIRMWARE) && defined(__ARM_FEATURE_DSP)
 #include <arm_acle.h>
 #endif
+#ifndef FROST_PS_ONSET
+#define FROST_PS_ONSET 8.0f   /* pick attack: how far the 2 ms high band must rise over its 45 ms average */
+#endif
 #ifndef FROST_PS_SMALL
 #define FROST_PS_SMALL
 #endif
@@ -107,7 +110,7 @@ FROST_PS_FN float FROST_PSF(_ps_ncc_fine)(const int16_t *r,unsigned m,unsigned i
 #endif
 /* Writes x (optionally anti-aliased: 2nd-order Butterworth ~10 kHz) and the
  * analysis copy (two one-poles ~1.6 kHz, then the mean of 8). Returns 1 on a
- * pick attack (energy above ~1.6 kHz: 2 ms average > 8 x the 45 ms average,
+ * pick attack (energy above ~1.6 kHz: 2 ms average > FROST_PS_ONSET x the 45 ms average,
  * above -57 dBFS), at most once per hold samples. Inlining into the block loop
  * keeps the filter and onset detector off the per-sample call path. */
 FROST_PS_INLINE unsigned FROST_PSF(_ps_input)(FrostPsInput *s,FrostPsHistory *h,float x,unsigned antialias,unsigned hold)
@@ -128,7 +131,7 @@ FROST_PS_INLINE unsigned FROST_PSF(_ps_input)(FrostPsInput *s,FrostPsHistory *h,
     a=v-s->lp[1];a*=a;
     s->fast+=0.0103866605f*(a-s->fast);s->slow+=0.000459384333f*(a-s->slow);
     if(h->hold)--h->hold;
-    else if(s->fast>8.0f*s->slow+2e-6f){onset=1u;h->hold=hold;}
+    else if(s->fast>FROST_PS_ONSET*s->slow+2e-6f){onset=1u;h->hold=hold;}
     return onset;
 }
 /* Coarse score of jump j*8 (dec units) at head distance d: FROST_PS_CW

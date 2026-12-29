@@ -7,8 +7,11 @@
  * How:
  *  - the fundamental: the input band-passed (two poles at 520 Hz, one at
  *    65 Hz), zero crossings with hysteresis; a positive crossing whose period
- *    (42..640 samples, 69..1050 Hz) is within 1/7 of the one before updates
- *    f0 (smoothed). That is the only divide, once a cycle of the note.
+ *    (46..697 samples, 69..1050 Hz), measured between samples, is within 1/14
+ *    of the one before updates f0. The hysteresis follows the signal's peak, so
+ *    one crossing a period counts. Once found, f0 only follows within 6 %
+ *    (vibrato, bends); another pitch needs 8 periods in a row or a new pick,
+ *    and a note that has decayed to 0.3 of its loudest holds f0.
  *  - the harmonic, k x f0 (TYPE): a Chamberlin state-variable band-pass at
  *    k f0 (Q about 12) rings the guitar's own harmonic, and a polynomial sine
  *    at k f0 keeps it going while the string dies; the sine's phase is pulled
@@ -30,13 +33,13 @@
  * bit), ONSET 0..100 (40; 40 ms .. 1.8 s, 40 is about 450 ms), TYPE 0..6 (2:
  * SUB, 1ST, 2ND, 3RD, 5TH, NAT LO, NAT HI), DRY 0..1 (0: ON, guitar plus
  * harmonic; 1: OFF, the harmonic alone, an EBow-like swell).
- * Mono, no workspace, 80 bytes of state. States under 1e-20 are zeroed every
+ * Mono, no workspace, 112 bytes of state. States under 1e-20 are zeroed every
  * 64 samples (by a counter in the state, so block == sample). */
 #include <stdint.h>
 typedef struct {
     float lp1,lp2,hp1;        /* detector band-pass */
     int32_t since_zc;         /* samples since the last positive crossing */
-    int32_t last_period;      /* the period before (samples) */
+    float last_period;        /* the period before (samples) */
     int32_t prev_pos;         /* detector above the hysteresis */
     float f0;                 /* smoothed fundamental, Hz */
     float harm;               /* current multiplier */
@@ -46,6 +49,11 @@ typedef struct {
     float onset;              /* swell ramp 0..1 */
     float sus;                /* sustain envelope 0..1 */
     uint32_t count;           /* samples, for the flush every 64 */
+    int32_t zc_since;         /* samples since the latest upward crossing not yet used, -1 none */
+    float zc_frac,zc_at;      /* where between samples the used and the latest crossing lie */
+    float prev_det,peak;      /* detector: last value, recent peak */
+    float note_peak;          /* loudest envelope of this note */
+    uint32_t locked,other;    /* f0 found; periods in a row that disagree with it */
 } FrostFreqout;
 void frost_freqout_reset(FrostFreqout *s);
 float frost_freqout_sample(FrostFreqout *s,float x,const float *p);

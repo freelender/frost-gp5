@@ -1,7 +1,7 @@
 """Stage 5 drop tune (effects/drop_tune): pitch accuracy, cleanliness through
 the splices (residual after fitting the expected tones), chords, latency and
 bounded work. Host checks of the kernel; listening on the pedal decides."""
-import ctypes as ct,math,os,sys,unittest
+import ctypes as ct,math,os,random,sys,unittest
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
@@ -63,6 +63,22 @@ class DropTuneTests(unittest.TestCase):
                 w=[snr_db(y[i:i+4096],[f*r for f in chord]) for i in range(8192,30000-4096,2048)]
                 self.assertGreater(min(w),20.0,(chord,semis,w))
                 if semis<=2:self.assertGreater(sum(w)/len(w),35.0,(chord,semis,w))
+    def test_picks_are_seen_through_distortion(self):
+        """Palm mutes after a high gain drive: the head still goes back to the minimum delay on each pick."""
+        x=[0.]*2400;step=6000;rng=random.Random(1)
+        for n in range(8):
+            w=[rng.uniform(0,6.3) for _ in range(8)];amp=(1,1.4,.8,.5,.4,.25,.2,.15)
+            v=[sum(am*math.sin(2*math.pi*82.41*h*i/FS+w[h-1])*math.exp(-i/2400*(1+.15*h)) for h,am in enumerate(amp,1)) for i in range(step)]
+            g=.25/max(map(abs,v[:2000]))
+            x+=[g*s*(min(1.,(step-i)/96))+(rng.gauss(0,.125)*(1-i/192) if i<192 else 0.) for i,s in enumerate(v)]
+        x=[v+rng.gauss(0,.0006) for v in x]
+        a=math.exp(-2*math.pi*720/FS);b=math.exp(-2*math.pi*5000/FS);lp=s=0.;y=[]
+        for v in x:
+            lp=a*lp+(1-a)*v;s=b*s+(1-b)*math.tanh((v-.7*lp)*120);y.append(.3*s)
+        late=[]
+        for n in range(1,8):
+            run(self.c,y[:2400+n*step+600],1);late.append(round(self.c.dt_distance()))
+        self.assertGreaterEqual(sum(d<150 for d in late),6,late)
     def test_latency_is_bounded(self):
         for f,limit_ms in ((82.41,16.0),(196.0,9.0),(329.63,7.0)):
             self.c.dt_init();x=tone([f],48000);y=run(self.c,x,1)

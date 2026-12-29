@@ -87,6 +87,17 @@ class FreqoutTests(unittest.TestCase):
         self.assertLess(a110,.1*a220)
         z=self.run_(x,[65.,0.,2.,0.],64)
         self.assertGreater(max(abs(a-b) for a,b in zip(z,x)),.05)   # DRY ON: guitar plus harmonic
+    def test_pitch_holds_with_a_strong_second_harmonic(self):
+        """No octave jumps while the note starts, and no other pitches as it dies."""
+        for f in (82.41,110.,196.,246.9):
+            w=2*math.pi*f/FS
+            x=[.12*math.exp(-i/(1.2*FS))*(math.sin(w*i)+1.4*math.sin(2*w*i+1.)*math.exp(-i/(2.*FS))+.6*math.sin(3*w*i+2.))
+               for i in range(4*FS)]
+            y=self.run_(x,[65.,0.,2.,1.],64)
+            for a in range(FS//4,3*FS,FS//4):
+                seg=y[a:a+8192]
+                if max(map(abs,seg))<.005:continue
+                self.assertAlmostEqual(peak_hz(seg),2*f,delta=.02*2*f,msg=(f,a/FS))
     def test_onset_sets_the_swell(self):
         x=guitar(147.,3.,tau=4.)
         def wet_rms(on,a,b):

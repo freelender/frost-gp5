@@ -10,10 +10,14 @@
 #define FROST_PS_FN FROST_HOT FROST_NOINLINE FROST_OVL(drop) static
 #define FROST_PS_FN_SMALL FROST_HOT FROST_NOINLINE FROST_OVL_OS(drop) static   /* size-optimized (was FROST_PS_SMALL FROST_COLD) */
 #define FROST_PS_LOWER_ONLY 1
+/* 2026-12-29: after a distortion the picks rise little above the sustain; at the usual 8 x, 1 palm-muted
+ * pick in 16 was seen through a high gain drive (host check), and notes came late. 4.5 x sees most; 4 x and under cut held chords. */
+#define FROST_PS_ONSET 4.5f
 #include "../common/pitch_shift_impl.h"
 #undef FROST_PS_PREFIX
 #undef FROST_PS_FN
 #undef FROST_PS_LOWER_ONLY
+#undef FROST_PS_ONSET
 typedef char frost_drop_history_fits[(sizeof(FrostPsHistory)==sizeof(FrostModulation))?1:-1];
 /* 2^(-n/12), n = 1..6 (the only table: DSP code flash has no room for more). */
 static const float drop_ratio[6]={0.94387431f,0.89089872f,0.84089642f,0.79370053f,0.74915354f,0.70710678f};
