@@ -97,23 +97,10 @@ def adapt_controller(stage, platform, hot=HOT):
     profile["bluetooth"] = True
     profile_path.write_text(json.dumps(profile, indent=2) + "\n", encoding="utf-8")
 
-    # Share the unused native-link reservation with the transport and boot-only rehearsal buffers.
-    link_total = max(profile["audio"]["link_words"], min(profile["audio"]["link_words"], 200) + 64)
-    link_bytes = 4 + 4 * link_total + 32
-    link_words = 2 * (((link_bytes + 31) // 32) * 8) + 2 * link_total
+    # Share the unused native-link reservation with the boot-only rehearsal buffers.
     prepare_words = 5 * 64
-    storage_words = link_words + 4
-    unused_words = 1591 - storage_words - prepare_words
-    if unused_words < 0:
-        raise ValueError("Pinned native link workspace is too small for the transport and startup buffers")
-    edit(stage / "platform/dsp/audio.h", (
-        'static uint32_t link_buf[2u * LINK_NW + 2u * LINK_T] __attribute__((section(".large"), aligned(32)));',
-        '/* Keep the section alignment at 16; round the DMA buffer itself to 32 without moving pinned pools. */\n'
-        'static uint32_t link_buf_storage[2u * LINK_NW + 2u * LINK_T + 4u] '
-        '__attribute__((section(".frost_large_workspaces.nam"), aligned(16)));\n'
-        '#define link_buf ((uint32_t *)(((uintptr_t)link_buf_storage + 31u) & ~(uintptr_t)31u))'))
     edit(stage / "firmwares/frost/dsp/nam_link.h", (
-        "frost_nam_free[1591]", f"frost_nam_free[{unused_words}]"))
+        "frost_nam_free[1591]", f"frost_nam_free[{1591 - prepare_words}]"))
     edit(stage / "firmwares/frost/dsp/firmware.h",
         ("    int32_t input[GP5_BLOCK]={0},left[GP5_BLOCK],right[GP5_BLOCK];uint32_t faults;\n",
          "    /* Boot-only rehearsal buffers stay off the 4 KB DSP stack. */\n"

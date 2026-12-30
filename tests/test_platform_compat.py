@@ -77,6 +77,11 @@ class PlatformCompatTests(unittest.TestCase):
             self.assertEqual(s.count('#include "bank_host.inc"'),int(profile=='generic'))
             self.assertIn('else fw_foot_up();',s)
             self.assertIn('fw_para_up();',s)
+    def test_frost_link_keeps_platform_spi_driver_off(self):
+        from platform_compat import patch_audio
+        patched=patch_audio((self.platform/'platform/dsp/audio.h').read_text())
+        guard=patched.index('#ifdef FROST_IR_LINK\n#undef AUDIO_SPI1\n#endif')
+        self.assertLess(guard,patched.index('#ifdef AUDIO_SPI1'))
     def test_changed_flash_panel_and_transport_fail_closed(self):
         for old,new in [('proto_req[1] == 0x09','proto_req[1] == 0x0B'),('0x36, 1, 0xA0','0x36, 1, 0xA1'),
                         ('uint32_t id, val;','uint32_t changed_id, val;')]:

@@ -240,7 +240,12 @@ def patch_audio(text):
               'static int audio_poll(void) {','            usb_audio_block(bl, br);')
     if any(text.count(marker)!=1 for marker in required):
         raise ValueError('Pinned DSP audio timing hooks mismatch')
-    text=text.replace('#include "gp5_dsp.h"', '#include "timing_watch.h"\n#include "gp5_dsp.h"',1)
+    # Frost's own link (nam_link.h) owns SPI-1 and DMA0 channels 0/1. From 1.x the
+    # platform build enables its driver for every "link" firmware; both would
+    # reprogram the same transfer each block.
+    text=text.replace('#include "gp5_dsp.h"', '#include "timing_watch.h"\n'
+                      '#ifdef FROST_IR_LINK\n#undef AUDIO_SPI1\n#endif\n'
+                      '#include "gp5_dsp.h"',1)
     text=text.replace('    REG(AIF + 0x00) = 0x8070741Bu;', '    REG(AIF + 0x00) = 0x8070741Bu;\n#ifdef GP5_FIRMWARE\n    frost_timing.last_end = REG(0xE0001004u); /* first-gap anchor, after enable */\n#endif')
     text=text.replace('#include "timing_watch.h"', '#include "timing_watch.h"\nstatic void fw_prepare(void);',1)
     text=text.replace('    fw_init();', '    fw_init();\n    fw_prepare(); /* Frost boot-only rehearsal, before DMA/audio enable */',1)
