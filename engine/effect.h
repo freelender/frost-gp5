@@ -91,11 +91,13 @@
 enum { FROST_BYPASS_KEEP_HISTORY, FROST_BYPASS_CUT_AND_SUSPEND };
 typedef union {
     struct {
-        float envelope, gain;
+        float envelope;
+        float gain;
         uint32_t open;
     } gate;
     struct {
-        float low, high_low;
+        float low;
+        float high_low;
     } eq;
     FrostOverdrive overdrive;
     FrostIR *ir; /* caller-owned workspace, unique per IR instance */
@@ -107,8 +109,8 @@ typedef union {
     } ir_cut;
     FrostDelay *delay; /* separate caller-owned large workspace */
     FrostModulation *modulation;
-    FrostChorusState
-        chorus; /* CHORUS: the same ring pointer first, then INSTR BASS's split (effects/chorus) */
+    /* CHORUS: the same ring pointer first, then INSTR BASS's split (effects/chorus) */
+    FrostChorusState chorus;
     FrostReverbWorkspace *reverb;
     /* Appended pedal-inspired models. Large histories stay in the exclusive
      * class workspaces; only filters/LFOs/envelopes live per slot. */
@@ -213,7 +215,8 @@ typedef struct {
     unsigned parameter_count;
     const FrostParameter *parameters; /* exactly parameter_count entries (<= FROST_PARAMETERS) */
 #if !(defined(__arm__) && defined(GP5_FIRMWARE))
-    unsigned state_bytes, workspace_bytes;
+    unsigned state_bytes;
+    unsigned workspace_bytes;
 #endif
     void (*reset)(FrostEffectState *state);
     float (*sample)(FrostEffectState *state, float input, const float *parameters);
@@ -223,10 +226,13 @@ typedef struct {
  * It is never a stored/preset parameter. */
 typedef struct {
     unsigned type;
-    float target[FROST_PARAMETERS], current[FROST_PARAMETERS + 1];
-    float wet, wet_target;
+    float target[FROST_PARAMETERS];
+    float current[FROST_PARAMETERS + 1];
+    float wet;
+    float wet_target;
     FrostEffectState state;
-    unsigned bypass_policy, suspended;
+    unsigned bypass_policy;
+    unsigned suspended;
 } FrostInstance;
 #include <stddef.h>
 /* 2026-12-20: tail delays read their owner's type, QUALITY and ring through this layout

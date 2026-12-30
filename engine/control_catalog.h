@@ -5,7 +5,8 @@
 #include "library.h"
 /* Shared UI catalog. Each parameter array has exactly count entries. */
 typedef struct {
-    const char *short_name, *name;
+    const char *short_name;
+    const char *name;
     unsigned count;
     const FrostControlParameter *p;
     const FrostParameter *dsp;
@@ -288,12 +289,22 @@ static inline const char *frost_library_hint(unsigned type, unsigned p)
         return p == 0 ? "DOWN BY HALF STEPS" : "100 = DROPPED ONLY";
     }
     if (type == FROST_HLPF) {
-        return p == 0   ? "HP CUTOFF HZ"
-               : p == 1 ? "HP Q (0.71 = BUTTERWORTH)"
-               : p == 2 ? "LP CUTOFF HZ"
-               : p == 3 ? "LP Q (0.71 = BUTTERWORTH)"
-               : p == 4 ? "HP DB PER OCTAVE"
-                        : "LP DB PER OCTAVE";
+        if (p == 0) {
+            return "HP CUTOFF HZ";
+        }
+        if (p == 1) {
+            return "HP Q (0.71 = BUTTERWORTH)";
+        }
+        if (p == 2) {
+            return "LP CUTOFF HZ";
+        }
+        if (p == 3) {
+            return "LP Q (0.71 = BUTTERWORTH)";
+        }
+        if (p == 4) {
+            return "HP DB PER OCTAVE";
+        }
+        return "LP DB PER OCTAVE";
     }
     if (type == FROST_LOWPASS) {
         return p == 0   ? "CUTOFF FREQUENCY HZ (DEPRECATED)"
@@ -301,12 +312,22 @@ static inline const char *frost_library_hint(unsigned type, unsigned p)
                         : "DB PER OCTAVE";
     }
     if (type == FROST_MULTIBAND) {
-        return p < 3    ? "250 / 2500 HZ CROSSOVERS"
-               : p == 3 ? "1 = NO COMPRESSION"
-               : p == 4 ? "ATTACK TIME MS"
-               : p == 5 ? "RELEASE TIME MS"
-               : p == 6 ? "0 DRY / 100 COMPRESSED"
-                        : "50 = UNITY";
+        if (p < 3) {
+            return "250 / 2500 HZ CROSSOVERS";
+        }
+        if (p == 3) {
+            return "1 = NO COMPRESSION";
+        }
+        if (p == 4) {
+            return "ATTACK TIME MS";
+        }
+        if (p == 5) {
+            return "RELEASE TIME MS";
+        }
+        if (p == 6) {
+            return "0 DRY / 100 COMPRESSED";
+        }
+        return "50 = UNITY";
     }
     if (type == FROST_NS1X) {
         return p == 2   ? "MAXIMUM NOISE ATTENUATION"
@@ -314,11 +335,19 @@ static inline const char *frost_library_hint(unsigned type, unsigned p)
                         : "HIGHER = MORE SUPPRESSION";
     }
     if (type == FROST_AUTOWAH) {
-        return p == 6             ? "TEMPO MODE RATE HZ"
-               : p == 4 || p == 5 ? "HUMAN MODE VOWEL"
-               : p == 2           ? "ENVELOPE RELEASE MS"
-               : p == 7           ? "0 DRY / 100 WAH"
-                                  : "ENVELOPE DRIVEN WAH";
+        if (p == 6) {
+            return "TEMPO MODE RATE HZ";
+        }
+        if (p == 4 || p == 5) {
+            return "HUMAN MODE VOWEL";
+        }
+        if (p == 2) {
+            return "ENVELOPE RELEASE MS";
+        }
+        if (p == 7) {
+            return "0 DRY / 100 WAH";
+        }
+        return "ENVELOPE DRIVEN WAH";
     }
     if (type == FROST_FOXX) {
         return p == 3   ? "NUMBER OF PHASE STAGES"
@@ -326,41 +355,79 @@ static inline const char *frost_library_hint(unsigned type, unsigned p)
                         : "VINTAGE FOOT PHASER STYLE";
     }
     if (type == FROST_SL100) {
-        return p == 0   ? "CHANNEL / BRT = BRIGHT CAP"
-               : p == 1 ? "PREAMP DRIVE"
-               : p == 5 ? "UPPER AMP RESPONSE"
-               : p == 6 ? "POWER DRIVE AND VOLUME"
-               : p == 7 ? "OUTPUT LEVEL"
-                        : "TONE STACK";
+        if (p == 0) {
+            return "CHANNEL / BRT = BRIGHT CAP";
+        }
+        if (p == 1) {
+            return "PREAMP DRIVE";
+        }
+        if (p == 5) {
+            return "UPPER AMP RESPONSE";
+        }
+        if (p == 6) {
+            return "POWER DRIVE AND VOLUME";
+        }
+        if (p == 7) {
+            return "OUTPUT LEVEL";
+        }
+        return "TONE STACK";
     }
     if (type == FROST_PINGPONG) {
-        return p == 0   ? "TIME BETWEEN ECHOES MS"
-               : p == 3 ? "STEREO SPREAD / MONO OUT = DELAY"
-               : p == 4 ? "ECHOES RING OUT WHEN OFF"
-                        : "ECHOES ALTERNATE L / R";
+        if (p == 0) {
+            return "TIME BETWEEN ECHOES MS";
+        }
+        if (p == 3) {
+            return "STEREO SPREAD / MONO OUT = DELAY";
+        }
+        if (p == 4) {
+            return "ECHOES RING OUT WHEN OFF";
+        }
+        return "ECHOES ALTERNATE L / R";
     }
     if (type == FROST_TAPE) {
-        return p == 3   ? "WOW AND FLUTTER DEPTH"
-               : p == 4 ? "HIGHER = DARKER REPEATS"
-               : p == 5 ? "RECORDING SATURATION"
-               : p == 0 ? "DELAY TIME MS"
-               : p == 7 ? "STD: DARKER, HALF THE DSP"
-                        : "MONO TAPE ECHO";
+        if (p == 3) {
+            return "WOW AND FLUTTER DEPTH";
+        }
+        if (p == 4) {
+            return "HIGHER = DARKER REPEATS";
+        }
+        if (p == 5) {
+            return "RECORDING SATURATION";
+        }
+        if (p == 0) {
+            return "DELAY TIME MS";
+        }
+        if (p == 7) {
+            return "STD: DARKER, HALF THE DSP";
+        }
+        return "MONO TAPE ECHO";
     }
     if (type == FROST_TREBLE_BOOST && p == 1) {
         return "HIGHER = MORE BASS CUT";
     }
     if (type == FROST_ROTARY) {
-        return p == 0   ? "ROTOR SPEED / GLIDES"
-               : p == 2 ? "0 DRUM / 100 HORN"
-               : p == 1 ? "MODULATION DEPTH"
-                        : "50 = UNITY / NOMINAL";
+        if (p == 0) {
+            return "ROTOR SPEED / GLIDES";
+        }
+        if (p == 2) {
+            return "0 DRUM / 100 HORN";
+        }
+        if (p == 1) {
+            return "MODULATION DEPTH";
+        }
+        return "50 = UNITY / NOMINAL";
     }
     if (type == FROST_RINGMOD && p == 0) {
         return "CARRIER FREQUENCY HZ";
     }
     if (type == FROST_CRUSHER) {
-        return p == 0 ? "FEWER = HARSHER" : p == 1 ? "SAMPLE RATE KHZ" : "0 DRY / 100 CRUSHED";
+        if (p == 0) {
+            return "FEWER = HARSHER";
+        }
+        if (p == 1) {
+            return "SAMPLE RATE KHZ";
+        }
+        return "0 DRY / 100 CRUSHED";
     }
     if (type == FROST_MUFF && p == 1) {
         return "MIDDLE = SCOOPED MIDS";
@@ -369,10 +436,16 @@ static inline const char *frost_library_hint(unsigned type, unsigned p)
         return "ASYMMETRIC CLIPPING";
     }
     if (type == FROST_MT2) {
-        return p == 0   ? "HIGH GAIN DISTORTION"
-               : p == 3 ? "MIDDLE CENTRE HZ"
-               : p == 5 ? "50 = UNITY / NOMINAL"
-                        : "ACTIVE EQ DB / 0 = FLAT";
+        if (p == 0) {
+            return "HIGH GAIN DISTORTION";
+        }
+        if (p == 3) {
+            return "MIDDLE CENTRE HZ";
+        }
+        if (p == 5) {
+            return "50 = UNITY / NOMINAL";
+        }
+        return "ACTIVE EQ DB / 0 = FLAT";
     }
     if (type == FROST_HM2) {
         return p == 1 || p == 2 ? "50 FLAT / 100 + 100 = SAW"
@@ -380,122 +453,262 @@ static inline const char *frost_library_hint(unsigned type, unsigned p)
                                 : "50 = UNITY / NOMINAL";
     }
     if (type == FROST_PAD) {
-        return p == 0   ? "HOLDS WHAT YOU PLAY"
-               : p == 1 ? "FADE IN 10 MS .. 2 S"
-               : p == 2 ? "FADE OUT 20 MS .. 4 S"
-               : p == 3 ? "HIGHER = BRIGHTER PAD"
-               : p == 4 ? "PAD OVER THE DRY GUITAR"
-               : p == 5 ? "FOOTSWITCH: LATCH / HOLD"
-               : p == 6 ? "NEW PAD KEEPS THE OLD ONE"
-               : p == 7 ? "EACH NOTE MAKES A NEW PAD"
-               : p == 8 ? "FILTER SWEEP DEPTH"
-                        : "SWEEP 0.05 .. 5 HZ";
+        if (p == 0) {
+            return "HOLDS WHAT YOU PLAY";
+        }
+        if (p == 1) {
+            return "FADE IN 10 MS .. 2 S";
+        }
+        if (p == 2) {
+            return "FADE OUT 20 MS .. 4 S";
+        }
+        if (p == 3) {
+            return "HIGHER = BRIGHTER PAD";
+        }
+        if (p == 4) {
+            return "PAD OVER THE DRY GUITAR";
+        }
+        if (p == 5) {
+            return "FOOTSWITCH: LATCH / HOLD";
+        }
+        if (p == 6) {
+            return "NEW PAD KEEPS THE OLD ONE";
+        }
+        if (p == 7) {
+            return "EACH NOTE MAKES A NEW PAD";
+        }
+        if (p == 8) {
+            return "FILTER SWEEP DEPTH";
+        }
+        return "SWEEP 0.05 .. 5 HZ";
     }
     if (type == FROST_FREEZE) {
-        return p == 0   ? "HOLDS WHAT YOU PLAY"
-               : p == 1 ? "FADE IN 10 MS .. 2 S"
-               : p == 2 ? "FADE OUT 20 MS .. 4 S"
-               : p == 3 ? "HIGHER = BRIGHTER PAD"
-               : p == 4 ? "PAD OVER THE DRY GUITAR"
-               : p == 5 ? "FOOTSWITCH: LATCH / HOLD"
-                        : "NEW PAD KEEPS THE OLD ONE";
+        if (p == 0) {
+            return "HOLDS WHAT YOU PLAY";
+        }
+        if (p == 1) {
+            return "FADE IN 10 MS .. 2 S";
+        }
+        if (p == 2) {
+            return "FADE OUT 20 MS .. 4 S";
+        }
+        if (p == 3) {
+            return "HIGHER = BRIGHTER PAD";
+        }
+        if (p == 4) {
+            return "PAD OVER THE DRY GUITAR";
+        }
+        if (p == 5) {
+            return "FOOTSWITCH: LATCH / HOLD";
+        }
+        return "NEW PAD KEEPS THE OLD ONE";
     }
     if (type == FROST_OCTAVIA) {
-        return p == 0   ? "GAIN INTO THE FUZZ"
-               : p == 1 ? "0 PLAIN FUZZ / 100 OCTAVE UP"
-               : p == 2 ? "HIGHER = BRIGHTER"
-                        : "50 = UNITY";
+        if (p == 0) {
+            return "GAIN INTO THE FUZZ";
+        }
+        if (p == 1) {
+            return "0 PLAIN FUZZ / 100 OCTAVE UP";
+        }
+        if (p == 2) {
+            return "HIGHER = BRIGHTER";
+        }
+        return "50 = UNITY";
     }
     if (type == FROST_SLICER) {
-        return p == 0   ? "WHICH SIXTEENTHS SOUND"
-               : p == 1 ? "BEATS A SECOND / 2 = 120 BPM"
-               : p == 2 ? "100 = SILENCE BETWEEN"
-               : p == 3 ? "0 CHOPPER / 100 SOFT PULSE"
-                        : "STEREO: PULSES SWAP SIDES";
+        if (p == 0) {
+            return "WHICH SIXTEENTHS SOUND";
+        }
+        if (p == 1) {
+            return "BEATS A SECOND / 2 = 120 BPM";
+        }
+        if (p == 2) {
+            return "100 = SILENCE BETWEEN";
+        }
+        if (p == 3) {
+            return "0 CHOPPER / 100 SOFT PULSE";
+        }
+        return "STEREO: PULSES SWAP SIDES";
     }
     if (type == FROST_OPTO) {
-        return p == 0   ? "HIGHER = MORE SQUASH"
-               : p == 1 ? "LEVEL AFTER COMPRESSING DB"
-               : p == 2 ? "0 DRY / 100 COMPRESSED"
-                        : "TUBE COLOUR / 0 = CLEAN";
+        if (p == 0) {
+            return "HIGHER = MORE SQUASH";
+        }
+        if (p == 1) {
+            return "LEVEL AFTER COMPRESSING DB";
+        }
+        if (p == 2) {
+            return "0 DRY / 100 COMPRESSED";
+        }
+        return "TUBE COLOUR / 0 = CLEAN";
     }
     if (type == FROST_BASSAMP) {
-        return p == 0   ? "GAIN INTO THE PREAMP"
-               : p == 1 ? "0 CLEAN DI / 100 PREAMP"
-               : p == 2 ? "LOW SHELF 80 HZ 50 = FLAT"
-               : p == 3 ? "PEAK 500 HZ 50 = FLAT"
-               : p == 4 ? "HIGH SHELF 3.2 KHZ 50 = FLAT"
-                        : "50 = UNITY";
+        if (p == 0) {
+            return "GAIN INTO THE PREAMP";
+        }
+        if (p == 1) {
+            return "0 CLEAN DI / 100 PREAMP";
+        }
+        if (p == 2) {
+            return "LOW SHELF 80 HZ 50 = FLAT";
+        }
+        if (p == 3) {
+            return "PEAK 500 HZ 50 = FLAT";
+        }
+        if (p == 4) {
+            return "HIGH SHELF 3.2 KHZ 50 = FLAT";
+        }
+        return "50 = UNITY";
     }
     if (type == FROST_SUBOCT) {
-        return p == 0   ? "CLEAN BASS LEVEL"
-               : p == 1 ? "ONE OCTAVE DOWN LEVEL"
-               : p == 2 ? "TWO OCTAVES DOWN LEVEL"
-                        : "0 ROUND SUB / 100 SQUARE";
+        if (p == 0) {
+            return "CLEAN BASS LEVEL";
+        }
+        if (p == 1) {
+            return "ONE OCTAVE DOWN LEVEL";
+        }
+        if (p == 2) {
+            return "TWO OCTAVES DOWN LEVEL";
+        }
+        return "0 ROUND SUB / 100 SQUARE";
     }
     if (type == FROST_BASSWAH) {
-        return p == 0   ? "HOW FAR THE FILTER OPENS"
-               : p == 1 ? "FILTER AT REST HZ"
-               : p == 2 ? "PEAK, NEVER SELF-OSCILLATES"
-               : p == 3 ? "ENVELOPE RELEASE MS"
-                        : "0 DRY / 100 FILTER";
+        if (p == 0) {
+            return "HOW FAR THE FILTER OPENS";
+        }
+        if (p == 1) {
+            return "FILTER AT REST HZ";
+        }
+        if (p == 2) {
+            return "PEAK, NEVER SELF-OSCILLATES";
+        }
+        if (p == 3) {
+            return "ENVELOPE RELEASE MS";
+        }
+        return "0 DRY / 100 FILTER";
     }
     if (type == FROST_TIMMY) {
-        return p == 0   ? "GAIN INTO THE CLIPPER"
-               : p == 1 ? "LOW-END WEIGHT"
-               : p == 2 ? "TOP FROM 1.2 KHZ"
-               : p == 3 ? "50 = UNITY"
-                        : "CLEAR / ASYM EVEN / RAY";
+        if (p == 0) {
+            return "GAIN INTO THE CLIPPER";
+        }
+        if (p == 1) {
+            return "LOW-END WEIGHT";
+        }
+        if (p == 2) {
+            return "TOP FROM 1.2 KHZ";
+        }
+        if (p == 3) {
+            return "50 = UNITY";
+        }
+        return "CLEAR / ASYM EVEN / RAY";
     }
     if (type == FROST_DEESS) {
-        return p == 0   ? "ESS BAND 4..10 KHZ"
-               : p == 1 ? "100 = MOST SENSITIVE"
-               : p == 2 ? "HOW MUCH IT CUTS"
-                        : "SPLIT: ESS ONLY / WIDE: ALL";
+        if (p == 0) {
+            return "ESS BAND 4..10 KHZ";
+        }
+        if (p == 1) {
+            return "100 = MOST SENSITIVE";
+        }
+        if (p == 2) {
+            return "HOW MUCH IT CUTS";
+        }
+        return "SPLIT: ESS ONLY / WIDE: ALL";
     }
     if (type == FROST_EXCITER) {
-        return p == 0   ? "WHERE THE AIR BAND STARTS"
-               : p == 1 ? "HARMONICS INTO THE CLIPPER"
-               : p == 2 ? "0 DRY / 100 HARMONICS"
-                        : "AIR SOFT / CRISP BRIGHTER";
+        if (p == 0) {
+            return "WHERE THE AIR BAND STARTS";
+        }
+        if (p == 1) {
+            return "HARMONICS INTO THE CLIPPER";
+        }
+        if (p == 2) {
+            return "0 DRY / 100 HARMONICS";
+        }
+        return "AIR SOFT / CRISP BRIGHTER";
     }
     if (type == FROST_STUTTER) {
-        return p == 0   ? "CUTS WHILE ON"
-               : p == 1 ? "2 .. 32 CUTS A SECOND"
-               : p == 2 ? "0 KILLSWITCH / 100 OPEN"
-               : p == 3 ? "0 SHARP / 100 SOFT EDGES"
-               : p == 4 ? "RATE STEADY / RISES / FALLS"
-                        : "BYPASS / LATCH / WHILE HELD";
+        if (p == 0) {
+            return "CUTS WHILE ON";
+        }
+        if (p == 1) {
+            return "2 .. 32 CUTS A SECOND";
+        }
+        if (p == 2) {
+            return "0 KILLSWITCH / 100 OPEN";
+        }
+        if (p == 3) {
+            return "0 SHARP / 100 SOFT EDGES";
+        }
+        if (p == 4) {
+            return "RATE STEADY / RISES / FALLS";
+        }
+        return "BYPASS / LATCH / WHILE HELD";
     }
     if (type == FROST_TAPESTOP) {
-        return p == 0   ? "BRAKES WHILE ON"
-               : p == 1 ? "TIME TO A FULL STOP"
-               : p == 2 ? "SPIN UP, UNDER 40 = AT ONCE"
-               : p == 3 ? "HOW DARK AS IT SLOWS"
-               : p == 4 ? "PLATTER OR EVEN BRAKING"
-                        : "BYPASS / LATCH / WHILE HELD";
+        if (p == 0) {
+            return "BRAKES WHILE ON";
+        }
+        if (p == 1) {
+            return "TIME TO A FULL STOP";
+        }
+        if (p == 2) {
+            return "SPIN UP, UNDER 40 = AT ONCE";
+        }
+        if (p == 3) {
+            return "HOW DARK AS IT SLOWS";
+        }
+        if (p == 4) {
+            return "PLATTER OR EVEN BRAKING";
+        }
+        return "BYPASS / LATCH / WHILE HELD";
     }
     if (type == FROST_GLITCH) {
-        return p == 0   ? "LOOPS WHILE ON"
-               : p == 1 ? "LENGTH OF THE LOOP"
-               : p == 2 ? "0 LOW / 50 SAME / 100 HIGH"
-               : p == 3 ? "THE LOOP WANDERS"
-               : p == 4 ? "0 DRY / 100 LOOP ONLY"
-                        : "BYPASS / LATCH / WHILE HELD";
+        if (p == 0) {
+            return "LOOPS WHILE ON";
+        }
+        if (p == 1) {
+            return "LENGTH OF THE LOOP";
+        }
+        if (p == 2) {
+            return "0 LOW / 50 SAME / 100 HIGH";
+        }
+        if (p == 3) {
+            return "THE LOOP WANDERS";
+        }
+        if (p == 4) {
+            return "0 DRY / 100 LOOP ONLY";
+        }
+        return "BYPASS / LATCH / WHILE HELD";
     }
     if (type == FROST_FRACTURE) {
-        return p == 0   ? "GAIN INTO THE FOLDER"
-               : p == 1 ? "MORE STAGES = HARSHER FOLDS"
-               : p == 2 ? "WHERE THE WAVE FOLDS BACK"
-               : p == 3 ? "HIGHER = BRIGHTER"
-               : p == 4 ? "0 DRY / 100 FOLDED"
-                        : "50 = UNITY";
+        if (p == 0) {
+            return "GAIN INTO THE FOLDER";
+        }
+        if (p == 1) {
+            return "MORE STAGES = HARSHER FOLDS";
+        }
+        if (p == 2) {
+            return "WHERE THE WAVE FOLDS BACK";
+        }
+        if (p == 3) {
+            return "HIGHER = BRIGHTER";
+        }
+        if (p == 4) {
+            return "0 DRY / 100 FOLDED";
+        }
+        return "50 = UNITY";
     }
     if (type == FROST_FREQOUT) {
-        return p == 0   ? "HARMONIC LEVEL AND DRIVE"
-               : p == 1 ? "SWELL TIME 40 MS .. 1.8 S"
-               : p == 2 ? "WHICH HARMONIC SINGS"
-                        : "OFF: HARMONIC ONLY (EBOW)";
+        if (p == 0) {
+            return "HARMONIC LEVEL AND DRIVE";
+        }
+        if (p == 1) {
+            return "SWELL TIME 40 MS .. 1.8 S";
+        }
+        if (p == 2) {
+            return "WHICH HARMONIC SINGS";
+        }
+        return "OFF: HARMONIC ONLY (EBOW)";
     }
     if (type == FROST_POINT) {
         return p == 0   ? "0 FLAT / + MORE PICK / - LESS"
@@ -503,11 +716,19 @@ static inline const char *frost_library_hint(unsigned type, unsigned p)
                         : "50 = UNITY";
     }
     if (type == FROST_GATELOPE) {
-        return p == 0   ? "10 = -60 DB / 50 = -18 DB"
-               : p == 1 ? "HOW LONG THE TOP HOLDS"
-               : p == 2 ? "HOW LONG THE BOTTOM HOLDS"
-               : p == 3 ? "0 FAST / HIGHER = SOFTER OPEN"
-                        : "0 DRY / 100 GATED";
+        if (p == 0) {
+            return "10 = -60 DB / 50 = -18 DB";
+        }
+        if (p == 1) {
+            return "HOW LONG THE TOP HOLDS";
+        }
+        if (p == 2) {
+            return "HOW LONG THE BOTTOM HOLDS";
+        }
+        if (p == 3) {
+            return "0 FAST / HIGHER = SOFTER OPEN";
+        }
+        return "0 DRY / 100 GATED";
     }
     if (type == FROST_POWERSAG) {
         return p == 0   ? "SHORT CHEWS / LONG SAGS"
@@ -515,56 +736,118 @@ static inline const char *frost_library_hint(unsigned type, unsigned p)
                         : "50 = UNITY";
     }
     if (type == FROST_BASSDRV) {
-        return p == 0   ? "TOP BAND, DRIVEN HARD PAST 80"
-               : p == 1 ? "HIGH BAND DRIVE"
-               : p == 2 ? "MID BAND DRIVE"
-               : p == 3 ? "LOW BAND DRIVE"
-               : p == 4 ? "ALL BANDS INTO THE LAST CLIP"
-                        : "50 = AS THE ORIGINAL";
+        if (p == 0) {
+            return "TOP BAND, DRIVEN HARD PAST 80";
+        }
+        if (p == 1) {
+            return "HIGH BAND DRIVE";
+        }
+        if (p == 2) {
+            return "MID BAND DRIVE";
+        }
+        if (p == 3) {
+            return "LOW BAND DRIVE";
+        }
+        if (p == 4) {
+            return "ALL BANDS INTO THE LAST CLIP";
+        }
+        return "50 = AS THE ORIGINAL";
     }
     if (type == FROST_ANTDLY) {
-        return p == 0   ? FROST_ANTDLY_RANGE
-               : p == 1 ? "HOW LOUD THE SLAP"
-               : p == 2 ? "0 ONE SLAP / 100 A FEW"
-                        : "HIGHER = BRIGHTER SLAP";
+        if (p == 0) {
+            return FROST_ANTDLY_RANGE;
+        }
+        if (p == 1) {
+            return "HOW LOUD THE SLAP";
+        }
+        if (p == 2) {
+            return "0 ONE SLAP / 100 A FEW";
+        }
+        return "HIGHER = BRIGHTER SLAP";
     }
     if (type == FROST_PITCHDLY) {
-        return p == 0   ? "35 MS .. 743 MS"
-               : p == 1 ? "REPEATS, PAST 70 IT GROWLS"
-               : p == 2 ? "FILTER IN THE REPEATS"
-               : p == 3 ? "0 WIDE / 100 RESONANT"
-               : p == 4 ? "50 NONE, 86 OCT UP, 24 DOWN, <14 REVERSE"
-                        : "50 FULL DRY AND FULL WET";
+        if (p == 0) {
+            return "35 MS .. 743 MS";
+        }
+        if (p == 1) {
+            return "REPEATS, PAST 70 IT GROWLS";
+        }
+        if (p == 2) {
+            return "FILTER IN THE REPEATS";
+        }
+        if (p == 3) {
+            return "0 WIDE / 100 RESONANT";
+        }
+        if (p == 4) {
+            return "50 NONE, 86 OCT UP, 24 DOWN, <14 REVERSE";
+        }
+        return "50 FULL DRY AND FULL WET";
     }
     if (type == FROST_AUTOPAN) {
-        return p == 0   ? "PAN CYCLES A SECOND"
-               : p == 1 ? "HOW FAR IT SWINGS"
-               : p == 2 ? "0 PAN / 50 SWIRL / 100 TREMOLO"
-                        : "0 STEADY / 100 WANDERING SPEED";
+        if (p == 0) {
+            return "PAN CYCLES A SECOND";
+        }
+        if (p == 1) {
+            return "HOW FAR IT SWINGS";
+        }
+        if (p == 2) {
+            return "0 PAN / 50 SWIRL / 100 TREMOLO";
+        }
+        return "0 STEADY / 100 WANDERING SPEED";
     }
     if (type == FROST_RICOCHET) {
-        return p == 0   ? "WHERE THE PITCH GOES"
-               : p == 1 ? "TIME TO GET THERE"
-               : p == 2 ? "TIME TO COME BACK"
-               : p == 3 ? "0 DRY / 100 BENT"
-               : p == 4 ? "BENDS WHILE ON"
-                        : "BYPASS / LATCH / WHILE HELD";
+        if (p == 0) {
+            return "WHERE THE PITCH GOES";
+        }
+        if (p == 1) {
+            return "TIME TO GET THERE";
+        }
+        if (p == 2) {
+            return "TIME TO COME BACK";
+        }
+        if (p == 3) {
+            return "0 DRY / 100 BENT";
+        }
+        if (p == 4) {
+            return "BENDS WHILE ON";
+        }
+        return "BYPASS / LATCH / WHILE HELD";
     }
     if (type == FROST_FILTRAMP) {
-        return p == 0   ? "WHERE THE SWEEP ENDS"
-               : p == 1 ? "HOW SHARP THE PEAK"
-               : p == 2 ? "TIME OF THE SWEEP"
-               : p == 3 ? "BAND / LOW / HIGH"
-               : p == 4 ? "SWEEPS WHILE ON"
-                        : "BYPASS / LATCH / WHILE HELD";
+        if (p == 0) {
+            return "WHERE THE SWEEP ENDS";
+        }
+        if (p == 1) {
+            return "HOW SHARP THE PEAK";
+        }
+        if (p == 2) {
+            return "TIME OF THE SWEEP";
+        }
+        if (p == 3) {
+            return "BAND / LOW / HIGH";
+        }
+        if (p == 4) {
+            return "SWEEPS WHILE ON";
+        }
+        return "BYPASS / LATCH / WHILE HELD";
     }
     if (type == FROST_NASTY) {
-        return p == 0   ? "SEMITONES UP OR DOWN"
-               : p == 1 ? "+/-100 = +/-1 OCTAVE"
-               : p == 2 ? "0 SMOOTH / 100 BUZZY"
-               : p == 3 ? "EACH PASS SHIFTS AGAIN"
-               : p == 4 ? "0 DRY / 100 SHIFTED"
-                        : "50 = UNITY";
+        if (p == 0) {
+            return "SEMITONES UP OR DOWN";
+        }
+        if (p == 1) {
+            return "+/-100 = +/-1 OCTAVE";
+        }
+        if (p == 2) {
+            return "0 SMOOTH / 100 BUZZY";
+        }
+        if (p == 3) {
+            return "EACH PASS SHIFTS AGAIN";
+        }
+        if (p == 4) {
+            return "0 DRY / 100 SHIFTED";
+        }
+        return "50 = UNITY";
     }
     if (type == FROST_ENSEMBLE) {
         return p == 0   ? "50 = 0.9 HZ / 100 = 7 HZ"
@@ -577,93 +860,211 @@ static inline const char *frost_library_hint(unsigned type, unsigned p)
                         : "0 DRY / 100 WOBBLE ONLY";
     }
     if (type == FROST_GRAIN) {
-        return p == 0   ? "HOW FAR BACK, TAP TEMPO"
-               : p == 1 ? "LENGTH OF EACH GRAIN"
-               : p == 2 ? "GRAINS AT ONCE"
-               : p == 3 ? "SPEED OF EACH GRAIN"
-               : p == 4 ? "% PLAYED BACKWARDS"
-               : p == 5 ? "SCATTER THE START POINTS"
-               : p == 6 ? "GRAINS PILE UP"
-               : p == 7 ? "ECO 1 S / HQ 0.5 S"
-                        : "0 DRY / 100 GRAINS ONLY";
+        if (p == 0) {
+            return "HOW FAR BACK, TAP TEMPO";
+        }
+        if (p == 1) {
+            return "LENGTH OF EACH GRAIN";
+        }
+        if (p == 2) {
+            return "GRAINS AT ONCE";
+        }
+        if (p == 3) {
+            return "SPEED OF EACH GRAIN";
+        }
+        if (p == 4) {
+            return "% PLAYED BACKWARDS";
+        }
+        if (p == 5) {
+            return "SCATTER THE START POINTS";
+        }
+        if (p == 6) {
+            return "GRAINS PILE UP";
+        }
+        if (p == 7) {
+            return "ECO 1 S / HQ 0.5 S";
+        }
+        return "0 DRY / 100 GRAINS ONLY";
     }
     if (type == FROST_BASSEQ) {
         return p == 7 ? "OUTPUT LEVEL DB" : "BAND GAIN DB / 0 = FLAT";
     }
     if (type == FROST_HARMNY) {
-        return p == 0   ? "THE SONG'S KEY"
-               : p == 1 ? "THE SONG'S SCALE"
-               : p == 2 ? "THE HARMONY NOTE"
-               : p == 3 ? "HOW FAST IT FOLLOWS"
-               : p == 4 ? "0 DRY / 100 HARMONY ONLY"
-                        : "50 = UNITY";
+        if (p == 0) {
+            return "THE SONG'S KEY";
+        }
+        if (p == 1) {
+            return "THE SONG'S SCALE";
+        }
+        if (p == 2) {
+            return "THE HARMONY NOTE";
+        }
+        if (p == 3) {
+            return "HOW FAST IT FOLLOWS";
+        }
+        if (p == 4) {
+            return "0 DRY / 100 HARMONY ONLY";
+        }
+        return "50 = UNITY";
     }
     if (type == FROST_WHAMMY) {
-        return p == 0   ? "THE SHIFT AT THE TOE"
-               : p == 1 ? "HEEL NONE / TOE INTERVAL"
-               : p == 2 ? "ON: EXPRESSION PEDAL"
-               : p == 3 ? "DETUNE: UP TO 25 CENTS"
-               : p == 4 ? "0 DRY / 100 SHIFTED"
-                        : "50 = UNITY";
+        if (p == 0) {
+            return "THE SHIFT AT THE TOE";
+        }
+        if (p == 1) {
+            return "HEEL NONE / TOE INTERVAL";
+        }
+        if (p == 2) {
+            return "ON: EXPRESSION PEDAL";
+        }
+        if (p == 3) {
+            return "DETUNE: UP TO 25 CENTS";
+        }
+        if (p == 4) {
+            return "0 DRY / 100 SHIFTED";
+        }
+        return "50 = UNITY";
     }
     if (type == FROST_SYNTH) {
-        return p == 0   ? "SQR TRACKS INSTANTLY"
-               : p == 1 ? "OCTAVES FROM THE NOTE"
-               : p == 2 ? "FILTER AT REST"
-               : p == 3 ? "HOW SHARP THE PEAK"
-               : p == 4 ? "PICKING OPENS THE FILTER"
-               : p == 5 ? "HOW LONG NOTES RING"
-               : p == 6 ? "SLIDE BETWEEN NOTES"
-               : p == 7 ? "0 DRY / 100 SYNTH ONLY"
-                        : "50 = UNITY";
+        if (p == 0) {
+            return "SQR TRACKS INSTANTLY";
+        }
+        if (p == 1) {
+            return "OCTAVES FROM THE NOTE";
+        }
+        if (p == 2) {
+            return "FILTER AT REST";
+        }
+        if (p == 3) {
+            return "HOW SHARP THE PEAK";
+        }
+        if (p == 4) {
+            return "PICKING OPENS THE FILTER";
+        }
+        if (p == 5) {
+            return "HOW LONG NOTES RING";
+        }
+        if (p == 6) {
+            return "SLIDE BETWEEN NOTES";
+        }
+        if (p == 7) {
+            return "0 DRY / 100 SYNTH ONLY";
+        }
+        return "50 = UNITY";
     }
     if (type == FROST_STEPS) {
-        return p == 0   ? "SIXTEENTHS IN THE PATTERN"
-               : p == 1 ? "THE SHAPE OF THE STEPS"
-               : p == 2 ? "BEATS A SECOND, TAP TEMPO"
-               : p == 3 ? "CUTOFF AT THE LOWEST STEP"
-               : p == 4 ? "0..5 OCTAVES ABOVE FREQ"
-               : p == 5 ? "HOW SHARP THE PEAK"
-               : p == 6 ? "SLIDE BETWEEN STEPS"
-               : p == 7 ? "LOWPASS / BANDPASS"
-                        : "0 DRY / 100 FILTER ONLY";
+        if (p == 0) {
+            return "SIXTEENTHS IN THE PATTERN";
+        }
+        if (p == 1) {
+            return "THE SHAPE OF THE STEPS";
+        }
+        if (p == 2) {
+            return "BEATS A SECOND, TAP TEMPO";
+        }
+        if (p == 3) {
+            return "CUTOFF AT THE LOWEST STEP";
+        }
+        if (p == 4) {
+            return "0..5 OCTAVES ABOVE FREQ";
+        }
+        if (p == 5) {
+            return "HOW SHARP THE PEAK";
+        }
+        if (p == 6) {
+            return "SLIDE BETWEEN STEPS";
+        }
+        if (p == 7) {
+            return "LOWPASS / BANDPASS";
+        }
+        return "0 DRY / 100 FILTER ONLY";
     }
     if (type == FROST_FORMANT) {
-        return p == 0   ? "A 0 / E 25 / I 50 / O 75 / U 100"
-               : p == 1 ? "THE VOWEL IT GOES TO"
-               : p == 2 ? "TIME TO GLIDE THERE"
-               : p == 3 ? "HOW SHARP THE VOWELS"
-               : p == 4 ? "GLIDES WHILE ON"
-               : p == 5 ? "BYPASS / LATCH / WHILE HELD"
-               : p == 6 ? "SEMITONES: MOUTH SIZE"
-               : p == 7 ? "MORPH / ENGAGE / TOUCH"
-               : p == 8 ? "0 DRY / 100 VOWEL ONLY"
-                        : "50 = UNITY";
+        if (p == 0) {
+            return "A 0 / E 25 / I 50 / O 75 / U 100";
+        }
+        if (p == 1) {
+            return "THE VOWEL IT GOES TO";
+        }
+        if (p == 2) {
+            return "TIME TO GLIDE THERE";
+        }
+        if (p == 3) {
+            return "HOW SHARP THE VOWELS";
+        }
+        if (p == 4) {
+            return "GLIDES WHILE ON";
+        }
+        if (p == 5) {
+            return "BYPASS / LATCH / WHILE HELD";
+        }
+        if (p == 6) {
+            return "SEMITONES: MOUTH SIZE";
+        }
+        if (p == 7) {
+            return "MORPH / ENGAGE / TOUCH";
+        }
+        if (p == 8) {
+            return "0 DRY / 100 VOWEL ONLY";
+        }
+        return "50 = UNITY";
     }
     if (type == FROST_HAVOC) {
-        return p == 0   ? "LENGTH OF THE LOOP"
-               : p == 1 ? "HOW WILD IT FEEDS BACK"
-               : p == 2 ? "HIGHER = BRIGHTER WASH"
-               : p == 3 ? "RING-OUT AFTER RELEASE"
-               : p == 4 ? "RUNS AWAY WHILE ON"
-                        : "BYPASS / LATCH / WHILE HELD";
+        if (p == 0) {
+            return "LENGTH OF THE LOOP";
+        }
+        if (p == 1) {
+            return "HOW WILD IT FEEDS BACK";
+        }
+        if (p == 2) {
+            return "HIGHER = BRIGHTER WASH";
+        }
+        if (p == 3) {
+            return "RING-OUT AFTER RELEASE";
+        }
+        if (p == 4) {
+            return "RUNS AWAY WHILE ON";
+        }
+        return "BYPASS / LATCH / WHILE HELD";
     }
     if (type == FROST_DUALECHO) {
-        return p == 0   ? "ECHO A (LEFT), HQ UP TO 500 MS"
-               : p == 1 ? "ECHO B (RIGHT), HQ UP TO 500 MS"
-               : p == 2 ? "REPEATS OF ECHO A"
-               : p == 3 ? "REPEATS OF ECHO B"
-               : p == 4 ? "HIGHER = BRIGHTER REPEATS"
-               : p == 5 ? "0 DRY / 100 ECHOES ONLY"
-               : p == 6 ? "ON: ECHOES RING OUT WHEN OFF"
-                        : "HQ: BRIGHTER, UP TO 500 MS";
+        if (p == 0) {
+            return "ECHO A (LEFT), HQ UP TO 500 MS";
+        }
+        if (p == 1) {
+            return "ECHO B (RIGHT), HQ UP TO 500 MS";
+        }
+        if (p == 2) {
+            return "REPEATS OF ECHO A";
+        }
+        if (p == 3) {
+            return "REPEATS OF ECHO B";
+        }
+        if (p == 4) {
+            return "HIGHER = BRIGHTER REPEATS";
+        }
+        if (p == 5) {
+            return "0 DRY / 100 ECHOES ONLY";
+        }
+        if (p == 6) {
+            return "ON: ECHOES RING OUT WHEN OFF";
+        }
+        return "HQ: BRIGHTER, UP TO 500 MS";
     }
     if (type == FROST_REVERSE) {
-        return p == 0   ? "SWELL LENGTH, THEN IT STOPS"
-               : p == 1 ? "0 GATED / 100 REVERSE SWELL"
-               : p == 2 ? "0 DRY / 100 WASH ONLY"
-               : p == 4 ? "HQ: DENSER, BRIGHTER WASH"
-                        : "HIGHER = BRIGHTER WASH";
+        if (p == 0) {
+            return "SWELL LENGTH, THEN IT STOPS";
+        }
+        if (p == 1) {
+            return "0 GATED / 100 REVERSE SWELL";
+        }
+        if (p == 2) {
+            return "0 DRY / 100 WASH ONLY";
+        }
+        if (p == 4) {
+            return "HQ: DENSER, BRIGHTER WASH";
+        }
+        return "HIGHER = BRIGHTER WASH";
     }
     if (type == FROST_LINESEL) {
         return p == 0 ? "ON: LEVEL INTO THE NEXT BLOCKS" : "OFF: LEVEL STRAIGHT TO OUTPUT";
@@ -674,86 +1075,176 @@ static inline const char *frost_library_hint(unsigned type, unsigned p)
                         : "STEREO: A LEFT, B RIGHT";
     }
     if (type == FROST_RAINSEL) {
-        return p == 0 ? "CLEAN GUITAR / JOIN: PATH A"
-                      : "EFFECTS BEFORE / JOIN: PATH B"; /* after a SPLIT it joins the paths */
+        /* after a SPLIT it joins the paths */
+        return p == 0 ? "CLEAN GUITAR / JOIN: PATH A" : "EFFECTS BEFORE / JOIN: PATH B";
     }
     if (type == FROST_DOUBLER) {
-        return p == 0   ? "0 TIGHT / 100 LOOSE TIMING"
-               : p == 1 ? "HOW FAR THE PITCH WANDERS"
-               : p == 2 ? "0 DRY / 50 BOTH / 100 DOUBLE"
-                        : "STEREO: DRY LEFT, DOUBLE RIGHT";
+        if (p == 0) {
+            return "0 TIGHT / 100 LOOSE TIMING";
+        }
+        if (p == 1) {
+            return "HOW FAR THE PITCH WANDERS";
+        }
+        if (p == 2) {
+            return "0 DRY / 50 BOTH / 100 DOUBLE";
+        }
+        return "STEREO: DRY LEFT, DOUBLE RIGHT";
     }
     if (type == FROST_CLIPPER) {
-        return p == 0   ? "GAIN INTO THE CLIPPER"
-               : p == 1 ? "HIGHER = BRIGHTER"
-               : p == 2 ? "50 = UNITY"
-                        : "TANH SOFT / CLIP HARD / HEAVY";
+        if (p == 0) {
+            return "GAIN INTO THE CLIPPER";
+        }
+        if (p == 1) {
+            return "HIGHER = BRIGHTER";
+        }
+        if (p == 2) {
+            return "50 = UNITY";
+        }
+        return "TANH SOFT / CLIP HARD / HEAVY";
     }
     if (type == FROST_CLEARCOAT) {
-        return p == 0   ? "ROOM SIZE: 96 SEATS .. 1541 HALL"
-               : p == 1 ? "0 DRY / 100 WET"
-               : p == 3 ? "HQ: FULL RATE, MORE DSP"
-                        : "TAIL RINGS OUT WHEN OFF";
+        if (p == 0) {
+            return "ROOM SIZE: 96 SEATS .. 1541 HALL";
+        }
+        if (p == 1) {
+            return "0 DRY / 100 WET";
+        }
+        if (p == 3) {
+            return "HQ: FULL RATE, MORE DSP";
+        }
+        return "TAIL RINGS OUT WHEN OFF";
     }
     if (type == FROST_VERBITY2) {
-        return p == 0   ? "ROOM SIZE"
-               : p == 1 ? "HOW LONG THE TAIL RINGS"
-               : p == 2 ? "HIGHER = BRIGHTER TAIL"
-               : p == 3 ? "0 DRY / 100 WET"
-               : p == 4 ? "TAIL RINGS OUT WHEN OFF"
-                        : "STD: LIGHTER DSP / HQ: FULL RATE";
+        if (p == 0) {
+            return "ROOM SIZE";
+        }
+        if (p == 1) {
+            return "HOW LONG THE TAIL RINGS";
+        }
+        if (p == 2) {
+            return "HIGHER = BRIGHTER TAIL";
+        }
+        if (p == 3) {
+            return "0 DRY / 100 WET";
+        }
+        if (p == 4) {
+            return "TAIL RINGS OUT WHEN OFF";
+        }
+        return "STD: LIGHTER DSP / HQ: FULL RATE";
     }
     if (type == FROST_DUCKVERB) {
-        return p == 0   ? "HOW LONG THE HALL RINGS"
-               : p == 1 ? "HIGHER = BRIGHTER TAIL"
-               : p == 2 ? "WET DROPS WHILE YOU PLAY"
-               : p == 3 ? "HOW SLOWLY IT BLOOMS BACK"
-               : p == 4 ? "0 DRY / 100 WET"
-                        : "TAIL RINGS OUT WHEN OFF";
+        if (p == 0) {
+            return "HOW LONG THE HALL RINGS";
+        }
+        if (p == 1) {
+            return "HIGHER = BRIGHTER TAIL";
+        }
+        if (p == 2) {
+            return "WET DROPS WHILE YOU PLAY";
+        }
+        if (p == 3) {
+            return "HOW SLOWLY IT BLOOMS BACK";
+        }
+        if (p == 4) {
+            return "0 DRY / 100 WET";
+        }
+        return "TAIL RINGS OUT WHEN OFF";
     }
     if (type == FROST_LOFI) {
-        return p == 0   ? "HOW LONG THE TAIL RINGS"
-               : p == 1 ? "WOW, FLUTTER, SATURATION, HISS"
-               : p == 2 ? "DARK CASSETTE .. WARM TAPE"
-               : p == 3 ? "0 DRY / 100 WET"
-               : p == 4 ? "ROOM SIZE"
-               : p == 6 ? "HQ: FULL TANK, MORE DSP"
-                        : "TAIL RINGS OUT WHEN OFF";
+        if (p == 0) {
+            return "HOW LONG THE TAIL RINGS";
+        }
+        if (p == 1) {
+            return "WOW, FLUTTER, SATURATION, HISS";
+        }
+        if (p == 2) {
+            return "DARK CASSETTE .. WARM TAPE";
+        }
+        if (p == 3) {
+            return "0 DRY / 100 WET";
+        }
+        if (p == 4) {
+            return "ROOM SIZE";
+        }
+        if (p == 6) {
+            return "HQ: FULL TANK, MORE DSP";
+        }
+        return "TAIL RINGS OUT WHEN OFF";
     }
     if (type == FROST_TAPESAT) {
-        return p == 0   ? "RECORD GAIN / MORE SATURATION"
-               : p == 1 ? "0 = WARMER / 100 = SYMMETRIC"
-               : p == 2 ? "GAP LOSS / HIGHER = BRIGHTER"
-               : p == 3 ? "0 DRY / 100 TAPE"
-                        : "50 = UNITY / NOMINAL";
+        if (p == 0) {
+            return "RECORD GAIN / MORE SATURATION";
+        }
+        if (p == 1) {
+            return "0 = WARMER / 100 = SYMMETRIC";
+        }
+        if (p == 2) {
+            return "GAP LOSS / HIGHER = BRIGHTER";
+        }
+        if (p == 3) {
+            return "0 DRY / 100 TAPE";
+        }
+        return "50 = UNITY / NOMINAL";
     }
     if (type == FROST_SHIMMER) {
-        return p == 0   ? "HOW LONG THE TAIL RINGS"
-               : p == 1 ? "OCTAVE UP / CLOUD: MOVEMENT"
-               : p == 3 ? "HIGHER = BRIGHTER TAIL"
-               : p == 4 ? "ROOM SIZE"
-               : p == 5 ? "TAIL RINGS OUT WHEN OFF"
-               : p == 6 ? "HQ: STEADIER, CLEANER OCTAVE"
-               : p == 7 ? "NO OCTAVE: A SOFT, DRIFTING WASH"
-                        : "THE TAIL CLIMBS AN OCTAVE";
+        if (p == 0) {
+            return "HOW LONG THE TAIL RINGS";
+        }
+        if (p == 1) {
+            return "OCTAVE UP / CLOUD: MOVEMENT";
+        }
+        if (p == 3) {
+            return "HIGHER = BRIGHTER TAIL";
+        }
+        if (p == 4) {
+            return "ROOM SIZE";
+        }
+        if (p == 5) {
+            return "TAIL RINGS OUT WHEN OFF";
+        }
+        if (p == 6) {
+            return "HQ: STEADIER, CLEANER OCTAVE";
+        }
+        if (p == 7) {
+            return "NO OCTAVE: A SOFT, DRIFTING WASH";
+        }
+        return "THE TAIL CLIMBS AN OCTAVE";
     }
     if (type == FROST_WAH) {
-        return p == 0   ? "HEEL 0 / TOE 100"
-               : p == 1 ? "RESONANCE / 50 = CLASSIC"
-               : p == 2 ? "50 = UNITY / NOMINAL"
-                        : "ON = EXPRESSION PEDAL CC 11";
+        if (p == 0) {
+            return "HEEL 0 / TOE 100";
+        }
+        if (p == 1) {
+            return "RESONANCE / 50 = CLASSIC";
+        }
+        if (p == 2) {
+            return "50 = UNITY / NOMINAL";
+        }
+        return "ON = EXPRESSION PEDAL CC 11";
     }
     if (type == FROST_BASS) {
-        return p == 0   ? "OCTAVE DOWN / SINGLE NOTES"
-               : p == 1 ? "GUITAR / 0 = BASS ONLY"
-               : p == 2 ? "DARK TO BRIGHT"
-                        : "50 = UNITY / NOMINAL";
+        if (p == 0) {
+            return "OCTAVE DOWN / SINGLE NOTES";
+        }
+        if (p == 1) {
+            return "GUITAR / 0 = BASS ONLY";
+        }
+        if (p == 2) {
+            return "DARK TO BRIGHT";
+        }
+        return "50 = UNITY / NOMINAL";
     }
     if (type == FROST_FZ2) {
-        return p == 4             ? "BOOST / I CLASSIC / II SCOOPED"
-               : p == 1 || p == 2 ? "50 = FLAT"
-               : p == 3           ? "50 = UNITY / NOMINAL"
-                                  : "FUZZ OR BOOST GAIN";
+        if (p == 4) {
+            return "BOOST / I CLASSIC / II SCOOPED";
+        }
+        if (p == 1 || p == 2) {
+            return "50 = FLAT";
+        }
+        if (p == 3) {
+            return "50 = UNITY / NOMINAL";
+        }
+        return "FUZZ OR BOOST GAIN";
     }
     if (type == FROST_GAIN) {
         return p == 0 ? "-24 DB CUT .. +24 DB BOOST" : "TREBLE LIFT";
@@ -767,18 +1258,34 @@ static inline const char *frost_library_hint(unsigned type, unsigned p)
                         : "50 = UNITY / NOMINAL";
     }
     if (type == FROST_ACOUSTIC) {
-        return p == 0   ? "BODY RESONANCE"
-               : p == 1 ? "PICK ATTACK / UPPER HARMONICS"
-               : p == 2 ? "BODY MODEL / CLEAN INPUT"
-               : p == 3 ? "0 DRY / 100 ACOUSTIC"
-                        : "50 = UNITY / NOMINAL";
+        if (p == 0) {
+            return "BODY RESONANCE";
+        }
+        if (p == 1) {
+            return "PICK ATTACK / UPPER HARMONICS";
+        }
+        if (p == 2) {
+            return "BODY MODEL / CLEAN INPUT";
+        }
+        if (p == 3) {
+            return "0 DRY / 100 ACOUSTIC";
+        }
+        return "50 = UNITY / NOMINAL";
     }
     if (type >= FROST_DELUXE && type <= FROST_5150) {
-        return p == 0   ? "PREAMP DRIVE"
-               : p == 4 ? (type == FROST_AC30 ? "HIGHER = DARKER POWER TONE" : "UPPER AMP RESPONSE")
-               : p == 5 ? "POWER DRIVE AND VOLUME"
-               : p == 6 ? "OUTPUT TRIM / 50 = NOMINAL"
-                        : "AMP HEAD ONLY / ADD IR CAB";
+        if (p == 0) {
+            return "PREAMP DRIVE";
+        }
+        if (p == 4) {
+            return type == FROST_AC30 ? "HIGHER = DARKER POWER TONE" : "UPPER AMP RESPONSE";
+        }
+        if (p == 5) {
+            return "POWER DRIVE AND VOLUME";
+        }
+        if (p == 6) {
+            return "OUTPUT TRIM / 50 = NOMINAL";
+        }
+        return "AMP HEAD ONLY / ADD IR CAB";
     }
     if (type == FROST_GE9) {
         return p == 9 ? "OUTPUT LEVEL DB" : "BAND GAIN DB / 0 = FLAT";
@@ -787,13 +1294,25 @@ static inline const char *frost_library_hint(unsigned type, unsigned p)
         return p == 5 ? "OUTPUT LEVEL DB" : "BAND GAIN DB / 0 = FLAT";
     }
     if (type == FROST_NAM) {
-        return p == 0   ? "CAPTURE SLOT / 0 = DEFAULT"
-               : p == 1 ? "INPUT DRIVE DB / 0 = AS CAPTURED"
-               : p == 2 ? "50 = UNITY / NOMINAL"
-               : p < 6  ? "TONE DB / 0 = FLAT"
-               : p == 6 ? "CAB VOLUME / 50 = UNITY"
-               : p == 7 ? "CAB LOW CUT / 0 = OFF"
-                        : "CAB HIGH CUT / 20000 = OFF";
+        if (p == 0) {
+            return "CAPTURE SLOT / 0 = DEFAULT";
+        }
+        if (p == 1) {
+            return "INPUT DRIVE DB / 0 = AS CAPTURED";
+        }
+        if (p == 2) {
+            return "50 = UNITY / NOMINAL";
+        }
+        if (p < 6) {
+            return "TONE DB / 0 = FLAT";
+        }
+        if (p == 6) {
+            return "CAB VOLUME / 50 = UNITY";
+        }
+        if (p == 7) {
+            return "CAB LOW CUT / 0 = OFF";
+        }
+        return "CAB HIGH CUT / 20000 = OFF";
     }
     if (FROST_IS("TIM") || (FROST_IS("RAT") && d->p[p].unit[0] == 'M')) {
         return "DELAY TIME IN MS";

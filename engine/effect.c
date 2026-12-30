@@ -13,12 +13,14 @@ static void gain_reset(FrostEffectState *s)
 }
 static void gate_reset(FrostEffectState *s)
 {
-    s->gate.envelope = s->gate.gain = 0.0f;
+    s->gate.gain = 0.0f;
+    s->gate.envelope = 0.0f;
     s->gate.open = 0;
 }
 static void eq_reset(FrostEffectState *s)
 {
-    s->eq.low = s->eq.high_low = 0.0f;
+    s->eq.high_low = 0.0f;
+    s->eq.low = 0.0f;
 }
 static void ir_reset(FrostEffectState *s)
 {
@@ -379,8 +381,11 @@ float *frost_side; /* set by fw_process every block */
 static float frost_side_host[FROST_SIDE_BLOCK];
 float *frost_side = frost_side_host;
 #endif
-unsigned frost_side_pos, frost_side_used, frost_stereo_output,
-    frost_side_route_ok = 1u, frost_side_slot = 255u; /* >= FROST_SLOTS: no stereo block */
+unsigned frost_side_pos;
+unsigned frost_side_used;
+unsigned frost_stereo_output;
+unsigned frost_side_route_ok = 1u;
+unsigned frost_side_slot = 255u; /* >= FROST_SLOTS: no stereo block */
 /* beta.14: SL-100 lead head, own overlay module (the seven amp heads stay as they are). */
 FROST_XCODE void frost_x_sl100_reset(FrostEffectState *s);
 FROST_XCODE void frost_x_sl100_reset(FrostEffectState *s)
@@ -1472,11 +1477,9 @@ FROST_LARGE_ONLY float frost_ampheads_sample(FrostEffectState *s, float x, const
 FROST_LARGE_ONLY float frost_ampheads_sample(FrostEffectState *s, float x, const float *p)
 {
 #ifdef FROST_OVERLAYS
-    return frost_ovl_call(&s->amphead,
-                          x,
-                          p,
-                          s->amphead.voice >= 4u ? FROST_JCM800
-                                                 : FROST_DELUXE); /* clean / lead modules */
+    /* clean / lead modules */
+    unsigned module = s->amphead.voice >= 4u ? FROST_JCM800 : FROST_DELUXE;
+    return frost_ovl_call(&s->amphead, x, p, module);
 #else
     return frost_amphead_sample(&s->amphead, x, p);
 #endif
@@ -2128,7 +2131,8 @@ FROST_CTL_RAM const FrostEffect *frost_effect_find(unsigned type)
 }
 void frost_instance_init(FrostInstance *s, unsigned type, FrostIR *ir_workspace)
 {
-    frost_instance_init_workspace(s, type, type == FROST_IR ? ir_workspace : 0);
+    void *workspace = type == FROST_IR ? ir_workspace : 0;
+    frost_instance_init_workspace(s, type, workspace);
 }
 typedef char
     frost_ring_at_start[(offsetof(FrostModulation, line) == 0u && offsetof(FrostDelay, line) == 0u)
@@ -2142,12 +2146,13 @@ FROST_COLD void frost_instance_init_workspace(FrostInstance *s, unsigned type, v
         d = 0;
     }
     s->type = d ? type : FROST_EMPTY;
-    s->wet = s->wet_target = 0.0f;
+    s->wet_target = 0.0f;
+    s->wet = 0.0f;
     s->bypass_policy = FROST_BYPASS_KEEP_HISTORY;
     s->suspended = 0;
     for (j = 0; j < FROST_PARAMETERS; ++j) {
-        s->target[j] = s->current[j] =
-            d && j < d->parameter_count ? d->parameters[j].initial : 0.0f;
+        s->current[j] = d && j < d->parameter_count ? d->parameters[j].initial : 0.0f;
+        s->target[j] = s->current[j];
     }
     s->current[FROST_PARAMETERS] = 0.0f;
     if (d && type == FROST_IR) {
@@ -2769,10 +2774,12 @@ FROST_NOINLINE FROST_HOT FROST_CORE
      * taken (2026-12-24). Any other BRIGHT stays in flash. This function has
      * exactly the 92 bytes it always had, so nothing after it moves: wet
      * waits in an integer register because saving d8 would not fit. */
-    union {
+    union float_bits {
         float f;
         uint32_t u;
-    } bright, mix;
+    };
+    union float_bits bright;
+    union float_bits mix;
     float gain;
     unsigned n = 0;
     bright.f = s->current[1];
@@ -2988,10 +2995,8 @@ frost_instance_edit(FrostInstance *s, const FrostEffect *d, float *x, unsigned c
                     k = (FrostOvlKernel)d->sample;
                 }
 #if defined(__arm__) && defined(GP5_FIRMWARE)
-                __asm__ volatile(
-                    "nop.w\n\tnop.w\n\tnop.w\n\tnop.w\n\tnop.w"); /* keeps this function at its 544
-                                                                     bytes: later LARGE code must
-                                                                     not move */
+                /* keeps this function at its 544 bytes: later LARGE code must not move */
+                __asm__ volatile("nop.w\n\tnop.w\n\tnop.w\n\tnop.w\n\tnop.w");
 #endif
                 for (n = 0; n < m; ++n) {
                     y[n] = k(&s->state, x[base + n], s->current);
@@ -3043,7 +3048,8 @@ ovl_settled(FrostInstance *s, float *x, unsigned count, float wet, FrostOvlKerne
     unsigned n;
     const float *p = s->current;
     for (n = 0; n < count; ++n) {
-        float in = x[n], y = k(&s->state, in, p);
+        float in = x[n];
+        float y = k(&s->state, in, p);
         x[n] = in + wet * (y - in);
         if (!settled_valid(x[n])) {
             return n;
@@ -3094,7 +3100,10 @@ frost_linesel_off(FrostInstance *s, float *x, unsigned count)
     if (!(frost_line_used & 1u)) {
         for (n = 0; n < FROST_SIDE_BLOCK; n += 4u) {
             float *q = &frost_line_tap[n];
-            q[0] = q[1] = q[2] = q[3] = 0.0f;
+            q[3] = 0.0f;
+            q[2] = 0.0f;
+            q[1] = 0.0f;
+            q[0] = 0.0f;
         }
         frost_line_used |= 1u;
     }
@@ -3364,9 +3373,13 @@ unsigned frost_selector_process(FrostInstance *s, float *x, unsigned count);
 FROST_XCODE_TAIL_APPEND FROST_NOINLINE unsigned
 frost_selector_process(FrostInstance *s, float *x, unsigned count)
 {
-    return s->type == FROST_LINESEL ? frost_linesel_off(s, x, count)
-           : s->type == FROST_SPLIT ? frost_split_process(s, x, count)
-                                    : frost_rainsel_process(s, x, count);
+    if (s->type == FROST_LINESEL) {
+        return frost_linesel_off(s, x, count);
+    }
+    if (s->type == FROST_SPLIT) {
+        return frost_split_process(s, x, count);
+    }
+    return frost_rainsel_process(s, x, count);
 }
 /* 1 when this block's TAIL switch is ON. */
 FROST_AUDIO_RAM static unsigned frost_tail_on(const FrostInstance *s, const FrostEffect *d)
@@ -3398,9 +3411,8 @@ FROST_AUDIO_RAM static unsigned frost_tail_on(const FrostInstance *s, const Fros
         break;
     default:
 #if defined(__arm__) && defined(GP5_FIRMWARE)
-        __asm__ volatile(
-            "nop\n\tnop\n\tnop\n\tnop\n\tnop"); /* keeps this function at its 142 bytes: later LARGE
-                                                   code must not move */
+        /* keeps this function at its 142 bytes: later LARGE code must not move */
+        __asm__ volatile("nop\n\tnop\n\tnop\n\tnop\n\tnop");
 #endif
         return 0;
     }
@@ -3428,7 +3440,8 @@ frost_tail_quiet(FrostInstance *s, unsigned count, unsigned quiet, float peak)
         return count;
     }
     if (peak < FROST_TAIL_FLOOR) {
-        if (++quiet >= FROST_TAIL_QUIET_BLOCKS) {
+        ++quiet;
+        if (quiet >= FROST_TAIL_QUIET_BLOCKS) {
             return frost_tail_rest(s, frost_effect_find(s->type), count);
         }
     } else {
@@ -3460,9 +3473,8 @@ FROST_AUDIO_RAM unsigned frost_tail_process(FrostInstance *s, float *x, unsigned
 #if defined(__arm__) && defined(GP5_FIRMWARE)
 /* Keeps this function at its 0x254 bytes: later LARGE code must not move (frost_instance_process).
  */
-#define FROST_NOPS4                                                                                \
-    "nop\n\tnop\n\tnop\n\tnop\n\t" /* spelled out: GCC counts .rept as one instruction and then    \
-                                      jumps too far */
+/* spelled out: GCC counts .rept as one instruction and then jumps too far */
+#define FROST_NOPS4 "nop\n\tnop\n\tnop\n\tnop\n\t"
         __asm__ volatile(
             FROST_NOPS4 FROST_NOPS4 FROST_NOPS4 FROST_NOPS4 FROST_NOPS4 FROST_NOPS4 FROST_NOPS4
             "nop\n\tnop\n\tnop");
@@ -3501,9 +3513,12 @@ FROST_AUDIO_RAM unsigned frost_tail_process(FrostInstance *s, float *x, unsigned
                 g = target;
             }
         }
-        u[n] = in[n] = x[n] * g;
+        in[n] = x[n] * g;
+        u[n] = in[n];
     }
-    s->wet = s->wet_target = 1.0f; /* full wet on the gated input: the normal block path */
+    /* full wet on the gated input: the normal block path */
+    s->wet_target = 1.0f;
+    s->wet = 1.0f;
     r = frost_instance_process(s, u, count);
     s->wet = g;
     s->wet_target = target;

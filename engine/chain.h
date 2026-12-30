@@ -40,14 +40,18 @@ typedef struct {
     FrostReverbWorkspace *reverb_workspace;
     uint32_t faults;
     unsigned started;
-    unsigned order[FROST_SLOTS], pre_count;
-    unsigned pending_types[FROST_SLOTS], pending_order[FROST_SLOTS], pending_pre_count;
-    unsigned transition, fade_position;
+    unsigned order[FROST_SLOTS];
+    unsigned pre_count;
+    unsigned pending_types[FROST_SLOTS];
+    unsigned pending_order[FROST_SLOTS];
+    unsigned pending_pre_count;
+    unsigned transition;
+    unsigned fade_position;
     uint32_t recall_token; /* negotiated pre-fade owner; zero for ordinary routes */
     FrostPreset pending_preset;
     unsigned pending_preset_active;
-    unsigned pending_policy_slot,
-        pending_policy_value; /* during a route change: NAM LITE slot mask */
+    unsigned pending_policy_slot;
+    unsigned pending_policy_value; /* during a route change: NAM LITE slot mask */
 } FrostChain;
 #define frost_chain_delay_available(s, type) ((s)->delay_workspace)
 /* 2026-12-20: tail delays (engine/metadata.h frost_ring_tail_ok, effects/delay/delay.h). After
@@ -122,14 +126,20 @@ static inline __attribute__((always_inline)) void frost_ring_bind_tails(FrostCha
         if (f == FROST_RING_REFUSED || !rev) {
             f = 0;
         }
+        /* option A needs the reverb workspace right before the ring (the pedal's LARGE;
+         * tools/prepare_gp5.py checks) */
         if (f == 4u && (!s->delay_workspace ||
                         (int16_t *)(void *)((char *)rev + sizeof(FrostReverbWorkspace)) !=
                             s->delay_workspace->line.pcm)) {
-            pd = 0; /* option A needs the reverb workspace right before the ring (the pedal's LARGE;
-                       tools/prepare_gp5.py checks) */
+            pd = 0;
         }
         if (f > 0u && f < 4u) {
-            unsigned want = f == 1u ? FROST_DUCKVERB : f == 2u ? FROST_ANTDLY : FROST_HAVOC;
+            unsigned want = FROST_HAVOC;
+            if (f == 1u) {
+                want = FROST_DUCKVERB;
+            } else if (f == 2u) {
+                want = FROST_ANTDLY;
+            }
             for (i = 0; i < FROST_SLOTS; ++i) {
                 if (s->slots[i].type == want) {
                     front = i;
@@ -155,42 +165,51 @@ static inline __attribute__((always_inline)) void frost_ring_bind_tails(FrostCha
     }
     frost_ring_owner = 0;
     frost_duckverb_rev = f == 1u && front < FROST_SLOTS ? rev : 0;
-    for (i = 0; bind_slots; ++i, bind_slots >>= 1) {
-        FrostInstance *x = &s->slots[i];
-        FrostDelay **ring = (FrostDelay **)(void *)&x->state;
-        FrostDelay *want;
-        const FrostEffect *d;
-        if (!(bind_slots & 1u) || !(d = frost_effect_find(x->type))) {
-            continue;
+    for (i = 0; bind_slots;) {
+        if (bind_slots & 1u) {
+            FrostInstance *x = &s->slots[i];
+            FrostDelay **ring = (FrostDelay **)(void *)&x->state;
+            FrostDelay *want;
+            const FrostEffect *d = frost_effect_find(x->type);
+            if (d) {
+                if (x->type == FROST_ANTDLY) {
+                    want = i == front
+                               ? (FrostDelay *)(uintptr_t)((uintptr_t)rev - 2u * FROST_ANTDLY_OFF)
+                               : s->delay_workspace;
+                } else if (f == 4u && (x->type == FROST_PITCHDLY || x->type == FROST_LOFI)) {
+                    /* option A: words and rate side by side (delay.h) */
+                    if (x->type == FROST_LOFI) {
+                        want = (FrostDelay *)(void *)((uintptr_t)(s->delay_workspace->line.pcm +
+                                                                  FROST_RING_PAIR_LOFI) |
+                                                      FROST_RING_RATE_AFTER);
+                    } else if (pd) {
+                        want = (FrostDelay *)(void *)((uintptr_t)(s->delay_workspace->line.pcm -
+                                                                  FROST_RING_PAIR_BEFORE) |
+                                                      FROST_RING_RATE_AFTER);
+                    } else {
+                        want = 0;
+                    }
+                } else if (x->type == FROST_HAVOC) {
+                    /* the ring's end beside one block that leaves it, else its start */
+                    if (i == front) {
+                        want = (FrostDelay *)(void *)rev;
+                    } else if (delays == 2u && tail == FROST_SLOTS && s->delay_workspace) {
+                        want = (FrostDelay *)(void *)(s->delay_workspace->line.pcm +
+                                                      FROST_RING_WORDS - FROST_RING_HAVOC_WORDS);
+                    } else {
+                        want = s->delay_workspace;
+                    }
+                } else {
+                    want = i == tail || i == front ? 0 : s->delay_workspace;
+                }
+                if (*ring != want && (want || *ring)) {
+                    *ring = want;
+                    d->reset(&x->state);
+                }
+            }
         }
-        if (x->type == FROST_ANTDLY) {
-            want = i == front ? (FrostDelay *)(uintptr_t)((uintptr_t)rev - 2u * FROST_ANTDLY_OFF)
-                              : s->delay_workspace;
-        } else if (f == 4u &&
-                   (x->type == FROST_PITCHDLY ||
-                    x->type == FROST_LOFI)) { /* option A: words and rate side by side (delay.h) */
-            want = x->type == FROST_LOFI
-                       ? (FrostDelay *)(void *)((uintptr_t)(s->delay_workspace->line.pcm +
-                                                            FROST_RING_PAIR_LOFI) |
-                                                FROST_RING_RATE_AFTER)
-                   : pd ? (FrostDelay *)(void *)((uintptr_t)(s->delay_workspace->line.pcm -
-                                                             FROST_RING_PAIR_BEFORE) |
-                                                 FROST_RING_RATE_AFTER)
-                        : 0;
-        } else if (x->type == FROST_HAVOC) {
-            want = i == front ? (FrostDelay *)(void *)rev
-                   : delays == 2u && tail == FROST_SLOTS && s->delay_workspace
-                       ? (FrostDelay *)(void *)(s->delay_workspace->line.pcm + FROST_RING_WORDS -
-                                                FROST_RING_HAVOC_WORDS)
-                       : s->delay_workspace; /* the ring's end beside one block that leaves it, else
-                                                its start */
-        } else {
-            want = i == tail || i == front ? 0 : s->delay_workspace;
-        }
-        if (*ring != want && (want || *ring)) {
-            *ring = want;
-            d->reset(&x->state);
-        }
+        ++i;
+        bind_slots >>= 1;
     }
     if (tail < FROST_SLOTS) {
         frost_ring_owner = &s->slots[owner].type;
@@ -202,8 +221,11 @@ static inline __attribute__((always_inline)) void frost_ring_bind_tails(FrostCha
             FrostInstance *x = &s->slots[i];
             const FrostEffect *d;
             if ((&x->type == was || &x->type == frost_ring_owner) &&
-                frost_ring_owner_parts(x->type) && (d = frost_effect_find(x->type))) {
-                d->reset(&x->state);
+                frost_ring_owner_parts(x->type)) {
+                d = frost_effect_find(x->type);
+                if (d) {
+                    d->reset(&x->state);
+                }
             }
         }
     }
@@ -285,7 +307,8 @@ int frost_chain_load_ir(FrostChain *s, unsigned slot, const float *coefficients,
 int frost_chain_request_ir_bypass(FrostChain *s, unsigned on);
 extern unsigned frost_ir_bypass_pending;
 #ifdef FROST_IR_LINK
-extern unsigned frost_ir_remote, frost_ir_remote_pending;
+extern unsigned frost_ir_remote;
+extern unsigned frost_ir_remote_pending;
 extern uint32_t frost_ir_remote_cycles;
 extern const float *(*frost_ir_remote_fn)(FrostIR *ir, const float *x);
 int frost_chain_request_ir_remote(FrostChain *s, unsigned on);

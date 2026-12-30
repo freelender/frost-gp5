@@ -25,17 +25,26 @@ static int preset_valid(const FrostChain *s, const FrostPreset *p)
     unsigned mod = 0;
     unsigned reverb = 0;
     FROST_ANTDLY_DECL
-    if ((p->version != FROST_PRESET_VERSION && p->version != FROST_PRESET_VERSION_EXTENDED &&
-         p->version != 2u && p->version != 4u) ||
-        p->sample_rate != 44100u || p->pre_count > FROST_SLOTS) {
+    int known_version = p->version == FROST_PRESET_VERSION ||
+                        p->version == FROST_PRESET_VERSION_EXTENDED || p->version == 2u ||
+                        p->version == 4u;
+    if (!known_version || p->sample_rate != 44100u || p->pre_count > FROST_SLOTS) {
         return 0;
     }
     for (i = 0; i < FROST_SLOTS; ++i) {
         const FrostEffect *d = frost_effect_find(p->types[i]);
-        if ((!d && p->types[i] != FROST_EMPTY) || p->order[i] >= FROST_SLOTS ||
-            (mask & (1u << p->order[i])) || p->enabled[i] > 1 ||
-            (p->types[i] == FROST_EMPTY && p->enabled[i]) ||
-            p->bypass[i] > FROST_BYPASS_CUT_AND_SUSPEND) {
+        if (!d && p->types[i] != FROST_EMPTY) {
+            return 0;
+        }
+        /* order[] must be a permutation of the slot numbers */
+        if (p->order[i] >= FROST_SLOTS || (mask & (1u << p->order[i]))) {
+            return 0;
+        }
+        /* enabled is 0 or 1, and an empty slot cannot be enabled */
+        if (p->enabled[i] > 1 || (p->types[i] == FROST_EMPTY && p->enabled[i])) {
+            return 0;
+        }
+        if (p->bypass[i] > FROST_BYPASS_CUT_AND_SUSPEND) {
             return 0;
         }
         mask |= 1u << p->order[i];
@@ -43,26 +52,49 @@ static int preset_valid(const FrostChain *s, const FrostPreset *p)
             p->types[i] >= FROST_LEGACY_EFFECTS) {
             return 0;
         }
-        if (frost_type_is_delay(p->types[i]) &&
-            (!frost_chain_delay_available(s, p->types[i]) || ++delay > FROST_DELAY_WORKSPACES)) {
-            return 0;
+        if (frost_type_is_delay(p->types[i])) {
+            if (!frost_chain_delay_available(s, p->types[i])) {
+                return 0;
+            }
+            ++delay;
+            if (delay > FROST_DELAY_WORKSPACES) {
+                return 0;
+            }
         }
-        if (frost_type_is_reverb(p->types[i]) &&
-            (!s->reverb_workspace || ++reverb > FROST_REVERB_WORKSPACES)) {
-            return 0;
+        if (frost_type_is_reverb(p->types[i])) {
+            if (!s->reverb_workspace) {
+                return 0;
+            }
+            ++reverb;
+            if (reverb > FROST_REVERB_WORKSPACES) {
+                return 0;
+            }
         }
-        if (frost_type_is_modulation(p->types[i]) &&
-            (!s->modulation_pool || ++mod > FROST_MOD_WORKSPACES)) {
-            return 0;
+        if (frost_type_is_modulation(p->types[i])) {
+            if (!s->modulation_pool) {
+                return 0;
+            }
+            ++mod;
+            if (mod > FROST_MOD_WORKSPACES) {
+                return 0;
+            }
         }
         FROST_ANTDLY_STEP(ants, p->types[i]);
         for (j = 0; j < FROST_PARAMETERS; ++j) {
             float v = p->parameters[i][j];
-            if (!preset_finite(v) ||
-                (d && j < d->parameter_count
-                     ? v < d->parameters[j].minimum || v > d->parameters[j].maximum ||
-                           ((d->parameters[j].flags & FROST_PARAM_STEPPED) && v != (float)(int)v)
-                     : v != 0.0f)) {
+            if (!preset_finite(v)) {
+                return 0;
+            }
+            if (d && j < d->parameter_count) {
+                int out_of_range = v < d->parameters[j].minimum || v > d->parameters[j].maximum;
+                if (out_of_range) {
+                    return 0;
+                }
+                if ((d->parameters[j].flags & FROST_PARAM_STEPPED) && v != (float)(int)v) {
+                    return 0;
+                }
+            } else if (v != 0.0f) {
+                /* unused parameters must be zero */
                 return 0;
             }
         }
@@ -120,13 +152,12 @@ int frost_chain_capture_preset(const FrostChain *s, FrostPreset *out)
     out->sample_rate = 44100;
     out->pre_count = s->pre_count;
     for (i = 0; i < FROST_SLOTS; ++i) {
-        if (s->slots[i].type != FROST_EMPTY &&
-            (s->slots[i].type >= FROST_LEGACY_EFFECTS ||
-             /* REVERB QUALITY and CHORUS INSTR (parameter 3) live in the extended words: an HQ
-              * reverb or a BASS chorus alone still needs version 2, or it would read back STD /
-              * GTR. */
-             ((s->slots[i].type == FROST_REVERB || s->slots[i].type == FROST_CHORUS) &&
-              s->slots[i].target[3] != 0.0f))) {
+        unsigned type = s->slots[i].type;
+        /* REVERB QUALITY and CHORUS INSTR (parameter 3) live in the extended words: an HQ reverb
+         * or a BASS chorus alone still needs version 2, or it would read back STD / GTR. */
+        int has_fourth_value =
+            (type == FROST_REVERB || type == FROST_CHORUS) && s->slots[i].target[3] != 0.0f;
+        if (type != FROST_EMPTY && (type >= FROST_LEGACY_EFFECTS || has_fourth_value)) {
             out->version = FROST_PRESET_VERSION_EXTENDED;
         }
     }

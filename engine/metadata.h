@@ -150,9 +150,9 @@ enum {
 /* Room reserved in the DSP's RAM tables (2026-12-14): an effect or an overlay module more moves no
  * address there. A type goes in one wire byte with seven bits in places: never above 127. */
 #define FROST_EFFECT_CAPACITY 120
-#define FROST_MODULE_CAPACITY                                                                      \
-    108 /* 2026-12-16: was 80; the 28 more rows come out of FrostOvlPlanCache.unused (firmware.h), \
-           so no LARGE address moves. Under 128: placed/copy_mask are 128 bits */
+/* 2026-12-16: was 80; the 28 more rows come out of FrostOvlPlanCache.unused (firmware.h), so no
+ * LARGE address moves. Under 128: placed/copy_mask are 128 bits */
+#define FROST_MODULE_CAPACITY 108
 typedef char FrostEffectCapacity
     [(FROST_EFFECTS <= FROST_EFFECT_CAPACITY && FROST_EFFECT_CAPACITY <= 127) ? 1 : -1];
 /* Original layout: nine types with at most three parameters. Version-1 preset
@@ -283,8 +283,8 @@ FROST_META_INLINE unsigned frost_antdly_partner_ok(unsigned type)
 #define FROST_RING_CC_STD 10586u
 #define FROST_RING_CC_HQ 21142u /* 21,141 words, and starts are even */
 #define FROST_RING_RV_STD 8192u /* REVERSE STD window (effects/reverse; 2026-12-20, option 1) */
-#define FROST_RING_SH_STD                                                                          \
-    15360u /* SHIMMER STD words beside a tail delay (effects/shimmer; 2026-12-20, option 1) */
+/* SHIMMER STD words beside a tail delay (effects/shimmer; 2026-12-20, option 1) */
+#define FROST_RING_SH_STD 15360u
 FROST_META_INLINE unsigned frost_ring_tail_ok(unsigned type)
 {
     return type == FROST_DD3 || type == FROST_TAPE || type == FROST_DM2 || type == FROST_PINGPONG;
@@ -303,9 +303,8 @@ FROST_META_INLINE unsigned frost_ring_owner_ok(unsigned type)
  * 36 bytes) right after its words. */
 #define FROST_RING_PAIR_RATE 18u
 #define FROST_RING_PAIR_LOFI (FROST_RING_WORDS - 8192u)
-#define FROST_RING_PAIR_BEFORE                                                                     \
-    (16384u + FROST_RING_PAIR_RATE -                                                               \
-     FROST_RING_PAIR_LOFI) /* PITCHDLY's words in the reverb workspace */
+/* PITCHDLY's words in the reverb workspace */
+#define FROST_RING_PAIR_BEFORE (16384u + FROST_RING_PAIR_RATE - FROST_RING_PAIR_LOFI)
 FROST_META_INLINE unsigned frost_ring_leaves_end(unsigned type)
 {
     return type == FROST_FREEZE || type == FROST_PITCHDLY || type == FROST_PAD ||
@@ -337,14 +336,14 @@ FROST_META_INLINE unsigned frost_ring_room(unsigned owner)
                    : FROST_RING_ROOM(FROST_RING_WORDS, FROST_RING_WORDS, 7u);
     }
     switch (owner) {
+    /* QUALITY 0 STD, 1 HQ (2026-12-20: STD in 15,360) */
     case FROST_SHIMMER:
-        return FROST_RING_ROOM(
-            FROST_RING_SH_STD, 18432u, 6u); /* QUALITY 0 STD, 1 HQ (2026-12-20: STD in 15,360) */
+        return FROST_RING_ROOM(FROST_RING_SH_STD, 18432u, 6u);
     case FROST_FREEZE:
         return FROST_RING_ROOM(17634u, 17634u, 7u);
+    /* QUALITY 0 STD, 1 HQ (2026-12-20: STD in 8,192) */
     case FROST_REVERSE:
-        return FROST_RING_ROOM(
-            FROST_RING_RV_STD, 16384u, 4u); /* QUALITY 0 STD, 1 HQ (2026-12-20: STD in 8,192) */
+        return FROST_RING_ROOM(FROST_RING_RV_STD, 16384u, 4u);
     case FROST_PITCHDLY:
         return FROST_RING_ROOM(16384u, 16384u, 7u);
     case FROST_LOFI:
@@ -585,8 +584,9 @@ FROST_META_INLINE unsigned frost_ring_layout_of(unsigned st)
     unsigned d = (st >> 2) & 3u;
     unsigned k = ((st >> 7) & 3u) - (f == 1u);
     unsigned h = ((st >> 10) & 3u) - (f == 3u);
-    return (f != FROST_RING_REFUSED && d + k + h == 2u && (st & 16u) ? 1u : 0u) |
-           (f == 1u ? 2u : 0u);
+    unsigned tail_shares = f != FROST_RING_REFUSED && d + k + h == 2u && (st & 16u) ? 1u : 0u;
+    unsigned duck_moves = f == 1u ? 2u : 0u;
+    return tail_shares | duck_moves;
 }
 FROST_META_INLINE unsigned frost_ring_layout(const unsigned *types, unsigned n)
 {
@@ -604,7 +604,8 @@ FROST_META_INLINE unsigned frost_ring_layout(const unsigned *types, unsigned n)
 FROST_META_INLINE unsigned frost_antdly_step(unsigned st, unsigned type)
 {
     if (type == FROST_ANTDLY) {
-        return st + ((st & 1u) ? 4u : 1u);
+        unsigned step = (st & 1u) ? 4u : 1u;
+        return st + step;
     }
     if (frost_type_is_delay(type) && !frost_antdly_partner_ok(type)) {
         st |= 2u;
@@ -629,8 +630,8 @@ FROST_META_INLINE unsigned frost_antdly_step(unsigned st, unsigned type)
 #else
 #define FROST_ANTDLY_RING_HERE(type) (frost_type_is_delay(type) || (type) == FROST_ANTDLY)
 #define FROST_ANTDLY_DECL unsigned ants = 0;
-#define FROST_ANTDLY_STEP(st, type)                                                                \
-    ((st) = frost_ring_step((st), (type))) /* 2026-12-20: ANT DELAY's rule and the tail delays' */
+/* 2026-12-20: ANT DELAY's rule and the tail delays' */
+#define FROST_ANTDLY_STEP(st, type) ((st) = frost_ring_step((st), (type)))
 #define FROST_ANTDLY_REFUSES(st) (!frost_ring_admits(st))
 #endif
 /* Defaults are a preset contract, not the number of registered effect types. */
@@ -642,12 +643,19 @@ static inline unsigned frost_default_type(unsigned slot)
 }
 typedef struct {
     const char *name;
-    float minimum, maximum, initial;
+    float minimum;
+    float maximum;
+    float initial;
     unsigned flags;
 } FrostParameter;
 typedef struct {
-    const char *name, *unit;
-    int minimum, maximum, step, initial, scale;
+    const char *name;
+    const char *unit;
+    int minimum;
+    int maximum;
+    int step;
+    int initial;
+    int scale;
     const char *const *labels; /* optional names for STEPPED integer values */
 } FrostControlParameter;
 

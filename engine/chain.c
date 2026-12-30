@@ -41,8 +41,11 @@ FROST_COLD void frost_chain_init(FrostChain *s)
     }
     for (i = 0; i < FROST_SLOTS; ++i) {
         s->order[i] = i;
-        frost_instance_init(
-            &s->slots[i], frost_default_type(i), i == FROST_IR ? &s->ir_pool[0] : 0);
+        FrostInstance *slot = &s->slots[i];
+        unsigned type = frost_default_type(i);
+        /* only the default cab slot starts with an IR workspace */
+        FrostIR *ir_workspace = i == FROST_IR ? &s->ir_pool[0] : 0;
+        frost_instance_init(slot, type, ir_workspace);
     }
 }
 FROST_COLD int frost_chain_bind_delay(FrostChain *s, FrostDelay *workspace)
@@ -76,11 +79,14 @@ FROST_COLD int frost_chain_bind_modulation(FrostChain *s, FrostModulation *pool)
 int frost_chain_bind_ir_fft(FrostChain *s, FrostIRFFT *pool, unsigned count)
 {
     unsigned i;
-    if (s->started || s->transition || count > FROST_IR_WORKSPACES || (count && !pool)) {
+    int busy = s->started || s->transition;
+    int bad_pool = count > FROST_IR_WORKSPACES || (count && !pool);
+    if (busy || bad_pool) {
         return 0;
     }
     for (i = 0; i < FROST_IR_WORKSPACES; ++i) {
-        if (!frost_ir_bind_fft(&s->ir_pool[i], i < count ? &pool[i] : 0)) {
+        FrostIRFFT *fft = i < count ? &pool[i] : 0;
+        if (!frost_ir_bind_fft(&s->ir_pool[i], fft)) {
             return 0;
         }
     }
@@ -103,37 +109,59 @@ FROST_COLD int frost_chain_bind_reverb(FrostChain *s, FrostReverbWorkspace *work
 int frost_chain_configure(FrostChain *s, const unsigned *types, unsigned count)
 {
     unsigned i;
-    unsigned irs = 0;
+    unsigned controller_blocks = 0; /* bit 0: the cab (IR), bit 1: NAM */
+    unsigned irs;
     unsigned delays = 0;
     unsigned mods = 0;
     unsigned reverbs = 0;
     unsigned route[FROST_SLOTS];
     FROST_ANTDLY_DECL
-    if (s->started || s->transition || count > FROST_SLOTS || (count && !types)) {
+    int busy = s->started || s->transition;
+    int bad_route = count > FROST_SLOTS || (count && !types);
+    if (busy || bad_route) {
         return 0;
     }
     for (i = 0; i < count; ++i) {
+        unsigned controller_bit = 0u;
         if (types[i] != FROST_EMPTY && !frost_effect_find(types[i])) {
             return 0;
         }
-        {
-            unsigned one = types[i] == FROST_IR ? 1u : types[i] == FROST_NAM ? 2u : 0u;
-            if (irs & one) {
+        /* The controller runs one NAM and one cab. */
+        if (types[i] == FROST_IR) {
+            controller_bit = 1u;
+        } else if (types[i] == FROST_NAM) {
+            controller_bit = 2u;
+        }
+        if (controller_blocks & controller_bit) {
+            return 0;
+        }
+        controller_blocks |= controller_bit;
+        if (frost_type_is_delay(types[i])) {
+            if (!frost_chain_delay_available(s, types[i])) {
                 return 0;
             }
-            irs |= one;
-        } /* the controller runs one NAM and one cab */
-        if (frost_type_is_delay(types[i]) &&
-            (!frost_chain_delay_available(s, types[i]) || ++delays > FROST_DELAY_WORKSPACES)) {
-            return 0;
+            ++delays;
+            if (delays > FROST_DELAY_WORKSPACES) {
+                return 0;
+            }
         }
-        if (frost_type_is_modulation(types[i]) &&
-            (!s->modulation_pool || ++mods > FROST_MOD_WORKSPACES)) {
-            return 0;
+        if (frost_type_is_modulation(types[i])) {
+            if (!s->modulation_pool) {
+                return 0;
+            }
+            ++mods;
+            if (mods > FROST_MOD_WORKSPACES) {
+                return 0;
+            }
         }
-        if (frost_type_is_reverb(types[i]) &&
-            (!s->reverb_workspace || ++reverbs > FROST_REVERB_WORKSPACES)) {
-            return 0;
+        if (frost_type_is_reverb(types[i])) {
+            if (!s->reverb_workspace) {
+                return 0;
+            }
+            ++reverbs;
+            if (reverbs > FROST_REVERB_WORKSPACES) {
+                return 0;
+            }
         }
         FROST_ANTDLY_STEP(ants, types[i]);
         route[i] = types[i];
@@ -145,15 +173,20 @@ int frost_chain_configure(FrostChain *s, const unsigned *types, unsigned count)
 #endif
     /* Validate entire route before mutation. Cold replacement resets all slot
      * parameters, enable state and histories; never resets faults. */
-    irs = mods = 0;
+    mods = 0;
+    irs = 0;
     for (i = 0; i < FROST_SLOTS; ++i) {
         unsigned type = i < count ? route[i] : FROST_EMPTY;
-        void *workspace = type == FROST_IR ? (void *)&s->ir_pool[irs++]
-                          : frost_type_is_delay(type) || type == FROST_ANTDLY
-                              ? (void *)s->delay_workspace
-                              : 0;
+        void *workspace = 0;
+        if (type == FROST_IR) {
+            workspace = &s->ir_pool[irs];
+            ++irs;
+        } else if (frost_type_is_delay(type) || type == FROST_ANTDLY) {
+            workspace = s->delay_workspace;
+        }
         if (frost_type_is_modulation(type)) {
-            workspace = &s->modulation_pool[mods++];
+            workspace = &s->modulation_pool[mods];
+            ++mods;
         }
         if (frost_type_is_reverb(type)) {
             workspace = s->reverb_workspace;
@@ -181,12 +214,13 @@ frost_split_route(FrostChain *s, const FrostAmpStage *amp)
     unsigned after = 0u;
     unsigned t;
     unsigned c;
+    /* effects/rainsel */
     for (q = 0; q < FROST_SLOTS; ++q) {
         FrostInstance *b = &s->slots[q];
         if ((b->type == FROST_RAINSEL || b->type == FROST_SPLIT) && b->wet == 1.0f) {
             b->wet = FROST_RAINSEL_ON;
         }
-    } /* effects/rainsel */
+    }
     for (q = 0; q < FROST_SLOTS; ++q) {
         t = s->slots[s->order[q]].type;
         if (t == FROST_SPLIT) {
@@ -211,9 +245,10 @@ frost_split_route(FrostChain *s, const FrostAmpStage *amp)
             continue;
         }
         c = frost_type_category(t);
-        if ((frost_type_is_stereo(t) && t != FROST_RV6) ||
-            (c != FROST_CATEGORY_DELAY && c != FROST_CATEGORY_REVERB &&
-             c != FROST_CATEGORY_MODULATION)) {
+        int other_stereo = frost_type_is_stereo(t) && t != FROST_RV6;
+        int needs_mono = c != FROST_CATEGORY_DELAY && c != FROST_CATEGORY_REVERB &&
+                         c != FROST_CATEGORY_MODULATION;
+        if (other_stereo || needs_mono) {
             wide = 0u;
         }
     }
@@ -233,7 +268,8 @@ FROST_COLD void frost_side_route(FrostChain *s, const FrostAmpStage *amp)
     unsigned slot = FROST_SLOTS;
     unsigned ok = 1u;
     FROST_FAR(frost_split_route)(s, amp); /* effects/split, effects/rainsel */
-    for (p = q = 0; q < FROST_SLOTS; ++q) {
+    p = 0;
+    for (q = 0; q < FROST_SLOTS; ++q) {
         const unsigned t = s->slots[s->order[q]].type;
         if (frost_type_is_stereo(t) && (t != FROST_RV6 || slot == FROST_SLOTS)) {
             slot = s->order[q];
@@ -277,7 +313,7 @@ FROST_COLD int frost_chain_request_route(FrostChain *s,
                                          unsigned pre_count)
 {
     unsigned i;
-    unsigned irs = 0;
+    unsigned controller_blocks = 0; /* bit 0: the cab (IR), bit 1: NAM */
     unsigned delays = 0;
     unsigned mods = 0;
     unsigned reverbs = 0;
@@ -290,27 +326,46 @@ FROST_COLD int frost_chain_request_route(FrostChain *s,
         return 0;
     }
     for (i = 0; i < FROST_SLOTS; ++i) {
+        unsigned controller_bit = 0u;
         if (types[i] != FROST_EMPTY && !frost_effect_find(types[i])) {
             return 0;
         }
-        {
-            unsigned one = types[i] == FROST_IR ? 1u : types[i] == FROST_NAM ? 2u : 0u;
-            if (irs & one) {
+        /* The controller runs one NAM and one cab. */
+        if (types[i] == FROST_IR) {
+            controller_bit = 1u;
+        } else if (types[i] == FROST_NAM) {
+            controller_bit = 2u;
+        }
+        if (controller_blocks & controller_bit) {
+            return 0;
+        }
+        controller_blocks |= controller_bit;
+        if (frost_type_is_delay(types[i])) {
+            if (!frost_chain_delay_available(s, types[i])) {
                 return 0;
             }
-            irs |= one;
-        } /* the controller runs one NAM and one cab */
-        if (frost_type_is_delay(types[i]) &&
-            (!frost_chain_delay_available(s, types[i]) || ++delays > FROST_DELAY_WORKSPACES)) {
-            return 0;
+            ++delays;
+            if (delays > FROST_DELAY_WORKSPACES) {
+                return 0;
+            }
         }
-        if (frost_type_is_modulation(types[i]) &&
-            (!s->modulation_pool || ++mods > FROST_MOD_WORKSPACES)) {
-            return 0;
+        if (frost_type_is_modulation(types[i])) {
+            if (!s->modulation_pool) {
+                return 0;
+            }
+            ++mods;
+            if (mods > FROST_MOD_WORKSPACES) {
+                return 0;
+            }
         }
-        if (frost_type_is_reverb(types[i]) &&
-            (!s->reverb_workspace || ++reverbs > FROST_REVERB_WORKSPACES)) {
-            return 0;
+        if (frost_type_is_reverb(types[i])) {
+            if (!s->reverb_workspace) {
+                return 0;
+            }
+            ++reverbs;
+            if (reverbs > FROST_REVERB_WORKSPACES) {
+                return 0;
+            }
         }
         if (order[i] >= FROST_SLOTS || (mask & (1u << order[i]))) {
             return 0;
@@ -433,9 +488,12 @@ FROST_RECALL_COMMIT_RAM FROST_COLD static void frost_chain_commit_route(FrostCha
         for (i = 0; i < FROST_SLOTS; ++i) {
             FrostInstance *slot = &s->slots[i];
             for (j = 0; j < FROST_PARAMETERS; ++j) {
-                slot->target[j] = slot->current[j] = p->parameters[i][j];
+                slot->current[j] = p->parameters[i][j];
+                slot->target[j] = slot->current[j];
             }
-            slot->wet = slot->wet_target = slot->current[FROST_PARAMETERS] = (float)p->enabled[i];
+            slot->current[FROST_PARAMETERS] = (float)p->enabled[i];
+            slot->wet_target = slot->current[FROST_PARAMETERS];
+            slot->wet = slot->wet_target;
             slot->bypass_policy = p->bypass[i];
             slot->suspended = slot->bypass_policy == FROST_BYPASS_CUT_AND_SUSPEND && !p->enabled[i];
             if (slot->type == FROST_IR) {
@@ -444,10 +502,12 @@ FROST_RECALL_COMMIT_RAM FROST_COLD static void frost_chain_commit_route(FrostCha
                 unsigned same = slot->state.ir->taps == p->ir_taps[ir];
                 unsigned k;
                 for (k = 0; same && k < p->ir_taps[ir]; ++k) {
-                    union {
+                    union float_bits {
                         float f;
                         uint32_t u;
-                    } a, b;
+                    };
+                    union float_bits a;
+                    union float_bits b;
                     a.f = slot->state.ir->coefficients[k];
                     b.f = p->ir_coefficients[ir][k];
                     if (a.u != b.u) {
@@ -478,8 +538,8 @@ FROST_RECALL_COMMIT_RAM FROST_COLD static void frost_chain_commit_route(FrostCha
     }
     frost_side_route(s, amp); /* beta.14 stereo fold rule */
 #ifndef FROST_ANTDLY_IN_ADMISSION
-    frost_ring_bind(s); /* 2026-12-20: tail delays (engine/chain.h); the release DSP binds in
-                           frost_ovl_plan_load */
+    /* 2026-12-20: tail delays (engine/chain.h); the release DSP binds in frost_ovl_plan_load */
+    frost_ring_bind(s);
 #endif
 #ifdef FROST_IR_LINK
     if (frost_ir_remote_pending < 2u) {
@@ -638,7 +698,8 @@ static int frost_chain_process_core(FrostChain *s,
     for (n = 0; n < count; ++n) {
         if (s->transition == FROST_ROUTE_QUIET) {
             output[n] = 0.0f;
-            if (++s->fade_position >= 44100u) {
+            ++s->fade_position;
+            if (s->fade_position >= 44100u) {
                 s->fade_position = 0;
                 s->transition = FROST_ROUTE_IN;
             }
@@ -681,7 +742,8 @@ static int frost_chain_process_core(FrostChain *s,
         }
         if (s->transition == FROST_ROUTE_OUT) {
             x *= (float)(FROST_ROUTE_FADE - 1u - s->fade_position) / (float)FROST_ROUTE_FADE;
-            if (++s->fade_position == FROST_ROUTE_FADE) {
+            ++s->fade_position;
+            if (s->fade_position == FROST_ROUTE_FADE) {
                 if (s->recall_token) {
                     s->fade_position = 0;
                     s->transition = FROST_ROUTE_QUIET;
@@ -693,7 +755,8 @@ static int frost_chain_process_core(FrostChain *s,
             }
         } else if (s->transition == FROST_ROUTE_IN) {
             x *= (float)(s->fade_position + 1u) / (float)FROST_ROUTE_FADE;
-            if (++s->fade_position == FROST_ROUTE_FADE) {
+            ++s->fade_position;
+            if (s->fade_position == FROST_ROUTE_FADE) {
                 s->fade_position = 0;
                 s->transition = FROST_ROUTE_IDLE;
                 s->recall_token = 0;
@@ -701,7 +764,8 @@ static int frost_chain_process_core(FrostChain *s,
         }
         if (s->transition == FROST_ROUTE_WARM) {
             x = 0.0f;
-            if (++s->fade_position == 2u * FROST_SIDE_BLOCK) {
+            ++s->fade_position;
+            if (s->fade_position == 2u * FROST_SIDE_BLOCK) {
                 s->fade_position = 0;
                 s->transition = FROST_ROUTE_IN;
             }
@@ -772,7 +836,8 @@ frost_chain_fade_block(FrostChain *s, float *x, unsigned count, const FrostAmpSt
             if (frost_side_used && n < FROST_SIDE_BLOCK) {
                 frost_side[n] *= g; /* beta.14: the side fades too */
             }
-            if (++s->fade_position == FROST_ROUTE_FADE) {
+            ++s->fade_position;
+            if (s->fade_position == FROST_ROUTE_FADE) {
                 if (s->recall_token) {
                     s->fade_position = 0;
                     s->transition = FROST_ROUTE_QUIET;
@@ -790,7 +855,8 @@ frost_chain_fade_block(FrostChain *s, float *x, unsigned count, const FrostAmpSt
             if (frost_side_used && n < FROST_SIDE_BLOCK) {
                 frost_side[n] = 0.0f;
             }
-            if (++s->fade_position == 2u * FROST_SIDE_BLOCK) {
+            ++s->fade_position;
+            if (s->fade_position == 2u * FROST_SIDE_BLOCK) {
                 s->fade_position = 0;
                 s->transition = FROST_ROUTE_IN;
             }
@@ -800,7 +866,8 @@ frost_chain_fade_block(FrostChain *s, float *x, unsigned count, const FrostAmpSt
             if (frost_side_used && n < FROST_SIDE_BLOCK) {
                 frost_side[n] *= g;
             }
-            if (++s->fade_position == FROST_ROUTE_FADE) {
+            ++s->fade_position;
+            if (s->fade_position == FROST_ROUTE_FADE) {
                 s->fade_position = 0;
                 s->transition = FROST_ROUTE_IDLE;
                 s->recall_token = 0;
@@ -825,10 +892,15 @@ FROST_XCODE void frost_side_follow(const FrostInstance *s, float w0, unsigned co
     }
     /* TAIL ON (TAPE and VERBITY2 carry QUALITY after TAIL, SPACE PREDELAY, SPRING DECAY, so read
      * TAIL by index) */
-    n = s->type == FROST_TAPE                               ? 6u
-        : s->type == FROST_VERBITY2 || s->type == FROST_RV6 ? 4u
-        : s->type == FROST_SPRING                           ? 3u
-                                                            : d->parameter_count - 1u;
+    if (s->type == FROST_TAPE) {
+        n = 6u;
+    } else if (s->type == FROST_VERBITY2 || s->type == FROST_RV6) {
+        n = 4u;
+    } else if (s->type == FROST_SPRING) {
+        n = 3u;
+    } else {
+        n = d->parameter_count - 1u;
+    }
     if (d->parameter_count && s->target[n] >= 0.5f) {
         return;
     }
@@ -842,9 +914,8 @@ FROST_XCODE void frost_side_follow(const FrostInstance *s, float w0, unsigned co
     }
 #if defined(__arm__) && defined(GP5_FIRMWARE)
     /* Keeps this function at its 0xac bytes: the audio code after it must not move. */
-    __asm__ volatile(
-        "nop\n\tnop\n\tnop\n\tnop\n\tnop\n\tnop\n\tnop\n\tnop"); /* spelled out: GCC counts .rept as
-                                                                    one instruction */
+    /* spelled out: GCC counts .rept as one instruction */
+    __asm__ volatile("nop\n\tnop\n\tnop\n\tnop\n\tnop\n\tnop\n\tnop\n\tnop");
 #endif
 }
 unsigned frost_chain_commit_alone;

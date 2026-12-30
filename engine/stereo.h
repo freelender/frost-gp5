@@ -28,7 +28,8 @@
  * its own stack each block (the DSP's static RAM has no room for 256 bytes);
  * host builds use a static buffer. Valid only while a block is processed. */
 extern float *frost_side;
-extern unsigned frost_side_pos, frost_side_used;
+extern unsigned frost_side_pos;
+extern unsigned frost_side_used;
 extern unsigned frost_stereo_output; /* OUTPUT MODE: 1 stereo (global setting bit 0) */
 extern unsigned frost_side_route_ok; /* 0: a block after the stereo effect needs mono */
 extern unsigned frost_side_slot;     /* slot index of the stereo block, >= FROST_SLOTS if none */

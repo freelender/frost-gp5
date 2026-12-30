@@ -66,16 +66,29 @@
  * QUALITY (7), WHAMMY INTERVAL (0), HARMNY VOICE (2). */
 FROST_LOAD_LOOKUP static inline unsigned frost_load_mode_param(unsigned type)
 {
-    return type == FROST_RV6 || type == FROST_REVERB                             ? 3u
-           : type == FROST_SHIMMER                                               ? 6u
-           : type == FROST_REVERSE                                               ? 4u
-           : type == FROST_VERBITY2                                              ? 5u
-           : type == FROST_LOFI                                                  ? 6u
-           : type == FROST_CLEARCOAT                                             ? 3u
-           : type == FROST_TAPE || type == FROST_DUALECHO || type == FROST_GRAIN ? 7u
-           : type == FROST_WHAMMY                                                ? 0u
-           : type == FROST_HARMNY                                                ? 2u
-                                  : FROST_LOAD_MODE_UNKNOWN;
+    unsigned parameter;
+    if (type == FROST_RV6 || type == FROST_REVERB) {
+        parameter = 3u;
+    } else if (type == FROST_SHIMMER) {
+        parameter = 6u;
+    } else if (type == FROST_REVERSE) {
+        parameter = 4u;
+    } else if (type == FROST_VERBITY2) {
+        parameter = 5u;
+    } else if (type == FROST_LOFI) {
+        parameter = 6u;
+    } else if (type == FROST_CLEARCOAT) {
+        parameter = 3u;
+    } else if (type == FROST_TAPE || type == FROST_DUALECHO || type == FROST_GRAIN) {
+        parameter = 7u;
+    } else if (type == FROST_WHAMMY) {
+        parameter = 0u;
+    } else if (type == FROST_HARMNY) {
+        parameter = 2u;
+    } else {
+        parameter = FROST_LOAD_MODE_UNKNOWN;
+    }
+    return parameter;
 }
 /* NAM's mode: 1 while BASS, MIDDLE, TREBLE, LOW CUT or HIGH CUT does something (effects/nam). p:
  * its parameters. */
@@ -87,7 +100,13 @@ FROST_LOAD_LOOKUP static inline unsigned frost_load_nam_mode(const float *p)
 /* How many values that parameter has. */
 static inline unsigned frost_load_modes(unsigned type)
 {
-    return type == FROST_RV6 ? 4u : type == FROST_WHAMMY ? 7u : type == FROST_HARMNY ? 6u : 2u;
+    if (type == FROST_RV6) {
+        return 4u;
+    }
+    if (type == FROST_WHAMMY) {
+        return 7u;
+    }
+    return type == FROST_HARMNY ? 6u : 2u;
 }
 /* The overlay firmware fills these once in fw_init. Keep the original flash
  * tables and estimator placement intact; only the command-path reads move. */
@@ -123,30 +142,53 @@ FROST_LOAD_LOOKUP static inline uint32_t frost_load_mode_cost(unsigned type, uns
         return FROST_LOAD_HUNDREDS(FROST_LOAD_NAM_SHAPED);
     }
 #if defined(FROST_OVERLAYS) && defined(__arm__) && defined(GP5_FIRMWARE)
-    return type == FROST_RV6 && mode < 4u         ? frost_load_rv6_ram[mode]
-           : type == FROST_SHIMMER && mode < 2u   ? frost_load_shimmer_ram[mode]
-           : type == FROST_REVERB && mode < 2u    ? frost_load_reverb_ram[mode]
-           : type == FROST_REVERSE && mode < 2u   ? frost_load_reverse_ram[mode]
-           : type == FROST_TAPE && mode < 2u      ? frost_load_tape_ram[mode]
-           : type == FROST_VERBITY2 && mode < 2u  ? frost_load_verbity2_ram[mode]
-           : type == FROST_LOFI && mode < 2u      ? frost_load_lofi_ram[mode]
-           : type == FROST_CLEARCOAT && mode < 2u ? frost_load_clearcoat_ram[mode]
-           : (type == FROST_DUALECHO || type == FROST_GRAIN) && mode < 2u
-               ? frost_load_dualecho_ram[mode]
-               : frost_load_cost_ram[type];
+    uint32_t hundreds;
+    if (type == FROST_RV6 && mode < 4u) {
+        hundreds = frost_load_rv6_ram[mode];
+    } else if (type == FROST_SHIMMER && mode < 2u) {
+        hundreds = frost_load_shimmer_ram[mode];
+    } else if (type == FROST_REVERB && mode < 2u) {
+        hundreds = frost_load_reverb_ram[mode];
+    } else if (type == FROST_REVERSE && mode < 2u) {
+        hundreds = frost_load_reverse_ram[mode];
+    } else if (type == FROST_TAPE && mode < 2u) {
+        hundreds = frost_load_tape_ram[mode];
+    } else if (type == FROST_VERBITY2 && mode < 2u) {
+        hundreds = frost_load_verbity2_ram[mode];
+    } else if (type == FROST_LOFI && mode < 2u) {
+        hundreds = frost_load_lofi_ram[mode];
+    } else if (type == FROST_CLEARCOAT && mode < 2u) {
+        hundreds = frost_load_clearcoat_ram[mode];
+    } else if ((type == FROST_DUALECHO || type == FROST_GRAIN) && mode < 2u) {
+        hundreds = frost_load_dualecho_ram[mode];
+    } else {
+        hundreds = frost_load_cost_ram[type];
+    }
+    return hundreds;
 #else
-    return FROST_LOAD_HUNDREDS(
-        type == FROST_RV6 && mode < 4u         ? frost_load_rv6_mode[mode]
-        : type == FROST_SHIMMER && mode < 2u   ? frost_load_shimmer_quality[mode]
-        : type == FROST_REVERB && mode < 2u    ? frost_load_reverb_quality[mode]
-        : type == FROST_REVERSE && mode < 2u   ? frost_load_reverse_quality[mode]
-        : type == FROST_TAPE && mode < 2u      ? frost_load_tape_quality[mode]
-        : type == FROST_VERBITY2 && mode < 2u  ? frost_load_verbity2_quality[mode]
-        : type == FROST_LOFI && mode < 2u      ? frost_load_lofi_quality[mode]
-        : type == FROST_CLEARCOAT && mode < 2u ? frost_load_clearcoat_quality[mode]
-        : (type == FROST_DUALECHO || type == FROST_GRAIN) && mode < 2u
-            ? frost_load_dualecho_quality[mode]
-            : frost_load_cost[type]);
+    uint32_t cycles;
+    if (type == FROST_RV6 && mode < 4u) {
+        cycles = frost_load_rv6_mode[mode];
+    } else if (type == FROST_SHIMMER && mode < 2u) {
+        cycles = frost_load_shimmer_quality[mode];
+    } else if (type == FROST_REVERB && mode < 2u) {
+        cycles = frost_load_reverb_quality[mode];
+    } else if (type == FROST_REVERSE && mode < 2u) {
+        cycles = frost_load_reverse_quality[mode];
+    } else if (type == FROST_TAPE && mode < 2u) {
+        cycles = frost_load_tape_quality[mode];
+    } else if (type == FROST_VERBITY2 && mode < 2u) {
+        cycles = frost_load_verbity2_quality[mode];
+    } else if (type == FROST_LOFI && mode < 2u) {
+        cycles = frost_load_lofi_quality[mode];
+    } else if (type == FROST_CLEARCOAT && mode < 2u) {
+        cycles = frost_load_clearcoat_quality[mode];
+    } else if ((type == FROST_DUALECHO || type == FROST_GRAIN) && mode < 2u) {
+        cycles = frost_load_dualecho_quality[mode];
+    } else {
+        cycles = frost_load_cost[type];
+    }
+    return FROST_LOAD_HUNDREDS(cycles);
 #endif
 }
 /* modes[i]: SPACE MODE / NAM or SHIMMER QUALITY of slot i (FROST_LOAD_MODE_UNKNOWN = the default
