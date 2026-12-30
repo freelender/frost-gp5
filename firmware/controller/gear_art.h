@@ -156,10 +156,13 @@ static GearLook gear_capture(const char *s)
     unsigned i,found=0;GearLook look=gear_looks[FROST_NAM];
     if(gear_token(s,"TWEED") || gear_token(s,"5E3")){GearLook tweed=LOOK(TWEED,184,151,90);return tweed;}
     if(gear_token(s,"TWIN") && gear_token(s,"FENDER")){GearLook twin=LOOK(TWIN,38,40,44);return twin;}
-    for(i=0;i<sizeof known/sizeof known[0];++i)if(gear_token(s,known[i].name)){
-        if(found && (look.shape!=known[i].look.shape || look.paint!=known[i].look.paint))return gear_looks[FROST_NAM];
-        look=known[i].look;found=1;
-    }return look;
+    for(i=0;i<sizeof known/sizeof known[0];++i){
+        if(gear_token(s,known[i].name)){
+            if(found && (look.shape!=known[i].look.shape || look.paint!=known[i].look.paint))return gear_looks[FROST_NAM];
+            look=known[i].look;found=1;
+        }
+    }
+    return look;
 }
 static GearLook gear_cab(const char *s)
 {
