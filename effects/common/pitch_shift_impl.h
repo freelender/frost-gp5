@@ -50,18 +50,23 @@ typedef char
 FROST_PS_FN float FROST_PSF(_ps_read)(const FrostPsHistory *h, unsigned pos, float d)
 {
 #if defined(FROST_PS_LINEAR) && FROST_PS_LINEAR
-    unsigned n = (unsigned)d, i = (pos - n) & FROST_PS_MASK;
-    float f = d - (float)n, b = (float)h->pcm[i];
+    unsigned n = (unsigned)d;
+    unsigned i = (pos - n) & FROST_PS_MASK;
+    float f = d - (float)n;
+    float b = (float)h->pcm[i];
     return (b + f * ((float)h->pcm[(i - 1u) & FROST_PS_MASK] - b)) * (1.0f / FROST_PS_SCALE);
 #endif
     {
-        unsigned n = (unsigned)d, i = (pos - n) & FROST_PS_MASK;
+        unsigned n = (unsigned)d;
+        unsigned i = (pos - n) & FROST_PS_MASK;
         float u = 1.0f - (d - (float)n);
-        float a0 = (float)h->pcm[(i - 2u) & FROST_PS_MASK],
-              a = (float)h->pcm[(i - 1u) & FROST_PS_MASK], b = (float)h->pcm[i],
-              b1 = (float)h->pcm[(i + 1u) & FROST_PS_MASK];
-        float c1 = 0.5f * (b - a0), c2 = a0 - 2.5f * a + 2.0f * b - 0.5f * b1,
-              c3 = 0.5f * (b1 - a0) + 1.5f * (a - b);
+        float a0 = (float)h->pcm[(i - 2u) & FROST_PS_MASK];
+        float a = (float)h->pcm[(i - 1u) & FROST_PS_MASK];
+        float b = (float)h->pcm[i];
+        float b1 = (float)h->pcm[(i + 1u) & FROST_PS_MASK];
+        float c1 = 0.5f * (b - a0);
+        float c2 = a0 - 2.5f * a + 2.0f * b - 0.5f * b1;
+        float c3 = 0.5f * (b1 - a0) + 1.5f * (a - b);
         return (((c3 * u + c2) * u + c1) * u + a) * (1.0f / FROST_PS_SCALE);
     }
 }
@@ -74,10 +79,14 @@ FROST_PS_FN float
 FROST_PSF(_ps_ncc)(const int16_t *r, unsigned m, unsigned ia, unsigned ib, unsigned n, unsigned l)
 {
     const unsigned s = 1u << l;
-    int64_t num = 0, ea = 0, eb = 0;
+    int64_t num = 0;
+    int64_t ea = 0;
+    int64_t eb = 0;
     while (n) {
-        unsigned run, k;
-        const int16_t *pa, *pb;
+        unsigned run;
+        unsigned k;
+        const int16_t *pa;
+        const int16_t *pb;
         ia &= m;
         ib &= m;
         run = ((ia < ib ? ia : ib) >> l) + 1u;
@@ -111,7 +120,8 @@ FROST_PSF(_ps_ncc)(const int16_t *r, unsigned m, unsigned ia, unsigned ib, unsig
 #undef FROST_PS_DUAL
 #endif
         for (; k; --k) {
-            int32_t a = *pa, b = *pb;
+            int32_t a = *pa;
+            int32_t b = *pb;
             num += (int64_t)(a * b);
             ea += (int64_t)(a * a);
             eb += (int64_t)(b * b);
@@ -184,11 +194,15 @@ FROST_PSF(_ps_ncc_fine)(const int16_t *r, unsigned m, unsigned ia, unsigned ib, 
 FROST_PS_INLINE unsigned
 FROST_PSF(_ps_input)(FrostPsInput *s, FrostPsHistory *h, float x, unsigned antialias, unsigned hold)
 {
-    float v = x, a;
+    float v = x;
+    float a;
     unsigned onset = 0;
     if (antialias) {
         /* Direct form II transposed, fc = 10 kHz, Q = 0.7071, fs = 48 kHz. */
-        const float b0 = 0.2201947f, b1 = 0.4403894f, a1 = -0.30756636f, a2 = 0.18834516f;
+        const float b0 = 0.2201947f;
+        const float b1 = 0.4403894f;
+        const float a1 = -0.30756636f;
+        const float a2 = 0.18834516f;
         float y = b0 * x + s->aa[0];
         s->aa[0] = b1 * x - a1 * y + s->aa[1];
         s->aa[1] = b0 * x - a2 * y;
@@ -226,18 +240,19 @@ FROST_PSF(_ps_input)(FrostPsInput *s, FrostPsHistory *h, float x, unsigned antia
 FROST_PS_FN_SMALL float
 FROST_PSF(_ps_score)(const FrostPsHistory *h, float d, unsigned J, int up, unsigned fine)
 {
-    unsigned near = up ? (unsigned)d : (unsigned)d - J, lim = fine == 1u ? 128u : 160u,
-             ahead = near > lim + 16u ? lim
-                     : near > 16u     ? near - 16u
-                                      : 0u;
-    unsigned a = (unsigned)d - ahead, b = up ? a + J : a - J, w = FROST_PS_COARSE_W;
+    unsigned near = up ? (unsigned)d : (unsigned)d - J;
+    unsigned lim = fine == 1u ? 128u : 160u;
+    unsigned ahead = near > lim + 16u ? lim : near > 16u ? near - 16u : 0u;
+    unsigned a = (unsigned)d - ahead;
+    unsigned b = up ? a + J : a - J;
+    unsigned w = FROST_PS_COARSE_W;
     if (fine == 1u) {
         unsigned newest = h->pos - 1u;
         return FROST_PS_NCC_FINE(h->pcm, FROST_PS_MASK, newest - a, newest - b, FROST_PS_FINE_W);
     }
     if (fine == 2u) {
-        unsigned old = up ? b : a,
-                 room = old < FROST_PS_N - 24u ? (FROST_PS_N - 24u - old) / 8u : 0u;
+        unsigned old = up ? b : a;
+        unsigned room = old < FROST_PS_N - 24u ? (FROST_PS_N - 24u - old) / 8u : 0u;
         w = room < 96u ? room & ~1u : 96u;
         if (w < FROST_PS_COARSE_W) {
             w = FROST_PS_COARSE_W;
@@ -341,8 +356,10 @@ FROST_PSF(_ps_search)(FrostPsSplicer *s, const FrostPsHistory *h, const FrostPsC
     }
     /* fine: one candidate */
     {
-        unsigned J = s->cand, ok;
-        float sc, off = 0.0f;
+        unsigned J = s->cand;
+        unsigned ok;
+        float sc;
+        float off = 0.0f;
         /* Raising: never land closer than one minimum grain above the limit
          * (after a forced or late splice), so the grains cannot collapse. */
         if (up) {
@@ -414,8 +431,10 @@ FROST_PS_FN_SMALL float FROST_PSF(_ps_splice)(FrostPsSplicer *s,
     float y;
     y = FROST_PSF(_ps_read)(h, h->pos, s->d);
     if (s->fade) {
-        float t = 1.0f - (float)s->fade / (float)s->fade_len, b = t * t * (3.0f - 2.0f * t),
-              a = 1.0f - b, r = s->last < 0.0f ? 0.0f : s->last;
+        float t = 1.0f - (float)s->fade / (float)s->fade_len;
+        float b = t * t * (3.0f - 2.0f * t);
+        float a = 1.0f - b;
+        float r = s->last < 0.0f ? 0.0f : s->last;
         y = (a * FROST_PSF(_ps_read)(h, h->pos, s->d_old) + b * y) *
             frost_ps_rsqrt(a * a + b * b + 2.0f * r * a * b);
         s->d_old += inc;
@@ -452,8 +471,8 @@ FROST_PS_FN_SMALL float FROST_PSF(_ps_splice)(FrostPsSplicer *s,
      * its limit, so each grain plays as long (and the delay stays as short) as
      * possible. */
     {
-        const unsigned coarse = s->state == FROST_PS_COARSE,
-                       off = (h->pos + c->phase) & (coarse           ? c->every - 1u
+        const unsigned coarse = s->state == FROST_PS_COARSE;
+        const unsigned off = (h->pos + c->phase) & (coarse           ? c->every - 1u
                                                     : c->every >= 4u ? 3u
                                                                      : 1u);
         if (off || (up && !coarse)) {

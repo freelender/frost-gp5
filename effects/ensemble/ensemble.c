@@ -35,7 +35,10 @@ static inline __attribute__((always_inline)) float
 en_voice(const int16_t *buf, unsigned wr, float off)
 {
     unsigned n0;
-    float f, a, b, c;
+    float f;
+    float a;
+    float b;
+    float c;
     off = off < 1.0f ? 1.0f : off > 2040.0f ? 2040.0f : off;
     n0 = (unsigned)off;
     f = off - (float)n0;
@@ -50,19 +53,35 @@ FROST_HOT FROST_NOINLINE FROST_OVL(ensemble) void frost_ensemble_block(
     void *state, const float *x, float *y, unsigned n, const float *p, const float *p_start)
 {
     FrostEnsemble *s = (FrostEnsemble *)state;
-    unsigned i, cnt = s->count, wr = s->wr;
+    unsigned i;
+    unsigned cnt = s->count;
+    unsigned wr = s->wr;
     int16_t *buf = s->buf;
-    const float A = frost_clampf(p[0] * 0.01f, 0.0f, 1.0f), B
-    = frost_clampf(p[1] * 0.01f, 0.0f, 1.0f),
-        wet = frost_clampf(p[2] * 0.01f, 0.0f, 1.0f), w = A * A * A * 0.00091875f,
-        w2 = w * w, /* the original's speed, radians per sample */
-        rc = 1.0f - w2 * (0.5f - w2 * (1.0f / 24.0f)), rs = w * (1.0f - w2 * (1.0f / 6.0f)),
-        range = frost_clampf(B * B * B * 435.37415f, 0.0f, 408.0f), mod = range * wet, r1 = range,
-        r2 = 2.0f * range, r3 = 3.0f * range, r4 = 4.0f * range, dry = 1.0f - wet,
-        gw = wet * 0.125f;
+    const float A = frost_clampf(p[0] * 0.01f, 0.0f, 1.0f);
+    const float B
+    = frost_clampf(p[1] * 0.01f, 0.0f, 1.0f);
+    const float wet = frost_clampf(p[2] * 0.01f, 0.0f, 1.0f);
+    const float w = A * A * A * 0.00091875f;
+    const float w2 = w * w;
+    const float /* the original's speed, radians per sample */
+        rc = 1.0f - w2 * (0.5f - w2 * (1.0f / 24.0f));
+    const float rs = w * (1.0f - w2 * (1.0f / 6.0f));
+    const float range = frost_clampf(B * B * B * 435.37415f, 0.0f, 408.0f);
+    const float mod = range * wet;
+    const float r1 = range;
+    const float r2 = 2.0f * range;
+    const float r3 = 3.0f * range;
+    const float r4 = 4.0f * range;
+    const float dry = 1.0f - wet;
+    const float gw = wet * 0.125f;
     const unsigned bass = frost_bass_on(p[3]);
     const float gx = bass ? frost_onepole(150.0f) : 0.0f;
-    float c = s->c, sn = s->s, ap = s->air_prev, ae = s->air_even, ao = s->air_odd, blp = s->blp;
+    float c = s->c;
+    float sn = s->s;
+    float ap = s->air_prev;
+    float ae = s->air_even;
+    float ao = s->air_odd;
+    float blp = s->blp;
     (void)p_start;
     if (!buf) {
         for (i = 0; i < n; ++i) {
@@ -72,7 +91,10 @@ FROST_HOT FROST_NOINLINE FROST_OVL(ensemble) void frost_ensemble_block(
     }
     for (i = 0; i < n; ++i) {
         const float xi = x[i];
-        float af, v, t, in = xi;
+        float af;
+        float v;
+        float t;
+        float in = xi;
         if (bass) {
             in = frost_bass_split(&blp, xi, gx);
         }

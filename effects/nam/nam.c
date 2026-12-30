@@ -31,7 +31,9 @@ FROST_TONE_INLINE unsigned nam_tone_flat(const float *p)
  */
 FROST_TONE_INLINE void nam_tone(const float *p, float *g)
 {
-    float b = frost_db_to_gain(p[3]), m = frost_db_to_gain(p[4]), t = frost_db_to_gain(p[5]);
+    float b = frost_db_to_gain(p[3]);
+    float m = frost_db_to_gain(p[4]);
+    float t = frost_db_to_gain(p[5]);
     g[0] = t;
     g[1] = m - t;
     g[2] = b - m;
@@ -42,9 +44,18 @@ FROST_HOT FROST_OVL(nam) void frost_nam_block(
     void *state, const float *x, float *y, unsigned n, const float *p, const float *p_start)
 {
     FrostNam *s = (FrostNam *)state;
-    float t[64], top, g = p[FROST_PARAMETERS] != 0.0f ? frost_db_to_gain(p[1]) : 1.0f,
-                      l = frost_level(p[2]), g0 = g, l0 = l, dg, dl;
-    unsigned i, cab, flat, on = p[FROST_PARAMETERS] != 0.0f;
+    float t[64];
+    float top;
+    float g = p[FROST_PARAMETERS] != 0.0f ? frost_db_to_gain(p[1]) : 1.0f;
+    float l = frost_level(p[2]);
+    float g0 = g;
+    float l0 = l;
+    float dg;
+    float dl;
+    unsigned i;
+    unsigned cab;
+    unsigned flat;
+    unsigned on = p[FROST_PARAMETERS] != 0.0f;
     if (n != 64u || !frost_nam_fn) {
         for (i = 0; i < n; ++i) {
             y[i] = 0.0f;
@@ -76,7 +87,10 @@ FROST_HOT FROST_OVL(nam) void frost_nam_block(
     if (flat) {
         s->tone[0] = s->tone[1] = 0.0f;
     } else {
-        float a[3], d[3], z0 = s->tone[0], z1 = s->tone[1];
+        float a[3];
+        float d[3];
+        float z0 = s->tone[0];
+        float z1 = s->tone[1];
         nam_tone(p, d);
         nam_tone(p_start ? p_start : p, a);
         for (i = 0; i < 3u; ++i) {
@@ -123,8 +137,9 @@ FROST_HOT FROST_OVL(nam) void frost_nam_block(
     }
     if (p_start) { /* the same glide as the block's own on/off fade, between the cabinet alone and
                       NAM with cabinet */
-        float w = s->wet < 0.0f ? p_start[FROST_PARAMETERS] : s->wet, to = p[FROST_PARAMETERS],
-              *m = frost_nam_pair.mix;
+        float w = s->wet < 0.0f ? p_start[FROST_PARAMETERS] : s->wet;
+        float to = p[FROST_PARAMETERS];
+        float *m = frost_nam_pair.mix;
         for (i = 0; i < 64u; ++i) {
             w += 0.004525f * (to - w);
             m[i] += w * (y[i] - m[i]);

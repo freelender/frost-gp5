@@ -127,7 +127,8 @@ static inline __attribute__((always_inline)) int16_t *
 frost_ring_view(FrostRingView *v, unsigned tail, unsigned fresh, unsigned *len)
 {
     const unsigned *o = frost_ring_owner;
-    const unsigned room = frost_ring_room(o[0]), k = room >> 28;
+    const unsigned room = frost_ring_room(o[0]);
+    const unsigned k = room >> 28;
     const float q = k < 7u ? ((const float *)(const void *)(o + FROST_RING_OWNER_TARGET))[k] : 0.0f;
     FrostDelay *ring = *(FrostDelay *const *)(const void *)(o + FROST_RING_OWNER_STATE);
     const unsigned start = frost_ring_room_start(room, q);
@@ -187,7 +188,9 @@ float frost_half_load(uint16_t h);
  * integer/VCVTB code, same results. */
 __attribute__((always_inline)) static inline uint16_t frost_half_store_inl(float x)
 {
-    uint32_t u, s, a;
+    uint32_t u;
+    uint32_t s;
+    uint32_t a;
     memcpy(&u, &x, 4);
     s = (u >> 16) & 0x8000u;
     a = u & 0x7fffffffu;
@@ -210,7 +213,9 @@ __attribute__((always_inline)) static inline uint16_t frost_half_store_inl(float
 }
 __attribute__((always_inline)) static inline float frost_half_load_inl(uint16_t h)
 {
-    uint32_t s = (uint32_t)(h & 0x8000u) << 16, e = h & 0x7fffu, u;
+    uint32_t s = (uint32_t)(h & 0x8000u) << 16;
+    uint32_t e = h & 0x7fffu;
+    uint32_t u;
     float r;
     if (e < 0x400u) {
         r = (float)e * (1.0f / 16777216.0f);

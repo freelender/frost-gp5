@@ -46,10 +46,14 @@ FROST_HOT FROST_NOINLINE FROST_OVL(cali_eq) void frost_cali_eq_block(
     void *state, const float *xs, float *ys, unsigned n, const float *p, const float *p_start)
 {
     FrostCaliEq *s = (FrostCaliEq *)state;
-    unsigned i, j;
+    unsigned i;
+    unsigned j;
     const float(*kt)[2] = p[FROST_CALI_EQ_BANDS + 1] > 0.5f ? cali_eq_k_bass : cali_eq_k;
-    float st[FROST_CALI_EQ_BANDS][2], K[FROST_CALI_EQ_BANDS], k1[FROST_CALI_EQ_BANDS],
-        k2[FROST_CALI_EQ_BANDS], out;
+    float st[FROST_CALI_EQ_BANDS][2];
+    float K[FROST_CALI_EQ_BANDS];
+    float k1[FROST_CALI_EQ_BANDS];
+    float k2[FROST_CALI_EQ_BANDS];
+    float out;
     (void)p_start;
     FROST_UNROLL(6)
     for (i = 0; i <= FROST_CALI_EQ_BANDS; ++i) {
@@ -71,7 +75,9 @@ FROST_HOT FROST_NOINLINE FROST_OVL(cali_eq) void frost_cali_eq_block(
         float x = xs[j];
         FROST_UNROLL(5)
         for (i = 0; i < FROST_CALI_EQ_BANDS; ++i) {
-            float v, u, a;
+            float v;
+            float u;
+            float a;
             v = x - k2[i] * st[i][1];
             u = v - k1[i] * st[i][0];
             a = k2[i] * v + st[i][1];

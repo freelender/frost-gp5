@@ -30,7 +30,8 @@ static const Rv6Mode rv6_modes[FROST_RV6_MODES] = {
     {{1009, 1151, 1291, 1373}, {149, 211, 0, 0}, 1.0f, 3.0f, 0.6f, 1.0f, 6.0f}};
 unsigned frost_rv6_mode_samples(unsigned mode)
 {
-    unsigned i, n = 0;
+    unsigned i;
+    unsigned n = 0;
     if (mode >= FROST_RV6_MODES) {
         return 0;
     }
@@ -89,7 +90,8 @@ FROST_HOT static float
 line_read_frac(const FrostReverb *w, unsigned line, unsigned offset, unsigned length, float delay)
 {
     unsigned d = (unsigned)delay;
-    float f = delay - (float)d, a = line_read(w, line, offset, length, d);
+    float f = delay - (float)d;
+    float a = line_read(w, line, offset, length, d);
     return a + f * (line_read(w, line, offset, length, d + 1u) - a);
 }
 #if !(defined(__arm__) && defined(GP5_FIRMWARE))
@@ -99,9 +101,17 @@ float frost_rv6_sample_reference(FrostReverbModel *s, float x, const float *p)
 {
     FrostReverb *w = s->ws;
     FrostReverbModelState *m = &w->model;
-    unsigned mode = (unsigned)(p[3] + 0.5f), i, off = 0, offs[4];
+    unsigned mode = (unsigned)(p[3] + 0.5f);
+    unsigned i;
+    unsigned off = 0;
+    unsigned offs[4];
     const Rv6Mode *c;
-    float in, r[4], sum, wet, a, tone;
+    float in;
+    float r[4];
+    float sum;
+    float wet;
+    float a;
+    float tone;
     if (mode >= FROST_RV6_MODES) {
         mode = FROST_RV6_HALL;
     }
@@ -129,8 +139,10 @@ float frost_rv6_sample_reference(FrostReverbModel *s, float x, const float *p)
         off += c->fdn[i];
     }
     for (i = 0; i < 4 && c->ap[i]; ++i) {
-        unsigned L = c->ap[i], line = 4u + i;
-        float d = line_read(w, line, off, L, L), y = d - c->ap_gain * in;
+        unsigned L = c->ap[i];
+        unsigned line = 4u + i;
+        float d = line_read(w, line, off, L, L);
+        float y = d - c->ap_gain * in;
         line_write(w, line, off, L, in + c->ap_gain * y);
         in = y;
         off += L;
@@ -201,7 +213,8 @@ FROST_HOT FROST_NOINLINE FROST_COLD static float
 rv6_get_frac(const float *b, unsigned pos, unsigned length, float delay)
 {
     unsigned d = (unsigned)delay;
-    float f = delay - (float)d, a = rv6_get(b, pos, length, d);
+    float f = delay - (float)d;
+    float a = rv6_get(b, pos, length, d);
     return a + f * (rv6_get(b, pos, length, d + 1u) - a);
 }
 FROST_HOT FROST_ALWAYS_INLINE static inline void
@@ -262,12 +275,26 @@ rv6_steady(float *samples,
            float *out,
            unsigned count)
 {
-    float l0 = z[0], l1 = z[1], l2 = z[2], l3 = z[3], g0 = z[4], g1 = z[5], g2 = z[6], g3 = z[7],
-          h = z[15];
+    float l0 = z[0];
+    float l1 = z[1];
+    float l2 = z[2];
+    float l3 = z[3];
+    float g0 = z[4];
+    float g1 = z[5];
+    float g2 = z[6];
+    float g3 = z[7];
+    float h = z[15];
     float *ap[4];
-    unsigned base, n, i, k, nap = lines - 4u;
+    unsigned base;
+    unsigned n;
+    unsigned i;
+    unsigned k;
+    unsigned nap = lines - 4u;
     for (base = 0; base < count; base += n) {
-        float *f0, *f1, *f2, *f3;
+        float *f0;
+        float *f1;
+        float *f2;
+        float *f3;
         const float *xs = x + base;
         float *os = out + base;
         n = count - base;
@@ -284,12 +311,19 @@ rv6_steady(float *samples,
             ap[i] = samples + offs[4 + i] + pos[4 + i];
         }
         for (k = 0; k < n; ++k) {
-            float in = 0.35f * xs[k], r0, r1, r2, r3, sum, wet;
+            float in = 0.35f * xs[k];
+            float r0;
+            float r1;
+            float r2;
+            float r3;
+            float sum;
+            float wet;
             if (FROST_REVERB_VOICING) {
                 in = frost_reverb_send(&z[16], in);
             }
             for (i = 0; i < nap; ++i) {
-                float d = ap[i][k], y = d - ap_gain * in;
+                float d = ap[i][k];
+                float y = d - ap_gain * in;
                 ap[i][k] = rv6_rail(in + ap_gain * y);
                 in = y;
             }
@@ -330,9 +364,23 @@ frost_rv6_block(FrostReverbModel *s, const float *x, float *out, unsigned count,
 {
     FrostReverb *w = s->ws;
     FrostReverbModelState *m = &w->model;
-    unsigned mode = (unsigned)(p[3] + 0.5f), i, k, off = 0, nap, fresh = 0, offs[8], len[8], pos[8];
+    unsigned mode = (unsigned)(p[3] + 0.5f);
+    unsigned i;
+    unsigned k;
+    unsigned off = 0;
+    unsigned nap;
+    unsigned fresh = 0;
+    unsigned offs[8];
+    unsigned len[8];
+    unsigned pos[8];
     const Rv6Mode *c;
-    float a, z[FROST_RV6_STATE_COUNT], ap_gain, hp60, lvl, mod, tone;
+    float a;
+    float z[FROST_RV6_STATE_COUNT];
+    float ap_gain;
+    float hp60;
+    float lvl;
+    float mod;
+    float tone;
     if (!count) {
         return;
     }
@@ -390,14 +438,18 @@ frost_rv6_block(FrostReverbModel *s, const float *x, float *out, unsigned count,
         rv6_steady(w->samples, offs, len, 4u + nap, pos, z, a, ap_gain, hp60, lvl, x, out, count);
     } else {
         for (k = 0; k < count; ++k) {
-            float in = 0.35f * x[k], r[4], sum, wet;
+            float in = 0.35f * x[k];
+            float r[4];
+            float sum;
+            float wet;
             if (FROST_REVERB_VOICING) {
                 in = frost_reverb_send(&z[16], in);
             }
             for (i = 0; i < nap; ++i) {
                 float *b = w->samples + offs[4 + i];
                 unsigned L = len[4 + i];
-                float d = rv6_get(b, pos[4 + i], L, L), y = d - ap_gain * in;
+                float d = rv6_get(b, pos[4 + i], L, L);
+                float y = d - ap_gain * in;
                 rv6_put(b, &pos[4 + i], L, in + ap_gain * y);
                 in = y;
             }
@@ -470,9 +522,11 @@ FROST_HOT static float spring_chain(FrostReverb *w, unsigned spring, float x, fl
 {
     /* Canonical stretched allpass: v[n]=x[n]-a v[n-K], y[n]=a v[n]+v[n-K]. */
     float *v = w->samples + SPRING_AP_BASE + spring * FROST_SPRING_STAGES * FROST_SPRING_STRETCH;
-    unsigned k, i = w->model.index;
+    unsigned k;
+    unsigned i = w->model.index;
     for (k = 0; k < FROST_SPRING_STAGES; ++k, v += FROST_SPRING_STRETCH) {
-        float old = v[i], nv = x - coef * old;
+        float old = v[i];
+        float nv = x - coef * old;
         v[i] = nv;
         x = coef * nv + old;
     }
@@ -482,7 +536,15 @@ FROST_HOT FROST_NOINLINE float frost_spring_sample(FrostReverbModel *s, float x,
 {
     FrostReverb *w = s->ws;
     FrostReverbModelState *m = &w->model;
-    float d = p[0] * 0.01f, drive, in, ra, rb, ca, cb, wet, a = frost_onepole(4500.0f);
+    float d = p[0] * 0.01f;
+    float drive;
+    float in;
+    float ra;
+    float rb;
+    float ca;
+    float cb;
+    float wet;
+    float a = frost_onepole(4500.0f);
     const float k = frost_exp2(1.5f - 0.03f * p[4]);
     if (m->mode != 254u) {
         /* Allpass memory has no validity counters: clear it once (120 floats). */

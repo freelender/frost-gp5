@@ -83,8 +83,14 @@ FROST_HOT float frost_reverb_sample(FrostReverb *s, float input, const float *p)
  * sign, each line's decay being its equal-rate gain g_i. */
 FROST_HOT static float reverb_sample_hq(FrostReverb *s, float input, const float *p)
 {
-    unsigned i, off[FROST_REVERB_LINES], offset = 0;
-    float dry = input, a = frost_reverb_damp(p[1]), fb[4], f[4], wet;
+    unsigned i;
+    unsigned off[FROST_REVERB_LINES];
+    unsigned offset = 0;
+    float dry = input;
+    float a = frost_reverb_damp(p[1]);
+    float fb[4];
+    float f[4];
+    float wet;
     for (i = 0; i < FROST_REVERB_LINES; ++i) {
         off[i] = offset;
         offset += frost_reverb_lengths[i];
@@ -95,7 +101,8 @@ FROST_HOT static float reverb_sample_hq(FrostReverb *s, float input, const float
         const float ap_gain[2] = {0.6f, -0.6f};
         unsigned j;
         for (j = 0; j < 2; ++j) {
-            unsigned ap = 4u + j, length = frost_reverb_lengths[ap];
+            unsigned ap = 4u + j;
+            unsigned length = frost_reverb_lengths[ap];
             float d = reverb_read_delay(
                 s->samples + off[ap], length, s->position[ap], s->valid[ap], length);
             float o = d - ap_gain[j] * input;
@@ -167,12 +174,24 @@ reverb_block_half(FrostReverb *s, const float *in, float *out, unsigned n, const
 FROST_HOT FROST_REVERB_FLOAT_AUDIO static void
 reverb_block_half(FrostReverb *s, const float *in, float *out, unsigned n, const float (*p)[4])
 {
-    float *line[FROST_REVERB_LINES], damped[FROST_REVERB_COMBS];
-    unsigned position[FROST_REVERB_LINES], valid[FROST_REVERB_LINES], i, k, offset = 0;
-    float x1 = s->model.z[25], x2 = s->model.z[26], h1 = s->model.z[27], h2 = s->model.z[28],
-          h3 = s->model.z[29], h0 = s->model.z[30];
-    unsigned ph = s->model.z[24] != 0.0f, fast = !ph && !(n & 1u), m = 0;
-    float xd[FROST_REVERB_CHUNK], od[FROST_REVERB_CHUNK];
+    float *line[FROST_REVERB_LINES];
+    float damped[FROST_REVERB_COMBS];
+    unsigned position[FROST_REVERB_LINES];
+    unsigned valid[FROST_REVERB_LINES];
+    unsigned i;
+    unsigned k;
+    unsigned offset = 0;
+    float x1 = s->model.z[25];
+    float x2 = s->model.z[26];
+    float h1 = s->model.z[27];
+    float h2 = s->model.z[28];
+    float h3 = s->model.z[29];
+    float h0 = s->model.z[30];
+    unsigned ph = s->model.z[24] != 0.0f;
+    unsigned fast = !ph && !(n & 1u);
+    unsigned m = 0;
+    float xd[FROST_REVERB_CHUNK];
+    float od[FROST_REVERB_CHUNK];
     for (i = 0; i < FROST_REVERB_LINES; ++i) {
         line[i] = s->samples + offset;
         offset += frost_reverb_lengths[i];
@@ -213,7 +232,11 @@ reverb_block_half(FrostReverb *s, const float *in, float *out, unsigned n, const
             /* odd phases are the decimated samples 1,3,..; parameter index
              * of half sample k is 2k+1 */
             for (k = 0; k < m; ++k) {
-                float dry = xd[k], input = dry, wet, fb[4], f[4];
+                float dry = xd[k];
+                float input = dry;
+                float wet;
+                float fb[4];
+                float f[4];
                 float a0 = frost_reverb_damp(p[2u * k + 1u][1]);
                 float a =
                     1.0f -
@@ -238,7 +261,8 @@ reverb_block_half(FrostReverb *s, const float *in, float *out, unsigned n, const
                     const float ap_gain[2] = {0.6f, -0.6f};
                     unsigned j;
                     for (j = 0; j < 2; ++j) {
-                        unsigned ap = 4u + j, length = frost_reverb_half_ap_lengths[j];
+                        unsigned ap = 4u + j;
+                        unsigned length = frost_reverb_half_ap_lengths[j];
                         float d =
                             reverb_read_delay(line[ap], length, position[ap], valid[ap], length);
                         float o = d - ap_gain[j] * input;
@@ -293,7 +317,11 @@ reverb_block_half(FrostReverb *s, const float *in, float *out, unsigned n, const
             /* slow path: track the parameter index of each half sample */
             unsigned pi = s->model.z[24] != 0.0f ? 0u : 1u;
             for (k = 0; k < m; ++k) {
-                float dry = xd[k], input = dry, wet, fb[4], f[4];
+                float dry = xd[k];
+                float input = dry;
+                float wet;
+                float fb[4];
+                float f[4];
                 float a0 = frost_reverb_damp(p[pi][1]);
                 float a =
                     1.0f -
@@ -318,7 +346,8 @@ reverb_block_half(FrostReverb *s, const float *in, float *out, unsigned n, const
                     const float ap_gain[2] = {0.6f, -0.6f};
                     unsigned j;
                     for (j = 0; j < 2; ++j) {
-                        unsigned ap = 4u + j, length = frost_reverb_half_ap_lengths[j];
+                        unsigned ap = 4u + j;
+                        unsigned length = frost_reverb_half_ap_lengths[j];
                         float d =
                             reverb_read_delay(line[ap], length, position[ap], valid[ap], length);
                         float o = d - ap_gain[j] * input;
@@ -374,7 +403,8 @@ reverb_block_half(FrostReverb *s, const float *in, float *out, unsigned n, const
     }
     if (fast) {
         for (k = 0; k < n >> 1; ++k) {
-            float h0n = od[k], y = 0.0625f * (9.0f * (h2 + h1) - (h3 + h0n));
+            float h0n = od[k];
+            float y = 0.0625f * (9.0f * (h2 + h1) - (h3 + h0n));
             out[2u * k] = in[2u * k] + p[2u * k][2] * (h2 - in[2u * k]);
             out[2u * k + 1u] = in[2u * k + 1u] + p[2u * k + 1u][2] * (y - in[2u * k + 1u]);
             h3 = h2;
@@ -441,8 +471,13 @@ FROST_HOT float frost_reverb_sample(FrostReverb *s, float input, const float *p)
 FROST_HOT FROST_REVERB_FLOAT_AUDIO static void
 reverb_block_hq(FrostReverb *s, const float *in, float *out, unsigned n, const float (*p)[4])
 {
-    float *line[FROST_REVERB_LINES], damped[FROST_REVERB_COMBS];
-    unsigned position[FROST_REVERB_LINES], valid[FROST_REVERB_LINES], i, k, offset = 0;
+    float *line[FROST_REVERB_LINES];
+    float damped[FROST_REVERB_COMBS];
+    unsigned position[FROST_REVERB_LINES];
+    unsigned valid[FROST_REVERB_LINES];
+    unsigned i;
+    unsigned k;
+    unsigned offset = 0;
     for (i = 0; i < FROST_REVERB_LINES; ++i) {
         line[i] = s->samples + offset;
         offset += frost_reverb_lengths[i];
@@ -453,7 +488,11 @@ reverb_block_hq(FrostReverb *s, const float *in, float *out, unsigned n, const f
         damped[i] = s->damped[i];
     }
     for (k = 0; k < n; ++k) {
-        float dry = in[k], input = dry, wet, fb[4], f[4];
+        float dry = in[k];
+        float input = dry;
+        float wet;
+        float fb[4];
+        float f[4];
         float a = frost_reverb_damp(p[k][1]);
         input = frost_reverb_send(s->model.z, input);
         frost_reverb_comb_gains(&s->model.z[6], p[k][0]);
@@ -461,7 +500,8 @@ reverb_block_hq(FrostReverb *s, const float *in, float *out, unsigned n, const f
             const float ap_gain[2] = {0.6f, -0.6f};
             unsigned j;
             for (j = 0; j < 2; ++j) {
-                unsigned ap = 4u + j, length = frost_reverb_lengths[ap];
+                unsigned ap = 4u + j;
+                unsigned length = frost_reverb_lengths[ap];
                 float d = reverb_read_delay(line[ap], length, position[ap], valid[ap], length);
                 float o = d - ap_gain[j] * input;
                 line[ap][position[ap]] = reverb_limit(input + ap_gain[j] * o);

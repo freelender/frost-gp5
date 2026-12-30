@@ -27,8 +27,11 @@ static inline __attribute__((always_inline)) float face_step(float xi,
                                                              float *hp,
                                                              float *aa)
 {
-    const float u = 0.5f * (xi + *previous) * drive + bias, v = xi * drive + bias,
-                du = 1.0f + frost_absf(u), dv = 1.0f + frost_absf(v), r = 1.0f / (du * dv);
+    const float u = 0.5f * (xi + *previous) * drive + bias;
+    const float v = xi * drive + bias;
+    const float du = 1.0f + frost_absf(u);
+    const float dv = 1.0f + frost_absf(v);
+    const float r = 1.0f / (du * dv);
     float y;
     y = frost_germanium_clip_aa(aa, u * dv * r * 3.0f - shift) +
         rest; /* 32d: ADAA1, output curve */
@@ -42,10 +45,15 @@ FROST_HOT FROST_NOINLINE FROST_OVL(vintage_fuzz) void frost_vintage_fuzz_block(
     void *state, const float *x, float *out, unsigned n, const float *p, const float *p_start)
 {
     FrostVintageFuzz *s = (FrostVintageFuzz *)state;
-    const float drive = 1.0f + 0.9f * p[0], bias = 0.05f + 0.003f * p[2],
-                rest = frost_germanium_clip(bias), level = frost_level(p[1]),
-                shift = 3.0f * rest + bias;
-    float previous = s->previous, lp = s->lp, hp = s->hp, aa = s->aa[0];
+    const float drive = 1.0f + 0.9f * p[0];
+    const float bias = 0.05f + 0.003f * p[2];
+    const float rest = frost_germanium_clip(bias);
+    const float level = frost_level(p[1]);
+    const float shift = 3.0f * rest + bias;
+    float previous = s->previous;
+    float lp = s->lp;
+    float hp = s->hp;
+    float aa = s->aa[0];
     (void)p_start;
     /* Two substeps through cascaded asymmetric germanium curves. Input-level
      * dependent saturation gives guitar-volume cleanup; no fake digital gate. */

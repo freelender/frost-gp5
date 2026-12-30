@@ -37,7 +37,10 @@ static inline __attribute__((always_inline)) float de_flush(float v)
 static inline __attribute__((always_inline)) float
 de_line(FrostDualEcho *s, int16_t *b, unsigned c, float u, const DeK *k)
 {
-    float dist = s->dist[c], diff = k->want[c] - dist, echo = 0.0f, lp;
+    float dist = s->dist[c];
+    float diff = k->want[c] - dist;
+    float echo = 0.0f;
+    float lp;
     unsigned d;
     int32_t q;
     /* As TAPE, no final snap: the float glide may rest a fraction of a sample short, never steps.
@@ -52,8 +55,8 @@ de_line(FrostDualEcho *s, int16_t *b, unsigned c, float u, const DeK *k)
     s->dist[c] = dist;
     d = (unsigned)dist;
     if (d <= s->valid) {
-        unsigned i = s->pos >= d ? s->pos - d : s->pos + DE_LINE_WORDS - d,
-                 j = i ? i - 1u : DE_LINE_WORDS - 1u;
+        unsigned i = s->pos >= d ? s->pos - d : s->pos + DE_LINE_WORDS - d;
+        unsigned j = i ? i - 1u : DE_LINE_WORDS - 1u;
         float older = d + 1u <= s->valid ? frost_unpcm16(b[j]) : 0.0f;
         echo = frost_unpcm16(b[i]);
         echo += (dist - (float)d) * (older - echo);
@@ -79,7 +82,8 @@ de_line(FrostDualEcho *s, int16_t *b, unsigned c, float u, const DeK *k)
 static inline __attribute__((always_inline)) void
 de_step(FrostDualEcho *s, int16_t *b, float u, const DeK *k, float *mid, float *side)
 {
-    const float a = de_line(s, b, 0u, u, k), c = de_line(s, b + DE_LINE_WORDS, 1u, u, k);
+    const float a = de_line(s, b, 0u, u, k);
+    const float c = de_line(s, b + DE_LINE_WORDS, 1u, u, k);
     *mid = 0.5f * (a + c);
     *side = 0.5f * (a - c);
     if (++s->pos == DE_LINE_WORDS) {
@@ -95,10 +99,13 @@ FROST_HOT FROST_NOINLINE FROST_OVL(dualecho) void frost_dualecho_block(
 {
     FrostDualEcho *s = (FrostDualEcho *)state;
     FrostDelay *m = s->ring;
-    unsigned i = 0, c;
+    unsigned i = 0;
+    unsigned c;
     DeK k;
-    const unsigned hq = p[7] > 0.5f, stereo = frost_side_on(); /* QUALITY: 0 STD, 1 HQ */
-    const float mix = p[5] * 0.01f, rate = hq ? FROST_HALF_KHZ : FROST_QUARTER_KHZ;
+    const unsigned hq = p[7] > 0.5f;
+    const unsigned stereo = frost_side_on(); /* QUALITY: 0 STD, 1 HQ */
+    const float mix = p[5] * 0.01f;
+    const float rate = hq ? FROST_HALF_KHZ : FROST_QUARTER_KHZ;
     (void)p_start;
     if (hq != s->hq) {
         FROST_FAR(frost_dualecho_reset)(s);
@@ -107,7 +114,9 @@ FROST_HOT FROST_NOINLINE FROST_OVL(dualecho) void frost_dualecho_block(
     /* The ring holds another effect's words after a reset: clear it first, dry meanwhile. */
     if (s->clear < DE_CLEAR) {
         uint32_t *w = (uint32_t *)(void *)m->line.pcm;
-        unsigned len = DE_CLEAR - s->clear, b, end;
+        unsigned len = DE_CLEAR - s->clear;
+        unsigned b;
+        unsigned end;
         if (len > n) {
             len = n;
         }
@@ -153,7 +162,10 @@ FROST_HOT FROST_NOINLINE FROST_OVL(dualecho) void frost_dualecho_block(
         FrostDelayRate rt = m->rate;
         if (hq) {
             for (; i < n; ++i) {
-                float u = 0.0f, wet = 0.0f, side = 0.0f, xi = x[i];
+                float u = 0.0f;
+                float wet = 0.0f;
+                float side = 0.0f;
+                float xi = x[i];
                 unsigned odd = frost_dr_in(&rt, xi, &u);
                 if (odd) {
                     de_step(s, b, u, &k, &wet, &side);
@@ -165,16 +177,20 @@ FROST_HOT FROST_NOINLINE FROST_OVL(dualecho) void frost_dualecho_block(
                 }
             }
         } else {
-            const float ain = FROST_DR_POLE(frost_onepole(3800.0f)),
-                        img = FROST_DR_POLE(frost_onepole(5000.0f));
+            const float ain = FROST_DR_POLE(frost_onepole(3800.0f));
+            const float img = FROST_DR_POLE(frost_onepole(5000.0f));
             for (; i < n; ++i) {
-                float u = 0.0f, wet = 0.0f, side = 0.0f, xi = x[i];
+                float u = 0.0f;
+                float wet = 0.0f;
+                float side = 0.0f;
+                float xi = x[i];
                 unsigned odd = frost_dr_in(&rt, xi, &u);
                 if (odd) {
                     s->za[0] = de_flush(s->za[0] + ain * (u - s->za[0]));
                     s->za[1] = de_flush(s->za[1] + ain * (s->za[0] - s->za[1]));
                     if (s->ph) {
-                        float mid, sd;
+                        float mid;
+                        float sd;
                         de_step(s, b, 0.5f * (s->uh + s->za[1]), &k, &mid, &sd);
                         wet = 0.5f * (s->ol[0] + mid);
                         s->ol[0] = mid;

@@ -28,8 +28,8 @@ static inline __attribute__((always_inline)) float ap_sin01(float phase)
 {
     float t = phase < 0.25f   ? 4.0f * phase
               : phase < 0.75f ? 2.0f - 4.0f * phase
-                              : 4.0f * phase - 4.0f,
-          t2 = t * t;
+                              : 4.0f * phase - 4.0f;
+    float t2 = t * t;
     return t * (1.57079633f +
                 t2 * (-0.64596409f + t2 * (0.07969262f + t2 * (-0.00468175f + t2 * 0.00015957f))));
 }
@@ -47,22 +47,28 @@ FROST_HOT FROST_NOINLINE FROST_OVL(autopan) void frost_autopan_block(
     FrostAutopan *s = (FrostAutopan *)state;
     unsigned i;
     const unsigned st = frost_side_on();
-    const float base = frost_clampf(p[0], 0.05f, 10.0f) *
-                       (4294967296.0f / FROST_FS), /* phase steps a sample at the nominal speed */
-        depth = frost_clampf(p[1] * 0.01f, 0.0f, 1.0f), half = 0.5f * depth,
-                drift = frost_clampf(p[3] * 0.01f, 0.0f, 1.0f), lo = 1.0f - drift * (1.0f - AP_LO),
-                span = drift * AP_SPAN;
+    const float base = frost_clampf(p[0], 0.05f, 10.0f) * (4294967296.0f / FROST_FS);
+    const float /* phase steps a sample at the nominal speed */
+        depth = frost_clampf(p[1] * 0.01f, 0.0f, 1.0f);
+    const float half = 0.5f * depth;
+    const float drift = frost_clampf(p[3] * 0.01f, 0.0f, 1.0f);
+    const float lo = 1.0f - drift * (1.0f - AP_LO);
+    const float span = drift * AP_SPAN;
     const uint32_t offset =
         (uint32_t)((0.5f - 0.005f * frost_clampf(p[2], 0.0f, 100.0f)) *
                    4294967296.0f); /* 0.5 cycle at PHASE 0 (opposite) .. 0 at 100 (in phase) */
-    uint32_t ph = s->phase, r = s->rng, inc;
+    uint32_t ph = s->phase;
+    uint32_t r = s->rng;
+    uint32_t inc;
     float speed = s->speed;
     float *sd = frost_side;
     unsigned sq = frost_side_pos;
     (void)p_start;
     inc = (uint32_t)(base * speed + 0.5f);
     for (i = 0; i < n; ++i) {
-        float xi = x[i], sl, sr;
+        float xi = x[i];
+        float sl;
+        float sr;
         uint32_t nx = ph + inc;
         if (nx < ph) {
             speed = lo + span * (float)(ap_xs(&r) >> 8) * (1.0f / 16777216.0f);

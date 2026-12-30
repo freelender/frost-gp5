@@ -103,7 +103,10 @@ FROST_VOICE_INLINE void frost_reverb_comb_gains(float *z, float decay)
  * the diffused excitation s_in added to every line. */
 FROST_VOICE_INLINE void frost_reverb_hadamard(float *f, float s_in)
 {
-    float a = f[0] + f[1], b = f[0] - f[1], c = f[2] + f[3], d = f[2] - f[3];
+    float a = f[0] + f[1];
+    float b = f[0] - f[1];
+    float c = f[2] + f[3];
+    float d = f[2] - f[3];
     f[0] = s_in + 0.5f * (a + c);
     f[1] = s_in + 0.5f * (b + d);
     f[2] = s_in + 0.5f * (a - c);
@@ -154,7 +157,8 @@ FROST_VOICE_INLINE void frost_reverb_half_gains(float *z, float decay, const flo
  * push a read tap out of its line. */
 FROST_VOICE_INLINE float frost_reverb_mod(float *z)
 {
-    float l = z[0], dir = z[1];
+    float l = z[0];
+    float dir = z[1];
     if (!(dir == 1.0f || dir == -1.0f)) {
         dir = 1.0f;
     }
@@ -182,7 +186,8 @@ FROST_VOICE_INLINE float frost_reverb_mod(float *z)
  * modulation rate in Hz matches HQ. z holds [phase, dir]. */
 FROST_VOICE_INLINE float frost_reverb_mod_half(float *z)
 {
-    float l = z[0], dir = z[1];
+    float l = z[0];
+    float dir = z[1];
     if (!(dir == 1.0f || dir == -1.0f)) {
         dir = 1.0f;
     }

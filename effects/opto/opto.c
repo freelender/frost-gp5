@@ -28,19 +28,32 @@ FROST_HOT FROST_NOINLINE FROST_OVL(opto) void frost_opto_block(
     FrostOpto *s = (FrostOpto *)state;
     unsigned i;
     const unsigned bass = frost_bass_on(p[4]);
-    const float sens = 0.5f * 0.6f *
-                       (frost_exp2(p[0] * 0.08f) - 1.0f), /* 0.5: the mean of the two parts */
-        makeup = frost_db_to_gain(p[1]), mix = p[2] * 0.01f, warm = p[3] * 0.01f,
-                a_att = bass ? 1.0f / (0.020f * FROST_FS) : 1.0f / (0.010f * FROST_FS),
-                gx = bass ? frost_onepole(100.0f) : 0.0f, a_fast = 1.0f / (0.060f * FROST_FS),
-                a_slow = 1.0f / (1.2f * FROST_FS), c0 = frost_hard_clip(OP_BIAS),
-                cs = 1.0f / (OP_DRIVE * (1.0f - OP_BIAS * OP_BIAS)); /* unity for small signals */
-    float fast = s->fast, slow = s->slow, g = s->g, gt = s->gt, dg = (gt - g) * (1.0f / OP_STEP),
-          dcx = s->dcx, dcy = s->dcy, sc = s->sc;
+    const float sens = 0.5f * 0.6f * (frost_exp2(p[0] * 0.08f) - 1.0f);
+    const float /* 0.5: the mean of the two parts */
+        makeup = frost_db_to_gain(p[1]);
+    const float mix = p[2] * 0.01f;
+    const float warm = p[3] * 0.01f;
+    const float a_att = bass ? 1.0f / (0.020f * FROST_FS) : 1.0f / (0.010f * FROST_FS);
+    const float gx = bass ? frost_onepole(100.0f) : 0.0f;
+    const float a_fast = 1.0f / (0.060f * FROST_FS);
+    const float a_slow = 1.0f / (1.2f * FROST_FS);
+    const float c0 = frost_hard_clip(OP_BIAS);
+    const float cs = 1.0f / (OP_DRIVE * (1.0f - OP_BIAS * OP_BIAS)); /* unity for small signals */
+    float fast = s->fast;
+    float slow = s->slow;
+    float g = s->g;
+    float gt = s->gt;
+    float dg = (gt - g) * (1.0f / OP_STEP);
+    float dcx = s->dcx;
+    float dcy = s->dcy;
+    float sc = s->sc;
     unsigned cnt = s->cnt;
     (void)p_start;
     for (i = 0; i < n; ++i) {
-        float xi = x[i], v, ax, w;
+        float xi = x[i];
+        float v;
+        float ax;
+        float w;
         if (!cnt) {
             float over = sens * (fast + slow);
             cnt = OP_STEP;

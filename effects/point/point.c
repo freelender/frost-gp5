@@ -39,21 +39,29 @@ FROST_HOT FROST_NOINLINE FROST_OVL(point) void frost_point_block(
     void *state, const float *x, float *y, unsigned n, const float *p, const float *p_start)
 {
     FrostPoint *s = (FrostPoint *)state;
-    unsigned i, cnt = s->count;
-    const float pt = frost_clampf(p[0] * 0.01f, -1.0f, 1.0f),
-                C = frost_clampf(p[1] * 0.01f, 0.0f, 1.0f), level = frost_level(p[2]);
+    unsigned i;
+    unsigned cnt = s->count;
+    const float pt = frost_clampf(p[0] * 0.01f, -1.0f, 1.0f);
+    const float C = frost_clampf(p[1] * 0.01f, 0.0f, 1.0f);
+    const float level = frost_level(p[2]);
     /* The original: nibDiv = 1 / (C + 0.2)^7 and a follower step v = (v + |x| / div) / (1 + 1 /
      * div), that is v += c (|x| - v) with c = 1 / (div + 1). nobDiv = nibDiv / (1.001 - POINT)
      * above 0, nibDiv (1.001 - (0.75 POINT)^2) below. */
-    const float q = C + 0.2f, q2 = q * q, q7 = 0.91875f * q2 * q2 * q2 * q,
-                m = pt > 0.0f ? 1.0f / (1.001f - pt)
-                              : 1.001f - 0.5625f * pt * pt, /* nobDiv / nibDiv (per block) */
-        c_nib = q7 / (1.0f + q7), c_nob = q7 / (m + q7);
+    const float q = C + 0.2f;
+    const float q2 = q * q;
+    const float q7 = 0.91875f * q2 * q2 * q2 * q;
+    const float m = pt > 0.0f ? 1.0f / (1.001f - pt) : 1.001f - 0.5625f * pt * pt;
+    const float /* nobDiv / nibDiv (per block) */
+        c_nib = q7 / (1.0f + q7);
+    const float c_nob = q7 / (m + q7);
     (void)p_start;
     for (i = 0; i < n; ++i) {
         const unsigned b = cnt & 1u;
-        const float xi = x[i], a = xi < 0.0f ? -xi : xi;
-        float nib = s->nib[b], nob = s->nob[b], g;
+        const float xi = x[i];
+        const float a = xi < 0.0f ? -xi : xi;
+        float nib = s->nib[b];
+        float nob = s->nob[b];
+        float g;
         nib += c_nib * (a - nib);
         nob += c_nob * (a - nob);
         g = nib * pt_rcp(nob > 1e-12f ? nob : 1e-12f);

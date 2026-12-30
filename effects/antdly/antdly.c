@@ -54,7 +54,8 @@ static inline __attribute__((always_inline)) float ad_desired(const float *p)
 /* DD-3's glide (~0.2 s, at least 0.25 sample per step); the first call snaps. */
 static inline __attribute__((always_inline)) float ad_glide(float distance, float desired)
 {
-    float d = desired - distance, step = d * 0.00179457607f;
+    float d = desired - distance;
+    float step = d * 0.00179457607f;
     if (distance == 0.0f) {
         return desired;
     }
@@ -75,8 +76,14 @@ static inline __attribute__((always_inline)) int16_t ad_pcm16(float v)
 static inline __attribute__((always_inline)) float
 ad_step(FrostAntDelay *s, int16_t *b, float u, float desired, float fb, float a)
 {
-    unsigned d, i, j, pos = s->pos;
-    float f, e0, e1, echo;
+    unsigned d;
+    unsigned i;
+    unsigned j;
+    unsigned pos = s->pos;
+    float f;
+    float e0;
+    float e1;
+    float echo;
     s->distance = ad_glide(s->distance, desired);
     d = (unsigned)s->distance;
     f = s->distance - (float)d;
@@ -130,7 +137,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(antdly) void frost_antdly_block(
     void *state, const float *x, float *y, unsigned n, const float *p, const float *p_start)
 {
     /* the state in a local copy (registers, not memory, across the loop), written back once */
-    FrostAntDelay *s = (FrostAntDelay *)state, w = *s;
+    FrostAntDelay *s = (FrostAntDelay *)state;
+    FrostAntDelay w = *s;
     int16_t *b;
     const AdKnobs k = ad_knobs(p);
     unsigned i;
@@ -143,7 +151,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(antdly) void frost_antdly_block(
     }
     b = w.ring->line.pcm + FROST_ANTDLY_OFF;
     for (i = 0; i < n; ++i) {
-        float u = 0.0f, echo = 0.0f;
+        float u = 0.0f;
+        float echo = 0.0f;
         unsigned odd = frost_dr_in(&w.rate, x[i], &u);
         if (odd) {
             echo = ad_step(&w, b, u, k.desired, k.fb, k.a);

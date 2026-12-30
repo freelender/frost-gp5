@@ -26,8 +26,11 @@ R16_PRE_PLACE FROST_NOINLINE void r16_rv6_predelay(FrostReverb16 *s, float *u, u
 {
     Rv6Pre *c = (Rv6Pre *)(void *)(s->error + RV6_PRE);
     int16_t *b = s->samples;
-    unsigned w = c->pos, now = c->now, fade = c->fade,
-             want = (unsigned)(24.0f * s->error[RV6_KNOB] + 0.5f), dry;
+    unsigned w = c->pos;
+    unsigned now = c->now;
+    unsigned fade = c->fade;
+    unsigned want = (unsigned)(24.0f * s->error[RV6_KNOB] + 0.5f);
+    unsigned dry;
     if (want > RV6_PRE_MAX) {
         want = RV6_PRE_MAX;
     }
@@ -190,7 +193,8 @@ FROST_VOICE_INLINE float reverb16_read_delay(
 FROST_VOICE_INLINE float reverb16_read_frac(
     const int16_t *line, unsigned length, unsigned position, unsigned valid, float delay)
 {
-    unsigned d = (unsigned)delay, index = position >= d ? position - d : position + length - d;
+    unsigned d = (unsigned)delay;
+    unsigned index = position >= d ? position - d : position + length - d;
     float frac = delay - (float)d;
     /* The older sample is one slot behind index, even across the wrap. */
     float a = d && valid >= d ? frost_rv16f_get(line[index]) : 0.0f;
@@ -216,8 +220,14 @@ frost_reverb16_sample(FrostReverb16 *s, float input, const float *p)
 FROST_HOT FROST_LARGE_ONLY FROST_NOFMA static float
 reverb16_sample_hq(FrostReverb16 *s, float input, const float *p)
 {
-    unsigned i, off[FROST_REVERB_LINES], offset = 0;
-    float dry = input, a = frost_reverb_damp(p[1]), fb[4], f[4], wet;
+    unsigned i;
+    unsigned off[FROST_REVERB_LINES];
+    unsigned offset = 0;
+    float dry = input;
+    float a = frost_reverb_damp(p[1]);
+    float fb[4];
+    float f[4];
+    float wet;
     /* Reset spare voicing state on first use; keep boot reset code frozen. */
     if (!s->valid[0]) {
         for (i = 0; i < 6; ++i) {
@@ -245,7 +255,8 @@ reverb16_sample_hq(FrostReverb16 *s, float input, const float *p)
         const float ap_gain[2] = {0.6f, -0.6f};
         unsigned j;
         for (j = 0; j < 2; ++j) {
-            unsigned ap = 4u + j, length = frost_reverb_lengths[ap];
+            unsigned ap = 4u + j;
+            unsigned length = frost_reverb_lengths[ap];
             float d = reverb16_read_delay(
                 s->samples + off[ap], length, s->position[ap], s->valid[ap], length);
             float o = d - ap_gain[j] * input;
@@ -354,7 +365,9 @@ FROST_VOICE_INLINE int
 r16_steady(const unsigned *valid, const unsigned short *len, const float (*p)[4], unsigned n)
 {
     unsigned k;
-    const uint32_t d = r16_bits(p[0][0]), a = r16_bits(p[0][1]), m = r16_bits(p[0][2]);
+    const uint32_t d = r16_bits(p[0][0]);
+    const uint32_t a = r16_bits(p[0][1]);
+    const uint32_t m = r16_bits(p[0][2]);
     for (k = 0; k < FROST_REVERB_LINES; ++k) {
         if (valid[k] != len[k]) {
             return 0;
@@ -371,7 +384,8 @@ r16_steady(const unsigned *valid, const unsigned short *len, const float (*p)[4]
 FROST_VOICE_INLINE float
 r16_frac_steady(const int16_t *line, unsigned length, unsigned position, float delay)
 {
-    unsigned d = (unsigned)delay, index = position >= d ? position - d : position + length - d;
+    unsigned d = (unsigned)delay;
+    unsigned index = position >= d ? position - d : position + length - d;
     float frac = delay - (float)d;
     float a = frost_rv16f_get(line[index]);
     float b = frost_rv16f_get(line[index ? index - 1u : length - 1u]);
@@ -380,7 +394,8 @@ r16_frac_steady(const int16_t *line, unsigned length, unsigned position, float d
 /* frost_reverb_mod (step 5e-5) and frost_reverb_mod_half (1e-4) with the step as a value. */
 FROST_VOICE_INLINE float r16_mod(float *z, float step)
 {
-    float l = z[0], dir = z[1];
+    float l = z[0];
+    float dir = z[1];
     if (!(dir == 1.0f || dir == -1.0f)) {
         dir = 1.0f;
     }
@@ -451,29 +466,63 @@ FROST_HOT R16_NET_PLACE R16_NET_OPT FROST_NOINLINE void r16_net_steady(FrostReve
 {
     float *z = s->model.z;
     const unsigned short *len = c->len; /* the network's lengths */
-    unsigned i, k = 0;
-    const float a = c->a, mix = c->mix, snd = c->send, shelf = c->shelf, step = c->mod_step,
-                depth = c->mod_depth, t0 = c->tap0, t2 = c->tap2;
-    const float g0 = c->g[0], g1 = c->g[1], g2 = c->g[2], g3 = c->g[3];
-    float hp0 = z[0], hp1 = z[1], b0 = z[2], b1 = z[3], b2 = z[4], b3 = z[5], lfo[2];
-    float d0 = damped[0], d1 = damped[1], d2 = damped[2], d3 = damped[3];
+    unsigned i;
+    unsigned k = 0;
+    const float a = c->a;
+    const float mix = c->mix;
+    const float snd = c->send;
+    const float shelf = c->shelf;
+    const float step = c->mod_step;
+    const float depth = c->mod_depth;
+    const float t0 = c->tap0;
+    const float t2 = c->tap2;
+    const float g0 = c->g[0];
+    const float g1 = c->g[1];
+    const float g2 = c->g[2];
+    const float g3 = c->g[3];
+    float hp0 = z[0];
+    float hp1 = z[1];
+    float b0 = z[2];
+    float b1 = z[3];
+    float b2 = z[4];
+    float b3 = z[5];
+    float lfo[2];
+    float d0 = damped[0];
+    float d1 = damped[1];
+    float d2 = damped[2];
+    float d3 = damped[3];
     lfo[0] = z[11];
     lfo[1] = z[12];
     while (k < m) {
-        unsigned n = m - k, j;
+        unsigned n = m - k;
+        unsigned j;
         for (i = 0; i < FROST_REVERB_LINES; ++i) {
             if (len[i] - position[i] < n) {
                 n = len[i] - position[i]; /* >= 1 */
             }
         }
         {
-            int16_t *w0 = line[0] + position[0], *w1 = line[1] + position[1],
-                    *w2 = line[2] + position[2], *w3 = line[3] + position[3];
-            int16_t *w4 = line[4] + position[4], *w5 = line[5] + position[5];
-            const int16_t *l0 = line[0], *l2 = line[2];
-            const unsigned q0 = position[0], q2 = position[2], n0 = len[0], n2 = len[2];
+            int16_t *w0 = line[0] + position[0];
+            int16_t *w1 = line[1] + position[1];
+            int16_t *w2 = line[2] + position[2];
+            int16_t *w3 = line[3] + position[3];
+            int16_t *w4 = line[4] + position[4];
+            int16_t *w5 = line[5] + position[5];
+            const int16_t *l0 = line[0];
+            const int16_t *l2 = line[2];
+            const unsigned q0 = position[0];
+            const unsigned q2 = position[2];
+            const unsigned n0 = len[0];
+            const unsigned n2 = len[2];
             for (j = 0; j < n; ++j, ++k) {
-                float dry = x[k], input = dry, wet, fb[4], f[4], d, o, mod;
+                float dry = x[k];
+                float input = dry;
+                float wet;
+                float fb[4];
+                float f[4];
+                float d;
+                float o;
+                float mod;
                 input = frost_hp(&hp1, frost_hp(&hp0, input, snd), snd); /* frost_reverb_send(_a) */
                 d = frost_rv16f_get(w4[j]);
                 o = d - 0.6f * input;
@@ -596,7 +645,8 @@ r16_hq_try(FrostReverb16 *s, const float *in, float *out, unsigned n, const floa
 {
     R16Net c;
     int16_t *line[FROST_REVERB_LINES];
-    unsigned i, offset = 0;
+    unsigned i;
+    unsigned offset = 0;
     r16_net_lengths(&c, 0u);
     if (!r16_steady(s->valid, c.len, p, n) || !r16_gains_settled(&s->model.z[6], p[0][0])) {
         return 0;
@@ -632,11 +682,22 @@ reverb16_block_half(FrostReverb16 *s, const float *in, float *out, unsigned n, c
 {
     int16_t *line[FROST_REVERB_LINES];
     float damped[FROST_REVERB_COMBS];
-    unsigned position[FROST_REVERB_LINES], valid[FROST_REVERB_LINES], i, k, offset = 0;
-    float x1 = s->model.z[25], x2 = s->model.z[26], h1 = s->model.z[27], h2 = s->model.z[28],
-          h3 = s->model.z[29], h0 = s->model.z[30];
-    unsigned ph = s->model.z[24] != 0.0f, fast = !ph && !(n & 1u), m = 0;
-    float xd[FROST_REVERB_CHUNK], od[FROST_REVERB_CHUNK];
+    unsigned position[FROST_REVERB_LINES];
+    unsigned valid[FROST_REVERB_LINES];
+    unsigned i;
+    unsigned k;
+    unsigned offset = 0;
+    float x1 = s->model.z[25];
+    float x2 = s->model.z[26];
+    float h1 = s->model.z[27];
+    float h2 = s->model.z[28];
+    float h3 = s->model.z[29];
+    float h0 = s->model.z[30];
+    unsigned ph = s->model.z[24] != 0.0f;
+    unsigned fast = !ph && !(n & 1u);
+    unsigned m = 0;
+    float xd[FROST_REVERB_CHUNK];
+    float od[FROST_REVERB_CHUNK];
     /* Reset spare voicing state on first use; keep boot reset code frozen. */
     if (!s->valid[0] && !s->model.z[24] && !s->model.z[25] && !s->model.z[26]) {
         unsigned zz;
@@ -680,7 +741,11 @@ reverb16_block_half(FrostReverb16 *s, const float *in, float *out, unsigned n, c
         const float *gh = &s->model.z[14];
         unsigned pi = s->model.z[24] != 0.0f ? 0u : 1u;
         for (k = 0; k < m; ++k) {
-            float dry = xd[k], input = dry, wet, fb[4], f[4];
+            float dry = xd[k];
+            float input = dry;
+            float wet;
+            float fb[4];
+            float f[4];
             float a0 = 1.0f - 0.95f * p[pi][1];
             float a =
                 1.0f -
@@ -693,7 +758,8 @@ reverb16_block_half(FrostReverb16 *s, const float *in, float *out, unsigned n, c
                 const float ap_gain[2] = {0.6f, -0.6f};
                 unsigned j;
                 for (j = 0; j < 2; ++j) {
-                    unsigned ap = 4u + j, length = frost_reverb_half_ap_lengths[j];
+                    unsigned ap = 4u + j;
+                    unsigned length = frost_reverb_half_ap_lengths[j];
                     float d =
                         reverb16_read_delay(line[ap], length, position[ap], valid[ap], length);
                     float o = d - ap_gain[j] * input;
@@ -747,7 +813,8 @@ reverb16_block_half(FrostReverb16 *s, const float *in, float *out, unsigned n, c
     }
     if (fast) {
         for (k = 0; k < n >> 1; ++k) {
-            float h0n = od[k], y = 0.0625f * (9.0f * (h2 + h1) - (h3 + h0n));
+            float h0n = od[k];
+            float y = 0.0625f * (9.0f * (h2 + h1) - (h3 + h0n));
             out[2u * k] = in[2u * k] + p[2u * k][2] * (h2 - in[2u * k]);
             out[2u * k + 1u] = in[2u * k + 1u] + p[2u * k + 1u][2] * (y - in[2u * k + 1u]);
             h3 = h2;
@@ -802,7 +869,11 @@ reverb16_block_hq(FrostReverb16 *s, const float *in, float *out, unsigned n, con
 {
     int16_t *line[FROST_REVERB_LINES];
     float damped[FROST_REVERB_COMBS];
-    unsigned position[FROST_REVERB_LINES], valid[FROST_REVERB_LINES], i, k, offset = 0;
+    unsigned position[FROST_REVERB_LINES];
+    unsigned valid[FROST_REVERB_LINES];
+    unsigned i;
+    unsigned k;
+    unsigned offset = 0;
     /* Reset spare voicing state on first use; keep boot reset code frozen. */
     if (!s->valid[0]) {
         for (i = 0; i < 6; ++i) {
@@ -822,7 +893,11 @@ reverb16_block_hq(FrostReverb16 *s, const float *in, float *out, unsigned n, con
         damped[i] = s->damped[i];
     }
     for (k = 0; k < n; ++k) {
-        float dry = in[k], input = dry, wet, fb[4], f[4];
+        float dry = in[k];
+        float input = dry;
+        float wet;
+        float fb[4];
+        float f[4];
         float a = 1.0f - 0.95f * p[k][1];
         a -= 0.09f * a * (1.0f - a); /* pole^(44.1/48) */
         input = frost_reverb_send(s->model.z, input);
@@ -831,7 +906,8 @@ reverb16_block_hq(FrostReverb16 *s, const float *in, float *out, unsigned n, con
             const float ap_gain[2] = {0.6f, -0.6f};
             unsigned j;
             for (j = 0; j < 2; ++j) {
-                unsigned ap = 4u + j, length = frost_reverb_lengths[ap];
+                unsigned ap = 4u + j;
+                unsigned length = frost_reverb_lengths[ap];
                 float d = reverb16_read_delay(line[ap], length, position[ap], valid[ap], length);
                 float o = d - ap_gain[j] * input;
                 line[ap][position[ap]] =

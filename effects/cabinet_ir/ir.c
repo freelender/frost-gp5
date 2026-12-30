@@ -101,7 +101,9 @@ FROST_HOT FROST_CORE float frost_ir_sample(FrostIR *s, float input)
         return *frost_ir_fft_replay++;
     }
 #ifdef FROST_IR_SCALAR
-    unsigned k = 0, j = s->position, taps = frost_ir_history_taps(s->taps);
+    unsigned k = 0;
+    unsigned j = s->position;
+    unsigned taps = frost_ir_history_taps(s->taps);
     float sum = 0.0f;
 #if !(defined(__arm__) && defined(GP5_FIRMWARE))
     /* Host: keep the FFT window in step with per-sample calls. On the target
@@ -130,7 +132,8 @@ FROST_HOT FROST_CORE float frost_ir_sample(FrostIR *s, float input)
     }
     return sum;
 #else
-    unsigned first = s->position + 1, taps = frost_ir_history_taps(s->taps);
+    unsigned first = s->position + 1;
+    unsigned taps = frost_ir_history_taps(s->taps);
     float sum;
 #if !(defined(__arm__) && defined(GP5_FIRMWARE))
     /* Host: keep the FFT window in step with per-sample calls. On the target
@@ -149,8 +152,8 @@ FROST_HOT FROST_CORE float frost_ir_sample(FrostIR *s, float input)
     /* Stage 4: the controller runs the full IR; this local fallback reads the
      * first FROST_IR_LOCAL_TAPS taps only (bounded cost without an FFT). */
     {
-        unsigned len = taps < FROST_IR_LOCAL_TAPS ? taps : FROST_IR_LOCAL_TAPS,
-                 n1 = first < len ? first : len;
+        unsigned len = taps < FROST_IR_LOCAL_TAPS ? taps : FROST_IR_LOCAL_TAPS;
+        unsigned n1 = first < len ? first : len;
         sum = frost_ir_dot(0.0f, s->coefficients, s->history + s->position, n1);
         if (n1 < len) {
             sum = frost_ir_dot(sum, s->coefficients + first, s->history + taps - 1, len - n1);
@@ -194,8 +197,22 @@ static void frost_ir_reverse(float *a, unsigned begin, unsigned end)
  * 80.7k): its coefficients/history are in VARS too (inferred bus contention). */
 FROST_HOT FROST_CORE void frost_ir_dot8(const float *c, const float *h, unsigned taps, float *out)
 {
-    float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f, a4 = 0.0f, a5 = 0.0f, a6 = 0.0f, a7 = 0.0f;
-    float r0 = h[0], r1 = h[1], r2 = h[2], r3 = h[3], r4 = h[4], r5 = h[5], r6 = h[6], r7 = h[7];
+    float a0 = 0.0f;
+    float a1 = 0.0f;
+    float a2 = 0.0f;
+    float a3 = 0.0f;
+    float a4 = 0.0f;
+    float a5 = 0.0f;
+    float a6 = 0.0f;
+    float a7 = 0.0f;
+    float r0 = h[0];
+    float r1 = h[1];
+    float r2 = h[2];
+    float r3 = h[3];
+    float r4 = h[4];
+    float r5 = h[5];
+    float r6 = h[6];
+    float r7 = h[7];
     unsigned k = 0;
     /* Step: window v_j (input of output j at tap k) lives in a named register;
      * after the tap, the register holding v_7 receives the next older sample. */
@@ -273,7 +290,9 @@ int frost_ir_block_fits(const FrostIR *s, unsigned count)
 FROST_HOT FROST_CORE void
 frost_ir_block(FrostIR *s, const float *input, float *output, unsigned count)
 {
-    unsigned taps = s->taps, p = s->position, i;
+    unsigned taps = s->taps;
+    unsigned p = s->position;
+    unsigned i;
     float *h = s->history;
     /* Rotate the ring so history[0..taps) is chronological, oldest first.
      * position is the next write slot, i.e. the oldest retained input. The
@@ -320,9 +339,16 @@ frost_ir_block(FrostIR *s, const float *input, float *output, unsigned count)
 /* Host/reference only since 26a; the target uses frost_ir_block or the scalar path. */
 FROST_HOT void frost_ir_pair(FrostIR *s, float input0, float input1, float *output0, float *output1)
 {
-    unsigned position = s->position, taps = frost_ir_history_taps(s->taps), next, span, count;
-    const float *c = s->coefficients + 1, *h;
-    float a = 0.0f, b = 0.0f, previous = input0;
+    unsigned position = s->position;
+    unsigned taps = frost_ir_history_taps(s->taps);
+    unsigned next;
+    unsigned span;
+    unsigned count;
+    const float *c = s->coefficients + 1;
+    const float *h;
+    float a = 0.0f;
+    float b = 0.0f;
+    float previous = input0;
     s->history[position] = input0;
     a += s->coefficients[0] * input0;
     b += s->coefficients[0] * input1;
@@ -409,7 +435,8 @@ static inline __attribute__((always_inline)) unsigned frost_ir_rev6(unsigned k)
     __asm__("rbit %0, %1" : "=r"(r) : "r"(k));
     return r >> 26;
 #else
-    unsigned r = 0, i;
+    unsigned r = 0;
+    unsigned i;
     for (i = 0; i < 6; ++i) {
         r = (r << 1) | (k & 1u);
         k >>= 1;
@@ -431,13 +458,23 @@ void frost_ir_fft64_dif(float *z, const float *w);
 #endif
 FROST_IR_FFT_CODE FROST_CORE FROST_NOINLINE void frost_ir_fft64_dif(float *z, const float *w)
 {
-    unsigned half, j, n, step;
+    unsigned half;
+    unsigned j;
+    unsigned n;
+    unsigned step;
     for (half = 32u, step = 4u; half; half >>= 1, step <<= 1) {
         for (j = 0; j < half; ++j) {
-            const float wr = w[j * step], wi = w[j * step + 1u];
+            const float wr = w[j * step];
+            const float wi = w[j * step + 1u];
             for (n = j; n < 64u; n += 2u * half) {
-                float *a = z + 2u * n, *b = a + 2u * half;
-                const float ar = a[0], ai = a[1], br = b[0], bi = b[1], dr = ar - br, di = ai - bi;
+                float *a = z + 2u * n;
+                float *b = a + 2u * half;
+                const float ar = a[0];
+                const float ai = a[1];
+                const float br = b[0];
+                const float bi = b[1];
+                const float dr = ar - br;
+                const float di = ai - bi;
                 a[0] = ar + br;
                 a[1] = ai + bi;
                 b[0] = dr * wr - di * wi;
@@ -459,13 +496,17 @@ frost_ir_fft_forward(const float *w, const float *frame, float *scratch, float *
     out[0] = scratch[0] + scratch[1];
     out[1] = scratch[0] - scratch[1];
     for (k = 1; k <= 32u; ++k) {
-        const float *a = scratch + 2u * frost_ir_rev6(k),
-                    *b = scratch + 2u * frost_ir_rev6(64u - k);
+        const float *a = scratch + 2u * frost_ir_rev6(k);
+        const float *b = scratch + 2u * frost_ir_rev6(64u - k);
         /* Ze = (A + conj B)/2, Zo = -i (A - conj B)/2 for A = Z[k], B = Z[64-k] */
-        const float er = 0.5f * (a[0] + b[0]), ei = 0.5f * (a[1] - b[1]);
-        const float orr = 0.5f * (a[1] + b[1]), oi = -0.5f * (a[0] - b[0]);
-        const float wr = w[2u * k], wi = w[2u * k + 1u];
-        const float tr = wr * orr - wi * oi, ti = wr * oi + wi * orr;
+        const float er = 0.5f * (a[0] + b[0]);
+        const float ei = 0.5f * (a[1] - b[1]);
+        const float orr = 0.5f * (a[1] + b[1]);
+        const float oi = -0.5f * (a[0] - b[0]);
+        const float wr = w[2u * k];
+        const float wi = w[2u * k + 1u];
+        const float tr = wr * orr - wi * oi;
+        const float ti = wr * oi + wi * orr;
         out[2u * k] = er + tr;
         out[2u * k + 1u] = ei + ti;
         out[2u * (64u - k)] = er - tr;
@@ -486,7 +527,8 @@ FROST_COLD FROST_NOINLINE void frost_ir_fft_twiddles(FrostIRFFT *f)
 void frost_ir_fft_clear(FrostIRFFT *f);
 FROST_NOINLINE void frost_ir_fft_clear(FrostIRFFT *f)
 {
-    unsigned p, k;
+    unsigned p;
+    unsigned k;
     for (p = 0; p < FROST_IR_FFT_PARTS; ++p) {
         for (k = 0; k < FROST_IR_FFT_SIZE; ++k) {
             f->input[p][k] = 0.0f;
@@ -501,7 +543,9 @@ FROST_NOINLINE void frost_ir_fft_clear(FrostIRFFT *f)
 }
 FROST_COLD FROST_NOINLINE void frost_ir_fft_prepare(FrostIR *s, FrostIRFFT *f)
 {
-    unsigned p, k, parts = (s->taps + FROST_IR_FFT_BLOCK - 1u) / FROST_IR_FFT_BLOCK;
+    unsigned p;
+    unsigned k;
+    unsigned parts = (s->taps + FROST_IR_FFT_BLOCK - 1u) / FROST_IR_FFT_BLOCK;
     frost_ir_fft_twiddles(f);
     if (parts > FROST_IR_FFT_PARTS) {
         parts = 0; /* too long: the direct form serves it */
@@ -582,7 +626,8 @@ void frost_ir_fft_reset(const FrostIR *s)
 }
 void frost_ir_clear(FrostIR *s)
 {
-    unsigned i, taps = frost_ir_history_taps(s->taps);
+    unsigned i;
+    unsigned taps = frost_ir_history_taps(s->taps);
     for (i = 0; i < taps; ++i) {
         s->history[i] = 0.0f;
     }
@@ -621,8 +666,13 @@ FROST_IR_FFT_CODE FROST_CORE void frost_ir_fft_block(FrostIR *s, const float *in
     FrostIRFFT *f = frost_ir_fft_of(s);
     const float *w = f->twiddle;
     float *z = f->scratch;
-    unsigned i, k, p, slot, parts = f->parts, taps = frost_ir_history_taps(s->taps),
-                            position = s->position;
+    unsigned i;
+    unsigned k;
+    unsigned p;
+    unsigned slot;
+    unsigned parts = f->parts;
+    unsigned taps = frost_ir_history_taps(s->taps);
+    unsigned position = s->position;
     for (i = 0; i < FROST_IR_FFT_BLOCK; ++i) {
         const float x = input[i];
         f->frame[FROST_IR_FFT_BLOCK + i] = x;
@@ -638,7 +688,8 @@ FROST_IR_FFT_CODE FROST_CORE void frost_ir_fft_block(FrostIR *s, const float *in
         z[k] = 0.0f;
     }
     for (p = 0, slot = f->head; p < parts; ++p) {
-        const float *x = f->input[slot], *h = f->spectrum[p];
+        const float *x = f->input[slot];
+        const float *h = f->spectrum[p];
         z[0] += x[0] * h[0];
         z[1] += x[1] * h[1];
         for (k = 2; k < FROST_IR_FFT_SIZE; k += 2) {
@@ -653,16 +704,26 @@ FROST_IR_FFT_CODE FROST_CORE void frost_ir_fft_block(FrostIR *s, const float *in
      * Ze = Y[k] + conj(Y[m]); Zo = conj(W^k) (Y[k] - conj(Y[m]));
      * Z[k] = Ze + i Zo; Z[m] = conj(Ze - i Zo). Both x2, folded into H. */
     {
-        const float dc = z[0], ny = z[1];
+        const float dc = z[0];
+        const float ny = z[1];
         z[0] = dc + ny;
         z[1] = ny - dc;
     }
     for (k = 1; k <= 32u; ++k) {
-        float *a = z + 2u * k, *b = z + 2u * (64u - k);
-        const float yr = a[0], yi = a[1], mr = b[0], mi = b[1];
-        const float er = yr + mr, ei = yi - mi, dr = yr - mr, di = yi + mi;
-        const float wr = w[2u * k], wi = -w[2u * k + 1u];
-        const float orr = dr * wr - di * wi, oi = dr * wi + di * wr;
+        float *a = z + 2u * k;
+        float *b = z + 2u * (64u - k);
+        const float yr = a[0];
+        const float yi = a[1];
+        const float mr = b[0];
+        const float mi = b[1];
+        const float er = yr + mr;
+        const float ei = yi - mi;
+        const float dr = yr - mr;
+        const float di = yi + mi;
+        const float wr = w[2u * k];
+        const float wi = -w[2u * k + 1u];
+        const float orr = dr * wr - di * wi;
+        const float oi = dr * wi + di * wr;
         a[0] = er - oi;
         a[1] = -(ei + orr);
         b[0] = er + oi;
@@ -694,8 +755,17 @@ frost_ir_cut_block(float *state, float low, float high, const float *in, float *
         float f;
         uint32_t u;
     } mark;
-    unsigned n, lo = low >= 20.0f, hi = high >= 1000.0f && high < 20000.0f;
-    float gl = 0.0f, al = 0.0f, gh = 0.0f, ah = 0.0f, l1 = 0.0f, l2 = 0.0f, h1 = 0.0f, h2 = 0.0f;
+    unsigned n;
+    unsigned lo = low >= 20.0f;
+    unsigned hi = high >= 1000.0f && high < 20000.0f;
+    float gl = 0.0f;
+    float al = 0.0f;
+    float gh = 0.0f;
+    float ah = 0.0f;
+    float l1 = 0.0f;
+    float l2 = 0.0f;
+    float h1 = 0.0f;
+    float h2 = 0.0f;
     const float k = 1.41421356f;
     if (!lo && !hi) {
         mark.u = FROST_IR_CUT_MARK;
@@ -731,7 +801,9 @@ frost_ir_cut_block(float *state, float low, float high, const float *in, float *
         }
     }
     for (n = 0; n < FROST_IR_FFT_BLOCK; ++n) {
-        float x = in[n], v1, v2;
+        float x = in[n];
+        float v1;
+        float v2;
         if (lo) {
             v1 = (l1 + gl * (x - l2)) * al;
             v2 = l2 + gl * v1;

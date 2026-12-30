@@ -363,7 +363,9 @@ FROST_META_INLINE unsigned frost_ring_room(unsigned owner)
  * (EMPTY blocks between them aside): any other order puts it there. order[position] = slot. */
 static inline void frost_pair_order(const uint8_t *types, uint8_t *order, unsigned n)
 {
-    unsigned i, nam = n, ir = n;
+    unsigned i;
+    unsigned nam = n;
+    unsigned ir = n;
     uint8_t slot;
     for (i = 0; i < n; ++i) {
         if (types[order[i]] == FROST_NAM && nam == n) {
@@ -412,7 +414,8 @@ FROST_META_INLINE unsigned frost_ring_tail_start(unsigned owner, float q)
  * 8,192). */
 FROST_META_INLINE unsigned frost_ring_tail_len(unsigned tail, unsigned start)
 {
-    unsigned room = start < FROST_RING_WORDS ? FROST_RING_WORDS - start : 0u, m = 8192u;
+    unsigned room = start < FROST_RING_WORDS ? FROST_RING_WORDS - start : 0u;
+    unsigned m = 8192u;
     if (tail != FROST_DM2) {
         return room;
     }
@@ -428,8 +431,8 @@ FROST_META_INLINE unsigned frost_ring_tail_len(unsigned tail, unsigned start)
     (tail == FROST_PINGPONG ? 9600u : tail == FROST_DM2 ? 7200u : 19200u)
 FROST_META_INLINE unsigned frost_ring_tail_most(unsigned tail, unsigned len)
 {
-    unsigned most = len > 3u ? len - 3u : 0u,
-             full = FROST_RING_TAIL_FULL(tail); /* PING 400, BBD 300, else 800 ms */
+    unsigned most = len > 3u ? len - 3u : 0u;
+    unsigned full = FROST_RING_TAIL_FULL(tail); /* PING 400, BBD 300, else 800 ms */
     if (tail == FROST_PINGPONG) {
         most >>= 1;
     }
@@ -498,7 +501,8 @@ FROST_META_INLINE unsigned frost_ring_step(unsigned st, unsigned type)
  * that pair), so every chain admitted before keeps its layout. */
 FROST_META_INLINE unsigned frost_ring_duck_moves_old(unsigned st)
 {
-    unsigned d = ((st >> 2) & 3u) + ((st >> 10) & 3u), k = (st >> 7) & 3u;
+    unsigned d = ((st >> 2) & 3u) + ((st >> 10) & 3u);
+    unsigned k = (st >> 7) & 3u;
     return k && !(st & 512u) && d + k >= 2u && !(k == 1u && d == 1u && (st & 16u));
 }
 /* Whether the ring holds a ANT DELAYs, d delay-class blocks (st's bits 2..6 and 12 describe them),
@@ -507,7 +511,8 @@ FROST_META_INLINE unsigned frost_ring_duck_moves_old(unsigned st)
  * at the end beside one block that leaves it free. */
 FROST_META_INLINE unsigned frost_ring_fits(unsigned st, unsigned a, unsigned k, unsigned h)
 {
-    unsigned d = (st >> 2) & 3u, users = d + k + h;
+    unsigned d = (st >> 2) & 3u;
+    unsigned users = d + k + h;
     if (a > 1u || h > 1u) {
         return 0u;
     }
@@ -541,8 +546,11 @@ FROST_META_INLINE unsigned frost_ring_fits(unsigned st, unsigned a, unsigned k, 
 #define FROST_RING_REFUSED 7u
 FROST_META_INLINE unsigned frost_ring_front(unsigned st)
 {
-    unsigned a = st & 3u, k = (st >> 7) & 3u, h = (st >> 10) & 3u,
-             moved = frost_ring_duck_moves_old(st), free = !(st & 512u);
+    unsigned a = st & 3u;
+    unsigned k = (st >> 7) & 3u;
+    unsigned h = (st >> 10) & 3u;
+    unsigned moved = frost_ring_duck_moves_old(st);
+    unsigned free = !(st & 512u);
     if (frost_ring_fits(st, a, k - moved, h)) {
         return moved;
     }
@@ -573,14 +581,17 @@ FROST_META_INLINE unsigned frost_ring_admits(unsigned st)
  * delay-class type loads. */
 FROST_META_INLINE unsigned frost_ring_layout_of(unsigned st)
 {
-    unsigned f = frost_ring_front(st), d = (st >> 2) & 3u, k = ((st >> 7) & 3u) - (f == 1u),
-             h = ((st >> 10) & 3u) - (f == 3u);
+    unsigned f = frost_ring_front(st);
+    unsigned d = (st >> 2) & 3u;
+    unsigned k = ((st >> 7) & 3u) - (f == 1u);
+    unsigned h = ((st >> 10) & 3u) - (f == 3u);
     return (f != FROST_RING_REFUSED && d + k + h == 2u && (st & 16u) ? 1u : 0u) |
            (f == 1u ? 2u : 0u);
 }
 FROST_META_INLINE unsigned frost_ring_layout(const unsigned *types, unsigned n)
 {
-    unsigned i, st = 0;
+    unsigned i;
+    unsigned st = 0;
     for (i = 0; i < n; ++i) {
         st = frost_ring_step(st, types[i]);
     }

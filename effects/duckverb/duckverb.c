@@ -91,7 +91,8 @@ static inline __attribute__((always_inline)) void dv_wr(int16_t *b, unsigned at,
 static inline __attribute__((always_inline)) float
 dv_ap(int16_t *b, unsigned base, unsigned t, unsigned len, float x, float g)
 {
-    float d = dv_rd(b, base + len - t), w = x + g * d;
+    float d = dv_rd(b, base + len - t);
+    float w = x + g * d;
     dv_wr(b, base - t, w);
     return d - g * w;
 }
@@ -100,7 +101,8 @@ static inline __attribute__((always_inline)) float
 dv_rdf(const int16_t *b, unsigned base, unsigned t, float d)
 {
     unsigned i = (unsigned)d;
-    float f = d - (float)i, a = dv_rd(b, base + i - t);
+    float f = d - (float)i;
+    float a = dv_rd(b, base + i - t);
     return a + f * (dv_rd(b, base + i + 1u - t) - a);
 }
 static inline __attribute__((always_inline)) float dv_flush(float v)
@@ -116,7 +118,8 @@ FROST_HOT FROST_NOINLINE DUCKVERB_OVL void frost_duckverb_block(
     unsigned i;
     int16_t *words;
     FrostDelayRate *rate;
-    const float mix = p[4] * 0.01f, depth = DV_DEPTH * p[2];
+    const float mix = p[4] * 0.01f;
+    const float depth = DV_DEPTH * p[2];
     const unsigned st = frost_side_on(); /* stereo output: also write the side (engine/stereo.h) */
     (void)p_start;
     /* 2026-12-20 (option 2): beside another delay-memory block and with no REVERB, SPACE or SPRING,
@@ -138,7 +141,9 @@ FROST_HOT FROST_NOINLINE DUCKVERB_OVL void frost_duckverb_block(
      * 512 samples (8 blocks, 12 ms), dry only meanwhile. */
     if (s->clear < DV_CLEAR) {
         uint32_t *w = (uint32_t *)(void *)words;
-        unsigned c = s->clear + n, b, e;
+        unsigned c = s->clear + n;
+        unsigned b;
+        unsigned e;
         if (c > DV_CLEAR) {
             c = DV_CLEAR;
         }
@@ -158,22 +163,49 @@ FROST_HOT FROST_NOINLINE DUCKVERB_OVL void frost_duckverb_block(
     }
     {
         const float k = DV_RT * frost_exp2(-DV_RTX * p[0]); /* per-sample log2 decay of one step */
-        const float g0 = frost_exp2(-k * (float)DV_L0), g1 = frost_exp2(-k * (float)DV_L1),
-                    g2 = frost_exp2(-k * (float)DV_L2), g3 = frost_exp2(-k * (float)DV_L3);
+        const float g0 = frost_exp2(-k * (float)DV_L0);
+        const float g1 = frost_exp2(-k * (float)DV_L1);
+        const float g2 = frost_exp2(-k * (float)DV_L2);
+        const float g3 = frost_exp2(-k * (float)DV_L3);
         const float damp = FROST_DR_POLE(frost_onepole(DV_TONE0 * frost_exp2(DV_TONEX * p[1])));
-        const float rel = DV_REL0 * frost_exp2(-DV_RELX * p[3]),
-                    hpc = FROST_DR_POLE(frost_onepole(180.0f));
+        const float rel = DV_REL0 * frost_exp2(-DV_RELX * p[3]);
+        const float hpc = FROST_DR_POLE(frost_onepole(180.0f));
         int16_t *b = words;
         FrostDelayRate rt = *rate;
-        unsigned t = s->n, sq = frost_side_pos;
-        float lfo = s->lfo, dir = s->dir, h0 = s->hp[0], h1 = s->hp[1], lp0 = s->lp[0],
-              lp1 = s->lp[1], lp2 = s->lp[2], lp3 = s->lp[3], env = s->env;
+        unsigned t = s->n;
+        unsigned sq = frost_side_pos;
+        float lfo = s->lfo;
+        float dir = s->dir;
+        float h0 = s->hp[0];
+        float h1 = s->hp[1];
+        float lp0 = s->lp[0];
+        float lp1 = s->lp[1];
+        float lp2 = s->lp[2];
+        float lp3 = s->lp[3];
+        float env = s->env;
         float *sd = frost_side;
         for (i = 0; i < n; ++i) {
-            float u = 0.0f, wet = 0.0f, sw = 0.0f, xi = x[i];
+            float u = 0.0f;
+            float wet = 0.0f;
+            float sw = 0.0f;
+            float xi = x[i];
             unsigned odd = frost_dr_in(&rt, xi, &u);
             if (odd) {
-                float a = u < 0.0f ? -u : u, g, in, l, md, d0, d1, d2, d3, f0, f1, f2, f3, c, e;
+                float a = u < 0.0f ? -u : u;
+                float g;
+                float in;
+                float l;
+                float md;
+                float d0;
+                float d1;
+                float d2;
+                float d3;
+                float f0;
+                float f1;
+                float f2;
+                float f3;
+                float c;
+                float e;
                 /* the duck: peak follower on the dry input, 5 ms up, RELEASE down */
                 env += (a > env ? DV_ATT : rel) * (a - env);
                 g = env * DV_SENS;
@@ -286,14 +318,17 @@ FROST_HOT FROST_NOINLINE FROST_OVL(duckverb) void frost_duckverb_block(
     FrostDuckverb *s = (FrostDuckverb *)state;
     FrostDelay *m = s->ring;
     unsigned i;
-    const float mix = p[4] * 0.01f, depth = DV_DEPTH * p[2];
+    const float mix = p[4] * 0.01f;
+    const float depth = DV_DEPTH * p[2];
     const unsigned st = frost_side_on(); /* stereo output: also write the side (engine/stereo.h) */
     (void)p_start;
     /* After a reset the ring holds another effect's words: clear it in pieces over the first
      * 512 samples (8 blocks, 12 ms), dry only meanwhile. */
     if (s->clear < DV_CLEAR) {
         uint32_t *w = (uint32_t *)(void *)m->line.pcm;
-        unsigned c = s->clear + n, b, e;
+        unsigned c = s->clear + n;
+        unsigned b;
+        unsigned e;
         if (c > DV_CLEAR) {
             c = DV_CLEAR;
         }
@@ -313,22 +348,49 @@ FROST_HOT FROST_NOINLINE FROST_OVL(duckverb) void frost_duckverb_block(
     }
     {
         const float k = DV_RT * frost_exp2(-DV_RTX * p[0]); /* per-sample log2 decay of one step */
-        const float g0 = frost_exp2(-k * (float)DV_L0), g1 = frost_exp2(-k * (float)DV_L1),
-                    g2 = frost_exp2(-k * (float)DV_L2), g3 = frost_exp2(-k * (float)DV_L3);
+        const float g0 = frost_exp2(-k * (float)DV_L0);
+        const float g1 = frost_exp2(-k * (float)DV_L1);
+        const float g2 = frost_exp2(-k * (float)DV_L2);
+        const float g3 = frost_exp2(-k * (float)DV_L3);
         const float damp = FROST_DR_POLE(frost_onepole(DV_TONE0 * frost_exp2(DV_TONEX * p[1])));
-        const float rel = DV_REL0 * frost_exp2(-DV_RELX * p[3]),
-                    hpc = FROST_DR_POLE(frost_onepole(180.0f));
+        const float rel = DV_REL0 * frost_exp2(-DV_RELX * p[3]);
+        const float hpc = FROST_DR_POLE(frost_onepole(180.0f));
         int16_t *b = m->line.pcm;
         FrostDelayRate rt = m->rate;
-        unsigned t = s->n, sq = frost_side_pos;
-        float lfo = s->lfo, dir = s->dir, h0 = s->hp[0], h1 = s->hp[1], lp0 = s->lp[0],
-              lp1 = s->lp[1], lp2 = s->lp[2], lp3 = s->lp[3], env = s->env;
+        unsigned t = s->n;
+        unsigned sq = frost_side_pos;
+        float lfo = s->lfo;
+        float dir = s->dir;
+        float h0 = s->hp[0];
+        float h1 = s->hp[1];
+        float lp0 = s->lp[0];
+        float lp1 = s->lp[1];
+        float lp2 = s->lp[2];
+        float lp3 = s->lp[3];
+        float env = s->env;
         float *sd = frost_side;
         for (i = 0; i < n; ++i) {
-            float u = 0.0f, wet = 0.0f, sw = 0.0f, xi = x[i];
+            float u = 0.0f;
+            float wet = 0.0f;
+            float sw = 0.0f;
+            float xi = x[i];
             unsigned odd = frost_dr_in(&rt, xi, &u);
             if (odd) {
-                float a = u < 0.0f ? -u : u, g, in, l, md, d0, d1, d2, d3, f0, f1, f2, f3, c, e;
+                float a = u < 0.0f ? -u : u;
+                float g;
+                float in;
+                float l;
+                float md;
+                float d0;
+                float d1;
+                float d2;
+                float d3;
+                float f0;
+                float f1;
+                float f2;
+                float f3;
+                float c;
+                float e;
                 /* the duck: peak follower on the dry input, 5 ms up, RELEASE down */
                 env += (a > env ? DV_ATT : rel) * (a - env);
                 g = env * DV_SENS;

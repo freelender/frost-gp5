@@ -22,7 +22,8 @@ static inline __attribute__((always_inline)) float fr_flush(float v)
 /* sin(r) for r in [-pi, pi]: folded into [-pi/2, pi/2], odd polynomial (|error| < 1e-6). */
 static inline __attribute__((always_inline)) float fr_sin_pi(float r)
 {
-    float t, t2;
+    float t;
+    float t2;
     if (r > FR_HALF_PI) {
         r = 3.14159265f - r;
     } else if (r < -FR_HALF_PI) {
@@ -36,7 +37,9 @@ static inline __attribute__((always_inline)) float fr_sin_pi(float r)
 /* sin and cos of v, |v| <= FR_UMAX: reduced to [-pi, pi] by the nearest multiple of 2 pi. */
 static inline __attribute__((always_inline)) void fr_sincos(float v, float *s, float *c)
 {
-    float k = v * FR_INV_TWO_PI, r, rc;
+    float k = v * FR_INV_TWO_PI;
+    float r;
+    float rc;
     int ki = (int)(k + (k >= 0.0f ? 0.5f : -0.5f));
     r = v - (float)ki * FR_TWO_PI;
     *s = fr_sin_pi(r);
@@ -49,7 +52,8 @@ static inline __attribute__((always_inline)) void fr_sincos(float v, float *s, f
 /* The fold itself (the original's transfer), for the ADAA fallback. */
 static inline __attribute__((always_inline)) float fr_fold(float v, float thr)
 {
-    float s, c;
+    float s;
+    float c;
     fr_sincos(v, &s, &c);
     if (v > FR_HALF_PI) {
         return s * thr + (1.0f - thr);
@@ -62,7 +66,8 @@ static inline __attribute__((always_inline)) float fr_fold(float v, float thr)
 /* The sine part's antiderivative, -w(v) cos(v): bounded, so no cancellation. */
 static inline __attribute__((always_inline)) float fr_h(float v, float thr)
 {
-    float s, c;
+    float s;
+    float c;
     fr_sincos(v, &s, &c);
     return (v > FR_HALF_PI || v < -FR_HALF_PI) ? -thr * c : -c;
 }
@@ -88,17 +93,25 @@ FROST_HOT FROST_NOINLINE FROST_OVL(fracture) void frost_fracture_block(
                             : p[1] >= 1.5f ? 2u
                             : p[1] >= 0.5f ? 1u
                                            : 0u;
-    const float drive = frost_exp2(p[0] * 0.06f), /* 1..64 (0..36 dB) */
-        thr = frost_clampf(p[2] * 0.01f, 0.0f, 1.0f), rest = 1.0f - thr,
-                a_tone = frost_onepole(
-                    frost_clampf(1500.0f * frost_exp2(p[3] * 0.03f), 1500.0f, 12000.0f)),
-                mix = frost_clampf(p[4] * 0.01f, 0.0f, 1.0f), level = frost_level(p[5]),
-                gw = mix * FR_MAKEUP * level, gd = (1.0f - mix) * level;
-    float u0 = s->u, tone = s->tone;
+    const float drive = frost_exp2(p[0] * 0.06f);
+    const float /* 1..64 (0..36 dB) */
+        thr = frost_clampf(p[2] * 0.01f, 0.0f, 1.0f);
+    const float rest = 1.0f - thr;
+    const float a_tone =
+        frost_onepole(frost_clampf(1500.0f * frost_exp2(p[3] * 0.03f), 1500.0f, 12000.0f));
+    const float mix = frost_clampf(p[4] * 0.01f, 0.0f, 1.0f);
+    const float level = frost_level(p[5]);
+    const float gw = mix * FR_MAKEUP * level;
+    const float gd = (1.0f - mix) * level;
+    float u0 = s->u;
+    float tone = s->tone;
     unsigned k;
     (void)p_start;
     for (i = 0; i < n; ++i) {
-        float xi = x[i], u = xi * drive, d, w;
+        float xi = x[i];
+        float u = xi * drive;
+        float d;
+        float w;
         for (k = 0; k < stages; ++k) {
             u *= (u < 0.0f ? 1.0f - u : 1.0f + u);
             u = frost_rail(u, FR_UMAX);

@@ -36,8 +36,8 @@ static inline __attribute__((always_inline)) float frost_sin01_inl(float phase)
 {
     float t = phase < 0.25f   ? 4.0f * phase
               : phase < 0.75f ? 2.0f - 4.0f * phase
-                              : 4.0f * phase - 4.0f,
-          t2 = t * t;
+                              : 4.0f * phase - 4.0f;
+    float t2 = t * t;
     return t * (1.57079633f +
                 t2 * (-0.64596409f + t2 * (0.07969262f + t2 * (-0.00468175f + t2 * 0.00015957f))));
 }
@@ -174,12 +174,16 @@ extern float (*const volatile frost_far_germanium_aa_slow)(float, float);
  * otherwise F differences (rare large jumps). */
 static inline __attribute__((always_inline)) float frost_hard_clip_af(float x)
 {
-    float a = x < 0.0f ? -x : x, x2 = x * x;
+    float a = x < 0.0f ? -x : x;
+    float x2 = x * x;
     return a >= 1.0f ? a - 0.375f : x2 * (0.75f - 0.125f * x2);
 }
 static inline __attribute__((always_inline)) float frost_hard_clip_aa(float *z, float x)
 {
-    float p = z[0], fp = z[1], f = frost_hard_clip_af(x), d = x - p;
+    float p = z[0];
+    float fp = z[1];
+    float f = frost_hard_clip_af(x);
+    float d = x - p;
     z[0] = x;
     z[1] = f;
     if (x >= 1.0f && p >= 1.0f) {
@@ -215,7 +219,8 @@ static inline __attribute__((always_inline)) float frost_aa_atanh_s(float t2)
 }
 static inline __attribute__((always_inline)) float frost_soft_clip_aa(float *z, float x)
 {
-    float p = z[0], d = x - p;
+    float p = z[0];
+    float d = x - p;
     z[0] = x;
     if (x >= 3.0f && p >= 3.0f) {
         return 1.0f;
@@ -226,7 +231,9 @@ static inline __attribute__((always_inline)) float frost_soft_clip_aa(float *z, 
     if (x <= 3.0f && x >= -3.0f && p <= 3.0f && p >= -3.0f) {
         /* (F(x)-F(p))/(x-p) = (x+p)/18 + (8/3) S(t^2) (x+p)/(6+x^2+p^2),
          * t = (x-p)(x+p)/(6+x^2+p^2) */
-        float s = x + p, q = 1.0f / (6.0f + x * x + p * p), t = d * s * q;
+        float s = x + p;
+        float q = 1.0f / (6.0f + x * x + p * p);
+        float t = d * s * q;
         if (t <= 0.33333333f && t >= -0.33333333f) {
             return s * (1.0f / 18.0f) + 2.66666667f * frost_aa_atanh_s(t * t) * s * q;
         }
@@ -245,14 +252,19 @@ static inline __attribute__((always_inline)) float frost_germanium_clip_aa(float
 {
     /* Same sign: (G(x)-G(p))/(x-p) = sign * (1 - 2 S(t^2)/(2+|x|+|p|)),
      * t = (|x|-|p|)/(2+|x|+|p|). */
-    float p = z[0], d = x - p, a = x < 0.0f ? -x : x;
+    float p = z[0];
+    float d = x - p;
+    float a = x < 0.0f ? -x : x;
     z[0] = x;
     if ((x >= 0.0f) == (p >= 0.0f)) {
-        float b = p < 0.0f ? -p : p, q = 1.0f / (2.0f + a + b), t = (a - b) * q;
+        float b = p < 0.0f ? -p : p;
+        float q = 1.0f / (2.0f + a + b);
+        float t = (a - b) * q;
         if (t <= 0.33333333f && t >= -0.33333333f) {
             /* Factor the small terms instead of subtracting values near
              * one on quiet note tails: (a+b - 2*(S(t^2)-1))/(2+a+b). */
-            float t2 = t * t, y = (a + b - t2 * (0.66666667f + t2 * (0.4f + t2 * 0.28571429f))) * q;
+            float t2 = t * t;
+            float y = (a + b - t2 * (0.66666667f + t2 * (0.4f + t2 * 0.28571429f))) * q;
             return x >= 0.0f ? y : -y;
         }
     }

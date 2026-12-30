@@ -50,8 +50,11 @@ void frost_pingpong_reset(FrostPingPong *s)
 }
 static inline __attribute__((always_inline)) float pp_tap(const FrostRingRun *m, float distance)
 {
-    unsigned d = (unsigned)distance, i, j;
-    float f = distance - (float)d, a;
+    unsigned d = (unsigned)distance;
+    unsigned i;
+    unsigned j;
+    float f = distance - (float)d;
+    float a;
     if (d + 1u > m->valid || d + 1u >= m->len) {
         return 0.0f;
     }
@@ -67,8 +70,11 @@ FROST_HOT FROST_NOINLINE PINGPONG_OVL void frost_pingpong_block(
 {
     FrostPingPong *s = (FrostPingPong *)state;
     FrostDelay *m = s->ring;
-    const float fb = 0.97f * 0.01f * p[1], lvl = 1.2f * 0.01f * p[2], w = 0.01f * p[3];
-    float most = FROST_PINGPONG_MAX_TIME * FROST_HALF_KHZ, desired;
+    const float fb = 0.97f * 0.01f * p[1];
+    const float lvl = 1.2f * 0.01f * p[2];
+    const float w = 0.01f * p[3];
+    float most = FROST_PINGPONG_MAX_TIME * FROST_HALF_KHZ;
+    float desired;
     FrostRingRun r;
     FrostDelayRate *rate;
     unsigned i;
@@ -110,7 +116,9 @@ FROST_HOT FROST_NOINLINE PINGPONG_OVL void frost_pingpong_block(
     }
     for (i = 0; i < n; ++i) {
         const float xi = x[i];
-        float ea = 0.0f, eb = 0.0f, u = 0.0f;
+        float ea = 0.0f;
+        float eb = 0.0f;
+        float u = 0.0f;
         const unsigned odd = frost_dr_in(rate, xi, &u);
         if (odd) {
             float d;
@@ -172,8 +180,11 @@ frost_pingpong_sample(FrostPingPong *s, float x, const float *p)
 #if FROST_RING_PARTS
 static inline __attribute__((always_inline)) float pp_tap_small(const FrostDelay *m, float distance)
 {
-    unsigned d = (unsigned)distance, i, j;
-    float f = distance - (float)d, a;
+    unsigned d = (unsigned)distance;
+    unsigned i;
+    unsigned j;
+    float f = distance - (float)d;
+    float a;
     if (d + 1u > m->valid || d + 1u >= FROST_DELAY_PCM) {
         return 0.0f;
     }
@@ -188,7 +199,9 @@ FROST_HOT FROST_NOINLINE FROST_OVL(pingpong) void frost_pingpong_block(
 {
     FrostPingPong *s = (FrostPingPong *)state;
     FrostDelay *m = s->ring;
-    const float fb = 0.97f * 0.01f * p[1], lvl = 1.2f * 0.01f * p[2], w = 0.01f * p[3];
+    const float fb = 0.97f * 0.01f * p[1];
+    const float lvl = 1.2f * 0.01f * p[2];
+    const float w = 0.01f * p[3];
     float desired = p[0] * FROST_HALF_KHZ;
     unsigned i;
     const unsigned side = frost_side_on();
@@ -201,7 +214,9 @@ FROST_HOT FROST_NOINLINE FROST_OVL(pingpong) void frost_pingpong_block(
     }
     for (i = 0; i < n; ++i) {
         const float xi = x[i];
-        float ea = 0.0f, eb = 0.0f, u = 0.0f;
+        float ea = 0.0f;
+        float eb = 0.0f;
+        float u = 0.0f;
         const unsigned odd = frost_dr_in(&m->rate, xi, &u);
         if (odd) {
             float d;

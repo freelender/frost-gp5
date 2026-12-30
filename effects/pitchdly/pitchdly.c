@@ -55,8 +55,8 @@ static inline __attribute__((always_inline)) float pd_sin01(float phase)
 {
     float t = phase < 0.25f   ? 4.0f * phase
               : phase < 0.75f ? 2.0f - 4.0f * phase
-                              : 4.0f * phase - 4.0f,
-          t2 = t * t;
+                              : 4.0f * phase - 4.0f;
+    float t2 = t * t;
     return t * (1.57079633f +
                 t2 * (-0.64596409f + t2 * (0.07969262f + t2 * (-0.00468175f + t2 * 0.00015957f))));
 }
@@ -64,7 +64,8 @@ static inline __attribute__((always_inline)) float pd_sin01(float phase)
  */
 static inline __attribute__((always_inline)) float pd_sinclip(float x)
 {
-    float t, t2;
+    float t;
+    float t2;
     if (x > 1.57079633f) {
         return 1.0f;
     }
@@ -93,7 +94,8 @@ typedef struct {
 } PdBq; /* band-pass: b1 = 0, b2 = -b0 */
 static inline __attribute__((always_inline)) void pd_bp(PdBq *f, float fn, float q)
 {
-    float K = pd_tan(3.14159265f * fn), n = 1.0f / (1.0f + K / q + K * K);
+    float K = pd_tan(3.14159265f * fn);
+    float n = 1.0f / (1.0f + K / q + K * K);
     f->b0 = K / q * n;
     f->a1 = 2.0f * (K * K - 1.0f) * n;
     f->a2 = (1.0f - K / q + K * K) * n;
@@ -118,16 +120,26 @@ FROST_HOT FROST_NOINLINE FROST_OVL(pitchdly) void frost_pitchdly_block(
         }
         return;
     }
-    const float tk = 1.0f - frost_clampf(p[0] * 0.01f, 0.0f, 1.0f), t2 = tk * tk,
-                speed = frost_clampf(0.91875f + 18.375f * t2 * t2, 1.0f, 21.0f), inv = 1.0f / speed;
+    const float tk = 1.0f - frost_clampf(p[0] * 0.01f, 0.0f, 1.0f);
+    const float t2 = tk * tk;
+    const float speed = frost_clampf(0.91875f + 18.375f * t2 * t2, 1.0f, 21.0f);
+    const float inv = 1.0f / speed;
     const float B
-    = frost_clampf(p[1] * 0.01f, 0.0f, 1.0f), C = frost_clampf(p[2] * 0.01f, 0.0f, 1.0f),
-                                              D = frost_clampf(p[3] * 0.01f, 0.0f, 1.0f);
-    const float v = (frost_clampf(p[4] * 0.01f, 0.0f, 1.0f) - 0.5f) * 61.8f, av = v < 0.0f ? -v : v;
-    const float mx = frost_clampf(p[5] * 0.01f, 0.0f, 1.0f), wet = mx > 0.5f ? 1.0f : 2.0f * mx,
-                dry = mx < 0.5f ? 1.0f : 2.0f - 2.0f * mx;
-    float k = PD_KMAX * speed > PD_KCAP ? PD_KCAP * inv : PD_KMAX, win, step, fn, reso;
-    PdBq rf, of;
+    = frost_clampf(p[1] * 0.01f, 0.0f, 1.0f);
+    const float C = frost_clampf(p[2] * 0.01f, 0.0f, 1.0f);
+    const float D = frost_clampf(p[3] * 0.01f, 0.0f, 1.0f);
+    const float v = (frost_clampf(p[4] * 0.01f, 0.0f, 1.0f) - 0.5f) * 61.8f;
+    const float av = v < 0.0f ? -v : v;
+    const float mx = frost_clampf(p[5] * 0.01f, 0.0f, 1.0f);
+    const float wet = mx > 0.5f ? 1.0f : 2.0f * mx;
+    const float dry = mx < 0.5f ? 1.0f : 2.0f - 2.0f * mx;
+    float k = PD_KMAX * speed > PD_KCAP ? PD_KCAP * inv : PD_KMAX;
+    float win;
+    float step;
+    float fn;
+    float reso;
+    PdBq rf;
+    PdBq of;
     (void)p_start;
     if (k > PD_KMAX) {
         k = PD_KMAX;
@@ -143,7 +155,9 @@ FROST_HOT FROST_NOINLINE FROST_OVL(pitchdly) void frost_pitchdly_block(
     pd_bp(&of, fn, reso * 1.61803399f);
     if (s->clear < PD_CLEAR) {
         volatile int16_t *dst = (volatile int16_t *)m->line.pcm;
-        unsigned c = s->clear + n, b, e;
+        unsigned c = s->clear + n;
+        unsigned b;
+        unsigned e;
         if (c > PD_CLEAR) {
             c = PD_CLEAR;
         }
@@ -172,20 +186,34 @@ FROST_HOT FROST_NOINLINE FROST_OVL(pitchdly) void frost_pitchdly_block(
     }
     {
         int16_t *b = m->line.pcm;
-        FrostDelayRate *rp = frost_ring_rate(s->ring, PD_N),
-                       rt = *rp; /* 2026-12-24: delay.h FROST_RING_RATE_AFTER */
-        float head = s->head, prev = s->prev, regen = s->regen, ph = s->phase, rz[2], oz[2];
+        FrostDelayRate *rp = frost_ring_rate(s->ring, PD_N);
+        FrostDelayRate rt = *rp; /* 2026-12-24: delay.h FROST_RING_RATE_AFTER */
+        float head = s->head;
+        float prev = s->prev;
+        float regen = s->regen;
+        float ph = s->phase;
+        float rz[2];
+        float oz[2];
         const float fb = B;
         rz[0] = s->rz[0];
         rz[1] = s->rz[1];
         oz[0] = s->oz[0];
         oz[1] = s->oz[1];
         for (i = 0; i < n; ++i) {
-            float u = 0.0f, w = 0.0f, xi = x[i];
+            float u = 0.0f;
+            float w = 0.0f;
+            float xi = x[i];
             unsigned odd = frost_dr_in(&rt, xi, &u);
             if (odd) {
-                float ns, inc, nh, ta, tb, ca, o;
-                unsigned pos, end;
+                float ns;
+                float inc;
+                float nh;
+                float ta;
+                float tb;
+                float ca;
+                float o;
+                unsigned pos;
+                unsigned end;
                 ns = pd_bq(
                     &rf, rz, u + regen * fb * (3.0f - 2.0f * (regen < 0.0f ? -regen : regen)));
                 nh = head - speed;

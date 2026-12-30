@@ -85,26 +85,49 @@ FROST_HOT FROST_NOINLINE FROST_OVL(formant) void frost_formant_block(
                      (0.5f / (2.0f * FROST_FS));
         s->k_rstep = 1.0f / (frost_clampf(p[2], 10.0f, 2000.0f) * 0.001f * FROST_FS);
     }
-    const float vowel = frost_clampf(p[0], 0.0f, 100.0f) * 0.04f,            /* 0..4 */
-        span = frost_clampf(p[1], 0.0f, 100.0f) * 0.04f - vowel, e = s->k_e, /* 1 .. 0.42 */
-        q = 0.33f * e * e,              /* damping 0.33 .. 0.058 (Q 3 .. 17) */
-        mk = FM_MAKEUP * 0.574456f * e, /* q x 1/sqrt(q) x makeup */
-        scale = s->k_scale,             /* Hz -> sin01 phase at 88.2 kHz */
-        rstep = s->k_rstep, rel = 2.0f * rstep, xstep = 1.0f / (FM_XFADE * FROST_FS),
-                mix = frost_clampf(p[8], 0.0f, 100.0f) * 0.01f,
-                level = frost_clampf(p[9], 0.0f, 100.0f) * 0.02f;
-    const float want = hold ? 1.0f : 0.0f, bwant = mode == 1 ? want : 1.0f;
-    float l0 = s->low[0], l1 = s->low[1], l2 = s->low[2], b0 = s->band[0], b1 = s->band[1],
-          b2 = s->band[2];
-    float f0 = s->f[0], f1 = s->f[1], f2 = s->f[2], g0 = s->g[0], g1 = s->g[1], g2 = s->g[2];
-    float ramp = s->ramp, blend = s->blend, env = s->env;
+    const float vowel = frost_clampf(p[0], 0.0f, 100.0f) * 0.04f;
+    const float /* 0..4 */
+        span = frost_clampf(p[1], 0.0f, 100.0f) * 0.04f - vowel;
+    const float e = s->k_e;
+    const float /* 1 .. 0.42 */
+        q = 0.33f * e * e;
+    const float /* damping 0.33 .. 0.058 (Q 3 .. 17) */
+        mk = FM_MAKEUP * 0.574456f * e;
+    const float /* q x 1/sqrt(q) x makeup */
+        scale = s->k_scale;
+    const float /* Hz -> sin01 phase at 88.2 kHz */
+        rstep = s->k_rstep;
+    const float rel = 2.0f * rstep;
+    const float xstep = 1.0f / (FM_XFADE * FROST_FS);
+    const float mix = frost_clampf(p[8], 0.0f, 100.0f) * 0.01f;
+    const float level = frost_clampf(p[9], 0.0f, 100.0f) * 0.02f;
+    const float want = hold ? 1.0f : 0.0f;
+    const float bwant = mode == 1 ? want : 1.0f;
+    float l0 = s->low[0];
+    float l1 = s->low[1];
+    float l2 = s->low[2];
+    float b0 = s->band[0];
+    float b1 = s->band[1];
+    float b2 = s->band[2];
+    float f0 = s->f[0];
+    float f1 = s->f[1];
+    float f2 = s->f[2];
+    float g0 = s->g[0];
+    float g1 = s->g[1];
+    float g2 = s->g[2];
+    float ramp = s->ramp;
+    float blend = s->blend;
+    float env = s->env;
     unsigned tick = s->tick;
     (void)p_start;
     for (i = 0; i < n; ++i) {
         const float xi = x[i];
-        float h, wet;
+        float h;
+        float wet;
         if (!(tick & 15u)) { /* refresh the formants: where the vowel is now */
-            float pos = ramp, v, fr;
+            float pos = ramp;
+            float v;
+            float fr;
             unsigned j;
             if (mode == 2) {
                 float t = env * FM_TOUCH;
@@ -127,7 +150,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(formant) void frost_formant_block(
             }
             fr = v - (float)j;
             {
-                const float *a = fm_vowels[j], *b = fm_vowels[j + 1u];
+                const float *a = fm_vowels[j];
+                const float *b = fm_vowels[j + 1u];
                 f0 = fm_coef(a[0], b[0], fr, scale);
                 f1 = fm_coef(a[1], b[1], fr, scale);
                 f2 = fm_coef(a[2], b[2], fr, scale);

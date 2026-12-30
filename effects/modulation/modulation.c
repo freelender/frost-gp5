@@ -23,7 +23,12 @@ frost_modulation_sample(FrostModulation *s, float input, const float *p, unsigne
     float triangle = s->phase < 0.5f ? 4.0f * s->phase - 1.0f : 3.0f - 4.0f * s->phase;
     float lfo = triangle * (1.5f - 0.5f * triangle * triangle);
     float desired = (flanger ? 3.0f + 2.5f * p[1] * lfo : 13.95f + 10.0f * p[1] * lfo) * 48.0f;
-    float fraction, near, far, echo, write, mix = flanger ? 0.5f : p[2];
+    float fraction;
+    float near;
+    float far;
+    float echo;
+    float write;
+    float mix = flanger ? 0.5f : p[2];
     unsigned distance;
     if (s->distance == 0.0f) {
         s->distance = desired;
@@ -64,16 +69,29 @@ frost_modulation_sample(FrostModulation *s, float input, const float *p, unsigne
 FROST_HOT FROST_LARGE_ONLY void frost_modulation_block(
     FrostModulation *s, const float *x, float *y, unsigned n, const float *p, unsigned flanger)
 {
-    const float p0 = p[0], depth = p[1], p2 = p[2], mix = flanger ? 0.5f : p2;
-    float *line = s->line.samples, phase = s->phase, dist = s->distance;
-    unsigned position = s->position, valid = s->valid, i;
+    const float p0 = p[0];
+    const float depth = p[1];
+    const float p2 = p[2];
+    const float mix = flanger ? 0.5f : p2;
+    float *line = s->line.samples;
+    float phase = s->phase;
+    float dist = s->distance;
+    unsigned position = s->position;
+    unsigned valid = s->valid;
+    unsigned i;
     for (i = 0; i < n; ++i) {
-        float input = x[i], triangle = phase < 0.5f ? 4.0f * phase - 1.0f : 3.0f - 4.0f * phase;
+        float input = x[i];
+        float triangle = phase < 0.5f ? 4.0f * phase - 1.0f : 3.0f - 4.0f * phase;
         float lfo = triangle * (1.5f - 0.5f * triangle * triangle);
         float desired =
             (flanger ? 3.0f + 2.5f * depth * lfo : 13.95f + 10.0f * depth * lfo) * 48.0f;
-        float fraction, near, far, echo, write;
-        unsigned distance, k;
+        float fraction;
+        float near;
+        float far;
+        float echo;
+        float write;
+        unsigned distance;
+        unsigned k;
         if (dist == 0.0f) {
             dist = desired;
         } else if (desired > dist + 0.5f) {

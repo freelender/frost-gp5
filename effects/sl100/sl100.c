@@ -106,29 +106,57 @@ FROST_AMP_CLIP_OPT void frost_sl100_block(
     void *state, const float *x, float *out, unsigned n, const float *p, const float *p_start)
 {
     FrostSl100 *s = (FrostSl100 *)state;
-    unsigned mode = (unsigned)(p[0] + .5f),
-             ch = mode < 2u   ? 0u
-                  : mode < 4u ? 1u
-                              : 2u,
-             bright = mode == 1u || mode == 3u, i, j;
+    unsigned mode = (unsigned)(p[0] + .5f);
+    unsigned ch = mode < 2u ? 0u : mode < 4u ? 1u : 2u;
+    unsigned bright = mode == 1u || mode == 3u;
+    unsigned i;
+    unsigned j;
     const Sl100Voice *v = &sl100_voice[ch];
-    float gain = p[1] * .01f, b = p[2] * .01f, m = p[3] * .01f, t = p[4] * .01f,
-          master = p[6] * .02f;
-    float drive = .2f + v->drive * gain * gain, low = .2f + 2.4f * b * b,
-          mid = v->mids * (.12f + 2.0f * m * m), high = .2f + 2.4f * t * t;
-    float inv_den = 1.0f / (.7f + .25f * b + .2f * t), inv_power = 1.0f / (.2f + v->power),
-          base = (.2f + master * master) * v->power;
-    float lt = (low - high) * inv_den, mt = (mid - high) * inv_den, ht = high * inv_den;
-    float aa = ch == 2u ? SL_AA_LD : SL_AA_CLN, in = v->in, inter = v->inter, stage = v->stage,
-          bias = v->bias, sag = v->sag;
-    float lowc = v->lowc, highc = v->highc, pres = v->pres * 2.0f * (p[5] * .01f), depth = v->depth,
-          tight = 2.0f * v->in, brt = 1.6f - 1.4f * gain;
-    float b2 = bias * bias, K = 27.0f + 9.0f * b2, nb = bias * (27.0f + b2),
-          out_gain = v->trim * master * frost_level(p[7]);
-    float attack = frost_time_ms(20.0f), release = frost_time_ms(180.0f);
-    float h0 = s->hp_in, zt = s->tight, zb = s->bright, zl = s->low, zm = s->mid, zp = s->pres,
-          bs = s->bass;
-    float a0 = s->aa[0], a1 = s->aa[1], zd = s->dc, env = s->env, prev = s->prev;
+    float gain = p[1] * .01f;
+    float b = p[2] * .01f;
+    float m = p[3] * .01f;
+    float t = p[4] * .01f;
+    float master = p[6] * .02f;
+    float drive = .2f + v->drive * gain * gain;
+    float low = .2f + 2.4f * b * b;
+    float mid = v->mids * (.12f + 2.0f * m * m);
+    float high = .2f + 2.4f * t * t;
+    float inv_den = 1.0f / (.7f + .25f * b + .2f * t);
+    float inv_power = 1.0f / (.2f + v->power);
+    float base = (.2f + master * master) * v->power;
+    float lt = (low - high) * inv_den;
+    float mt = (mid - high) * inv_den;
+    float ht = high * inv_den;
+    float aa = ch == 2u ? SL_AA_LD : SL_AA_CLN;
+    float in = v->in;
+    float inter = v->inter;
+    float stage = v->stage;
+    float bias = v->bias;
+    float sag = v->sag;
+    float lowc = v->lowc;
+    float highc = v->highc;
+    float pres = v->pres * 2.0f * (p[5] * .01f);
+    float depth = v->depth;
+    float tight = 2.0f * v->in;
+    float brt = 1.6f - 1.4f * gain;
+    float b2 = bias * bias;
+    float K = 27.0f + 9.0f * b2;
+    float nb = bias * (27.0f + b2);
+    float out_gain = v->trim * master * frost_level(p[7]);
+    float attack = frost_time_ms(20.0f);
+    float release = frost_time_ms(180.0f);
+    float h0 = s->hp_in;
+    float zt = s->tight;
+    float zb = s->bright;
+    float zl = s->low;
+    float zm = s->mid;
+    float zp = s->pres;
+    float bs = s->bass;
+    float a0 = s->aa[0];
+    float a1 = s->aa[1];
+    float zd = s->dc;
+    float env = s->env;
+    float prev = s->prev;
     unsigned stages = v->stages;
     float wb[64];
     (void)p_start;
@@ -145,7 +173,15 @@ FROST_AMP_CLIP_OPT void frost_sl100_block(
      * w in wb[]), then the power stage with the sag, whose clip also does the sag's divide
      * (frost_amp_clip2_sag). At most 64 samples. */
     for (i = 0; i < n; ++i) {
-        float xi = x[i], u, w, lu, lv, ru, rv, mu, mv;
+        float xi = x[i];
+        float u;
+        float w;
+        float lu;
+        float lv;
+        float ru;
+        float rv;
+        float mu;
+        float mv;
         if (bright) {
             zb += SL_BRIGHT * (xi - zb);
             xi += brt * (xi - zb);
@@ -194,7 +230,10 @@ FROST_AMP_CLIP_OPT void frost_sl100_block(
         prev = xi;
     }
     for (i = 0; i < n; ++i) {
-        float u = out[i], w = wb[i], c, y;
+        float u = out[i];
+        float w = wb[i];
+        float c;
+        float y;
         frost_amp_clip2_sag(&u, &w, base, 1.0f + sag * env);
         u *= inv_power;
         w *= inv_power;

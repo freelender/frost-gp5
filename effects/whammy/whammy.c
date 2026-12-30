@@ -80,27 +80,29 @@ FROST_HOT FROST_NOINLINE FROST_OVL(whammy) void frost_whammy_block(
 {
     FrostWhammy *s = (FrostWhammy *)state;
     FrostPsHistory *h = (FrostPsHistory *)(void *)s->ring;
-    FrostPsConfig down, up;
+    FrostPsConfig down;
+    FrostPsConfig up;
     unsigned i;
     const unsigned k = p[0] <= 0.0f ? 0u : p[0] >= 6.0f ? 6u : (unsigned)(p[0] + 0.5f);
     const uint32_t q = frost_expression_q;
     const float pedal = p[2] >= 0.5f && q ? (float)(q - 1u) * (1.0f / 127.0f)
-                                          : frost_clampf(p[1], 0.0f, 100.0f) * 0.01f,
-                top = k == 0u   ? -12.0f
+                                          : frost_clampf(p[1], 0.0f, 100.0f) * 0.01f;
+    const float top = k == 0u   ? -12.0f
                       : k == 1u ? -7.0f
                       : k == 2u ? 5.0f
                       : k == 3u ? 7.0f
                       : k == 4u ? 12.0f
                       : k == 5u ? 24.0f
-                                : -24.0f,
-                semis = p[3] >= 0.5f ? 0.25f * pedal : top * pedal,
-                target = wh_exp2(semis * (1.0f / 12.0f)),
-                wtarget = (semis < 0.0f ? -semis : semis) >= WH_XFADE
+                                : -24.0f;
+    const float semis = p[3] >= 0.5f ? 0.25f * pedal : top * pedal;
+    const float target = wh_exp2(semis * (1.0f / 12.0f));
+    const float wtarget = (semis < 0.0f ? -semis : semis) >= WH_XFADE
                               ? 1.0f
-                              : (semis < 0.0f ? -semis : semis) * (1.0f / WH_XFADE),
-                mix = frost_clampf(p[4], 0.0f, 100.0f) * 0.01f,
-                level = frost_clampf(p[5], 0.0f, 100.0f) * 0.02f;
-    float ratio = s->ratio, wet = s->wet;
+                              : (semis < 0.0f ? -semis : semis) * (1.0f / WH_XFADE);
+    const float mix = frost_clampf(p[4], 0.0f, 100.0f) * 0.01f;
+    const float level = frost_clampf(p[5], 0.0f, 100.0f) * 0.02f;
+    float ratio = s->ratio;
+    float wet = s->wet;
     (void)p_start;
     if (!h) {
         for (i = 0; i < count; ++i) {

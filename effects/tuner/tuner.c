@@ -40,8 +40,13 @@ void frost_tuner_none(FrostTuner *t)
 void frost_tuner_coarse_pick(FrostTuner *t);
 void frost_tuner_coarse_pick(FrostTuner *t)
 {
-    float *n = t->d, sum = 0.0f, best = 1e30f, den, off;
-    unsigned tau, pick = 0;
+    float *n = t->d;
+    float sum = 0.0f;
+    float best = 1e30f;
+    float den;
+    float off;
+    unsigned tau;
+    unsigned pick = 0;
     int f0;
     for (tau = 1; tau <= FROST_TUNER_CTAU_MAX + 1u; ++tau) {
         sum += n[tau];
@@ -90,8 +95,10 @@ void frost_tuner_fine_pick(FrostTuner *t);
 void frost_tuner_fine_pick(FrostTuner *t)
 {
     const float *d = t->fd;
-    unsigned k, m = 1;
-    float den, off;
+    unsigned k;
+    unsigned m = 1;
+    float den;
+    float off;
     for (k = 2; k < 2u * FROST_TUNER_FINE; ++k) {
         if (d[k] < d[m]) {
             m = k;
@@ -111,7 +118,8 @@ void frost_tuner_fine_pick(FrostTuner *t)
 }
 void frost_tuner_block(FrostTuner *t, const float *x, unsigned n)
 {
-    unsigned i, k;
+    unsigned i;
+    unsigned k;
     if (!t->active) {
         return;
     }

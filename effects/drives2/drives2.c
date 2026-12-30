@@ -27,7 +27,9 @@ static inline __attribute__((always_inline)) float d2_out(float y)
 static inline __attribute__((always_inline)) float
 d2_peak(float *st, float x, float k1, float k2, float K)
 {
-    float v = x - k2 * st[1], u = v - k1 * st[0], a = k2 * v + st[1];
+    float v = x - k2 * st[1];
+    float u = v - k1 * st[0];
+    float a = k2 * v + st[1];
     st[1] = k1 * u + st[0];
     st[0] = u;
     return 0.5f * (1.0f + K) * x + 0.5f * (1.0f - K) * a;
@@ -73,7 +75,10 @@ static inline __attribute__((always_inline)) float d2_db_cached(float *last, flo
 static inline __attribute__((always_inline)) float
 sd1_core(FrostDrive2 *s, float x, float g, float a_bw, float tb, float lv)
 {
-    float v, y, lp, out;
+    float v;
+    float y;
+    float lp;
+    float out;
     v = frost_hp(&s->z[0], x, frost_onepole(720.0f)) * g;
     v = frost_lp(&s->z[1], v, a_bw);
     y = v >= 0.0f ? v * (1.0f / 0.45f) : v * (1.0f / 0.9f);
@@ -89,9 +94,14 @@ FROST_HOT FROST_NOINLINE FROST_OVL(sd1) void frost_sd1_block(
     void *state, const float *xs, float *ys, unsigned n, const float *p, const float *p_start)
 {
     FrostDrive2 *s = (FrostDrive2 *)state;
-    const float t = p[0] * 0.01f, rd = 1e6f * t * t, g = (10e3f + rd) * (1.0f / 4.7e3f),
-                tone = p[1] * 0.01f, tb = 0.1f + 1.2f * tone, lv = frost_level(p[2]);
-    float fc = 1.0f / (2.0f * FROST_PI * (10e3f + rd) * 51e-12f), a_bw;
+    const float t = p[0] * 0.01f;
+    const float rd = 1e6f * t * t;
+    const float g = (10e3f + rd) * (1.0f / 4.7e3f);
+    const float tone = p[1] * 0.01f;
+    const float tb = 0.1f + 1.2f * tone;
+    const float lv = frost_level(p[2]);
+    float fc = 1.0f / (2.0f * FROST_PI * (10e3f + rd) * 51e-12f);
+    float a_bw;
     (void)p_start;
     if (fc > 16000.0f) {
         fc = 16000.0f;
@@ -139,7 +149,8 @@ static inline __attribute__((always_inline)) float d2_tan_small(float a)
 static inline __attribute__((always_inline)) float mt2_step(
     FrostDrive2 *s, float x, float g, float gl, float gm, float gh, float k1, float k2, float lv)
 {
-    float h, v;
+    float h;
+    float v;
     h = frost_hp(&s->z[0], x, frost_onepole(80.0f));
     v = h + 2.0f * frost_hp(&s->z[1], h, frost_onepole(700.0f));
     v = 1.5f * frost_soft_clip_aa(&s->z[2], v * (2.5f / 1.5f));
@@ -157,14 +168,21 @@ FROST_HOT FROST_NOINLINE FROST_OVL(mt2) void frost_mt2_block(
     void *state, const float *xs, float *ys, unsigned n, const float *p, const float *p_start)
 {
     FrostDrive2 *s = (FrostDrive2 *)state;
-    float g, gl, gm, gh, k1, k2, lv;
+    float g;
+    float gl;
+    float gm;
+    float gh;
+    float k1;
+    float k2;
+    float lv;
     (void)p_start;
     if (p[0] != s->z[16]) {
         s->z[16] = p[0];
         s->z[17] = frost_taper_log(p[0], 0.4f, 8.55074679f);
     } /* 0.4 .. 150 */
     if (p[3] != s->z[24]) {
-        float w0 = 2.0f * FROST_PI * p[3] * (1.0f / FROST_FS), tb = d2_tan_small(0.42794f * w0);
+        float w0 = 2.0f * FROST_PI * p[3] * (1.0f / FROST_FS);
+        float tb = d2_tan_small(0.42794f * w0);
         s->z[24] = p[3];
         s->z[25] = -frost_sin01(p[3] * (1.0f / FROST_FS) + 0.25f);
         s->z[26] = (1.0f - tb) / (1.0f + tb);
@@ -227,14 +245,19 @@ FROST_HOT FROST_NOINLINE FROST_OVL(hm2) void frost_hm2_block(
     void *state, const float *xs, float *ys, unsigned n, const float *p, const float *p_start)
 {
     FrostDrive2 *s = (FrostDrive2 *)state;
-    float g, kl, kh, ob, lv;
+    float g;
+    float kl;
+    float kh;
+    float ob;
+    float lv;
     (void)p_start;
     if (p[0] != s->z[16]) {
         s->z[16] = p[0];
         s->z[17] = frost_taper_log(p[0], 2.0f, 6.64385619f);
     } /* 2 .. 200 */
     if (p[1] != s->z[18] || p[2] != s->z[20]) {
-        float dl = 0.3f * (p[1] - 50.0f), dh = 0.3f * (p[2] - 50.0f);
+        float dl = 0.3f * (p[1] - 50.0f);
+        float dh = 0.3f * (p[2] - 50.0f);
         s->z[18] = p[1];
         s->z[20] = p[2];
         s->z[19] = frost_db_to_gain(dl);
@@ -283,7 +306,8 @@ float frost_hm2_sample(FrostDrive2 *s, float x, const float *p)
 static inline __attribute__((always_inline)) float
 fz2_step(FrostDrive2 *s, float x, unsigned mode, float g, float gb, float gt, float lv, float mf)
 {
-    float h, v;
+    float h;
+    float v;
     h = frost_hp(&s->z[0], x, frost_onepole(40.0f));
     if (mode == 0u) {
         v = 1.5f * frost_soft_clip_aa(&s->z[1], h * g * (1.0f / 1.5f));
@@ -312,7 +336,11 @@ FROST_HOT FROST_NOINLINE FROST_OVL(fz2) void frost_fz2_block(
 {
     FrostDrive2 *s = (FrostDrive2 *)state;
     unsigned mode = p[4] > 1.5f ? 2u : p[4] > 0.5f ? 1u : 0u;
-    float g, gb, gt, lv, mf;
+    float g;
+    float gb;
+    float gt;
+    float lv;
+    float mf;
     (void)p_start;
     if (p[0] != s->z[16] || p[4] != s->z[24]) {
         s->z[16] = p[0];

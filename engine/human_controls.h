@@ -92,7 +92,8 @@ static const float frost_gate_knob[101] = {
     1.000000000e-1f};
 static inline int frost_human_gate_value(float value)
 {
-    unsigned lo = 0, hi = 100;
+    unsigned lo = 0;
+    unsigned hi = 100;
     if (!(value > frost_gate_knob[0])) {
         return 0;
     }

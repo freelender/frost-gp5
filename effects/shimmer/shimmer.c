@@ -145,7 +145,8 @@ sh_wrm(int16_t *b, unsigned base, unsigned t, float v, unsigned msk)
 static inline __attribute__((always_inline)) float
 sh_apm(int16_t *b, unsigned base, unsigned t, unsigned len, float x, float g, unsigned msk)
 {
-    float d = sh_rdm(b, base, t, len, msk), w = x + g * d;
+    float d = sh_rdm(b, base, t, len, msk);
+    float w = x + g * d;
     sh_wrm(b, base, t, w, msk);
     return d - g * w;
 }
@@ -154,9 +155,12 @@ sh_apm(int16_t *b, unsigned base, unsigned t, unsigned len, float x, float g, un
 static inline __attribute__((always_inline)) float
 sh_ap_modm(int16_t *b, unsigned base, unsigned t, float len, float x, float g, unsigned msk)
 {
-    unsigned i = (unsigned)len, read = base + i - t;
-    float f = len - (float)i, d0 = frost_unpcm16(b[read & msk]),
-          d = d0 + f * (frost_unpcm16(b[(read + 1u) & msk]) - d0), w = x + g * d;
+    unsigned i = (unsigned)len;
+    unsigned read = base + i - t;
+    float f = len - (float)i;
+    float d0 = frost_unpcm16(b[read & msk]);
+    float d = d0 + f * (frost_unpcm16(b[(read + 1u) & msk]) - d0);
+    float w = x + g * d;
     sh_wrm(b, base, t, w, msk);
     return d - g * w;
 }
@@ -212,7 +216,17 @@ static inline __attribute__((always_inline)) float shimmer_tank(int16_t *b,
                                                                 float *pn,
                                                                 float *ps)
 {
-    float l1, l2, in, da2, db2, fa, fb, va, vb, a1, b1;
+    float l1;
+    float l2;
+    float in;
+    float da2;
+    float db2;
+    float fa;
+    float fb;
+    float va;
+    float vb;
+    float a1;
+    float b1;
     l1 = sh_tri(&lfo[0], &lfo[1], SH_LFO1_STEP);
     l2 = sh_tri(&lfo[2], &lfo[3], SH_LFO2_STEP);
     /* input: band-limited dry, low-cut at SH_DCF (no DC or rumble into the loop: the
@@ -301,7 +315,8 @@ static inline __attribute__((always_inline)) unsigned sh_pi(unsigned d, unsigned
 static FROST_NOINLINE SHIMMER_OVL void
 sh_hq_grains_r(const int16_t *h, unsigned t2, float *pa, float *pb)
 {
-    unsigned ga = t2 & (SH_GRAIN_HQ - 1u), gb = (ga + SH_GRAIN_HQ / 2u) & (SH_GRAIN_HQ - 1u);
+    unsigned ga = t2 & (SH_GRAIN_HQ - 1u);
+    unsigned gb = (ga + SH_GRAIN_HQ / 2u) & (SH_GRAIN_HQ - 1u);
     float x = (float)(ga < SH_GRAIN_HQ / 2u ? ga : SH_GRAIN_HQ - ga) * (2.0f / (float)SH_GRAIN_HQ);
     *pa = x * (1.8284f - 0.8284f * x) * sh_rd(h, H_P, t2, SH_GRAIN_HQ - ga);
     *pb = (1.0f - x) * (1.0f + 0.8284f * x) * sh_rd(h, H_P, t2, SH_GRAIN_HQ - gb);
@@ -322,8 +337,14 @@ static inline __attribute__((always_inline)) float shimmer_oct_r(int16_t *h,
                                                                  float l,
                                                                  unsigned *jt)
 {
-    float x, wa, wb, g, pa, pb;
-    unsigned ga, gb;
+    float x;
+    float wa;
+    float wb;
+    float g;
+    float pa;
+    float pb;
+    unsigned ga;
+    unsigned gb;
     const unsigned q =
         t2 -
         SH_PR *
@@ -388,9 +409,9 @@ FROST_HOT FROST_NOINLINE SHIMMER_OVL void frost_shimmer_block(
     FrostDelay *m = s->ring;
     unsigned i;
     ShimK k;
-    const float mix = p[2] * 0.01f,
-                size = frost_clampf(0.598639456f + 0.00489795918f * p[4], 0.0f, 1.0f),
-                shr = p[1] * 0.01f;
+    const float mix = p[2] * 0.01f;
+    const float size = frost_clampf(0.598639456f + 0.00489795918f * p[4], 0.0f, 1.0f);
+    const float shr = p[1] * 0.01f;
     const unsigned st = frost_side_on(); /* stereo output: also write the side (engine/stereo.h) */
     const unsigned hq = p[6] > 0.5f;     /* QUALITY: 0 STD, 1 HQ */
     const unsigned cl = p[7] > 0.5f;     /* CLOUD: no octave; deeper movement, more diffusion */
@@ -452,7 +473,9 @@ FROST_HOT FROST_NOINLINE SHIMMER_OVL void frost_shimmer_block(
     } /* QUALITY or CLOUD changed: clear again (23 ms without wet) */
     if (s->clear < 1024u) {
         uint32_t *w = (uint32_t *)(void *)m->line.pcm;
-        unsigned c = s->clear + n, b, e;
+        unsigned c = s->clear + n;
+        unsigned b;
+        unsigned e;
         if (c > 1024u) {
             c = 1024u;
         }
@@ -476,13 +499,30 @@ FROST_HOT FROST_NOINLINE SHIMMER_OVL void frost_shimmer_block(
     /* Half rate (24,000 Hz, frost_dr_*): the octave runs every step; the tank every second
      * step on the pair's mean, its output and branch ends interpolated linearly back. */
     {
-        float z[4], zo[6], zi[6], za0 = s->lp[9], za1 = s->lp[10], lfo[4], uh = s->uh, ol = s->ol,
-                                  pl = s->pl, os = s->os, sl = s->sl, sw = s->sw, sv = s->sv;
-        unsigned t = s->n, t2 = s->n2, ph = s->ph, j, jt[3];
-        int16_t *b = m->line.pcm, *h = m->line.pcm + (hq ? SH_RING : SH_H_STD),
-                *hd = m->line.pcm + (hq ? D_OFF : SH_RING);
+        float z[4];
+        float zo[6];
+        float zi[6];
+        float za0 = s->lp[9];
+        float za1 = s->lp[10];
+        float lfo[4];
+        float uh = s->uh;
+        float ol = s->ol;
+        float pl = s->pl;
+        float os = s->os;
+        float sl = s->sl;
+        float sw = s->sw;
+        float sv = s->sv;
+        unsigned t = s->n;
+        unsigned t2 = s->n2;
+        unsigned ph = s->ph;
+        unsigned j;
+        unsigned jt[3];
+        int16_t *b = m->line.pcm;
+        int16_t *h = m->line.pcm + (hq ? SH_RING : SH_H_STD);
+        int16_t *hd = m->line.pcm + (hq ? D_OFF : SH_RING);
         FrostDelayRate rt = m->rate;
-        float *sd = frost_side, sp = rt.b[0];
+        float *sd = frost_side;
+        float sp = rt.b[0];
         unsigned sq = frost_side_pos;
         for (j = 0; j < 3u; ++j) {
             z[j] = s->lp[j];
@@ -502,7 +542,9 @@ FROST_HOT FROST_NOINLINE SHIMMER_OVL void frost_shimmer_block(
         jt[1] = s->jit[1];
         jt[2] = s->jit[2];
         for (i = 0; i < n; ++i) {
-            float u = 0.0f, wet = 0.0f, xi = x[i];
+            float u = 0.0f;
+            float wet = 0.0f;
+            float xi = x[i];
             unsigned odd = frost_dr_in(&rt, xi, &u);
             if (odd) {
                 float pin;
@@ -512,8 +554,9 @@ FROST_HOT FROST_NOINLINE SHIMMER_OVL void frost_shimmer_block(
                 za1 += k.ain * (za0 - za1);
                 u = za1;
                 if (ph) {
-                    float pn, ps,
-                        o = shimmer_tank(b, z, lfo, t, 0.5f * (uh + u), k.sh * os, &k, &pn, &ps);
+                    float pn;
+                    float ps;
+                    float o = shimmer_tank(b, z, lfo, t, 0.5f * (uh + u), k.sh * os, &k, &pn, &ps);
                     ++t;
                     os = 0.0f;
                     wet = 0.5f * (ol + o);
@@ -620,7 +663,8 @@ FROST_NOINLINE SHIMMER_OVL float frost_shimmer_sample(FrostShimmer *s, float x, 
 static FROST_NOINLINE
 FROST_OVL(shimmer) void sh_hq_grains(const int16_t *h, unsigned t2, float *pa, float *pb)
 {
-    unsigned ga = t2 & (SH_GRAIN_HQ - 1u), gb = (ga + SH_GRAIN_HQ / 2u) & (SH_GRAIN_HQ - 1u);
+    unsigned ga = t2 & (SH_GRAIN_HQ - 1u);
+    unsigned gb = (ga + SH_GRAIN_HQ / 2u) & (SH_GRAIN_HQ - 1u);
     float x = (float)(ga < SH_GRAIN_HQ / 2u ? ga : SH_GRAIN_HQ - ga) * (2.0f / (float)SH_GRAIN_HQ);
     *pa = x * (1.8284f - 0.8284f * x) * sh_rd(h, H_P, t2, SH_GRAIN_HQ - ga);
     *pb = (1.0f - x) * (1.0f + 0.8284f * x) * sh_rd(h, H_P, t2, SH_GRAIN_HQ - gb);
@@ -641,8 +685,14 @@ static inline __attribute__((always_inline)) float shimmer_oct(int16_t *h,
                                                                float l,
                                                                unsigned *jt)
 {
-    float x, wa, wb, g, pa, pb;
-    unsigned ga, gb;
+    float x;
+    float wa;
+    float wb;
+    float g;
+    float pa;
+    float pb;
+    unsigned ga;
+    unsigned gb;
     /* the octave: two grains reading the pitch buffer at double speed, equal-power windows
      * (parabolic, wa^2+wb^2 ~ 1: the grains are mostly uncorrelated). The buffer's input
      * comes from the 11 kHz tank (nothing much above 5.5 kHz); one pole at 4.5 kHz softens
@@ -693,7 +743,10 @@ static FROST_NOINLINE FROST_OVL(shimmer) void shimmer_clear(
     FrostShimmer *s, const float *x, float *y, unsigned n, float mix, unsigned st)
 {
     uint32_t *w = (uint32_t *)(void *)s->ring->line.pcm;
-    unsigned i, c = s->clear + n, b, e;
+    unsigned i;
+    unsigned c = s->clear + n;
+    unsigned b;
+    unsigned e;
     if (c > 1024u) {
         c = 1024u;
     }
@@ -726,9 +779,9 @@ FROST_HOT FROST_NOINLINE FROST_OVL(shimmer) void frost_shimmer_block(
     FrostDelay *m = s->ring;
     unsigned i;
     ShimK k;
-    const float mix = p[2] * 0.01f,
-                size = frost_clampf(0.598639456f + 0.00489795918f * p[4], 0.0f, 1.0f),
-                shr = p[1] * 0.01f;
+    const float mix = p[2] * 0.01f;
+    const float size = frost_clampf(0.598639456f + 0.00489795918f * p[4], 0.0f, 1.0f);
+    const float shr = p[1] * 0.01f;
     const unsigned st = frost_side_on(); /* stereo output: also write the side (engine/stereo.h) */
     const unsigned hq = p[6] > 0.5f;     /* QUALITY: 0 STD, 1 HQ */
     const unsigned cl = p[7] > 0.5f;     /* CLOUD: no octave; deeper movement, more diffusion */
@@ -793,12 +846,30 @@ FROST_HOT FROST_NOINLINE FROST_OVL(shimmer) void frost_shimmer_block(
     /* Half rate (24,000 Hz, frost_dr_*): the octave runs every step; the tank every second
      * step on the pair's mean, its output and branch ends interpolated linearly back. */
     {
-        float z[4], zo[6], zi[6], za0 = s->lp[9], za1 = s->lp[10], lfo[4], uh = s->uh, ol = s->ol,
-                                  pl = s->pl, os = s->os, sl = s->sl, sw = s->sw, sv = s->sv;
-        unsigned t = s->n, t2 = s->n2, ph = s->ph, j, jt[3];
-        int16_t *b = m->line.pcm, *h = m->line.pcm + SH_RING, *hd = m->line.pcm + D_OFF;
+        float z[4];
+        float zo[6];
+        float zi[6];
+        float za0 = s->lp[9];
+        float za1 = s->lp[10];
+        float lfo[4];
+        float uh = s->uh;
+        float ol = s->ol;
+        float pl = s->pl;
+        float os = s->os;
+        float sl = s->sl;
+        float sw = s->sw;
+        float sv = s->sv;
+        unsigned t = s->n;
+        unsigned t2 = s->n2;
+        unsigned ph = s->ph;
+        unsigned j;
+        unsigned jt[3];
+        int16_t *b = m->line.pcm;
+        int16_t *h = m->line.pcm + SH_RING;
+        int16_t *hd = m->line.pcm + D_OFF;
         FrostDelayRate rt = m->rate;
-        float *sd = frost_side, sp = rt.b[0];
+        float *sd = frost_side;
+        float sp = rt.b[0];
         unsigned sq = frost_side_pos;
         for (j = 0; j < 3u; ++j) {
             z[j] = s->lp[j];
@@ -818,7 +889,9 @@ FROST_HOT FROST_NOINLINE FROST_OVL(shimmer) void frost_shimmer_block(
         jt[1] = s->jit[1];
         jt[2] = s->jit[2];
         for (i = 0; i < n; ++i) {
-            float u = 0.0f, wet = 0.0f, xi = x[i];
+            float u = 0.0f;
+            float wet = 0.0f;
+            float xi = x[i];
             unsigned odd = frost_dr_in(&rt, xi, &u);
             if (odd) {
                 float pin;
@@ -828,8 +901,9 @@ FROST_HOT FROST_NOINLINE FROST_OVL(shimmer) void frost_shimmer_block(
                 za1 += k.ain * (za0 - za1);
                 u = za1;
                 if (ph) {
-                    float pn, ps,
-                        o = shimmer_tank(b, z, lfo, t, 0.5f * (uh + u), k.sh * os, &k, &pn, &ps);
+                    float pn;
+                    float ps;
+                    float o = shimmer_tank(b, z, lfo, t, 0.5f * (uh + u), k.sh * os, &k, &pn, &ps);
                     ++t;
                     os = 0.0f;
                     wet = 0.5f * (ol + o);

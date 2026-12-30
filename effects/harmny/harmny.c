@@ -118,7 +118,10 @@ static inline __attribute__((always_inline)) void ha_track_reset(FrostHarmnyTrac
 static inline __attribute__((always_inline)) int
 ha_interval(unsigned note, unsigned k, unsigned m, unsigned v)
 {
-    int s0, t, steps, n;
+    int s0;
+    int t;
+    int steps;
+    int n;
     unsigned big;
     if (v == 3u) {
         return 12;
@@ -190,28 +193,28 @@ FROST_HOT FROST_NOINLINE FROST_OVL_OS(harmny) void frost_harmny_block(
 {
     FrostHarmny *s = (FrostHarmny *)state;
     FrostPsHistory *h = (FrostPsHistory *)(void *)s->ring;
-    FrostPsConfig down, up;
+    FrostPsConfig down;
+    FrostPsConfig up;
     unsigned i;
-    const unsigned key = p[0] <= 0.0f    ? 0u
-                         : p[0] >= 11.0f ? 11u
-                                         : (unsigned)(p[0] + 0.5f),
-                   scale = p[1] <= 0.0f   ? 0u
-                           : p[1] >= 4.0f ? 4u
-                                          : (unsigned)(p[1] + 0.5f),
-                   voice = p[2] <= 0.0f   ? 0u
-                           : p[2] >= 5.0f ? 5u
-                                          : (unsigned)(p[2] + 0.5f),
-                   mask = scale == 0u   ? 0xAB5u
+    const unsigned key = p[0] <= 0.0f ? 0u : p[0] >= 11.0f ? 11u : (unsigned)(p[0] + 0.5f);
+    const unsigned scale = p[1] <= 0.0f ? 0u : p[1] >= 4.0f ? 4u : (unsigned)(p[1] + 0.5f);
+    const unsigned voice = p[2] <= 0.0f ? 0u : p[2] >= 5.0f ? 5u : (unsigned)(p[2] + 0.5f);
+    const unsigned mask = scale == 0u   ? 0xAB5u
                           : scale == 1u ? 0x5ADu
                           : scale == 2u ? 0x6ADu
                           : scale == 3u ? 0x6B5u
                                         : 0x295u; /* MAJ MIN DORIAN MIXO PENTA */
-    const float glide = 1.0f / (0.040f * ha_exp2(frost_clampf(p[3], 0.0f, 100.0f) * -0.0432193f) *
-                                FROST_FS), /* 40 .. 2 ms */
-        mix = frost_clampf(p[4], 0.0f, 100.0f) * 0.01f,
-                level = frost_clampf(p[5], 0.0f, 100.0f) * 0.02f;
-    float ratio = s->ratio, hp = s->hp, target;
-    unsigned note = s->note, tick = s->tick, fade = s->fade;
+    const float glide =
+        1.0f / (0.040f * ha_exp2(frost_clampf(p[3], 0.0f, 100.0f) * -0.0432193f) * FROST_FS);
+    const float /* 40 .. 2 ms */
+        mix = frost_clampf(p[4], 0.0f, 100.0f) * 0.01f;
+    const float level = frost_clampf(p[5], 0.0f, 100.0f) * 0.02f;
+    float ratio = s->ratio;
+    float hp = s->hp;
+    float target;
+    unsigned note = s->note;
+    unsigned tick = s->tick;
+    unsigned fade = s->fade;
     (void)p_start;
     if (!h) {
         for (i = 0; i < count; ++i) {
@@ -224,7 +227,9 @@ FROST_HOT FROST_NOINLINE FROST_OVL_OS(harmny) void frost_harmny_block(
     target = note ? ha_exp2((float)ha_interval(note, key, mask, voice) * (1.0f / 12.0f)) : 1.0f;
     for (i = 0; i < count; ++i) {
         const float in = x[i];
-        float v = 0.0f, d, wet;
+        float v = 0.0f;
+        float d;
+        float wet;
         const unsigned was = ratio > 1.0f;
         /* tracking */
         hp += 0.00326181807f * (in - hp);
@@ -246,8 +251,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL_OS(harmny) void frost_harmny_block(
                 -1.9242307f,
                 0.932336991f); /* 700 Hz */
         if (!(++tick & 63u)) { /* the note, every 64 samples */
-            const uint16_t ml = ha_median(s->lo.per[0], s->lo.per[1], s->lo.per[2]),
-                           mh = ha_median(s->hi.per[0], s->hi.per[1], s->hi.per[2]);
+            const uint16_t ml = ha_median(s->lo.per[0], s->lo.per[1], s->lo.per[2]);
+            const uint16_t mh = ha_median(s->hi.per[0], s->hi.per[1], s->hi.per[2]);
             const unsigned high =
                 mh && s->lo.fe < FROST_NT_WEAK * s->hi.fe && (float)mh < 16.0f / FROST_NT_SPLIT;
             const uint16_t m = high ? mh : ml;

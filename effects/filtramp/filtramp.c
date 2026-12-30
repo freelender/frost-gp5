@@ -48,22 +48,32 @@ FROST_HOT FROST_NOINLINE FROST_OVL(filtramp) void frost_filtramp_block(
         mode = 2;
     }
     const unsigned bass = frost_bass_on(p[6]);
-    const float res = frost_clampf(p[1], 0.0f, 100.0f) * 0.01f,
-                q = 1.5f - 1.26f * res, /* damping 1.5 .. 0.24 */
+    const float res = frost_clampf(p[1], 0.0f, 100.0f) * 0.01f;
+    const float q = 1.5f - 1.26f * res;
+    const float /* damping 1.5 .. 0.24 */
         f0 = fl_coef(mode == 1 ? 3800.0f
                      : bass    ? 100.0f
-                               : 420.0f), /* start: LOWPASS sweeps down from 3.8 kHz */
-        f1 = fl_coef((bass ? 90.0f : 180.0f) * frost_exp2(frost_clampf(p[0], 0.0f, 100.0f) *
-                                                          0.045443f)), /* 180 Hz .. 4.2 kHz */
-        lows = bass && mode == 0 ? 0.25f : 0.0f, gx = bass ? frost_onepole(150.0f) : 0.0f,
-                rstep = 1.0f / (frost_clampf(p[2], 25.0f, 1200.0f) * 0.001f * FROST_FS),
-                xstep = 1.0f / (FL_XFADE * FROST_FS);
-    float low = s->low, band = s->band, ramp = s->ramp, blend = s->blend, sub = s->sub;
+                               : 420.0f);
+    const float /* start: LOWPASS sweeps down from 3.8 kHz */
+        f1 = fl_coef((bass ? 90.0f : 180.0f) *
+                     frost_exp2(frost_clampf(p[0], 0.0f, 100.0f) * 0.045443f));
+    const float /* 180 Hz .. 4.2 kHz */
+        lows = bass && mode == 0 ? 0.25f : 0.0f;
+    const float gx = bass ? frost_onepole(150.0f) : 0.0f;
+    const float rstep = 1.0f / (frost_clampf(p[2], 25.0f, 1200.0f) * 0.001f * FROST_FS);
+    const float xstep = 1.0f / (FL_XFADE * FROST_FS);
+    float low = s->low;
+    float band = s->band;
+    float ramp = s->ramp;
+    float blend = s->blend;
+    float sub = s->sub;
     unsigned tick = s->tick;
     (void)p_start;
     for (i = 0; i < n; ++i) {
         const float xi = x[i];
-        float f = f0 + (f1 - f0) * ramp, hi, out;
+        float f = f0 + (f1 - f0) * ramp;
+        float hi;
+        float out;
         low += f * band;
         hi = xi - low - q * band;
         band += f * hi; /* substep 1 */

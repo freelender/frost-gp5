@@ -17,19 +17,31 @@ FROST_NOINLINE FROST_OVL(foxx) void frost_foxx_block(
     void *state, const float *x, float *out, unsigned n, const float *p, const float *p_start)
 {
     FrostFoxx *s = (FrostFoxx *)state;
-    unsigned m, i, k = s->n;
-    const float wet = p[6] * 0.01f, regen = 0.006f * p[2], rate = p[0], manual = p[4] * 0.01f,
-                depth = 0.005f * p[1];
-    const unsigned stages = p[3] > 0.5f ? 10u : 6u, hold = p[5] > 0.5f, bass = frost_bass_on(p[7]);
+    unsigned m;
+    unsigned i;
+    unsigned k = s->n;
+    const float wet = p[6] * 0.01f;
+    const float regen = 0.006f * p[2];
+    const float rate = p[0];
+    const float manual = p[4] * 0.01f;
+    const float depth = 0.005f * p[1];
+    const unsigned stages = p[3] > 0.5f ? 10u : 6u;
+    const unsigned hold = p[5] > 0.5f;
+    const unsigned bass = frost_bass_on(p[7]);
     const float gx = bass ? frost_onepole(120.0f) : 0.0f;
-    float ap[10], phase = s->phase, feedback = s->feedback, coef = s->coef, blp = s->blp;
+    float ap[10];
+    float phase = s->phase;
+    float feedback = s->feedback;
+    float coef = s->coef;
+    float blp = s->blp;
     (void)p_start;
     for (i = 0; i < 10u; ++i) {
         ap[i] = s->ap[i];
     }
     for (m = 0; m < n; ++m) {
         const float xm = x[m];
-        float y, in = xm;
+        float y;
+        float in = xm;
         phase = frost_phase_advance(phase, rate);
         if (!(k++ & 7u)) {
             float sweep = hold ? manual : 0.5f + depth * frost_triangle01(phase);

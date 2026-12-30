@@ -22,10 +22,11 @@ static inline __attribute__((always_inline)) float gr_read(const FrostDelay *m, 
 {
     const unsigned n = (unsigned)d;
     const float f = d - (float)n;
-    unsigned i = m->position >= n ? m->position - n : m->position + GR_LEN - n,
-             j = i ? i - 1u : GR_LEN - 1u;
+    unsigned i = m->position >= n ? m->position - n : m->position + GR_LEN - n;
+    unsigned j = i ? i - 1u : GR_LEN - 1u;
     {
-        const float a = frost_unpcm16(m->line.pcm[i]), b = frost_unpcm16(m->line.pcm[j]);
+        const float a = frost_unpcm16(m->line.pcm[i]);
+        const float b = frost_unpcm16(m->line.pcm[j]);
         return a + f * (b - a);
     }
 }
@@ -75,7 +76,11 @@ gr_step(FrostGrain *s, FrostDelay *m, float u, const GrainK *k)
     }
     if (!s->clock) { /* a new grain */
         const unsigned g = s->next;
-        float speed, d0, lo, hi, span;
+        float speed;
+        float d0;
+        float lo;
+        float hi;
+        float span;
         uint32_t r = gr_next(s->rng);
         speed = k->pitch == 0u   ? 0.5f
                 : k->pitch == 1u ? 1.0f
@@ -109,7 +114,8 @@ gr_step(FrostGrain *s, FrostDelay *m, float u, const GrainK *k)
     --s->clock;
     for (v = 0; v < FROST_GRAIN_VOICES; ++v) {
         if (s->dt[v] > 0.0f) {
-            const float t = s->t[v], w = 4.0f * t * (1.0f - t);
+            const float t = s->t[v];
+            const float w = 4.0f * t * (1.0f - t);
             sum += w * gr_read(m, s->d[v]);
             s->d[v] += 1.0f - s->speed[v];
             if ((s->t[v] = t + s->dt[v]) >= 1.0f) {
@@ -128,8 +134,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(grain) void frost_grain_block(
     unsigned i;
     GrainK k;
     const unsigned hq = p[7] >= 0.5f;
-    const float fs = hq ? FROST_FS : 0.5f * FROST_FS,
-                mix = frost_clampf(p[8], 0.0f, 100.0f) * 0.01f;
+    const float fs = hq ? FROST_FS : 0.5f * FROST_FS;
+    const float mix = frost_clampf(p[8], 0.0f, 100.0f) * 0.01f;
     (void)p_start;
     if (!m) {
         for (i = 0; i < n; ++i) {
@@ -161,7 +167,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(grain) void frost_grain_block(
     } else {
         for (i = 0; i < n; ++i) {
             const float xi = x[i];
-            float u = 0.0f, w = s->wet;
+            float u = 0.0f;
+            float w = s->wet;
             unsigned odd = frost_dr_in(&m->rate, xi, &u);
             if (odd) {
                 w = gr_step(s, m, u, &k);

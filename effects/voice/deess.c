@@ -22,21 +22,28 @@ FROST_HOT FROST_NOINLINE FROST_OVL(deess) void frost_deess_block(
 {
     FrostDeess *s = (FrostDeess *)state;
     unsigned i;
-    const float fc = 4000.0f * frost_exp2(1.32193f * frost_clampf(p[0], 0.0f, 100.0f) *
-                                          0.01f), /* FREQ: 4 .. 10 kHz */
-        a_det = frost_onepole(fc), a_split = frost_onepole(0.5f * fc),
-                thr = frost_exp2((-10.0f - 0.4f * frost_clampf(p[1], 0.0f, 100.0f)) *
-                                 0.16609640f), /* THRESH: -10 .. -50 dBFS */
-        max_cut = 0.75f * frost_clampf(p[2], 0.0f, 100.0f) * 0.01f,
-                slope = max_cut / thr, /* a full cut 6 dB over the threshold */
-        att = 1.0f / (0.0015f * FROST_FS),
-                rel = 1.0f / (0.035f * FROST_FS); /* 1.5 ms attack, 35 ms release at 48 kHz */
+    const float fc = 4000.0f * frost_exp2(1.32193f * frost_clampf(p[0], 0.0f, 100.0f) * 0.01f);
+    const float /* FREQ: 4 .. 10 kHz */
+        a_det = frost_onepole(fc);
+    const float a_split = frost_onepole(0.5f * fc);
+    const float thr = frost_exp2((-10.0f - 0.4f * frost_clampf(p[1], 0.0f, 100.0f)) * 0.16609640f);
+    const float /* THRESH: -10 .. -50 dBFS */
+        max_cut = 0.75f * frost_clampf(p[2], 0.0f, 100.0f) * 0.01f;
+    const float slope = max_cut / thr;
+    const float /* a full cut 6 dB over the threshold */
+        att = 1.0f / (0.0015f * FROST_FS);
+    const float rel = 1.0f / (0.035f * FROST_FS); /* 1.5 ms attack, 35 ms release at 48 kHz */
     const unsigned wide = p[3] > 0.5f;            /* MODE: 0 SPLIT, 1 WIDE */
-    float z0 = s->z0, z1 = s->z1, env = s->env;
+    float z0 = s->z0;
+    float z1 = s->z1;
+    float env = s->env;
     (void)p_start;
     for (i = 0; i < n; ++i) {
         const float xi = x[i];
-        float det, e, gr, hi;
+        float det;
+        float e;
+        float gr;
+        float hi;
         z0 += a_det * (xi - z0);
         det = xi - z0;
         e = __builtin_fabsf(det);

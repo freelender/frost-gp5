@@ -14,7 +14,10 @@ static inline __attribute__((always_inline)) float rc_flush(float v)
 static inline __attribute__((always_inline)) float
 rc_read(const int16_t *buf, unsigned wr, float delay)
 {
-    float pos = (float)wr - delay, frac, a, b;
+    float pos = (float)wr - delay;
+    float frac;
+    float a;
+    float b;
     int i0;
     if (pos < 0.0f) {
         pos += 2048.0f;
@@ -65,20 +68,36 @@ FROST_HOT FROST_NOINLINE FROST_OVL(ricochet) void frost_ricochet_block(
 {
     FrostRicochet *s = (FrostRicochet *)state;
     unsigned i;
-    int hold, idx;
-    float mix = frost_clampf(p[3], 0.0f, 100.0f) * 0.01f, semi, target_lr;
-    float rise_ms = frost_clampf(p[1], 20.0f, 1500.0f),
-          fall_ms = frost_clampf(p[2], 20.0f, 1500.0f);
-    unsigned rise_len = (unsigned)(rise_ms * FROST_KHZ + 0.5f),
-             fall_len = (unsigned)(fall_ms * FROST_KHZ + 0.5f);
+    int hold;
+    int idx;
+    float mix = frost_clampf(p[3], 0.0f, 100.0f) * 0.01f;
+    float semi;
+    float target_lr;
+    float rise_ms = frost_clampf(p[1], 20.0f, 1500.0f);
+    float fall_ms = frost_clampf(p[2], 20.0f, 1500.0f);
+    unsigned rise_len = (unsigned)(rise_ms * FROST_KHZ + 0.5f);
+    unsigned fall_len = (unsigned)(fall_ms * FROST_KHZ + 0.5f);
     int16_t *buf = s->buf;
-    unsigned wr = s->wr, g_pos = s->glide_pos, g_len = s->glide_len, xf_pos = s->xf_pos;
-    float delay = s->delay, lr = s->lr, ratio = s->ratio;
-    float g_start = s->glide_start_lr, g_end = s->glide_end_lr, g_end_ratio = s->glide_end_ratio;
-    float wet = s->wet, xf_start = s->xf_start, xf_target = s->xf_target;
-    int g_active = s->glide_active, xf_active = s->xf_active, hold_prev = s->hold_prev,
-        pending = s->pending_xf_out;
-    float glide_step = 0.0f, glide_mult = 1.0f, xf_step = 0.0f;
+    unsigned wr = s->wr;
+    unsigned g_pos = s->glide_pos;
+    unsigned g_len = s->glide_len;
+    unsigned xf_pos = s->xf_pos;
+    float delay = s->delay;
+    float lr = s->lr;
+    float ratio = s->ratio;
+    float g_start = s->glide_start_lr;
+    float g_end = s->glide_end_lr;
+    float g_end_ratio = s->glide_end_ratio;
+    float wet = s->wet;
+    float xf_start = s->xf_start;
+    float xf_target = s->xf_target;
+    int g_active = s->glide_active;
+    int xf_active = s->xf_active;
+    int hold_prev = s->hold_prev;
+    int pending = s->pending_xf_out;
+    float glide_step = 0.0f;
+    float glide_mult = 1.0f;
+    float xf_step = 0.0f;
     (void)p_start;
     if (p[4] <= 0.5f) {
         s->armed = 1;
@@ -164,7 +183,15 @@ FROST_HOT FROST_NOINLINE FROST_OVL(ricochet) void frost_ricochet_block(
         xf_step = (xf_target - xf_start) * RC_XF_INV;
     }
     for (i = 0; i < n; ++i) {
-        float xi = x[i], pitch, yv, d1, ph, w0, w1, t0, t1;
+        float xi = x[i];
+        float pitch;
+        float yv;
+        float d1;
+        float ph;
+        float w0;
+        float w1;
+        float t0;
+        float t1;
         buf[wr] = frost_pcm16(xi);
         if (g_active) {
             ++g_pos;

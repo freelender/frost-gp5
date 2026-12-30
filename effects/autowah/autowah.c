@@ -19,18 +19,28 @@ FROST_NOINLINE FROST_OVL(autowah) void frost_autowah_block(
     void *state, const float *x, float *out, unsigned n, const float *p, const float *p_start)
 {
     FrostAutowah *s = (FrostAutowah *)state;
-    unsigned m, k = s->n;
+    unsigned m;
+    unsigned k = s->n;
     const int mode = (int)p[3];
     const unsigned bass = frost_bass_on(p[8]);
-    const float decay = frost_time_ms(p[2]), sens = p[0], rate = p[6], mix = p[7],
-                att = bass ? frost_time_ms(8.0f) : frost_time_ms(2.0f),
-                gx = bass ? frost_onepole(150.0f) : 0.0f;
-    float env = s->env, phase = s->phase, g0 = s->g[0], g1 = s->g[1], damping = s->damping,
-          sub = s->sub;
+    const float decay = frost_time_ms(p[2]);
+    const float sens = p[0];
+    const float rate = p[6];
+    const float mix = p[7];
+    const float att = bass ? frost_time_ms(8.0f) : frost_time_ms(2.0f);
+    const float gx = bass ? frost_onepole(150.0f) : 0.0f;
+    float env = s->env;
+    float phase = s->phase;
+    float g0 = s->g[0];
+    float g1 = s->g[1];
+    float damping = s->damping;
+    float sub = s->sub;
     (void)p_start;
     for (m = 0; m < n; ++m) {
         const float xm = x[m];
-        float a = frost_absf(xm), sweep, y;
+        float a = frost_absf(xm);
+        float sweep;
+        float y;
         env += (a - env) * (a > env ? att : decay);
         phase = frost_phase_advance(phase, rate);
         sweep = frost_clampf(env * sens * 0.15f, 0.0f, 1.0f);
@@ -44,7 +54,8 @@ FROST_NOINLINE FROST_OVL(autowah) void frost_autowah_block(
             float f;
             if (mode ==
                 3) { /* Public vowel formant targets, A E I O U; no tables in relocated code. */
-                int v1 = (int)p[4], v2 = (int)p[5];
+                int v1 = (int)p[4];
+                int v2 = (int)p[5];
                 float lo1 = v1 == 0   ? 800.0f
                             : v1 == 1 ? 500.0f
                             : v1 == 2 ? 300.0f

@@ -27,16 +27,26 @@ FROST_HOT FROST_NOINLINE FROST_OVL(phase90) void frost_phase90_block(
     void *state, const float *x, float *out, unsigned n, const float *p, const float *p_start)
 {
     FrostPhase90 *s = (FrostPhase90 *)state;
-    unsigned i, k = s->n;
+    unsigned i;
+    unsigned k = s->n;
     const unsigned bass = frost_bass_on(p[2]);
-    const float fbk = p[1] > 0.5f ? 0.45f : 0.0f, rate = p[0], floor = bass ? 90.0f : 180.0f,
-                gx = bass ? frost_onepole(100.0f) : 0.0f;
-    float a0 = s->ap[0], a1 = s->ap[1], a2 = s->ap[2], a3 = s->ap[3], fb = s->fb, phase = s->phase,
-          c = s->c, blp = s->blp;
+    const float fbk = p[1] > 0.5f ? 0.45f : 0.0f;
+    const float rate = p[0];
+    const float floor = bass ? 90.0f : 180.0f;
+    const float gx = bass ? frost_onepole(100.0f) : 0.0f;
+    float a0 = s->ap[0];
+    float a1 = s->ap[1];
+    float a2 = s->ap[2];
+    float a3 = s->ap[3];
+    float fb = s->fb;
+    float phase = s->phase;
+    float c = s->c;
+    float blp = s->blp;
     (void)p_start;
     for (i = 0; i < n; ++i) {
         const float xi = x[i];
-        float y, in = xi;
+        float y;
+        float in = xi;
         /* Break frequency updated at an 8-sample control rate (<= 10 Hz LFO). */
         if (!(k++ & 7u)) {
             float u = 0.5f + 0.5f * frost_triangle01(phase);
@@ -104,17 +114,31 @@ FROST_HOT FROST_NOINLINE FROST_OVL(univibe) void frost_univibe_block(
     void *state, const float *x, float *out, unsigned n, const float *p, const float *p_start)
 {
     FrostUniVibe *s = (FrostUniVibe *)state;
-    unsigned i, k = s->n;
+    unsigned i;
+    unsigned k = s->n;
     const unsigned bass = frost_bass_on(p[4]);
-    const float depth = p[1] * 0.01f, vol = p[3] * 0.02f, dry = p[2] > 0.5f ? 0.0f : 0.5f,
-                wet = p[2] > 0.5f ? 1.0f : 0.5f, gx = bass ? frost_onepole(130.0f) : 0.0f;
-    float a0 = s->ap[0], a1 = s->ap[1], a2 = s->ap[2], a3 = s->ap[3], c0 = s->c[0], c1 = s->c[1],
-          c2 = s->c[2], c3 = s->c[3], lp = s->lp, blp = s->blp;
+    const float depth = p[1] * 0.01f;
+    const float vol = p[3] * 0.02f;
+    const float dry = p[2] > 0.5f ? 0.0f : 0.5f;
+    const float wet = p[2] > 0.5f ? 1.0f : 0.5f;
+    const float gx = bass ? frost_onepole(130.0f) : 0.0f;
+    float a0 = s->ap[0];
+    float a1 = s->ap[1];
+    float a2 = s->ap[2];
+    float a3 = s->ap[3];
+    float c0 = s->c[0];
+    float c1 = s->c[1];
+    float c2 = s->c[2];
+    float c3 = s->c[3];
+    float lp = s->lp;
+    float blp = s->blp;
     (void)p_start;
     for (i = 0; i < n;) {
         unsigned end;
         if (!(k & (VIBE_STEP - 1u))) {
-            float e = frost_exp2(4.32f * s->lamp), drive, target; /* LDR: 300k dark .. 15k bright */
+            float e = frost_exp2(4.32f * s->lamp);
+            float drive;
+            float target; /* LDR: 300k dark .. 15k bright */
             if (bass) {
                 e *= 0.5f;
             }
@@ -135,7 +159,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(univibe) void frost_univibe_block(
         k += end - i;
         for (; i < end; ++i) {
             const float xi = x[i];
-            float in = xi, y;
+            float in = xi;
+            float y;
             if (bass) {
                 in = frost_bass_split(&blp, xi, gx);
             }
@@ -192,8 +217,12 @@ FROST_HOT FROST_NOINLINE FROST_OVL(tr2) void frost_tr2_block(
 {
     FrostTR2 *s = (FrostTR2 *)state;
     unsigned i;
-    const float w = p[1] * 0.01f, steep = 1.0f + 30.0f * w * w, depth = p[2] * 0.01f, rate = p[0];
-    float phase = s->phase, gain = s->gain;
+    const float w = p[1] * 0.01f;
+    const float steep = 1.0f + 30.0f * w * w;
+    const float depth = p[2] * 0.01f;
+    const float rate = p[0];
+    float phase = s->phase;
+    float gain = s->gain;
     (void)p_start;
     for (i = 0; i < n; ++i) {
         float v = frost_clampf(frost_triangle01(phase) * steep, -1.0f, 1.0f);
@@ -234,7 +263,8 @@ static float ring_tap(const FrostModulation *m, unsigned d)
 FROST_LARGE_ONLY static float ring_read(FrostModState *s, float desired)
 {
     unsigned d;
-    float f, a;
+    float f;
+    float a;
     desired = frost_clampf(desired, 1.0f, (float)(FROST_MOD_SAMPLES - 3u));
     if (s->distance == 0.0f) {
         s->distance = desired;
@@ -277,11 +307,9 @@ FROST_HOT FROST_NOINLINE FROST_LARGE_ONLY float
 frost_ce2_sample(FrostModState *s, float x, const float *p)
 {
     const unsigned bass = frost_bass_on(p[3]);
-    float wet =
-              bbd_filter(s,
-                         ring_read(s, MS(5.5f + 3.5f * p[1] * 0.01f * frost_triangle01(s->phase))),
-                         6500.0f),
-          out;
+    float wet = bbd_filter(
+        s, ring_read(s, MS(5.5f + 3.5f * p[1] * 0.01f * frost_triangle01(s->phase))), 6500.0f);
+    float out;
     if (bass) {
         x = frost_bass_split(&s->fb, x, frost_onepole(120.0f));
     }
@@ -337,7 +365,8 @@ MOD_AI float mod_tap(const FrostModCursor *c, unsigned d)
 MOD_AI float mod_read(FrostModCursor *c, float desired)
 {
     unsigned d;
-    float f, a;
+    float f;
+    float a;
     desired = frost_clampf(desired, 1.0f, (float)(FROST_MOD_SAMPLES - 3u));
     if (c->distance == 0.0f) {
         c->distance = desired;
@@ -379,17 +408,23 @@ FROST_HOT FROST_NOINLINE FROST_OVL(mistress) void frost_mistress_block(
     FrostModState *s = (FrostModState *)state;
     FrostModCursor c;
     unsigned i;
-    const float range = p[1] * 0.01f, sweep_range = 6.5f * range, color = 0.85f * p[2] * 0.01f,
-                rate = p[0], a = frost_onepole(5500.0f);
+    const float range = p[1] * 0.01f;
+    const float sweep_range = 6.5f * range;
+    const float color = 0.85f * p[2] * 0.01f;
+    const float rate = p[0];
+    const float a = frost_onepole(5500.0f);
     const int matrix = p[3] > 0.5f;
     const unsigned bass = frost_bass_on(p[4]);
     const float gx = bass ? frost_onepole(150.0f) : 0.0f;
-    float phase = s->phase, blp = s->rise;
+    float phase = s->phase;
+    float blp = s->rise;
     (void)p_start;
     mod_cursor_load(&c, s);
     for (i = 0; i < n; ++i) {
-        const float xi = x[i], sweep = matrix ? 1.0f : 0.5f + 0.5f * frost_triangle01(phase);
-        float wet = mod_bbd(&c, mod_read(&c, MS(0.35f + sweep_range * sweep)), a), in = xi;
+        const float xi = x[i];
+        const float sweep = matrix ? 1.0f : 0.5f + 0.5f * frost_triangle01(phase);
+        float wet = mod_bbd(&c, mod_read(&c, MS(0.35f + sweep_range * sweep)), a);
+        float in = xi;
         if (bass) {
             in = frost_bass_split(&blp, xi, gx);
         }
@@ -423,16 +458,22 @@ FROST_HOT FROST_NOINLINE FROST_OVL(m117) void frost_m117_block(
     FrostModState *s = (FrostModState *)state;
     FrostModCursor c;
     unsigned i;
-    const float centre = 0.25f + 5.5f * p[0] * 0.01f, width = 4.0f * p[1] * 0.01f,
-                regen = 0.92f * p[3] * 0.01f, rate = p[2], a = frost_onepole(9000.0f);
+    const float centre = 0.25f + 5.5f * p[0] * 0.01f;
+    const float width = 4.0f * p[1] * 0.01f;
+    const float regen = 0.92f * p[3] * 0.01f;
+    const float rate = p[2];
+    const float a = frost_onepole(9000.0f);
     const unsigned bass = frost_bass_on(p[4]);
     const float gx = bass ? frost_onepole(150.0f) : 0.0f;
-    float phase = s->phase, blp = s->rise;
+    float phase = s->phase;
+    float blp = s->rise;
     (void)p_start;
     mod_cursor_load(&c, s);
     for (i = 0; i < n; ++i) {
-        const float xi = x[i], d = centre + width * frost_triangle01(phase);
-        float wet = mod_bbd(&c, mod_read(&c, MS(d < 0.1f ? 0.1f : d)), a), in = xi;
+        const float xi = x[i];
+        const float d = centre + width * frost_triangle01(phase);
+        float wet = mod_bbd(&c, mod_read(&c, MS(d < 0.1f ? 0.1f : d)), a);
+        float in = xi;
         if (bass) {
             in = frost_bass_split(&blp, xi, gx);
         }
@@ -470,15 +511,20 @@ FROST_HOT FROST_NOINLINE FROST_OVL(vb2) void frost_vb2_block(
     FrostModCursor c;
     unsigned i;
     const int engaged = p[FROST_PARAMETERS] > 0.5f;
-    const float step = engaged ? 1.0f / (p[2] * FROST_KHZ) : 0.0f, amount = p[1] * 0.01f,
-                rate = p[0], a = frost_onepole(7500.0f);
+    const float step = engaged ? 1.0f / (p[2] * FROST_KHZ) : 0.0f;
+    const float amount = p[1] * 0.01f;
+    const float rate = p[0];
+    const float a = frost_onepole(7500.0f);
     const unsigned bass = frost_bass_on(p[4]);
     const float gx = bass ? frost_onepole(150.0f) : 0.0f;
-    float phase = s->phase, rise = s->rise, bl = s->fb;
+    float phase = s->phase;
+    float rise = s->rise;
+    float bl = s->fb;
     (void)p_start;
     mod_cursor_load(&c, s);
     for (i = 0; i < n; ++i) {
-        float wet, depth;
+        float wet;
+        float depth;
         if (engaged) {
             rise += step;
             if (rise > 1.0f) {
@@ -490,7 +536,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(vb2) void frost_vb2_block(
         depth = amount * rise;
         wet = mod_bbd(&c, mod_read(&c, MS(3.0f + 2.5f * depth * frost_sin01_inl(phase))), a);
         if (bass) { /* lows of the fixed 3 ms tap, highs of the swept one: wet + LP(fixed - wet) */
-            const float t0 = mod_tap(&c, 144u), fixed = t0 + 0.0f * (mod_tap(&c, 145u) - t0);
+            const float t0 = mod_tap(&c, 144u);
+            const float fixed = t0 + 0.0f * (mod_tap(&c, 145u) - t0);
             bl += gx * ((fixed - wet) - bl);
             wet += bl;
         }

@@ -64,7 +64,13 @@ FROST_XCODE FROST_COLD void frost_amphead_reset(FrostAmpHead *s, unsigned voice)
 FROST_FINLINE FROST_AMP_CLIP_OPT void
 frost_head_clip2b(float *u, float *v, float bias, float skew, float zero)
 {
-    float in = *u, x = in + bias, nx, dx, ny, dy, r;
+    float in = *u;
+    float x = in + bias;
+    float nx;
+    float dx;
+    float ny;
+    float dy;
+    float r;
     if (x > 3.0f) {
         nx = 1.0f - zero;
         dx = 1.0f;
@@ -121,7 +127,15 @@ frost_head_clip2b(float *u, float *v, float bias, float skew, float zero)
 FROST_NOINLINE FROST_OVL_SECTION(ampleads)
 FROST_AMP_CLIP_OPT static float frost_head_mean_slow(float t0, float t1)
 {
-    float c0, c1, q0, q1, r, z, m, d, l;
+    float c0;
+    float c1;
+    float q0;
+    float q1;
+    float r;
+    float z;
+    float m;
+    float d;
+    float l;
     if (t0 > 3.0f && t1 > 3.0f) {
         return 1.0f; /* both on one rail */
     }
@@ -149,13 +163,24 @@ FROST_AMP_CLIP_OPT static float frost_head_mean_slow(float t0, float t1)
 FROST_FINLINE FROST_AMP_CLIP_OPT void
 frost_head_adaa2(float *u, float *v, float *last, float b, float cb)
 {
-    float t0 = *last + b, t1 = *u + b, t2 = *v + b, mu, mv;
+    float t0 = *last + b;
+    float t1 = *u + b;
+    float t2 = *v + b;
+    float mu;
+    float mv;
     *last = *v;
     /* The M4 can take each magnitude directly before testing the knees. */
     if (__builtin_fabsf(t0) <= 3.0f && __builtin_fabsf(t1) <= 3.0f && __builtin_fabsf(t2) <= 3.0f) {
-        float q0 = t0 * t0, q1 = t1 * t1, q2 = t2 * t2, su = q0 + q1 + 6.0f, sv = q1 + q2 + 6.0f,
-              r = (8.0f / 3.0f) / (su * sv), ru = sv * r, rv = su * r;
-        float zu = (q1 - q0) * ru * (3.0f / 8.0f), zv = (q2 - q1) * rv * (3.0f / 8.0f);
+        float q0 = t0 * t0;
+        float q1 = t1 * t1;
+        float q2 = t2 * t2;
+        float su = q0 + q1 + 6.0f;
+        float sv = q1 + q2 + 6.0f;
+        float r = (8.0f / 3.0f) / (su * sv);
+        float ru = sv * r;
+        float rv = su * r;
+        float zu = (q1 - q0) * ru * (3.0f / 8.0f);
+        float zv = (q2 - q1) * rv * (3.0f / 8.0f);
         zu *= zu;
         zv *= zv;
         mu = (t0 + t1) * (1.0f / 18.0f + (1.0f + FROST_HEAD_A1(zu)) * ru);
@@ -175,19 +200,37 @@ frost_head_adaa2(float *u, float *v, float *last, float b, float cb)
 FROST_FINLINE FROST_AMP_CLIP_OPT void
 frost_head_adaa2_sag(float *u, float *v, float *last, float power, float den)
 {
-    float t0 = *last, uu = *u * power, vv = *v * power, lim = 3.0f * den, mu, mv;
+    float t0 = *last;
+    float uu = *u * power;
+    float vv = *v * power;
+    float lim = 3.0f * den;
+    float mu;
+    float mv;
     if (__builtin_fabsf(t0) <= 3.0f && __builtin_fabsf(uu) <= lim && __builtin_fabsf(vv) <= lim) {
-        float d2 = den * den, tt = t0 * den, q0 = tt * tt, q1 = uu * uu, q2 = vv * vv,
-              six = 6.0f * d2, su = q0 + q1 + six, sv = q1 + q2 + six, r = 1.0f / (den * su * sv);
-        float id = su * sv * r, k = (8.0f / 3.0f) * d2 * den * r, ru = k * sv, rv = k * su,
-              zu = (q1 - q0) * den * sv * r, zv = (q2 - q1) * den * su * r;
+        float d2 = den * den;
+        float tt = t0 * den;
+        float q0 = tt * tt;
+        float q1 = uu * uu;
+        float q2 = vv * vv;
+        float six = 6.0f * d2;
+        float su = q0 + q1 + six;
+        float sv = q1 + q2 + six;
+        float r = 1.0f / (den * su * sv);
+        float id = su * sv * r;
+        float k = (8.0f / 3.0f) * d2 * den * r;
+        float ru = k * sv;
+        float rv = k * su;
+        float zu = (q1 - q0) * den * sv * r;
+        float zv = (q2 - q1) * den * su * r;
         zu *= zu;
         zv *= zv;
         mu = (tt + uu) * id * (1.0f / 18.0f + (1.0f + FROST_HEAD_A1(zu)) * ru);
         mv = (uu + vv) * id * (1.0f / 18.0f + (1.0f + FROST_HEAD_A1(zv)) * rv);
         *last = vv * id;
     } else {
-        float id = 1.0f / den, t1 = uu * id, t2 = vv * id;
+        float id = 1.0f / den;
+        float t1 = uu * id;
+        float t2 = vv * id;
         mu = frost_head_mean_slow(t0, t1);
         mv = frost_head_mean_slow(t1, t2);
         *last = t2;
@@ -204,40 +247,76 @@ frost_head_adaa2_sag(float *u, float *v, float *last, float power, float den)
 FROST_FINLINE FROST_AMP_CLIP_OPT void frost_amphead_run(
     FrostAmpHead *s, const float *x, float *out, unsigned n, const float *p, unsigned lead)
 {
-    float gain = p[0] * .01f, master = p[5] * .02f, detail = p[4] * .01f;
-    float b = p[1] * .01f, m = p[2] * .01f, t = p[3] * .01f;
-    float drive = .2f + s->drive * gain * gain, power = (.2f + master * master) * s->power_drive;
-    float low = .2f + 2.4f * b * b, mid = (.12f + 2.0f * m * m) * s->mid_voice,
-          high = .2f + 2.4f * t * t;
-    float inv_den = 1.0f / (.7f + .25f * b + .2f * t), inv_power = 1.0f / (.2f + s->power_drive);
-    float lt = (low - high) * inv_den, mt = (mid - high) * inv_den, ht = high * inv_den;
+    float gain = p[0] * .01f;
+    float master = p[5] * .02f;
+    float detail = p[4] * .01f;
+    float b = p[1] * .01f;
+    float m = p[2] * .01f;
+    float t = p[3] * .01f;
+    float drive = .2f + s->drive * gain * gain;
+    float power = (.2f + master * master) * s->power_drive;
+    float low = .2f + 2.4f * b * b;
+    float mid = (.12f + 2.0f * m * m) * s->mid_voice;
+    float high = .2f + 2.4f * t * t;
+    float inv_den = 1.0f / (.7f + .25f * b + .2f * t);
+    float inv_power = 1.0f / (.2f + s->power_drive);
+    float lt = (low - high) * inv_den;
+    float mt = (mid - high) * inv_den;
+    float ht = high * inv_den;
     /* CUT blends toward the low-pass without crossing into treble inversion.
      * detail*(2-detail) matches the old default (CUT 50 -> .75). */
     float presence = s->voice == 2u ? -detail * (2.0f - detail) : s->brightness * 2.0f * detail;
-    float aa = lead ? frost_onepole(4250.0f) : frost_onepole(8000.0f), ml = frost_onepole(2500.0f);
-    float pc = frost_onepole(1500.0f), bc = frost_onepole(60.0f), dcc = frost_onepole(15.0f),
-          bass_mix = lead ? 1.0f : .05f;
-    float attack = frost_time_ms(20.0f), release = frost_time_ms(180.0f),
-          out_gain = s->trim * master * frost_level(p[6]);
-    float tight = 2.0f * s->input_hp, ihp = s->input_hp, ihp2 = s->inter_hp, sd = s->stage_drive,
-          bias = s->bias;
-    float skew = 216.0f * bias / (27.0f + 9.0f * bias * bias),
-          zero = skew * (27.0f + bias * bias) * (1.0f / 216.0f);
-    float pl = s->power_last, cb = 0.0f;
+    float aa = lead ? frost_onepole(4250.0f) : frost_onepole(8000.0f);
+    float ml = frost_onepole(2500.0f);
+    float pc = frost_onepole(1500.0f);
+    float bc = frost_onepole(60.0f);
+    float dcc = frost_onepole(15.0f);
+    float bass_mix = lead ? 1.0f : .05f;
+    float attack = frost_time_ms(20.0f);
+    float release = frost_time_ms(180.0f);
+    float out_gain = s->trim * master * frost_level(p[6]);
+    float tight = 2.0f * s->input_hp;
+    float ihp = s->input_hp;
+    float ihp2 = s->inter_hp;
+    float sd = s->stage_drive;
+    float bias = s->bias;
+    float skew = 216.0f * bias / (27.0f + 9.0f * bias * bias);
+    float zero = skew * (27.0f + bias * bias) * (1.0f / 216.0f);
+    float pl = s->power_last;
+    float cb = 0.0f;
     /* H_old(z) * ((1+z^-1)/2)^2: same poles/DC gain, stronger image
      * rejection, <0.2 dB additional attenuation through 4 kHz. Symmetric
      * low-pass numerator in transposed DF-II; three multiplies per substep.
      * See https://www.w3.org/TR/audio-eq-cookbook/ for biquad conventions. */
-    float ar = 1.0f - aa, ab = .25f * aa * aa, ac1 = -2.0f * ar, ac2 = ar * ar;
-    float lo_hz = s->low_hz, hi_hz = s->high_hz, sag = s->sag;
-    float zt = s->tight, h0 = s->hp[0], h1 = s->hp[1], h2 = s->hp[2], m0 = s->miller[0],
-          m1 = s->miller[1], m2 = s->miller[2];
-    float zl = s->low, zm = s->mid, zp = s->presence, zb = s->bass, a0 = s->aa[0], a1 = s->aa[1],
-          zd = s->dc, env = s->envelope, prev = s->previous;
+    float ar = 1.0f - aa;
+    float ab = .25f * aa * aa;
+    float ac1 = -2.0f * ar;
+    float ac2 = ar * ar;
+    float lo_hz = s->low_hz;
+    float hi_hz = s->high_hz;
+    float sag = s->sag;
+    float zt = s->tight;
+    float h0 = s->hp[0];
+    float h1 = s->hp[1];
+    float h2 = s->hp[2];
+    float m0 = s->miller[0];
+    float m1 = s->miller[1];
+    float m2 = s->miller[2];
+    float zl = s->low;
+    float zm = s->mid;
+    float zp = s->presence;
+    float zb = s->bass;
+    float a0 = s->aa[0];
+    float a1 = s->aa[1];
+    float zd = s->dc;
+    float env = s->envelope;
+    float prev = s->previous;
     float vb[64];
     unsigned i;
     if (lead) {
-        float a = 0.0f, b2 = 0.0f, l = 0.0f;
+        float a = 0.0f;
+        float b2 = 0.0f;
+        float l = 0.0f;
         frost_head_adaa2(&a, &b2, &l, bias, 0.0f);
         cb = a;
     } /* the mean at t = bias */
@@ -246,7 +325,15 @@ FROST_FINLINE FROST_AMP_CLIP_OPT void frost_amphead_run(
      * the output envelope. Each loop keeps its own states in registers; same operations in the same
      * order per filter. At most 64 samples (the block entries split longer calls). */
     for (i = 0; i < n; ++i) {
-        float in = x[i], u, v, lu, lv, ru, rv, mu, mv;
+        float in = x[i];
+        float u;
+        float v;
+        float lu;
+        float lv;
+        float ru;
+        float rv;
+        float mu;
+        float mv;
         if (lead) {
             zt += tight * (in - zt);
             in -= zt;
@@ -304,7 +391,11 @@ FROST_FINLINE FROST_AMP_CLIP_OPT void frost_amphead_run(
         prev = in;
     }
     for (i = 0; i < n; ++i) {
-        float u = out[i], v = vb[i], c, w, den = 1.0f + sag * env;
+        float u = out[i];
+        float v = vb[i];
+        float c;
+        float w;
+        float den = 1.0f + sag * env;
         /* Presence, bass and reduction are linear: normalize once after
          * reduction, rather than multiplying both oversampled values. Their
          * histories use raw power-stage units; envelope/DC stay normalized. */

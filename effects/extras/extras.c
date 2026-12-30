@@ -26,18 +26,29 @@ FROST_HOT FROST_NOINLINE FROST_OVL(rotary) void frost_rotary_block(
     void *state, const float *x, float *out, unsigned n, const float *p, const float *p_start)
 {
     FrostRotary *s = (FrostRotary *)state;
-    unsigned m, pos = s->pos;
+    unsigned m;
+    unsigned pos = s->pos;
     const unsigned bass = frost_bass_on(p[4]);
-    const float fast = p[0] > 1.5f   ? 1.4f
-                       : p[0] > 0.5f ? 1.0f
-                                     : 0.0f, /* TURBO: horn 9.2 Hz, drum 8.0 Hz */
-        depth = p[1] * 0.01f, bal = p[2] * 0.01f, level = frost_level(p[3]),
-                gs = bass ? frost_onepole(120.0f) : 0.0f;
-    const float horn_to = 0.8f + 6.0f * fast, drum_to = 0.67f + 5.23f * fast,
-                swing = 5.44217687f * depth, horn_am = 0.45f * depth, drum_am = 0.30f * depth;
-    float horn_rate = s->horn_rate, drum_rate = s->drum_rate, horn_phase = s->horn_phase,
-          drum_phase = s->drum_phase, split = s->split, tone = s->tone, sub = s->sub;
-    float wh = bal * 2.0f, wd = (1.0f - bal) * 2.0f;
+    const float fast = p[0] > 1.5f ? 1.4f : p[0] > 0.5f ? 1.0f : 0.0f;
+    const float /* TURBO: horn 9.2 Hz, drum 8.0 Hz */
+        depth = p[1] * 0.01f;
+    const float bal = p[2] * 0.01f;
+    const float level = frost_level(p[3]);
+    const float gs = bass ? frost_onepole(120.0f) : 0.0f;
+    const float horn_to = 0.8f + 6.0f * fast;
+    const float drum_to = 0.67f + 5.23f * fast;
+    const float swing = 5.44217687f * depth;
+    const float horn_am = 0.45f * depth;
+    const float drum_am = 0.30f * depth;
+    float horn_rate = s->horn_rate;
+    float drum_rate = s->drum_rate;
+    float horn_phase = s->horn_phase;
+    float drum_phase = s->drum_phase;
+    float split = s->split;
+    float tone = s->tone;
+    float sub = s->sub;
+    float wh = bal * 2.0f;
+    float wd = (1.0f - bal) * 2.0f;
     if (wh > 1.0f) {
         wh = 1.0f;
     }
@@ -47,8 +58,17 @@ FROST_HOT FROST_NOINLINE FROST_OVL(rotary) void frost_rotary_block(
     (void)p_start;
     for (m = 0; m < n; ++m) {
         const float xm = x[m];
-        float lo, hi, sh, sd, d, f, a, b;
-        unsigned i, j, k;
+        float lo;
+        float hi;
+        float sh;
+        float sd;
+        float d;
+        float f;
+        float a;
+        float b;
+        unsigned i;
+        unsigned j;
+        unsigned k;
         horn_rate += (horn_to - horn_rate) * 3.472875e-05f;
         drum_rate += (drum_to - drum_rate) * 8.360625e-06f;
         horn_phase = frost_phase_advance(horn_phase, horn_rate);
@@ -107,11 +127,13 @@ FROST_HOT FROST_NOINLINE FROST_OVL(ringmod) void frost_ringmod_block(
 {
     FrostRingMod *s = (FrostRingMod *)state;
     unsigned i;
-    const float m = p[1] * 0.01f, rate = p[0];
+    const float m = p[1] * 0.01f;
+    const float rate = p[0];
     float phase = s->phase;
     (void)p_start;
     for (i = 0; i < n; ++i) {
-        const float xi = x[i], c = frost_sin01_inl(phase);
+        const float xi = x[i];
+        const float c = frost_sin01_inl(phase);
         phase = frost_phase_advance(phase, rate);
         out[i] = xi + m * (xi * c - xi);
     }
@@ -140,9 +162,11 @@ FROST_HOT FROST_NOINLINE FROST_OVL(crusher) void frost_crusher_block(
 {
     FrostCrusher *s = (FrostCrusher *)state;
     unsigned i;
-    const float inc = p[1] * (1000.0f / FROST_FS), q = frost_exp2(p[0] - 1.0f),
-                mix = p[2] * 0.01f; /* RATE in kHz */
-    float acc = s->acc, held = s->held;
+    const float inc = p[1] * (1000.0f / FROST_FS);
+    const float q = frost_exp2(p[0] - 1.0f);
+    const float mix = p[2] * 0.01f; /* RATE in kHz */
+    float acc = s->acc;
+    float held = s->held;
     (void)p_start;
     for (i = 0; i < n; ++i) {
         const float xi = x[i];
@@ -180,12 +204,20 @@ FROST_HOT FROST_NOINLINE FROST_OVL(harmtrem) void frost_harmtrem_block(
 {
     FrostHarmTrem *s = (FrostHarmTrem *)state;
     unsigned i;
-    const float dep = p[1] * 0.01f, rate = p[0], level = frost_level(p[2]);
-    float phase = s->phase, gl = s->gl, gh = s->gh, lo1 = s->lo1, lo2 = s->lo2;
+    const float dep = p[1] * 0.01f;
+    const float rate = p[0];
+    const float level = frost_level(p[2]);
+    float phase = s->phase;
+    float gl = s->gl;
+    float gh = s->gh;
+    float lo1 = s->lo1;
+    float lo2 = s->lo2;
     (void)p_start;
     for (i = 0; i < n; ++i) {
-        const float xi = x[i], lfo = frost_sin01_inl(phase);
-        float lo, hi;
+        const float xi = x[i];
+        const float lfo = frost_sin01_inl(phase);
+        float lo;
+        float hi;
         phase = frost_phase_advance(phase, rate);
         gl += (1.0f - dep * (0.5f + 0.5f * lfo) - gl) * 0.0294386683f;
         gh += (1.0f - dep * (0.5f - 0.5f * lfo) - gh) * 0.0294386683f;
@@ -236,7 +268,9 @@ static inline __attribute__((always_inline)) float muff_step(float x,
                                                              float *a0,
                                                              float *a2)
 {
-    float y = frost_hp(in_hp, x, 0.00520871499f), lo, hi; /* frost_onepole(40) */
+    float y = frost_hp(in_hp, x, 0.00520871499f);
+    float lo;
+    float hi; /* frost_onepole(40) */
     y = frost_soft_clip_aa(a0, drive * y);
     y = frost_lp(mid, y, 0.395587232f); /* frost_onepole(5000) */
     y = frost_soft_clip_aa(a2, 6.0f * y);
@@ -249,11 +283,19 @@ FROST_HOT FROST_NOINLINE FROST_OVL(muff) void frost_muff_block(
     void *state, const float *x, float *out, unsigned n, const float *p, const float *p_start)
 {
     FrostMuff *s = (FrostMuff *)state;
-    const float g = p[0] * 0.01f, t = p[1] * 0.01f, drive = 7.0f + 170.0f * g * g,
-                level = 0.5f * frost_level(p[2]), gl = (1.0f - t) * 1.6f * level,
-                gh = t * 1.3f * level;
-    float in_hp = s->in_hp, mid = s->mid_lp, out_hp = s->out_hp, tl = s->tone_lp, th = s->tone_hp,
-          a0 = s->aa[0], a2 = s->aa[2];
+    const float g = p[0] * 0.01f;
+    const float t = p[1] * 0.01f;
+    const float drive = 7.0f + 170.0f * g * g;
+    const float level = 0.5f * frost_level(p[2]);
+    const float gl = (1.0f - t) * 1.6f * level;
+    const float gh = t * 1.3f * level;
+    float in_hp = s->in_hp;
+    float mid = s->mid_lp;
+    float out_hp = s->out_hp;
+    float tl = s->tone_lp;
+    float th = s->tone_hp;
+    float a0 = s->aa[0];
+    float a2 = s->aa[2];
     (void)p_start;
     {
         float lg = frost_level(p[2]);
@@ -307,12 +349,16 @@ FROST_HOT FROST_NOINLINE FROST_OVL(swell) void frost_swell_block(
 {
     FrostSwell *s = (FrostSwell *)state;
     unsigned i;
-    const float th = frost_db_to_gain(-30.0f - 0.3f * p[1]), half = 0.5f * th,
-                step = 1000.0f / (FROST_FS * p[0]), level = frost_level(p[2]);
-    float env = s->env, gain = s->gain;
+    const float th = frost_db_to_gain(-30.0f - 0.3f * p[1]);
+    const float half = 0.5f * th;
+    const float step = 1000.0f / (FROST_FS * p[0]);
+    const float level = frost_level(p[2]);
+    float env = s->env;
+    float gain = s->gain;
     (void)p_start;
     for (i = 0; i < n; ++i) {
-        const float xi = x[i], a = frost_absf(xi);
+        const float xi = x[i];
+        const float a = frost_absf(xi);
         env += (a - env) *
                (a > env ? 0.0204147938f : 0.00034913039f); /* ~1 ms attack, ~60 ms release */
         if (env < half) {

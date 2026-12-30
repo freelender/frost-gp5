@@ -23,7 +23,8 @@ FROST_HOT FROST_LARGE_ONLY void frost_chorus_block(
     }
     {
         const float g = frost_onepole(120.0f);
-        float lp = c->ring->valid ? c->blp : 0.0f, lo = lp;
+        float lp = c->ring->valid ? c->blp : 0.0f;
+        float lo = lp;
         unsigned i;
         for (i = 0; i < n; ++i) {
             y[i] = frost_bass_split(&lp, x[i], g);

@@ -68,7 +68,10 @@ typedef struct {
 } FrostTsCoef;
 static inline __attribute__((always_inline)) void ts_coef(FrostTsCoef *c, const float *p)
 {
-    float t = p[0] * 0.01f, rd = 500e3f * t * t, fc, tone = p[1] * 0.01f;
+    float t = p[0] * 0.01f;
+    float rd = 500e3f * t * t;
+    float fc;
+    float tone = p[1] * 0.01f;
     c->ts9 = p[3] > 0.5f;
     c->g = (51e3f + rd) * (1.0f / 4.7e3f);
     c->a720 = frost_onepole(720.0f);
@@ -87,7 +90,10 @@ static inline __attribute__((always_inline)) void ts_coef(FrostTsCoef *c, const 
 static inline __attribute__((always_inline)) float
 ts_step(FrostDrive *s, float x, const FrostTsCoef *c)
 {
-    float v, y, lp, out;
+    float v;
+    float y;
+    float lp;
+    float out;
     v = frost_hp(&s->z[0], x, c->a720) * c->g;
     v = frost_lp(&s->z[1], v, c->afc);
     y = x + 0.45f * frost_soft_clip_aa(&s->z[6], v * (1.0f / 0.45f)); /* 32d: ADAA1 */
@@ -144,7 +150,8 @@ float frost_ts_sample(FrostDrive *s, float x, const float *p)
 static inline __attribute__((always_inline)) void bd2_knobs(FrostDrive *s, const float *p)
 {
     if (frost_knobs_changed(&s->kc, p, 3u)) { /* 9-slot work: knob-derived values */
-        float t = p[0] * 0.01f, tone = p[1] * 0.01f;
+        float t = p[0] * 0.01f;
+        float tone = p[1] * 0.01f;
         s->c[0] = 1.5f + 30.0f * t * t;
         s->c[1] = frost_soft_clip(0.15f);
         s->c[2] = 1.2f + 14.0f * t;
@@ -154,7 +161,9 @@ static inline __attribute__((always_inline)) void bd2_knobs(FrostDrive *s, const
 }
 static inline __attribute__((always_inline)) float bd2_step(FrostDrive *s, float x, const float *c)
 {
-    float v, low, hi;
+    float v;
+    float low;
+    float hi;
 
     v = frost_hp(&s->z[0], x, frost_onepole(60.0f)) * c[0];
     v = frost_soft_clip_aa(&s->z[6], v + 0.15f) - c[1]; /* 32d: ADAA1 */
@@ -214,7 +223,8 @@ typedef struct {
 } FrostKlonCoef;
 static inline __attribute__((always_inline)) void klon_coef(FrostKlonCoef *c, const float *p)
 {
-    float t = p[0] * 0.01f, tr = p[1] * 0.01f;
+    float t = p[0] * 0.01f;
+    float tr = p[1] * 0.01f;
     c->drive = 1.0f + 60.0f * t * t;
     c->clean = 1.0f - 0.8f * t;
     c->dirty = 0.2f + 0.8f * t;
@@ -224,7 +234,9 @@ static inline __attribute__((always_inline)) void klon_coef(FrostKlonCoef *c, co
 static inline __attribute__((always_inline)) float
 klon_step(FrostDrive *s, float x, const FrostKlonCoef *c)
 {
-    float d, sum, hi;
+    float d;
+    float sum;
+    float hi;
     d = (x + 1.5f * frost_hp(&s->z[0], x, frost_onepole(400.0f))) * c->drive;
     d = 6.0f * frost_soft_clip_aa(&s->z[6], d * (1.0f / 6.0f));
     d = 0.35f * frost_germanium_clip_aa(&s->z[8], d * (1.0f / 0.35f)) * 2.2f;
@@ -279,7 +291,8 @@ typedef struct {
  * only: no division at run time. */
 static inline __attribute__((always_inline)) void bb_coef(FrostBbCoef *c, const float *p)
 {
-    float t = p[0] * 0.01f, tone = p[1] * 0.01f;
+    float t = p[0] * 0.01f;
+    float tone = p[1] * 0.01f;
     c->drive = 2.0f + 60.0f * t * t;
     c->tone = 0.25f + 1.5f * tone;
     c->level = frost_level(p[2]);
@@ -303,7 +316,10 @@ static inline __attribute__((always_inline)) void bb_coef(FrostBbCoef *c, const 
 static inline __attribute__((always_inline)) float
 bb_step(FrostDrive *s, float x, const FrostBbCoef *c)
 {
-    float hp, v, y, lp;
+    float hp;
+    float v;
+    float y;
+    float lp;
     hp = frost_hp(&s->z[0], x, frost_onepole(50.0f));
     v = frost_lp(&s->z[1], hp * c->drive, frost_onepole(8000.0f));
     y = hp + c->clip * frost_soft_clip_aa(&s->z[6], v * c->inv);
@@ -364,7 +380,8 @@ static inline __attribute__((always_inline)) void
 ocd_knobs(FrostDrive *s, const float *p, unsigned hp_mode)
 {
     if (frost_knobs_changed(&s->kc, p, 4u)) { /* 9-slot work: knob-derived values */
-        float t = p[0] * 0.01f, fc;
+        float t = p[0] * 0.01f;
+        float fc;
         s->c[0] = 1.0f + (hp_mode ? 180.0f : 120.0f) * t * t;
         s->c[1] = 4.0f * frost_soft_clip(0.02f);
         fc = 700.0f * frost_exp2(3.585f * p[1] * 0.01f) * (hp_mode ? 1.0f : 0.7f);
@@ -376,7 +393,9 @@ ocd_knobs(FrostDrive *s, const float *p, unsigned hp_mode)
 static inline __attribute__((always_inline)) float
 ocd_step(FrostDrive *s, float x, unsigned hp_mode, float c0, float c1, float c2, float c3, float c4)
 {
-    float v, m, band;
+    float v;
+    float m;
+    float band;
     v = frost_hp(&s->z[0], x, frost_onepole(90.0f)) * c0;
     v = 4.0f * frost_soft_clip_aa(&s->z[6], (v + 0.08f) * 0.25f) - c1; /* 32d: ADAA1 */
     m = v * (1.0f / 0.9f);
@@ -396,7 +415,11 @@ FROST_HOT FROST_NOINLINE FROST_OVL(ocd) void frost_ocd_block(
 {
     FrostDrive *s = (FrostDrive *)state;
     unsigned hp_mode = p[3] > 0.5f;
-    float c0, c1, c2, c3, c4;
+    float c0;
+    float c1;
+    float c2;
+    float c3;
+    float c4;
     (void)p_start;
     ocd_knobs(s, p, hp_mode);
     c0 = s->c[0];
@@ -436,7 +459,11 @@ float frost_ocd_sample(FrostDrive *s, float x, const float *p)
 FROST_HOT FROST_CORE FROST_NOINLINE FROST_AUDIO_RAM float
 frost_ds1_sample(FrostDrive *s, float x, const float *p)
 {
-    float b, v, lp, hp, tone = p[1] * 0.01f;
+    float b;
+    float v;
+    float lp;
+    float hp;
+    float tone = p[1] * 0.01f;
     b = frost_hp(&s->z[0], x, frost_onepole(100.0f)) * 4.0f;
     b = 4.5f * frost_soft_clip(b * (1.0f / 4.5f));
     if (frost_knobs_changed(&s->kc, p, 1u)) {
@@ -461,7 +488,11 @@ frost_ds1_sample(FrostDrive *s, float x, const float *p)
 static inline __attribute__((always_inline)) void rat_knobs(FrostDrive *s, const float *p)
 {
     if (frost_knobs_changed(&s->kc, p, 3u)) { /* 9-slot work: knob-derived values */
-        float t = p[0] * 0.01f, rd = 100e3f * t * t, g, fc, r;
+        float t = p[0] * 0.01f;
+        float rd = 100e3f * t * t;
+        float g;
+        float fc;
+        float r;
         s->c[0] = rd * (1.0f / 560.0f);
         s->c[1] = rd * (1.0f / 47.0f);
         g = 1.0f + rd * (1.0f / 560.0f) + rd * (1.0f / 47.0f);
@@ -511,7 +542,10 @@ FROST_HOT FROST_NOINLINE FROST_OVL(rat) void frost_rat_block(
     void *state, const float *x, float *y, unsigned n, const float *p, const float *p_start)
 {
     FrostDrive *s = (FrostDrive *)state;
-    float c[5], clip, inv, comp;
+    float c[5];
+    float clip;
+    float inv;
+    float comp;
     (void)p_start;
     rat_knobs(s, p);
     c[0] = s->c[0];
@@ -553,8 +587,11 @@ float frost_rat_sample(FrostDrive *s, float x, const float *p)
 static inline __attribute__((always_inline)) void distplus_knobs(FrostDrive *s, const float *p)
 {
     if (frost_knobs_changed(&s->kc, p, 2u)) { /* 9-slot work: knob-derived values */
-        float t = p[0] * 0.01f, rp = 1e6f * (1.0f - t) * (1.0f - t), rt = 4.7e3f + rp,
-              g = 1.0f + 1e6f / rt, fc;
+        float t = p[0] * 0.01f;
+        float rp = 1e6f * (1.0f - t) * (1.0f - t);
+        float rt = 4.7e3f + rp;
+        float g = 1.0f + 1e6f / rt;
+        float fc;
         fc = 1.0f / (2.0f * FROST_PI * rt * 47e-9f);
         s->c[0] = g - 1.0f;
         s->c[1] = frost_onepole(fc);

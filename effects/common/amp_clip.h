@@ -12,7 +12,13 @@
  * float rounding; the denominators stay in [27,108], so b*d cannot overflow. */
 FROST_FINLINE FROST_AMP_CLIP_OPT void frost_amp_clip2(float *u, float *v)
 {
-    float x = *u, y = *v, nx, dx, ny, dy, r;
+    float x = *u;
+    float y = *v;
+    float nx;
+    float dx;
+    float ny;
+    float dy;
+    float r;
     if (x > 3.0f) {
         nx = 1.0f;
         dx = 1.0f;
@@ -47,8 +53,15 @@ FROST_FINLINE FROST_AMP_CLIP_OPT void frost_amp_clip2(float *u, float *v)
 FROST_FINLINE FROST_AMP_CLIP_OPT void
 frost_amp_clip2_sag(float *u, float *v, float power, float den)
 {
-    float x = *u * power, y = *v * power, d2 = 27.0f * den * den, lim = 3.0f * den, nx, dx, ny, dy,
-          r;
+    float x = *u * power;
+    float y = *v * power;
+    float d2 = 27.0f * den * den;
+    float lim = 3.0f * den;
+    float nx;
+    float dx;
+    float ny;
+    float dy;
+    float r;
     if (x > lim) {
         nx = 1.0f;
         dx = 1.0f;
@@ -83,7 +96,15 @@ frost_amp_clip2_sag(float *u, float *v, float power, float den)
 FROST_FINLINE FROST_AMP_CLIP_OPT void
 frost_amp_clip2b(float *u, float *v, float bias, float K, float nb)
 {
-    float in = *u, x = in + bias, nx, dx, ny, dy, r, skew = 216.0f * bias / K, zero = nb / K;
+    float in = *u;
+    float x = in + bias;
+    float nx;
+    float dx;
+    float ny;
+    float dy;
+    float r;
+    float skew = 216.0f * bias / K;
+    float zero = nb / K;
     if (__builtin_fabsf(x) > 3.0f) {
         nx = (x > 0.0f ? 1.0f : -1.0f) - zero;
         dx = 1.0f;

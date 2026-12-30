@@ -66,7 +66,8 @@ bd_t2u(float *z, float x, float b1, float a1, float a2)
 static inline __attribute__((always_inline)) float
 bd_t2z(float *z, float x, float k, float a1, float a2)
 {
-    float kx = k * x, y = kx + z[0];
+    float kx = k * x;
+    float y = kx + z[0];
     z[0] = a1 * y + z[1];
     z[1] = kx + a2 * y;
     return y;
@@ -129,7 +130,8 @@ static FROST_NOINLINE
 FROST_OVL(bassdrv) void bd_pres_run(float (*zs)[2], const float *x, float *y, unsigned n, float g)
 {
     float z[3][2];
-    unsigned i, j;
+    unsigned i;
+    unsigned j;
     for (j = 0; j < 3u; ++j) {
         z[j][0] = zs[j][0];
         z[j][1] = zs[j][1];
@@ -146,7 +148,8 @@ static FROST_NOINLINE
 FROST_OVL(bassdrv) void bd_high_run(float (*zs)[2], const float *x, float *y, unsigned n, float g)
 {
     float z[3][2];
-    unsigned i, j;
+    unsigned i;
+    unsigned j;
     for (j = 0; j < 3u; ++j) {
         z[j][0] = zs[j][0];
         z[j][1] = zs[j][1];
@@ -171,7 +174,8 @@ static inline __attribute__((always_inline)) void bd_run(FrostBassdrv *s,
                                                          float drive,
                                                          float level)
 {
-    unsigned i, j;
+    unsigned i;
+    unsigned j;
     bd_pres_run(s->pres[par], x, y, n, presence);
     if (n > 1u) {
         bd_pres_run(s->pres[par ^ 1u], x + 1, y + 1, n - 1u, presence);
@@ -217,16 +221,23 @@ FROST_HOT FROST_NOINLINE FROST_OVL(bassdrv) void frost_bassdrv_block(
     void *state, const float *x, float *y, unsigned n, const float *p, const float *p_start)
 {
     FrostBassdrv *s = (FrostBassdrv *)state;
-    unsigned i = 0, cnt = s->count;
-    const float A = frost_clampf(p[0] * 0.01f, 0.0f, 1.0f), B
-    = frost_clampf(p[1] * 0.01f, 0.0f, 1.0f), C = frost_clampf(p[2] * 0.01f, 0.0f, 1.0f),
-                                              D = frost_clampf(p[3] * 0.01f, 0.0f, 1.0f),
-                                              E = frost_clampf(p[4] * 0.01f, 0.0f, 1.0f);
-    const float presence = A * A * A * A * A * 8.0f, high = B
+    unsigned i = 0;
+    unsigned cnt = s->count;
+    const float A = frost_clampf(p[0] * 0.01f, 0.0f, 1.0f);
+    const float B
+    = frost_clampf(p[1] * 0.01f, 0.0f, 1.0f);
+    const float C = frost_clampf(p[2] * 0.01f, 0.0f, 1.0f);
+    const float D = frost_clampf(p[3] * 0.01f, 0.0f, 1.0f);
+    const float E = frost_clampf(p[4] * 0.01f, 0.0f, 1.0f);
+    const float presence = A * A * A * A * A * 8.0f;
+    const float high = B
     *B
     *B
-    *4.0f, mid = C * C, low = D * 0.25f, drive = E * 2.0f,
-           level = frost_clampf(p[5] * 0.02f, 0.0f, 2.0f);
+    *4.0f;
+    const float mid = C * C;
+    const float low = D * 0.25f;
+    const float drive = E * 2.0f;
+    const float level = frost_clampf(p[5] * 0.02f, 0.0f, 2.0f);
     (void)p_start;
     while (i < n) {
         unsigned len = 64u - (cnt & 63u);

@@ -33,19 +33,29 @@ FROST_HOT FROST_NOINLINE FROST_OVL(flutter) void frost_flutter_block(
     void *state, const float *x, float *y, unsigned n, const float *p, const float *p_start)
 {
     FrostFlutter *s = (FrostFlutter *)state;
-    unsigned i, wr = s->wr;
+    unsigned i;
+    unsigned wr = s->wr;
     int16_t *buf = s->buf;
-    const float A = frost_clampf(p[0] * 0.01f, 0.0f, 1.0f), B
-    = frost_clampf(p[1] * 0.01f, 0.0f, 1.0f),
-        A2 = A * A, depth = A2 * A2 * 97.9591837f, /* up to 2 x 90 samples */
+    const float A = frost_clampf(p[0] * 0.01f, 0.0f, 1.0f);
+    const float B
+    = frost_clampf(p[1] * 0.01f, 0.0f, 1.0f);
+    const float A2 = A * A;
+    const float depth = A2 * A2 * 97.9591837f;
+    const float /* up to 2 x 90 samples */
         freq = B
     *B
     *B
-    *(0.018375f / 6.28318531f), /* the original's 0.02 B^3 radians, in cycles */
-        wet = frost_clampf(p[2] * 0.01f, 0.0f, 1.0f), dry = 1.0f - wet;
-    const unsigned bass = frost_bass_on(p[3]), c0 = (unsigned)depth;
-    const float cf = depth - (float)c0, gx = bass ? frost_onepole(150.0f) : 0.0f;
-    float ph = s->phase, nm = s->nextmax, bl = s->blp;
+    *(0.018375f / 6.28318531f);
+    const float /* the original's 0.02 B^3 radians, in cycles */
+        wet = frost_clampf(p[2] * 0.01f, 0.0f, 1.0f);
+    const float dry = 1.0f - wet;
+    const unsigned bass = frost_bass_on(p[3]);
+    const unsigned c0 = (unsigned)depth;
+    const float cf = depth - (float)c0;
+    const float gx = bass ? frost_onepole(150.0f) : 0.0f;
+    float ph = s->phase;
+    float nm = s->nextmax;
+    float bl = s->blp;
     uint32_t r = s->rng;
     (void)p_start;
     if (!buf) {
@@ -56,7 +66,10 @@ FROST_HOT FROST_NOINLINE FROST_OVL(flutter) void frost_flutter_block(
     }
     for (i = 0; i < n; ++i) {
         const float xi = x[i];
-        float off, f, a, b;
+        float off;
+        float f;
+        float a;
+        float b;
         unsigned n0;
         buf[wr] = frost_pcm16(xi);
         off = depth + depth * frost_sin01_inl(ph);
@@ -74,8 +87,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(flutter) void frost_flutter_block(
         b = frost_unpcm16(buf[(wr - n0 - 1u) & FL_MASK]);
         a += (b - a) * f;
         if (bass) {
-            const float ca = frost_unpcm16(buf[(wr - c0) & FL_MASK]),
-                        cb = frost_unpcm16(buf[(wr - c0 - 1u) & FL_MASK]);
+            const float ca = frost_unpcm16(buf[(wr - c0) & FL_MASK]);
+            const float cb = frost_unpcm16(buf[(wr - c0 - 1u) & FL_MASK]);
             bl += gx * ((ca + (cb - ca) * cf - a) - bl);
             a += bl;
         }

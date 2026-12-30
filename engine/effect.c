@@ -22,7 +22,8 @@ static void eq_reset(FrostEffectState *s)
 }
 static void ir_reset(FrostEffectState *s)
 {
-    unsigned i, taps = frost_ir_history_taps(s->ir->taps);
+    unsigned i;
+    unsigned taps = frost_ir_history_taps(s->ir->taps);
     for (i = 0; i < taps; ++i) {
         s->ir->history[i] = 0.0f;
     }
@@ -2294,7 +2295,8 @@ FROST_HOT static float effect_smooth(float current, float target)
  * Keep the glide and the stored smoothing state unchanged. */
 static inline __attribute__((always_inline)) float ir_cut_value(const FrostInstance *s, unsigned p)
 {
-    const float current = s->current[p], target = s->target[p];
+    const float current = s->current[p];
+    const float target = s->target[p];
     return effect_smooth(current, target) == current ? target : current;
 }
 /* Keep this control resolution out of the resident fallback mixer; it runs
@@ -2364,8 +2366,13 @@ FROST_HOT FROST_CORE static int instance_settled(const FrostInstance *s, const F
 FROST_HOT static unsigned
 reverb_process(FrostInstance *s, const FrostEffect *d, float *x, unsigned count)
 {
-    float p[FROST_REVERB_CHUNK][4], w[FROST_REVERB_CHUNK], y[FROST_REVERB_CHUNK];
-    unsigned base, k, j, n;
+    float p[FROST_REVERB_CHUNK][4];
+    float w[FROST_REVERB_CHUNK];
+    float y[FROST_REVERB_CHUNK];
+    unsigned base;
+    unsigned k;
+    unsigned j;
+    unsigned n;
     /* 26a: settled (fixed point at block start) -> stage constants; exact. */
     int settled = instance_settled(s, d);
     for (base = 0; base < count; base += n) {
@@ -2422,7 +2429,10 @@ instance_ir_process_pairs(FrostInstance *s, const FrostEffect *d, float *x, unsi
         n = 1;
     }
     for (; n + 1 < count; n += 2) {
-        float in0 = x[n], in1 = x[n + 1], a, b;
+        float in0 = x[n];
+        float in1 = x[n + 1];
+        float a;
+        float b;
         frost_ir_pair(s->state.ir, in0, in1, &a, &b);
         s->wet = effect_smooth(s->wet, s->wet_target);
         s->current[0] = effect_smooth(s->current[0], s->target[0]);
@@ -2470,7 +2480,8 @@ instance_ir_process_block(FrostInstance *s, float *x, unsigned count)
     /* 28a: at a smoothing fixed point every later step returns the same wet and
      * level (targets change only between blocks), so skipping it is exact. */
     if (instance_settled(s, d)) {
-        const float wet = s->wet, level = s->current[0];
+        const float wet = s->wet;
+        const float level = s->current[0];
         for (n = 1; n < count; ++n) {
             float in = x[n];
             x[n] = in + wet * (y[n - 1] * level - in);
@@ -2521,7 +2532,8 @@ frost_instance_ir_fft(FrostInstance *s, const FrostEffect *d, float *x)
     __asm__ volatile(".rept 10\n\tnop\n\t.endr");
 #endif
     if (instance_settled(s, d)) {
-        const float wet = s->wet, level = s->current[0];
+        const float wet = s->wet;
+        const float level = s->current[0];
         frost_ir_fft_block(ir, x, y);
         (void)frost_ir_cut_current(s, y, y); /* LOW/HIGH CUT */
         s->current[FROST_PARAMETERS] = s->wet_target;
@@ -2591,7 +2603,8 @@ frost_instance_ir_remote(FrostInstance *s, const FrostEffect *d, float *x)
     }
     y = frost_ir_cut_current(s, y, cut); /* LOW/HIGH CUT */
     if (instance_settled(s, d)) {
-        const float wet = s->wet, level = s->current[0];
+        const float wet = s->wet;
+        const float level = s->current[0];
         s->current[FROST_PARAMETERS] = s->wet_target;
         s->suspended = 0;
         for (n = 0; n < FROST_IR_FFT_BLOCK; ++n) {
@@ -2646,7 +2659,9 @@ FROST_NOINLINE FROST_HOT FROST_CORE FROST_COLD static unsigned
 rv6_process_settled(FrostInstance *s, float *x, unsigned count, float wet)
 {
     float y[FROST_IR_BLOCK_MAX];
-    unsigned base, m, n;
+    unsigned base;
+    unsigned m;
+    unsigned n;
     for (base = 0; base < count; base += m) {
         m = count - base;
         if (m > FROST_IR_BLOCK_MAX) {
@@ -2673,7 +2688,9 @@ FROST_NOINLINE FROST_HOT FROST_XCODE unsigned
 frost_spring_settled(FrostInstance *s, float *x, unsigned count, float wet)
 {
     float y[64];
-    unsigned base, m, n;
+    unsigned base;
+    unsigned m;
+    unsigned n;
     for (base = 0; base < count; base += m) {
         m = count - base;
         if (m > 64u) {
@@ -2815,7 +2832,9 @@ FROST_NOINLINE FROST_HOT FROST_AUDIO_RAM FROST_COLD static unsigned
 block_settled(FrostInstance *s, float *x, unsigned count, float wet, FrostBlockFn kernel)
 {
     float y[64];
-    unsigned base, m, n;
+    unsigned base;
+    unsigned m;
+    unsigned n;
     for (base = 0; base < count; base += m) {
         m = count - base;
         if (m > 64u) {
@@ -2846,8 +2865,13 @@ unsigned frost_nam_ramped(FrostInstance *s, const FrostEffect *d, float *x, unsi
 FROST_NOINLINE FROST_HOT unsigned
 frost_nam_ramped(FrostInstance *s, const FrostEffect *d, float *x, unsigned count)
 {
-    float y[64], wet[64], p0[FROST_PARAMETERS + 1];
-    unsigned base, m, n, j;
+    float y[64];
+    float wet[64];
+    float p0[FROST_PARAMETERS + 1];
+    unsigned base;
+    unsigned m;
+    unsigned n;
+    unsigned j;
     FrostBlockFn kernel = frost_nam_block_kernel;
     for (base = 0; base < count; base += m) {
         m = count - base;
@@ -2864,7 +2888,8 @@ frost_nam_ramped(FrostInstance *s, const FrostEffect *d, float *x, unsigned coun
         /* Independent recurrences: retain the exact m smoothing steps and
          * final values, reading each parameter's flash metadata only once. */
         for (j = 0; j < d->parameter_count; ++j) {
-            float value = s->current[j], target = s->target[j];
+            float value = s->current[j];
+            float target = s->target[j];
             if (d->parameters[j].flags & FROST_PARAM_STEPPED) {
                 value = target;
             } else {
@@ -2903,8 +2928,12 @@ unsigned frost_instance_edit(FrostInstance *s, const FrostEffect *d, float *x, u
 FROST_NOINLINE FROST_HOT FROST_AUDIO_RAM unsigned
 frost_instance_edit(FrostInstance *s, const FrostEffect *d, float *x, unsigned count)
 {
-    float y[64], wet[64];
-    unsigned base, m, n, j;
+    float y[64];
+    float wet[64];
+    unsigned base;
+    unsigned m;
+    unsigned n;
+    unsigned j;
     for (base = 0; base < count; base += m) {
         m = count - base;
         if (m > 64u) {
@@ -2917,7 +2946,8 @@ frost_instance_edit(FrostInstance *s, const FrostEffect *d, float *x, unsigned c
         /* Independent recurrences: retain the exact m smoothing steps and
          * final values, reading each parameter's flash metadata only once. */
         for (j = 0; j < d->parameter_count; ++j) {
-            float value = s->current[j], target = s->target[j];
+            float value = s->current[j];
+            float target = s->target[j];
             if (d->parameters[j].flags & FROST_PARAM_STEPPED) {
                 value = target;
             } else {
@@ -3054,7 +3084,10 @@ FROST_XCODE_TAIL_APPEND FROST_NOINLINE unsigned
 frost_linesel_off(FrostInstance *s, float *x, unsigned count)
 {
     unsigned n;
-    float g = s->wet, target = s->wet_target, p[2], t;
+    float g = s->wet;
+    float target = s->wet_target;
+    float p[2];
+    float t;
     if (count > FROST_SIDE_BLOCK) {
         return FROST_TAIL_PASS;
     }
@@ -3120,8 +3153,12 @@ frost_split_process(FrostInstance *s, float *x, unsigned count)
     const float *in = frost_chain_dry;
     float *a = frost_split.a;
     unsigned n;
-    float g = s->wet, target = s->wet_target, p0 = s->current[0], p1 = s->current[1],
-          p2 = s->current[2], v;
+    float g = s->wet;
+    float target = s->wet_target;
+    float p0 = s->current[0];
+    float p1 = s->current[1];
+    float p2 = s->current[2];
+    float v;
     const float width = frost_stereo_output && frost_split.wide ? 0.01f : 0.0f;
     if (!in || count > FROST_SIDE_BLOCK) {
         return FROST_TAIL_PASS;
@@ -3131,7 +3168,8 @@ frost_split_process(FrostInstance *s, float *x, unsigned count)
     }
     if (frost_line_used &
         FROST_SPLIT_PENDING) { /* an earlier SPLIT: the sum of both paths is the new path A */
-        float b = frost_split.b0, step = (frost_split.b1 - b) * (1.0f / FROST_SIDE_BLOCK);
+        float b = frost_split.b0;
+        float step = (frost_split.b1 - b) * (1.0f / FROST_SIDE_BLOCK);
         for (n = 0; n < count; ++n) {
             b += step;
             x[n] = a[n] + x[n] * b;
@@ -3180,10 +3218,19 @@ frost_split_join(FrostInstance *s, float *x, unsigned count)
 {
     const float *a = frost_split.a;
     unsigned n;
-    float g = s->wet, target = s->wet_target, p0 = s->current[0], p1 = s->current[1], d, e, wet;
-    float b = frost_split.b0, bs = (frost_split.b1 - b) * (1.0f / FROST_SIDE_BLOCK),
-          w = frost_split.w0, ws = (frost_split.w1 - w) * (1.0f / FROST_SIDE_BLOCK);
-    const unsigned side = frost_side_used, wide = w != 0.0f || frost_split.w1 != 0.0f;
+    float g = s->wet;
+    float target = s->wet_target;
+    float p0 = s->current[0];
+    float p1 = s->current[1];
+    float d;
+    float e;
+    float wet;
+    float b = frost_split.b0;
+    float bs = (frost_split.b1 - b) * (1.0f / FROST_SIDE_BLOCK);
+    float w = frost_split.w0;
+    float ws = (frost_split.w1 - w) * (1.0f / FROST_SIDE_BLOCK);
+    const unsigned side = frost_side_used;
+    const unsigned wide = w != 0.0f || frost_split.w1 != 0.0f;
     if (g >= FROST_RAINSEL_ON) {
         g = 1.0f;
     }
@@ -3238,7 +3285,13 @@ frost_rainsel_process(FrostInstance *s, float *x, unsigned count)
 {
     const float *in = frost_chain_dry;
     unsigned n;
-    float g = s->wet, target = s->wet_target, p0 = s->current[0], p1 = s->current[1], dry, wet, y;
+    float g = s->wet;
+    float target = s->wet_target;
+    float p0 = s->current[0];
+    float p1 = s->current[1];
+    float dry;
+    float wet;
+    float y;
     if (!in || count > FROST_SIDE_BLOCK) {
         return FROST_TAIL_PASS;
     }
@@ -3387,8 +3440,14 @@ frost_tail_quiet(FrostInstance *s, unsigned count, unsigned quiet, float peak)
 FROST_AUDIO_RAM unsigned frost_tail_process(FrostInstance *s, float *x, unsigned count)
 {
     const FrostEffect *d;
-    float g, target, peak = 0.0f, in[FROST_TAIL_BLOCK], u[FROST_TAIL_BLOCK];
-    unsigned n, r, quiet;
+    float g;
+    float target;
+    float peak = 0.0f;
+    float in[FROST_TAIL_BLOCK];
+    float u[FROST_TAIL_BLOCK];
+    unsigned n;
+    unsigned r;
+    unsigned quiet;
     if (s->type - FROST_LINESEL <= FROST_RAINSEL - FROST_LINESEL || s->type == FROST_SPLIT) {
         return FROST_FAR(frost_selector_process)(s, x, count);
     }
@@ -3601,7 +3660,8 @@ frost_instance_process(FrostInstance *s, float *x, unsigned count)
             break;
         }
         for (n = 0; n < count; ++n) {
-            float in = x[n], y = sample(&s->state, in, s->current);
+            float in = x[n];
+            float y = sample(&s->state, in, s->current);
             x[n] = in + wet * (y - in);
             if (!frost_signal_valid(x[n])) {
                 return n;

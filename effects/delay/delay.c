@@ -25,7 +25,12 @@ FROST_HOT static float delay_tap(const FrostDelay *s, unsigned distance)
 }
 FROST_HOT FROST_AUDIO_RAM float frost_delay_sample(FrostDelay *s, float input, const float *p)
 {
-    float desired = p[0] * 48.0f, fraction, near, far, echo, write;
+    float desired = p[0] * 48.0f;
+    float fraction;
+    float near;
+    float far;
+    float echo;
+    float write;
     unsigned distance;
     if (desired > 22050.0f) {
         desired = 22050.0f;

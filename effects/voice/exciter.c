@@ -33,12 +33,20 @@ FROST_HOT FROST_NOINLINE FROST_OVL(exciter) void frost_exciter_block(
     FrostExciter *s = (FrostExciter *)state;
     unsigned i;
     const unsigned crisp = p[3] > 0.5f ? 1u : 0u;
-    const float a_tune =
-                    frost_onepole(2500.0f * frost_exp2(p[0] * 0.02f)), /* TUNE: 2.5 .. 10 kHz */
-        a_dc = frost_onepole(20.0f), a_ceil = frost_onepole(14000.0f),
-                g = (1.0f + 0.06f * p[1]) * (crisp ? 1.35f : 1.0f), wet = 0.0065f * p[2],
-                bias = crisp ? 0.0f : 0.15f; /* AIR: asymmetric clip (even harmonics) */
-    float zz = bias, lp0, lp1, dc, ceil, aa[2], rest;
+    const float a_tune = frost_onepole(2500.0f * frost_exp2(p[0] * 0.02f));
+    const float /* TUNE: 2.5 .. 10 kHz */
+        a_dc = frost_onepole(20.0f);
+    const float a_ceil = frost_onepole(14000.0f);
+    const float g = (1.0f + 0.06f * p[1]) * (crisp ? 1.35f : 1.0f);
+    const float wet = 0.0065f * p[2];
+    const float bias = crisp ? 0.0f : 0.15f; /* AIR: asymmetric clip (even harmonics) */
+    float zz = bias;
+    float lp0;
+    float lp1;
+    float dc;
+    float ceil;
+    float aa[2];
+    float rest;
     unsigned primed;
     (void)p_start;
     if (wet == 0.0f) {
@@ -62,7 +70,9 @@ FROST_HOT FROST_NOINLINE FROST_OVL(exciter) void frost_exciter_block(
         primed = 1u;
     }
     for (i = 0; i < n; ++i) {
-        float xi = x[i], hi, h;
+        float xi = x[i];
+        float hi;
+        float h;
         lp0 += a_tune * (xi - lp0);
         hi = xi - lp0;
         lp1 += a_tune * (hi - lp1);

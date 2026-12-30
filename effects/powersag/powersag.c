@@ -35,20 +35,24 @@ FROST_HOT FROST_NOINLINE FROST_OVL(powersag) void frost_powersag_block(
     void *state, const float *x, float *y, unsigned n, const float *p, const float *p_start)
 {
     FrostPowersag *s = (FrostPowersag *)state;
-    unsigned i, cnt = s->count;
-    const float A = frost_clampf(p[0] * 0.01f, 0.0f, 1.0f), A2 = A * A,
-                win = (float)((int)(A2 * A2 * 16383.0f) +
-                              1), /* the original's offset: 1..16384 samples */
-        coef = 2.0f / (1.08843537f * win + 1.0f),
-                floor_ = frost_exp2(-0.5f *
-                                    frost_log2(win)), /* 1 / sqrt(window): where the sag starts */
-        wet = frost_clampf(p[1] * 0.01f, -1.0f, 1.0f), level = frost_level(p[2]),
-                gdry =
-                    level * (wet < 0.0f ? 1.0f + wet : 1.0f); /* out = dry - (dry - sagged) wet */
+    unsigned i;
+    unsigned cnt = s->count;
+    const float A = frost_clampf(p[0] * 0.01f, 0.0f, 1.0f);
+    const float A2 = A * A;
+    const float win = (float)((int)(A2 * A2 * 16383.0f) + 1);
+    const float /* the original's offset: 1..16384 samples */
+        coef = 2.0f / (1.08843537f * win + 1.0f);
+    const float floor_ = frost_exp2(-0.5f * frost_log2(win));
+    const float /* 1 / sqrt(window): where the sag starts */
+        wet = frost_clampf(p[1] * 0.01f, -1.0f, 1.0f);
+    const float level = frost_level(p[2]);
+    const float gdry =
+        level * (wet < 0.0f ? 1.0f + wet : 1.0f); /* out = dry - (dry - sagged) wet */
     float avg = s->avg;
     (void)p_start;
     for (i = 0; i < n; ++i) {
-        const float xi = x[i], a = xi < 0.0f ? -xi : xi;
+        const float xi = x[i];
+        const float a = xi < 0.0f ? -xi : xi;
         float g;
         avg += coef * (a - avg);
         avg = avg > 1.0f ? 1.0f : avg;

@@ -111,7 +111,8 @@ static inline __attribute__((always_inline)) void lf_wr(int16_t *b, unsigned at,
 static inline __attribute__((always_inline)) float
 lf_ap(int16_t *b, unsigned base, unsigned t, unsigned len, float x, float g)
 {
-    float d = lf_rd(b, base + len - t), w = x + g * d;
+    float d = lf_rd(b, base + len - t);
+    float w = x + g * d;
     lf_wr(b, base - t, w);
     return d - g * w;
 }
@@ -120,7 +121,8 @@ static inline __attribute__((always_inline)) float
 lf_rdf(const int16_t *b, unsigned base, unsigned t, float d)
 {
     unsigned i = (unsigned)d;
-    float f = d - (float)i, a = lf_rd(b, base + i - t);
+    float f = d - (float)i;
+    float a = lf_rd(b, base + i - t);
     return a + f * (lf_rd(b, base + i + 1u - t) - a);
 }
 /* Triangle phase bent into a parabolic wave (within 0.6 dB of a sine). */
@@ -196,18 +198,21 @@ FROST_HOT FROST_NOINLINE FROST_OVL(lofi) void frost_lofi_block(
     FrostDelay *m = frost_ring_words(s->ring);
     unsigned i;
     LfK k;
-    const float q = p[0] * 0.01f, wear = p[1] * 0.01f, mix = p[3] * 0.01f,
-                size = 0.55f + 0.0045f * p[4];
+    const float q = p[0] * 0.01f;
+    const float wear = p[1] * 0.01f;
+    const float mix = p[3] * 0.01f;
+    const float size = 0.55f + 0.0045f * p[4];
     const unsigned st = frost_side_on(); /* stereo output: also write the side (engine/stereo.h) */
     const unsigned cut = p[6] > 0.5f ? LF_HQ_CUTS : LF_STD_CUTS; /* QUALITY: 0 STD, 1 HQ */
-    const unsigned
-        c1 = cut & LF_C1,
-        c2 = cut & LF_C2,
-        c3 = (LF_STD_CUTS & LF_HQ_CUTS & LF_C3)
-                 ? 1u
-                 : cut & LF_C3; /* both qualities step the LFOs: the per-step path compiles out */
-    const float ain = LF_HPOLE(frost_onepole(3800.0f)), img = LF_HPOLE(frost_onepole(5000.0f)),
-                hhz = LF_QPOLE(frost_onepole(3000.0f));
+    const unsigned c1 = cut & LF_C1;
+    const unsigned c2 = cut & LF_C2;
+    const unsigned c3 =
+        (LF_STD_CUTS & LF_HQ_CUTS & LF_C3)
+            ? 1u
+            : cut & LF_C3; /* both qualities step the LFOs: the per-step path compiles out */
+    const float ain = LF_HPOLE(frost_onepole(3800.0f));
+    const float img = LF_HPOLE(frost_onepole(5000.0f));
+    const float hhz = LF_QPOLE(frost_onepole(3000.0f));
     (void)p_start;
     k.dec = 0.40f + LF_DECR * q * (2.0f - q); /* 0.40 .. 0.96, most of the knob long */
     k.tone = LF_QPOLE(frost_onepole(700.0f + 35.0f * p[2])); /* TONE: 700 Hz .. 4.2 kHz */
@@ -224,13 +229,15 @@ FROST_HOT FROST_NOINLINE FROST_OVL(lofi) void frost_lofi_block(
     k.len[2] = size * (float)LF_L2;
     k.len[3] = size * (float)LF_L3;
     {
-        const unsigned il0 = (unsigned)(k.len[0] + 0.5f),
-                       il2 = (unsigned)(k.len[2] + 0.5f); /* C1: whole-sample reads */
+        const unsigned il0 = (unsigned)(k.len[0] + 0.5f);
+        const unsigned il2 = (unsigned)(k.len[2] + 0.5f); /* C1: whole-sample reads */
         /* After a reset the ring holds another effect's words: clear it in pieces over the first
          * 1,024 samples (16 blocks, 23 ms), silent wet meanwhile. */
         if (s->clear < LF_CLEAR) {
             uint32_t *w = (uint32_t *)(void *)m->line.pcm;
-            unsigned c = s->clear + n, b, e;
+            unsigned c = s->clear + n;
+            unsigned b;
+            unsigned e;
             if (c > LF_CLEAR) {
                 c = LF_CLEAR;
             }
@@ -250,16 +257,43 @@ FROST_HOT FROST_NOINLINE FROST_OVL(lofi) void frost_lofi_block(
         }
         {
             int16_t *b = m->line.pcm;
-            FrostDelayRate *rp = frost_ring_rate(s->ring, FROST_LOFI_WORDS), rt = *rp;
-            unsigned t = s->n, ph = s->ph, r = s->rng, sq = frost_side_pos;
-            float tm = s->to[0], ts = s->to[1], za0 = s->za[0], za1 = s->za[1], uh = s->uh,
-                  ol = s->ol, sl = s->sl, zm = s->zi[0], zs = s->zi[1], sp = s->sp, env = s->env,
-                  hz = s->hz, walk = s->walk;
-            float lp0 = s->lp[0], lp1 = s->lp[1], lp2 = s->lp[2], lp3 = s->lp[3], hp0 = s->hp[0],
-                  hp1 = s->hp[1], hp2 = s->hp[2], hp3 = s->hp[3];
-            float *sd = frost_side, mw = s->mw, mf = s->mf, dmw = s->dmw, dmf = s->dmf;
+            FrostDelayRate *rp = frost_ring_rate(s->ring, FROST_LOFI_WORDS);
+            FrostDelayRate rt = *rp;
+            unsigned t = s->n;
+            unsigned ph = s->ph;
+            unsigned r = s->rng;
+            unsigned sq = frost_side_pos;
+            float tm = s->to[0];
+            float ts = s->to[1];
+            float za0 = s->za[0];
+            float za1 = s->za[1];
+            float uh = s->uh;
+            float ol = s->ol;
+            float sl = s->sl;
+            float zm = s->zi[0];
+            float zs = s->zi[1];
+            float sp = s->sp;
+            float env = s->env;
+            float hz = s->hz;
+            float walk = s->walk;
+            float lp0 = s->lp[0];
+            float lp1 = s->lp[1];
+            float lp2 = s->lp[2];
+            float lp3 = s->lp[3];
+            float hp0 = s->hp[0];
+            float hp1 = s->hp[1];
+            float hp2 = s->hp[2];
+            float hp3 = s->hp[3];
+            float *sd = frost_side;
+            float mw = s->mw;
+            float mf = s->mf;
+            float dmw = s->dmw;
+            float dmf = s->dmf;
             for (i = 0; i < n; ++i) {
-                float u = 0.0f, wet = 0.0f, xi = x[i], sv = sp;
+                float u = 0.0f;
+                float wet = 0.0f;
+                float xi = x[i];
+                float sv = sp;
                 unsigned odd = frost_dr_in(&rt, xi, &u);
                 if (odd) {
                     float sw;
@@ -267,13 +301,25 @@ FROST_HOT FROST_NOINLINE FROST_OVL(lofi) void frost_lofi_block(
                     za1 += ain * (za0 - za1);
                     u = za1; /* anti-alias before the pair mean */
                     if (ph) {
-                        float in, w, f, d0, d1, d2, d3, a, bb, c, e, o, os;
+                        float in;
+                        float w;
+                        float f;
+                        float d0;
+                        float d1;
+                        float d2;
+                        float d3;
+                        float a;
+                        float bb;
+                        float c;
+                        float e;
+                        float o;
+                        float os;
                         /* wow (wandering) and flutter */
                         if (c3) {
                             if (!(t &
                                   15u)) { /* C3: where the LFOs will be 16 steps on; ramp there */
-                                float tw = lf_tri(&s->lfo[0], &s->lfo[1], 16.0f * LF_WOW_STEP),
-                                      tf = lf_tri(&s->lfo[2], &s->lfo[3], 16.0f * LF_FLUT_STEP);
+                                float tw = lf_tri(&s->lfo[0], &s->lfo[1], 16.0f * LF_WOW_STEP);
+                                float tf = lf_tri(&s->lfo[2], &s->lfo[3], 16.0f * LF_FLUT_STEP);
                                 walk += LF_WALK16 *
                                         ((float)(int32_t)lf_xs(&r) * (1.0f / 2147483648.0f) - walk);
                                 tw = 0.8f * tw + LF_WALKG * walk;

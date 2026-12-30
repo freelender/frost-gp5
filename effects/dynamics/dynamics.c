@@ -26,13 +26,19 @@ FROST_HOT FROST_NOINLINE FROST_OVL(dynacomp) void frost_dynacomp_block(
 {
     FrostDynaComp *s = (FrostDynaComp *)state;
     unsigned i;
-    const float sens = p[1] * 0.01f, level = frost_level(p[0]);
+    const float sens = p[1] * 0.01f;
+    const float level = frost_level(p[0]);
     const unsigned bass = frost_bass_on(p[2]);
-    float env = s->env, lp = s->lp, sc = s->sc, sm = s->sm;
+    float env = s->env;
+    float lp = s->lp;
+    float sc = s->sc;
+    float sm = s->sm;
     (void)p_start;
     for (i = 0; i < n; ++i) {
         const float xi = x[i];
-        float k = 6.0f * env, y, r;
+        float k = 6.0f * env;
+        float y;
+        float r;
         if (bass) {
             k = 6.0f * sm;
             y = xi * (1.0f + 15.0f * sens * sens) / (1.0f + k * k);
@@ -78,28 +84,39 @@ FROST_HOT FROST_NOINLINE FROST_OVL(compplus) void frost_compplus_block(
     void *state, const float *x, float *out, unsigned n, const float *p, const float *p_start)
 {
     FrostCompPlus *s = (FrostCompPlus *)state;
-    unsigned i, cnt = s->n;
-    const float blend = p[2] * 0.01f, sus = p[0] * 0.01f, tone = p[3], level = frost_level(p[1]);
+    unsigned i;
+    unsigned cnt = s->n;
+    const float blend = p[2] * 0.01f;
+    const float sus = p[0] * 0.01f;
+    const float tone = p[3];
+    const float level = frost_level(p[1]);
     const unsigned mode = p[4] > 1.5f ? 2u : p[4] > 0.5f ? 1u : 0u;
     const float att = mode == 2u   ? time_coef(20.0f)
                       : mode == 1u ? time_coef(8.0f)
-                                   : time_coef(3.0f),
-                rel = mode == 2u   ? time_coef(600.0f)
+                                   : time_coef(3.0f);
+    const float rel = mode == 2u   ? time_coef(600.0f)
                       : mode == 1u ? time_coef(400.0f)
                                    : time_coef(250.0f);
-    float env = s->env, tz = s->tone, gain = s->gain, shelf = s->shelf, sc = s->sc;
+    float env = s->env;
+    float tz = s->tone;
+    float gain = s->gain;
+    float shelf = s->shelf;
+    float sc = s->sc;
     (void)p_start;
     for (i = 0; i < n; ++i) {
         const float xi = x[i];
-        float c, hi;
-        float in = mode == 1u ? 0.7f * xi : xi,
-              r = mode == 2u ? frost_absf(frost_bass_split(&sc, in, frost_onepole(100.0f)))
+        float c;
+        float hi;
+        float in = mode == 1u ? 0.7f * xi : xi;
+        float r = mode == 2u ? frost_absf(frost_bass_split(&sc, in, frost_onepole(100.0f)))
                              : frost_absf(in);
         env += (r - env) * (r > env ? att : rel);
         /* Gain computer and shelf factor at a 4-sample control rate. */
         if (!(cnt++ & 3u)) {
-            float thr = -12.0f - 30.0f * sus, ratio = 2.0f + 8.0f * sus,
-                  over = frost_gain_to_db(env) - thr, gdb;
+            float thr = -12.0f - 30.0f * sus;
+            float ratio = 2.0f + 8.0f * sus;
+            float over = frost_gain_to_db(env) - thr;
+            float gdb;
             if (over <= -3.0f) {
                 gdb = 0.0f;
             } else if (over < 3.0f) {
@@ -166,7 +183,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(ge9) void frost_ge9_block(
     void *state, const float *x, float *y, unsigned n, const float *p, const float *p_start)
 {
     FrostGE9 *s = (FrostGE9 *)state;
-    unsigned i, f;
+    unsigned i;
+    unsigned f;
     (void)p_start;
     for (i = 0; i < FROST_GE9_BANDS; ++i) {
         union {
@@ -184,11 +202,18 @@ FROST_HOT FROST_NOINLINE FROST_OVL(ge9) void frost_ge9_block(
         y[f] = x[f];
     }
     for (i = 0; i < FROST_GE9_BANDS; ++i) {
-        const float k1 = ge9_k[i][0], k2 = ge9_k[i][1], K = s->k[i], g0 = 0.5f * (1.0f + K),
-                    g1 = 0.5f * (1.0f - K);
-        float s0 = s->s[i][0], s1 = s->s[i][1];
+        const float k1 = ge9_k[i][0];
+        const float k2 = ge9_k[i][1];
+        const float K = s->k[i];
+        const float g0 = 0.5f * (1.0f + K);
+        const float g1 = 0.5f * (1.0f - K);
+        float s0 = s->s[i][0];
+        float s1 = s->s[i][1];
         for (f = 0; f < n; ++f) {
-            float xv = y[f], v, u, a;
+            float xv = y[f];
+            float v;
+            float u;
+            float a;
             v = xv - k2 * s1;
             u = v - k1 * s0;
             a = k2 * v + s1;
@@ -232,8 +257,14 @@ FROST_HOT FROST_NOINLINE FROST_OVL(ns2) void frost_ns2_block(
     void *state, const float *x, float *out, unsigned n, const float *p, const float *p_start)
 {
     FrostNS2 *s = (FrostNS2 *)state;
-    unsigned i, open;
-    float hp = s->hp, env, gain, thr, close, rel;
+    unsigned i;
+    unsigned open;
+    float hp = s->hp;
+    float env;
+    float gain;
+    float thr;
+    float close;
+    float rel;
     (void)p_start;
     if (p[2] > 0.5f) { /* MUTE: the detector's high-pass still runs */
         for (i = 0; i < n; ++i) {
@@ -259,7 +290,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(ns2) void frost_ns2_block(
     close = s->close;
     rel = s->rel;
     for (i = 0; i < n; ++i) {
-        const float xi = x[i], sc = frost_absf(frost_hp(&hp, xi, frost_onepole(100.0f)));
+        const float xi = x[i];
+        const float sc = frost_absf(frost_hp(&hp, xi, frost_onepole(100.0f)));
         float target;
         env += (sc - env) * (sc > env ? 0.5f : time_coef(15.0f));
         if (open) {

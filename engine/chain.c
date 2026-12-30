@@ -102,7 +102,12 @@ FROST_COLD int frost_chain_bind_reverb(FrostChain *s, FrostReverbWorkspace *work
 }
 int frost_chain_configure(FrostChain *s, const unsigned *types, unsigned count)
 {
-    unsigned i, irs = 0, delays = 0, mods = 0, reverbs = 0, route[FROST_SLOTS];
+    unsigned i;
+    unsigned irs = 0;
+    unsigned delays = 0;
+    unsigned mods = 0;
+    unsigned reverbs = 0;
+    unsigned route[FROST_SLOTS];
     FROST_ANTDLY_DECL
     if (s->started || s->transition || count > FROST_SLOTS || (count && !types)) {
         return 0;
@@ -171,7 +176,11 @@ FROST_XCODE_TAIL_APPEND FROST_NOINLINE __attribute__((flatten)) void
 frost_split_route(FrostChain *s, const FrostAmpStage *amp)
 {
     unsigned q;
-    unsigned wide = 1u, joined = 0u, after = 0u, t, c;
+    unsigned wide = 1u;
+    unsigned joined = 0u;
+    unsigned after = 0u;
+    unsigned t;
+    unsigned c;
     for (q = 0; q < FROST_SLOTS; ++q) {
         FrostInstance *b = &s->slots[q];
         if ((b->type == FROST_RAINSEL || b->type == FROST_SPLIT) && b->wet == 1.0f) {
@@ -219,7 +228,10 @@ frost_split_route(FrostChain *s, const FrostAmpStage *amp)
 void frost_side_route(FrostChain *s, const FrostAmpStage *amp);
 FROST_COLD void frost_side_route(FrostChain *s, const FrostAmpStage *amp)
 {
-    unsigned p, q, slot = FROST_SLOTS, ok = 1u;
+    unsigned p;
+    unsigned q;
+    unsigned slot = FROST_SLOTS;
+    unsigned ok = 1u;
     FROST_FAR(frost_split_route)(s, amp); /* effects/split, effects/rainsel */
     for (p = q = 0; q < FROST_SLOTS; ++q) {
         const unsigned t = s->slots[s->order[q]].type;
@@ -236,7 +248,8 @@ FROST_COLD void frost_side_route(FrostChain *s, const FrostAmpStage *amp)
             ok = 0u;
         }
         for (q = p + 1u; q < FROST_SLOTS && ok; ++q) {
-            unsigned t = s->slots[s->order[q]].type, c;
+            unsigned t = s->slots[s->order[q]].type;
+            unsigned c;
             if (t == FROST_EMPTY || t == FROST_RAINSEL) {
                 continue; /* RAINSEL scales the side itself */
             }
@@ -263,10 +276,16 @@ FROST_COLD int frost_chain_request_route(FrostChain *s,
                                          const unsigned *order,
                                          unsigned pre_count)
 {
-    unsigned i, irs = 0, delays = 0, mods = 0, reverbs = 0, mask = 0,
-                changed = pre_count != s->pre_count;
+    unsigned i;
+    unsigned irs = 0;
+    unsigned delays = 0;
+    unsigned mods = 0;
+    unsigned reverbs = 0;
+    unsigned mask = 0;
+    unsigned changed = pre_count != s->pre_count;
     FROST_ANTDLY_DECL
-    unsigned next_types[FROST_SLOTS], next_order[FROST_SLOTS];
+    unsigned next_types[FROST_SLOTS];
+    unsigned next_order[FROST_SLOTS];
     if (s->transition || !types || !order || pre_count > FROST_SLOTS) {
         return 0;
     }
@@ -351,7 +370,11 @@ unsigned frost_ir_remote_pending = 2u;
 FROST_RECALL_COMMIT_RAM FROST_COLD static void frost_chain_commit_route(FrostChain *s,
                                                                         const FrostAmpStage *amp)
 {
-    unsigned i, j, used = 0, mod_used = 0, initialized = 0;
+    unsigned i;
+    unsigned j;
+    unsigned used = 0;
+    unsigned mod_used = 0;
+    unsigned initialized = 0;
     /* Retain workspace identity/coefficient assets for unchanged IR slots. */
     for (i = 0; i < FROST_SLOTS; ++i) {
         if (s->slots[i].type == FROST_IR && s->pending_types[i] == FROST_IR) {
@@ -418,7 +441,8 @@ FROST_RECALL_COMMIT_RAM FROST_COLD static void frost_chain_commit_route(FrostCha
             if (slot->type == FROST_IR) {
                 /* Already validated/copied under control ownership. Fixed
                  * <=2*512 coefficients; reset/copy timing needs device tests. */
-                unsigned same = slot->state.ir->taps == p->ir_taps[ir], k;
+                unsigned same = slot->state.ir->taps == p->ir_taps[ir];
+                unsigned k;
                 for (k = 0; same && k < p->ir_taps[ir]; ++k) {
                     union {
                         float f;
@@ -605,7 +629,8 @@ static int frost_chain_process_core(FrostChain *s,
                                     const FrostAmpStage *amp,
                                     unsigned abort_on_fault)
 {
-    unsigned n, i;
+    unsigned n;
+    unsigned i;
     frost_side_begin();
     if (count) {
         s->started = 1;
@@ -793,7 +818,8 @@ FROST_XCODE void frost_side_follow(const FrostInstance *s, float w0, unsigned co
 {
     const FrostEffect *d = frost_effect_find(s->type);
     unsigned n;
-    float w1 = s->wet, step;
+    float w1 = s->wet;
+    float step;
     if (!d) {
         return;
     }
@@ -884,8 +910,12 @@ frost_chain_silent_block(FrostChain *s, float *output, unsigned count, const Fro
 FROST_HOT FROST_CORE FROST_AUDIO_RAM int frost_chain_process_guarded(
     FrostChain *s, const float *input, float *output, unsigned count, const FrostAmpStage *amp)
 {
-    unsigned i, n, result, fading;
-    uint32_t begin, end;
+    unsigned i;
+    unsigned n;
+    unsigned result;
+    unsigned fading;
+    uint32_t begin;
+    uint32_t end;
     frost_side_begin(); /* beta.14: stereo effects write this block's side */
     if (s->transition == FROST_ROUTE_QUIET || s->transition == FROST_ROUTE_COMMIT) {
         return frost_chain_silent_block(s, output, count, amp);

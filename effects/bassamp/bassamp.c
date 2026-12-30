@@ -32,9 +32,18 @@ void frost_bassamp_reset(FrostBassAmp *s)
 /* RBJ shelves (S = 1) and peak; g = gain in dB, f = Hz. Runs only when a tone knob moves. */
 static FROST_NOINLINE FROST_OVL(bassamp) void ba_band(float *c, unsigned kind, float f, float g)
 {
-    float A = frost_db_to_gain(0.5f * g), sa = frost_db_to_gain(0.25f * g),
-          ph = f * (1.0f / FROST_FS), cs = frost_sin01(ph + 0.25f), sn = frost_sin01(ph), b0, b1,
-          b2, a0, a1, a2, r;
+    float A = frost_db_to_gain(0.5f * g);
+    float sa = frost_db_to_gain(0.25f * g);
+    float ph = f * (1.0f / FROST_FS);
+    float cs = frost_sin01(ph + 0.25f);
+    float sn = frost_sin01(ph);
+    float b0;
+    float b1;
+    float b2;
+    float a0;
+    float a1;
+    float a2;
+    float r;
     if (kind == 1u) {
         float al = sn * (1.0f / (2.0f * 0.8f)); /* MID: Q 0.8, wide enough for a bass */
         b0 = 1.0f + al * A;
@@ -44,7 +53,9 @@ static FROST_NOINLINE FROST_OVL(bassamp) void ba_band(float *c, unsigned kind, f
         a1 = b1;
         a2 = 1.0f - al / A;
     } else {
-        float al = 2.0f * sa * sn * 0.70710678f, ap = A + 1.0f, am = A - 1.0f;
+        float al = 2.0f * sa * sn * 0.70710678f;
+        float ap = A + 1.0f;
+        float am = A - 1.0f;
         if (kind == 0u) {
             b0 = A * (ap - am * cs + al);
             b1 = 2.0f * A * (am - ap * cs);
@@ -75,7 +86,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(bassamp) void frost_bassamp_block(
 {
     FrostBassAmp *s = (FrostBassAmp *)state;
     unsigned i;
-    float c0, zz = BA_BIAS;
+    float c0;
+    float zz = BA_BIAS;
     const float drive = 1.5f * frost_exp2(p[0] * 0.06f), /* 1.5 .. 96 */
 #ifdef BA_RAW
         makeup = 1.0f,
@@ -90,9 +102,17 @@ FROST_HOT FROST_NOINLINE FROST_OVL(bassamp) void frost_bassamp_block(
                 a_pre = frost_onepole(80.0f), a_lp = frost_onepole(6500.0f),
                 k_post = 1.0f / (1.0f - BA_PRE * a_pre),
                 k_prev = BA_PRE * (1.0f - a_pre); /* the exact inverse of the pre-emphasis */
-    const unsigned on0 = p[2] != 50.0f, on1 = p[3] != 50.0f, on2 = p[4] != 50.0f;
-    float hp = s->hp, pre = s->pre, aa = s->aa, post = s->post, dcx = s->dcx, dcy = s->dcy,
-          lp1 = s->lp1, lp2 = s->lp2;
+    const unsigned on0 = p[2] != 50.0f;
+    const unsigned on1 = p[3] != 50.0f;
+    const unsigned on2 = p[4] != 50.0f;
+    float hp = s->hp;
+    float pre = s->pre;
+    float aa = s->aa;
+    float post = s->post;
+    float dcx = s->dcx;
+    float dcy = s->dcy;
+    float lp1 = s->lp1;
+    float lp2 = s->lp2;
     (void)p_start;
     if (frost_knobs_changed(&s->eq, p + 2, 3u)) {
         ba_band(s->c, 0u, 80.0f, 0.3f * (p[2] - 50.0f));
@@ -101,7 +121,11 @@ FROST_HOT FROST_NOINLINE FROST_OVL(bassamp) void frost_bassamp_block(
     }
     c0 = frost_soft_clip_aa(&zz, BA_BIAS); /* the clipper's rest value: silence stays silence */
     for (i = 0; i < n; ++i) {
-        float xi = x[i], d, u, v, w;
+        float xi = x[i];
+        float d;
+        float u;
+        float v;
+        float w;
         hp += a_hp * (xi - hp);
         d = xi - hp; /* dry: subsonic high-pass */
         pre += a_pre * (d - pre);

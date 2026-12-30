@@ -12,7 +12,9 @@ void frost_hlpf_reset(FrostHlpf *s)
 /* Same Chamberlin coefficients as effects/highpass + effects/lowpass. */
 static inline void hlpf_coeff(float *c, const float *p)
 {
-    float ph = p[0] / FROST_FS, sn = frost_sin01(ph), co = frost_sin01(ph + 0.25f);
+    float ph = p[0] / FROST_FS;
+    float sn = frost_sin01(ph);
+    float co = frost_sin01(ph + 0.25f);
     c[0] = sn / (1.0f + co);
     c[1] = 1.0f / p[1];
     c[2] = 1.0f / (1.0f + c[0] * (c[0] + c[1]));
@@ -21,13 +23,18 @@ FROST_HOT FROST_NOINLINE FROST_OVL(hlpf) void frost_hlpf_block(
     void *state, const float *x, float *y, unsigned n, const float *p, const float *p_start)
 {
     FrostHlpf *s = (FrostHlpf *)state;
-    unsigned i, k;
-    const unsigned nhp = p[0] > 20.5f ? (p[4] > 0.5f ? 2u : 1u)
-                                      : 0u,                   /* HP FREQ at the 20 Hz stop = OFF */
+    unsigned i;
+    unsigned k;
+    const unsigned nhp = p[0] > 20.5f ? (p[4] > 0.5f ? 2u : 1u) : 0u;
+    const unsigned                                            /* HP FREQ at the 20 Hz stop = OFF */
         nlp = p[2] < 17999.0f ? (p[5] > 0.5f ? 2u : 1u) : 0u; /* LP FREQ at the 18 kHz stop = OFF */
-    float hz[4] = {s->hp.z[0], s->hp.z[1], s->hp.z[2], s->hp.z[3]},
-          lz[4] = {s->lp.z[0], s->lp.z[1], s->lp.z[2], s->lp.z[3]};
-    float hc0 = 0.0f, hc1 = 0.0f, hc2 = 0.0f, lc0 = 0.0f, lc2 = 0.0f;
+    float hz[4] = {s->hp.z[0], s->hp.z[1], s->hp.z[2], s->hp.z[3]};
+    float lz[4] = {s->lp.z[0], s->lp.z[1], s->lp.z[2], s->lp.z[3]};
+    float hc0 = 0.0f;
+    float hc1 = 0.0f;
+    float hc2 = 0.0f;
+    float lc0 = 0.0f;
+    float lc2 = 0.0f;
     (void)p_start;
     if (nhp) {
         hlpf_coeff(s->hp.c, p);
@@ -43,13 +50,19 @@ FROST_HOT FROST_NOINLINE FROST_OVL(hlpf) void frost_hlpf_block(
     for (i = 0; i < n; ++i) {
         float v = x[i];
         for (k = 0; k < nhp; ++k) {
-            float *z = hz + 2 * k, g = hc0, v1 = (z[0] + g * (v - z[1])) * hc2, v2 = z[1] + g * v1;
+            float *z = hz + 2 * k;
+            float g = hc0;
+            float v1 = (z[0] + g * (v - z[1])) * hc2;
+            float v2 = z[1] + g * v1;
             z[0] = 2.0f * v1 - z[0];
             z[1] = 2.0f * v2 - z[1];
             v = v - hc1 * v1 - v2;
         }
         for (k = 0; k < nlp; ++k) {
-            float *z = lz + 2 * k, g = lc0, v1 = (z[0] + g * (v - z[1])) * lc2, v2 = z[1] + g * v1;
+            float *z = lz + 2 * k;
+            float g = lc0;
+            float v1 = (z[0] + g * (v - z[1])) * lc2;
+            float v2 = z[1] + g * v1;
             z[0] = 2.0f * v1 - z[0];
             z[1] = 2.0f * v2 - z[1];
             v = v2;

@@ -33,15 +33,31 @@ FROST_HOT FROST_NOINLINE FROST_OVL(suboct) void frost_suboct_block(
 {
     FrostSubOct *s = (FrostSubOct *)state;
     unsigned i;
-    const float direct = p[0] * 0.01f, o1 = p[1] * 0.01f, o2 = p[2] * 0.01f,
-                a_t = frost_onepole(80.0f * frost_exp2(p[3] * 0.06f)), /* 80 Hz .. 5.1 kHz */
-        a_hp = frost_onepole(25.0f), a_att = 1.0f / (0.003f * FROST_FS),
-                a_rel = 1.0f / (0.040f * FROST_FS);
-    float hp = s->hp, z[4] = {s->z[0], s->z[1], s->z[2], s->z[3]}, sq = s->sq, ff1 = s->ff1,
-          ff2 = s->ff2, env = s->env, dcx = s->dcx, dcy = s->dcy, t1 = s->t1, t2 = s->t2;
+    const float direct = p[0] * 0.01f;
+    const float o1 = p[1] * 0.01f;
+    const float o2 = p[2] * 0.01f;
+    const float a_t = frost_onepole(80.0f * frost_exp2(p[3] * 0.06f));
+    const float /* 80 Hz .. 5.1 kHz */
+        a_hp = frost_onepole(25.0f);
+    const float a_att = 1.0f / (0.003f * FROST_FS);
+    const float a_rel = 1.0f / (0.040f * FROST_FS);
+    float hp = s->hp;
+    float z[4] = {s->z[0], s->z[1], s->z[2], s->z[3]};
+    float sq = s->sq;
+    float ff1 = s->ff1;
+    float ff2 = s->ff2;
+    float env = s->env;
+    float dcx = s->dcx;
+    float dcy = s->dcy;
+    float t1 = s->t1;
+    float t2 = s->t2;
     (void)p_start;
     for (i = 0; i < n; ++i) {
-        float xi = x[i], f, ax, o, d;
+        float xi = x[i];
+        float f;
+        float ax;
+        float o;
+        float d;
         hp += a_hp * (xi - hp);
         f = xi - hp;
         f = so_lp(z, f, 0.000167291672f, -1.95210428f, 0.95277345f);

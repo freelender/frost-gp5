@@ -21,8 +21,8 @@ static inline __attribute__((always_inline)) float fo_sin01(float phase)
 {
     float t = phase < 0.25f   ? 4.0f * phase
               : phase < 0.75f ? 2.0f - 4.0f * phase
-                              : 4.0f * phase - 4.0f,
-          t2 = t * t;
+                              : 4.0f * phase - 4.0f;
+    float t2 = t * t;
     return t * (1.57079633f +
                 t2 * (-0.64596409f + t2 * (0.07969262f + t2 * (-0.00468175f + t2 * 0.00015957f))));
 }
@@ -50,12 +50,14 @@ FROST_HOT FROST_NOINLINE FROST_OVL(freqout) void frost_freqout_block(
 {
     FrostFreqout *s = (FrostFreqout *)state;
     unsigned i;
-    const float g = frost_clampf(p[0] * 0.01f, 0.0f, 1.0f), drive = 1.0f + 2.0f * g,
-                ceil = 0.5f * g, t = frost_clampf(p[1] * 0.01f, 0.0f, 1.0f),
-                onset_sec =
-                    0.04f +
-                    1.76f * t * (0.35f + 0.65f * t), /* 40 ms .. 1.8 s, 40 -> about 0.47 s */
-        up = 1.0f / (onset_sec * FROST_FS), dn = 2.5f * up;
+    const float g = frost_clampf(p[0] * 0.01f, 0.0f, 1.0f);
+    const float drive = 1.0f + 2.0f * g;
+    const float ceil = 0.5f * g;
+    const float t = frost_clampf(p[1] * 0.01f, 0.0f, 1.0f);
+    const float onset_sec = 0.04f + 1.76f * t * (0.35f + 0.65f * t);
+    const float /* 40 ms .. 1.8 s, 40 -> about 0.47 s */
+        up = 1.0f / (onset_sec * FROST_FS);
+    const float dn = 2.5f * up;
     const int type = p[2] >= 5.5f   ? 6
                      : p[2] >= 4.5f ? 5
                      : p[2] >= 3.5f ? 4
@@ -64,18 +66,35 @@ FROST_HOT FROST_NOINLINE FROST_OVL(freqout) void frost_freqout_block(
                      : p[2] >= 0.5f ? 1
                                     : 0;
     const int dry = p[3] < 0.5f;
-    const float a_lp = frost_onepole(520.0f), a_hp = frost_onepole(65.0f),
-                a_att = frost_onepole(180.0f), a_rel = frost_onepole(14.0f),
-                a_slow = frost_onepole(6.0f), a_up = frost_onepole(35.0f),
-                a_dn = frost_onepole(3.2f);
-    float lp1 = s->lp1, lp2 = s->lp2, hp1 = s->hp1, f0 = s->f0, harm = s->harm, ph = s->osc_phase,
-          inc = s->osc_inc, sf = s->svf_f, bp = s->svf_bp, lp = s->svf_lp, ef = s->env_fast,
-          es = s->env_slow, on = s->onset, sus = s->sus;
-    int32_t since = s->since_zc, last = s->last_period, pos = s->prev_pos;
+    const float a_lp = frost_onepole(520.0f);
+    const float a_hp = frost_onepole(65.0f);
+    const float a_att = frost_onepole(180.0f);
+    const float a_rel = frost_onepole(14.0f);
+    const float a_slow = frost_onepole(6.0f);
+    const float a_up = frost_onepole(35.0f);
+    const float a_dn = frost_onepole(3.2f);
+    float lp1 = s->lp1;
+    float lp2 = s->lp2;
+    float hp1 = s->hp1;
+    float f0 = s->f0;
+    float harm = s->harm;
+    float ph = s->osc_phase;
+    float inc = s->osc_inc;
+    float sf = s->svf_f;
+    float bp = s->svf_bp;
+    float lp = s->svf_lp;
+    float ef = s->env_fast;
+    float es = s->env_slow;
+    float on = s->onset;
+    float sus = s->sus;
+    int32_t since = s->since_zc;
+    int32_t last = s->last_period;
+    int32_t pos = s->prev_pos;
     uint32_t cnt = s->count;
     (void)p_start;
     for (i = 0; i < n; ++i) {
-        const float xi = x[i], ax = xi < 0.0f ? -xi : xi;
+        const float xi = x[i];
+        const float ax = xi < 0.0f ? -xi : xi;
         float det;
         int32_t now;
         /* note and pick */
@@ -100,7 +119,9 @@ FROST_HOT FROST_NOINLINE FROST_OVL(freqout) void frost_freqout_block(
                     d = -d;
                 }
                 if (last > 0 && d * 7 < last) {
-                    float fh, w, err;
+                    float fh;
+                    float w;
+                    float err;
                     f0 += 0.35f * (FROST_FS / (float)since - f0); /* the one divide, once a cycle */
                     if (type == 0) {
                         harm = 0.5f;
@@ -166,7 +187,10 @@ FROST_HOT FROST_NOINLINE FROST_OVL(freqout) void frost_freqout_block(
             bp = lp = 0.0f;
             y[i] = dry ? xi : 0.0f;
         } else {
-            float hp, v, out, sw = on * on * (3.0f - 2.0f * on);
+            float hp;
+            float v;
+            float out;
+            float sw = on * on * (3.0f - 2.0f * on);
             lp += sf * bp;
             hp = xi - lp - FO_DAMP * bp;
             bp += sf * hp;
@@ -177,7 +201,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(freqout) void frost_freqout_block(
                           leaves, ~2 x its envelope */
                 /* 2026-12-19 (issue #69): and never more than this sample leaves, since the
                  * envelope lags a transient */
-                float room = 0.98f - 2.0f * ef, now_room = 0.98f - ax;
+                float room = 0.98f - 2.0f * ef;
+                float now_room = 0.98f - ax;
                 room = now_room < room ? now_room : room;
                 room = room < 0.0f ? 0.0f : room;
                 out = sw * sus * (ceil < room ? ceil : room) * v;

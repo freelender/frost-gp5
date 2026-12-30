@@ -53,7 +53,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(drop) void frost_drop_block(
 {
     FrostDropTune *s = (FrostDropTune *)state;
     FrostPsHistory *h = (FrostPsHistory *)(void *)s->ring;
-    unsigned i, k = (unsigned)(p[0] + 0.5f);
+    unsigned i;
+    unsigned k = (unsigned)(p[0] + 0.5f);
     const float mix = p[1] * 0.01f;
     (void)p_start;
     if (k > 5u) {

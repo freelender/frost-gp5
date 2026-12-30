@@ -62,7 +62,8 @@ static inline __attribute__((always_inline)) float
 fz_ap(int16_t *b, unsigned base, unsigned *a, unsigned len, float x)
 {
     unsigned i = *a;
-    float d = frost_unpcm16(b[base + i]), w = x + FZ_G * d;
+    float d = frost_unpcm16(b[base + i]);
+    float w = x + FZ_G * d;
     fz_wr(b, base + i, w);
     *a = i + 1u == len ? 0u : i + 1u;
     return d - FZ_G * w;
@@ -71,8 +72,13 @@ fz_ap(int16_t *b, unsigned base, unsigned *a, unsigned len, float x)
 static inline __attribute__((always_inline)) float
 fz_ap_mod(int16_t *b, unsigned base, unsigned *a, unsigned len, float delay, float x)
 {
-    unsigned i = *a, n = (unsigned)delay, j = i + len - n, k;
-    float f = delay - (float)n, d, w;
+    unsigned i = *a;
+    unsigned n = (unsigned)delay;
+    unsigned j = i + len - n;
+    unsigned k;
+    float f = delay - (float)n;
+    float d;
+    float w;
     if (j >= len) {
         j -= len;
     }
@@ -91,31 +97,54 @@ FROST_HOT FROST_NOINLINE FROST_OVL(freeze) void frost_freeze_block(
     FrostFreeze *s = (FrostFreeze *)state;
     int16_t *b = s->ring->line.pcm;
     unsigned i;
-    const unsigned hold = p[0] >= 0.5f, stack = p[6] >= 0.5f;
+    const unsigned hold = p[0] >= 0.5f;
+    const unsigned stack = p[6] >= 0.5f;
     const unsigned st = frost_side_on(); /* stereo output: also write the side (engine/stereo.h) */
     /* RISE 10 ms .. 2 s and FALL 20 ms .. 4 s (both a factor 200, exponential over the knob);
      * one-pole follower coefficient 1 / (1 + tau * fs) */
-    const float rise_s = 0.010f * frost_exp2(p[1] * 0.076439f),
-                fall_s = 0.020f * frost_exp2(p[2] * 0.076439f),
-                a_rise = 1.0f / (1.0f + rise_s * FROST_FS),
-                a_fall = 1.0f / (1.0f + fall_s * FROST_FS),
-                a_tone =
-                    frost_onepole(800.0f * frost_exp2(p[3] * 0.043219f)), /* 800 Hz .. 16 kHz */
-        a_hp = frost_onepole(100.0f), level = frost_clampf(p[4] * 0.01f, 0.0f, 1.0f),
-                /* the old pad's linear fade when a new one takes over: 3 x RISE, 50 .. 250 ms.
+    const float rise_s = 0.010f * frost_exp2(p[1] * 0.076439f);
+    const float fall_s = 0.020f * frost_exp2(p[2] * 0.076439f);
+    const float a_rise = 1.0f / (1.0f + rise_s * FROST_FS);
+    const float a_fall = 1.0f / (1.0f + fall_s * FROST_FS);
+    const float a_tone = frost_onepole(800.0f * frost_exp2(p[3] * 0.043219f));
+    const float /* 800 Hz .. 16 kHz */
+        a_hp = frost_onepole(100.0f);
+    const float level = frost_clampf(p[4] * 0.01f, 0.0f, 1.0f);
+    const float /* the old pad's linear fade when a new one takes over: 3 x RISE, 50 .. 250 ms.
                  * Short and bounded, because nothing can be recorded until it has finished. */
         o_rate = 1.0f / (frost_clampf(3.0f * rise_s, 0.05f, 0.25f) * FROST_FS);
-    unsigned rec = s->rec, play = s->play, seam = s->seam, oseam = s->oseam, gph = s->gph,
-             a1 = s->a1, a2 = s->a2, last = s->hold, pend = s->pend, fill = s->fill, tail = s->tail,
-             rng = s->rng;
-    float env = s->env, oenv = s->oenv, ostep = s->ostep, tone = s->tone, hp = s->hp,
-          side = s->side, lfo = s->lfo, ref = s->ref, want = s->want, power = s->power,
-          gain = s->gain, aim = s->aim, fb = s->fb;
+    unsigned rec = s->rec;
+    unsigned play = s->play;
+    unsigned seam = s->seam;
+    unsigned oseam = s->oseam;
+    unsigned gph = s->gph;
+    unsigned a1 = s->a1;
+    unsigned a2 = s->a2;
+    unsigned last = s->hold;
+    unsigned pend = s->pend;
+    unsigned fill = s->fill;
+    unsigned tail = s->tail;
+    unsigned rng = s->rng;
+    float env = s->env;
+    float oenv = s->oenv;
+    float ostep = s->ostep;
+    float tone = s->tone;
+    float hp = s->hp;
+    float side = s->side;
+    float lfo = s->lfo;
+    float ref = s->ref;
+    float want = s->want;
+    float power = s->power;
+    float gain = s->gain;
+    float aim = s->aim;
+    float fb = s->fb;
     (void)p_start;
     /* After a reset the workspace holds another effect's words: clear it in pieces, dry only. */
     if (s->clear < FZ_CLEAR) {
         uint32_t *w = (uint32_t *)(void *)b;
-        unsigned c = s->clear + n, from, to;
+        unsigned c = s->clear + n;
+        unsigned from;
+        unsigned to;
         if (c > FZ_CLEAR) {
             c = FZ_CLEAR;
         }
@@ -138,7 +167,11 @@ FROST_HOT FROST_NOINLINE FROST_OVL(freeze) void frost_freeze_block(
         return;
     }
     for (i = 0; i < n; ++i) {
-        float xi = x[i], mid = 0.0f, wide = 0.0f, v, wet;
+        float xi = x[i];
+        float mid = 0.0f;
+        float wide = 0.0f;
+        float v;
+        float wet;
         unsigned on;
         if (hold && !last) {
             pend = FROST_FREEZE_WAIT; /* HOLD ON: capture a moment later, past the pick attack */
@@ -184,10 +217,23 @@ FROST_HOT FROST_NOINLINE FROST_OVL(freeze) void frost_freeze_block(
              * never crosses its seam; 0 and 2 read forwards, 1 and 3 backwards. Written out
              * in pairs half a grain apart, which share one window ramp (the pedal's cycles). */
             const int16_t *now = b + play * FROST_FREEZE_LEN;
-            const unsigned t0 = gph, t1 = (gph + FZ_GQ) & FZ_GM, h0 = t0 & (FZ_GH - 1u),
-                           h1 = t1 & (FZ_GH - 1u);
-            unsigned i0, i1, i2, i3;
-            float u, v0, v1, v2, v3, g[2], o[2] = {0.0f, 0.0f}, raw, old = 0.0f;
+            const unsigned t0 = gph;
+            const unsigned t1 = (gph + FZ_GQ) & FZ_GM;
+            const unsigned h0 = t0 & (FZ_GH - 1u);
+            const unsigned h1 = t1 & (FZ_GH - 1u);
+            unsigned i0;
+            unsigned i1;
+            unsigned i2;
+            unsigned i3;
+            float u;
+            float v0;
+            float v1;
+            float v2;
+            float v3;
+            float g[2];
+            float o[2] = {0.0f, 0.0f};
+            float raw;
+            float old = 0.0f;
             if (!(gph & (FZ_GQ - 1u))) { /* one grain starts over: its window is zero here */
                 rng = rng * 1664525u + 1013904223u;
                 s->start[(0u - gph / FZ_GQ) & 3u] =

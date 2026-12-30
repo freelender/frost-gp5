@@ -99,8 +99,14 @@ static inline __attribute__((always_inline)) unsigned frost_ring_bind_slot(unsig
 static inline __attribute__((always_inline)) void frost_ring_bind_tails(FrostChain *s,
                                                                         unsigned bind_slots)
 {
-    unsigned i, owner = FROST_SLOTS, tail = FROST_SLOTS, front = FROST_SLOTS, delays = 0, st = 0,
-                f = 0, pd = 1u;
+    unsigned i;
+    unsigned owner = FROST_SLOTS;
+    unsigned tail = FROST_SLOTS;
+    unsigned front = FROST_SLOTS;
+    unsigned delays = 0;
+    unsigned st = 0;
+    unsigned f = 0;
+    unsigned pd = 1u;
     const unsigned *was = frost_ring_owner;
     int16_t *rev = (int16_t *)(void *)s->reverb_workspace;
     /* Without such a block, no previous owner and no moved DUCKVERB, there is nothing to bind.
@@ -151,7 +157,8 @@ static inline __attribute__((always_inline)) void frost_ring_bind_tails(FrostCha
     frost_duckverb_rev = f == 1u && front < FROST_SLOTS ? rev : 0;
     for (i = 0; bind_slots; ++i, bind_slots >>= 1) {
         FrostInstance *x = &s->slots[i];
-        FrostDelay **ring = (FrostDelay **)(void *)&x->state, *want;
+        FrostDelay **ring = (FrostDelay **)(void *)&x->state;
+        FrostDelay *want;
         const FrostEffect *d;
         if (!(bind_slots & 1u) || !(d = frost_effect_find(x->type))) {
             continue;
@@ -203,7 +210,8 @@ static inline __attribute__((always_inline)) void frost_ring_bind_tails(FrostCha
 }
 static inline __attribute__((always_inline)) void frost_ring_bind(FrostChain *s)
 {
-    unsigned i, tail_slots = 0;
+    unsigned i;
+    unsigned tail_slots = 0;
     for (i = 0; i < FROST_SLOTS; ++i) {
         if (frost_ring_bind_slot(s->slots[i].type)) {
             tail_slots |= 1u << i;

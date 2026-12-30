@@ -27,17 +27,36 @@ FROST_HOT FROST_NOINLINE FROST_OVL(tapestop) void frost_tapestop_block(
     FrostTapeStop *s = (FrostTapeStop *)state;
     int16_t *b = s->ring->line.pcm;
     unsigned i;
-    const unsigned hold = p[0] >= 0.5f, linear = p[4] >= 0.5f, instant = p[2] < 39.5f;
-    const float du = 1.0f / (FROST_KHZ * frost_clampf(p[1], 40.0f, 1200.0f)), /* STOP */
-        ds = 1.0f / (FROST_KHZ * frost_clampf(p[2], 40.0f, 1000.0f)),         /* START */
-        t = frost_clampf(p[3], 0.0f, 100.0f) * 0.01f, dark = t * (2.0f - t);  /* TONE */
-    float x1 = s->x1, lag = s->lag, u = s->u, g = s->g, z = s->z;
-    unsigned w = s->w, ph = s->ph, count = s->count, armed = s->armed | !hold;
+    const unsigned hold = p[0] >= 0.5f;
+    const unsigned linear = p[4] >= 0.5f;
+    const unsigned instant = p[2] < 39.5f;
+    const float du = 1.0f / (FROST_KHZ * frost_clampf(p[1], 40.0f, 1200.0f));
+    const float /* STOP */
+        ds = 1.0f / (FROST_KHZ * frost_clampf(p[2], 40.0f, 1000.0f));
+    const float /* START */
+        t = frost_clampf(p[3], 0.0f, 100.0f) * 0.01f;
+    const float dark = t * (2.0f - t); /* TONE */
+    float x1 = s->x1;
+    float lag = s->lag;
+    float u = s->u;
+    float g = s->g;
+    float z = s->z;
+    unsigned w = s->w;
+    unsigned ph = s->ph;
+    unsigned count = s->count;
+    unsigned armed = s->armed | !hold;
     (void)p_start;
     for (i = 0; i < n; ++i) {
         const float xi = x[i];
-        float v, r, d, f, a, c, gain;
-        int at, prev;
+        float v;
+        float r;
+        float d;
+        float f;
+        float a;
+        float c;
+        float gain;
+        int at;
+        int prev;
         /* record at half rate, always: braking reads what comes in after the press */
         if (ph) {
             int32_t q = (int32_t)(0.5f * (x1 + xi) * 8192.0f);

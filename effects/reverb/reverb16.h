@@ -89,7 +89,13 @@ static inline uint32_t frost_rv16f_float_to_half(float x)
         float f;
         uint32_t u;
     } v;
-    uint32_t s, a, m, sh, h, rem, half;
+    uint32_t s;
+    uint32_t a;
+    uint32_t m;
+    uint32_t sh;
+    uint32_t h;
+    uint32_t rem;
+    uint32_t half;
     v.f = x;
     s = (v.u >> 16) & 0x8000u;
     a = v.u & 0x7fffffffu;
@@ -122,7 +128,9 @@ static inline float frost_rv16f_half_to_float(uint32_t h)
         float f;
         uint32_t u;
     } v;
-    uint32_t s = (h & 0x8000u) << 16, e = (h >> 10) & 31u, m = h & 0x3ffu;
+    uint32_t s = (h & 0x8000u) << 16;
+    uint32_t e = (h >> 10) & 31u;
+    uint32_t m = h & 0x3ffu;
     if (e == 31u) {
         v.u = s | 0x7f800000u | (m << 13);
         return v.f;

@@ -6,7 +6,9 @@ void frost_overdrive_reset(FrostOverdrive *s)
 }
 FROST_HOT float frost_overdrive_sample(FrostOverdrive *s, float input, const float *p)
 {
-    float driven, shaped, a;
+    float driven;
+    float shaped;
+    float a;
     /* Fixed DC blocker before the nonlinearity; no parameter-dependent design
      * or transcendental functions in the sample loop. */
     s->highpass = input - s->previous + 0.995f * s->highpass;

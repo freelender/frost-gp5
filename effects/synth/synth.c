@@ -81,37 +81,53 @@ FROST_HOT FROST_NOINLINE FROST_OVL(synth) void frost_synth_block(
                           : p[0] < 1.5f ? 1u
                           : p[0] < 2.5f ? 2u
                           : p[0] < 3.5f ? 3u
-                                        : 4u, /* SQR SAW PULSE SINE TRI */
+                                        : 4u;
+    const unsigned /* SQR SAW PULSE SINE TRI */
         oct = p[1] < 0.5f   ? 0u
               : p[1] < 1.5f ? 1u
               : p[1] < 2.5f ? 2u
                             : 3u; /* -2 -1 0 +1 */
-    const float mult = oct == 0u   ? 0.25f
-                       : oct == 1u ? 0.5f
-                       : oct == 2u ? 1.0f
-                                   : 2.0f,
-                base = 100.0f *
-                       sy_exp2(frost_clampf(p[2], 0.0f, 100.0f) * 0.0643856f), /* 100 Hz .. 8 kHz */
-        q = 1.4142136f *
-            sy_exp2(frost_clampf(p[3], 0.0f, 100.0f) * -0.045f), /* damping 1.41 .. 0.062 */
-        envoct = frost_clampf(p[4], 0.0f, 100.0f) * (SY_OCTAVES / 100.0f),
-                a_att = 1.0f / (0.002f * FROST_FS),
-                a_rel = 1.0f / (0.02f * sy_exp2(frost_clampf(p[5], 0.0f, 100.0f) * 0.0664386f) *
-                                FROST_FS),                         /* 20 .. 2000 ms */
-        gl = 0.003f * FROST_FS * frost_clampf(p[6], 0.0f, 100.0f), /* 0 .. 300 ms, in samples */
-        a_gl = gl <= 1.0f ? 1.0f : 1.0f / gl, /* never over 1: a knob on its way to 0 passes tiny
+    const float mult = oct == 0u ? 0.25f : oct == 1u ? 0.5f : oct == 2u ? 1.0f : 2.0f;
+    const float base = 100.0f * sy_exp2(frost_clampf(p[2], 0.0f, 100.0f) * 0.0643856f);
+    const float /* 100 Hz .. 8 kHz */
+        q = 1.4142136f * sy_exp2(frost_clampf(p[3], 0.0f, 100.0f) * -0.045f);
+    const float /* damping 1.41 .. 0.062 */
+        envoct = frost_clampf(p[4], 0.0f, 100.0f) * (SY_OCTAVES / 100.0f);
+    const float a_att = 1.0f / (0.002f * FROST_FS);
+    const float a_rel =
+        1.0f / (0.02f * sy_exp2(frost_clampf(p[5], 0.0f, 100.0f) * 0.0664386f) * FROST_FS);
+    const float /* 20 .. 2000 ms */
+        gl = 0.003f * FROST_FS * frost_clampf(p[6], 0.0f, 100.0f);
+    const float /* 0 .. 300 ms, in samples */
+        a_gl = gl <= 1.0f ? 1.0f : 1.0f / gl;
+    const float /* never over 1: a knob on its way to 0 passes tiny
                                                  values, and the slide ran away */
-        gain = q >= 0.7071068f ? 1.0f : q * 1.4142136f, /* tamed resonance, as STEPS */
-        mix = frost_clampf(p[7], 0.0f, 100.0f) * 0.01f,
-                level = frost_clampf(p[8], 0.0f, 100.0f) * 0.02f,
-                a_hp = 0.00326181807f; /* frost_onepole(25 Hz) */
-    float hp = s->hp, ff1 = s->ff1, ff2 = s->ff2, inc = s->inc, phase = s->phase, env = s->env,
-          low = s->low, band = s->band, f = s->f;
+        gain = q >= 0.7071068f ? 1.0f : q * 1.4142136f;
+    const float /* tamed resonance, as STEPS */
+        mix = frost_clampf(p[7], 0.0f, 100.0f) * 0.01f;
+    const float level = frost_clampf(p[8], 0.0f, 100.0f) * 0.02f;
+    const float a_hp = 0.00326181807f; /* frost_onepole(25 Hz) */
+    float hp = s->hp;
+    float ff1 = s->ff1;
+    float ff2 = s->ff2;
+    float inc = s->inc;
+    float phase = s->phase;
+    float env = s->env;
+    float low = s->low;
+    float band = s->band;
+    float f = s->f;
     unsigned tick = s->tick;
     (void)p_start;
     for (i = 0; i < n; ++i) {
-        const float xi = x[i], ax = xi < 0.0f ? -xi : xi;
-        float d, h, v, dt, t, wet, target;
+        const float xi = x[i];
+        const float ax = xi < 0.0f ? -xi : xi;
+        float d;
+        float h;
+        float v;
+        float dt;
+        float t;
+        float wet;
+        float target;
         unsigned hi;
         /* tracking (effects/common/note_track.h) */
         hp += a_hp * (xi - hp);

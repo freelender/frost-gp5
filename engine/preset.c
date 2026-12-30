@@ -17,7 +17,13 @@ static int preset_finite(float value)
 }
 static int preset_valid(const FrostChain *s, const FrostPreset *p)
 {
-    unsigned i, j, mask = 0, ir = 0, delay = 0, mod = 0, reverb = 0;
+    unsigned i;
+    unsigned j;
+    unsigned mask = 0;
+    unsigned ir = 0;
+    unsigned delay = 0;
+    unsigned mod = 0;
+    unsigned reverb = 0;
     FROST_ANTDLY_DECL
     if ((p->version != FROST_PRESET_VERSION && p->version != FROST_PRESET_VERSION_EXTENDED &&
          p->version != 2u && p->version != 4u) ||
@@ -100,7 +106,9 @@ static int preset_valid(const FrostChain *s, const FrostPreset *p)
 }
 int frost_chain_capture_preset(const FrostChain *s, FrostPreset *out)
 {
-    unsigned i, j, ir = 0;
+    unsigned i;
+    unsigned j;
+    unsigned ir = 0;
     unsigned char *bytes = (unsigned char *)out;
     if (!out || s->transition) {
         return 0;

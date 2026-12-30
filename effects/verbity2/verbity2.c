@@ -202,7 +202,9 @@ FROST_HOT FROST_NOINLINE VERBITY2_OVL_OS static void
 vb_wipe(FrostVerbity2 *s, int16_t *b, unsigned n)
 {
     uint32_t *w = (uint32_t *)(void *)b;
-    unsigned i, c = s->clear + n, to;
+    unsigned i;
+    unsigned c = s->clear + n;
+    unsigned to;
     if (!s->clear) { /* first clear block: fresh filter/feedback state */
         frost_dr_reset(&s->ring->rate);
         s->hp = s->lp = s->sl = 0.0f;
@@ -240,8 +242,10 @@ FROST_HOT FROST_NOINLINE VERBITY2_OVL void frost_verbity2_block(
     unsigned i;
     const unsigned st = frost_side_on(); /* stereo output: also write the side (engine/stereo.h) */
     const unsigned hq = !(p[5] > 0.5f);  /* QUALITY: 0 HQ (pre-QUALITY presets), 1 STD */
-    const float size01 = p[0] * 0.01f, dec01 = p[1] * 0.01f, tone01 = p[2] * 0.01f,
-                mix = p[3] * 0.01f;
+    const float size01 = p[0] * 0.01f;
+    const float dec01 = p[1] * 0.01f;
+    const float tone01 = p[2] * 0.01f;
+    const float mix = p[3] * 0.01f;
     const float size = frost_clampf(
         0.108843537f + 0.979591837f * size01 * size01, 0.0f, 1.0f); /* original: pow(p,2)*0.9+0.1 */
     const float regen = (1.0f - (1.0f - dec01) * (1.0f - dec01) * (1.0f - dec01)) * VB_REGEN;
@@ -275,16 +279,25 @@ FROST_HOT FROST_NOINLINE VERBITY2_OVL void frost_verbity2_block(
         return;
     }
     {
-        float hp = s->hp, lp = s->lp, sl = s->sl, fb[5], pv[5];
+        float hp = s->hp;
+        float lp = s->lp;
+        float sl = s->sl;
+        float fb[5];
+        float pv[5];
         VbLine ln[25];
-        unsigned j, t = s->pos[0];
+        unsigned j;
+        unsigned t = s->pos[0];
         if (!hq && t >= VB_W) {
             t = 0; /* an HQ line position left over: the window restarts (the ring was cleared) */
         }
-        const float ain = FROST_DR_POLE(frost_onepole(3800.0f)),
-                    img = FROST_DR_POLE(frost_onepole(5000.0f)); /* STD */
+        const float ain = FROST_DR_POLE(frost_onepole(3800.0f));
+        const float img = FROST_DR_POLE(frost_onepole(5000.0f)); /* STD */
         unsigned ph = s->ph;
-        float za0 = s->za[0], za1 = s->za[1], uh = s->uh, ol = s->ol, zi = s->zi;
+        float za0 = s->za[0];
+        float za1 = s->za[1];
+        float uh = s->uh;
+        float ol = s->ol;
+        float zi = s->zi;
         FrostDelayRate rt = m->rate;
         float *sd = frost_side;
         unsigned sq = frost_side_pos;
@@ -304,8 +317,9 @@ FROST_HOT FROST_NOINLINE VERBITY2_OVL void frost_verbity2_block(
             for (j = 0; j < 25u; ++j) { /* HQ: the line's ring indices; STD: where it writes (less
                                            t) and its length */
                 const unsigned most = hq ? vb_len[j] : vb_len[j] / 2u;
-                unsigned L = (unsigned)(size * rate_scale * (float)vb_len[j]), at = s->pos[j],
-                         base = hq ? vb_base[j] : vb_bstd[j];
+                unsigned L = (unsigned)(size * rate_scale * (float)vb_len[j]);
+                unsigned at = s->pos[j];
+                unsigned base = hq ? vb_base[j] : vb_bstd[j];
                 if (L < VB_SAFE) {
                     L = VB_SAFE;
                 }
@@ -321,10 +335,23 @@ FROST_HOT FROST_NOINLINE VERBITY2_OVL void frost_verbity2_block(
             }
         }
         for (i = 0; i < n; ++i) {
-            float u = 0.0f, wet = 0.0f, side = 0.0f, xi = x[i];
+            float u = 0.0f;
+            float wet = 0.0f;
+            float side = 0.0f;
+            float xi = x[i];
             const unsigned odd = frost_dr_in(&rt, xi, &u);
             if (odd) {
-                float r0, r1, r2, r3, r4, c0, c1, c2, c3, c4, sum;
+                float r0;
+                float r1;
+                float r2;
+                float r3;
+                float r4;
+                float c0;
+                float c1;
+                float c2;
+                float c3;
+                float c4;
+                float sum;
                 VbLine *l = ln; /* values stay in registers: no arrays, no line loop */
                 unsigned step = 1u;
                 if (!hq) {
@@ -395,7 +422,8 @@ FROST_HOT FROST_NOINLINE VERBITY2_OVL void frost_verbity2_block(
                             ol = w2;
                         }
                         if (st) {
-                            float s2 = VB_OUT_STD * (r0 - r1 + r2 - r3 + r4), ps = sl;
+                            float s2 = VB_OUT_STD * (r0 - r1 + r2 - r3 + r4);
+                            float ps = sl;
                             sl += side_lp_q * (s2 - sl);
                             side = 0.5f * (ps + sl);
                         }
@@ -482,7 +510,9 @@ FROST_HOT FROST_NOINLINE FROST_OVL_OS(verbity2) static void vb_wipe_small(FrostV
                                                                           unsigned n)
 {
     uint32_t *w = (uint32_t *)(void *)b;
-    unsigned i, c = s->clear + n, to;
+    unsigned i;
+    unsigned c = s->clear + n;
+    unsigned to;
     if (!s->clear) { /* first clear block: fresh filter/feedback state */
         frost_dr_reset(&s->ring->rate);
         s->hp = s->lp = s->sl = 0.0f;
@@ -517,8 +547,10 @@ FROST_HOT FROST_NOINLINE FROST_OVL(verbity2) void frost_verbity2_block(
     unsigned i;
     const unsigned st = frost_side_on(); /* stereo output: also write the side (engine/stereo.h) */
     const unsigned hq = !(p[5] > 0.5f);  /* QUALITY: 0 HQ (pre-QUALITY presets), 1 STD */
-    const float size01 = p[0] * 0.01f, dec01 = p[1] * 0.01f, tone01 = p[2] * 0.01f,
-                mix = p[3] * 0.01f;
+    const float size01 = p[0] * 0.01f;
+    const float dec01 = p[1] * 0.01f;
+    const float tone01 = p[2] * 0.01f;
+    const float mix = p[3] * 0.01f;
     const float size = frost_clampf(
         0.108843537f + 0.979591837f * size01 * size01, 0.0f, 1.0f); /* original: pow(p,2)*0.9+0.1 */
     const float regen = (1.0f - (1.0f - dec01) * (1.0f - dec01) * (1.0f - dec01)) * VB_REGEN;
@@ -552,13 +584,22 @@ FROST_HOT FROST_NOINLINE FROST_OVL(verbity2) void frost_verbity2_block(
         return;
     }
     {
-        float hp = s->hp, lp = s->lp, sl = s->sl, fb[5], pv[5];
+        float hp = s->hp;
+        float lp = s->lp;
+        float sl = s->sl;
+        float fb[5];
+        float pv[5];
         VbLine ln[25];
-        unsigned j, t = s->pos[0];
-        const float ain = FROST_DR_POLE(frost_onepole(3800.0f)),
-                    img = FROST_DR_POLE(frost_onepole(5000.0f)); /* STD */
+        unsigned j;
+        unsigned t = s->pos[0];
+        const float ain = FROST_DR_POLE(frost_onepole(3800.0f));
+        const float img = FROST_DR_POLE(frost_onepole(5000.0f)); /* STD */
         unsigned ph = s->ph;
-        float za0 = s->za[0], za1 = s->za[1], uh = s->uh, ol = s->ol, zi = s->zi;
+        float za0 = s->za[0];
+        float za1 = s->za[1];
+        float uh = s->uh;
+        float ol = s->ol;
+        float zi = s->zi;
         FrostDelayRate rt = m->rate;
         float *sd = frost_side;
         unsigned sq = frost_side_pos;
@@ -578,8 +619,9 @@ FROST_HOT FROST_NOINLINE FROST_OVL(verbity2) void frost_verbity2_block(
             for (j = 0; j < 25u; ++j) { /* HQ: the line's ring indices; STD: where it writes (less
                                            t) and its length */
                 const unsigned most = hq ? vb_len[j] : vb_len[j] / 2u;
-                unsigned L = (unsigned)(size * rate_scale * (float)vb_len[j]), at = s->pos[j],
-                         base = hq ? vb_base[j] : vb_bstd[j];
+                unsigned L = (unsigned)(size * rate_scale * (float)vb_len[j]);
+                unsigned at = s->pos[j];
+                unsigned base = hq ? vb_base[j] : vb_bstd[j];
                 if (L < VB_SAFE) {
                     L = VB_SAFE;
                 }
@@ -595,10 +637,23 @@ FROST_HOT FROST_NOINLINE FROST_OVL(verbity2) void frost_verbity2_block(
             }
         }
         for (i = 0; i < n; ++i) {
-            float u = 0.0f, wet = 0.0f, side = 0.0f, xi = x[i];
+            float u = 0.0f;
+            float wet = 0.0f;
+            float side = 0.0f;
+            float xi = x[i];
             const unsigned odd = frost_dr_in(&rt, xi, &u);
             if (odd) {
-                float r0, r1, r2, r3, r4, c0, c1, c2, c3, c4, sum;
+                float r0;
+                float r1;
+                float r2;
+                float r3;
+                float r4;
+                float c0;
+                float c1;
+                float c2;
+                float c3;
+                float c4;
+                float sum;
                 VbLine *l = ln; /* values stay in registers: no arrays, no line loop */
                 unsigned step = 1u;
                 if (!hq) {
@@ -667,7 +722,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(verbity2) void frost_verbity2_block(
                             ol = w2;
                         }
                         if (st) {
-                            float s2 = VB_OUT_STD * (r0 - r1 + r2 - r3 + r4), ps = sl;
+                            float s2 = VB_OUT_STD * (r0 - r1 + r2 - r3 + r4);
+                            float ps = sl;
                             sl += side_lp_q * (s2 - sl);
                             side = 0.5f * (ps + sl);
                         }

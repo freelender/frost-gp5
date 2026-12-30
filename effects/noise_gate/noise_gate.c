@@ -4,7 +4,8 @@
 FROST_HOT FROST_CORE float
 frost_gate_sample(float input, float threshold, float *envelope, float *gain, uint32_t *open)
 {
-    float absolute = input < 0.0f ? -input : input, target;
+    float absolute = input < 0.0f ? -input : input;
+    float target;
     *envelope += (absolute > *envelope ? 0.02061821f : 0.00041657f) * (absolute - *envelope);
     if (*envelope > threshold) {
         *open = 1;

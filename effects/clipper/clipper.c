@@ -37,7 +37,9 @@ static inline __attribute__((always_inline)) float cl_step(float xin,
                                                            float *dcx,
                                                            float *dcy)
 {
-    float u, c, d;
+    float u;
+    float c;
+    float d;
     *hp += a_hp * (xin - *hp);
     u = knee * drive * (xin - *hp) + bias;
     if (type == 0u) {
@@ -84,8 +86,12 @@ FROST_HOT FROST_NOINLINE FROST_OVL(clipper) void frost_clipper_block(
             frost_onepole(type == 2u ? 180.0f : 30.0f), /* HEAVY: tight low end before the gain */
         a_tone = frost_onepole(frost_clampf(1500.0f * frost_exp2(p[1] * 0.03f), 1500.0f, 12000.0f)),
                 level = frost_level(p[2]);
-    float hp = s->hp, aa[2] = {s->aa[0], s->aa[1]}, aa2[2] = {s->aa2[0], s->aa2[1]}, tone = s->tone,
-          dcx = s->dcx, dcy = s->dcy;
+    float hp = s->hp;
+    float aa[2] = {s->aa[0], s->aa[1]};
+    float aa2[2] = {s->aa2[0], s->aa2[1]};
+    float tone = s->tone;
+    float dcx = s->dcx;
+    float dcy = s->dcy;
     (void)p_start;
     if ((float)type != s->type) {
         aa[0] = aa[1] = aa2[0] = aa2[1] = 0.0f;

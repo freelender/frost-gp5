@@ -14,7 +14,9 @@ FROST_HOT FROST_CORE FROST_NOINLINE FROST_AUDIO_RAM float frost_exp2(float x)
         uint32_t u;
     } v;
     int n;
-    float f, p, in = x;
+    float f;
+    float p;
+    float in = x;
     if (x == frost_exp2_key) {
         return frost_exp2_value;
     }
@@ -37,7 +39,8 @@ FROST_HOT FROST_NOINLINE FROST_LARGE_ONLY float frost_log2(float x)
         float f;
         uint32_t u;
     } v;
-    float m, e;
+    float m;
+    float e;
     if (!(x > 1e-18f)) {
         return -60.0f;
     }
@@ -47,7 +50,8 @@ FROST_HOT FROST_NOINLINE FROST_LARGE_ONLY float frost_log2(float x)
     m = v.f;
     /* log2(m) on [1,2): (m-1)/(m+1) series */
     {
-        float r = (m - 1.0f) / (m + 1.0f), r2 = r * r;
+        float r = (m - 1.0f) / (m + 1.0f);
+        float r2 = r * r;
         return e + 2.88539008f * r * (1.0f + r2 * (0.33333333f + r2 * (0.2f + r2 * 0.14285714f)));
     }
 }
@@ -55,8 +59,8 @@ FROST_HOT FROST_NOINLINE FROST_LARGE_ONLY float frost_sin01(float phase)
 {
     float t = phase < 0.25f   ? 4.0f * phase
               : phase < 0.75f ? 2.0f - 4.0f * phase
-                              : 4.0f * phase - 4.0f,
-          t2 = t * t;
+                              : 4.0f * phase - 4.0f;
+    float t2 = t * t;
     return t * (1.57079633f +
                 t2 * (-0.64596409f + t2 * (0.07969262f + t2 * (-0.00468175f + t2 * 0.00015957f))));
 }
@@ -138,12 +142,23 @@ static inline __attribute__((always_inline)) float frost_aa_atanh_s6(float z)
  * rails, over the step. Inside, the step cancels: no threshold and no cancellation. */
 static inline __attribute__((always_inline)) float frost_soft_mean_in(float c0, float c1)
 {
-    float q0 = c0 * c0, q1 = c1 * c1, q = 1.0f / (6.0f + q0 + q1), t = (q1 - q0) * q;
+    float q0 = c0 * c0;
+    float q1 = c1 * c1;
+    float q = 1.0f / (6.0f + q0 + q1);
+    float t = (q1 - q0) * q;
     return (c0 + c1) * (0.0555555556f + 2.66666667f * frost_aa_atanh_s6(t * t) * q);
 }
 FROST_LARGE_ONLY FROST_NOINLINE FROST_COLD float frost_soft_clip_aa_slow(float x, float p)
 {
-    float c0, c1, q0, q1, d, rails, e, r, t;
+    float c0;
+    float c1;
+    float q0;
+    float q1;
+    float d;
+    float rails;
+    float e;
+    float r;
+    float t;
     if (x >= -3.0f && x <= 3.0f && p >= -3.0f && p <= 3.0f) {
         return frost_soft_mean_in(p, x); /* inside: the step cancels */
     }
@@ -184,10 +199,17 @@ FROST_LARGE_ONLY FROST_NOINLINE FROST_COLD float frost_soft_clip_aa_slow(float x
  * +-(a+b). |t| > 0.6 (a jump of several units) keeps the logarithms. */
 FROST_LARGE_ONLY FROST_NOINLINE FROST_COLD float frost_germanium_clip_aa_slow(float x, float p)
 {
-    float d = x - p, a = x < 0.0f ? -x : x, b = p < 0.0f ? -p : p, s = 2.0f + a + b, e = a - b;
+    float d = x - p;
+    float a = x < 0.0f ? -x : x;
+    float b = p < 0.0f ? -p : p;
+    float s = 2.0f + a + b;
+    float e = a - b;
     if (e <= 0.6f * s &&
         e >= -0.6f * s) { /* |t| <= 0.6 tested before the divide, so a large jump pays none */
-        float q = 1.0f / s, t = e * q, k = a + b - 2.0f * (frost_aa_atanh_s6(t * t) - 1.0f), y;
+        float q = 1.0f / s;
+        float t = e * q;
+        float k = a + b - 2.0f * (frost_aa_atanh_s6(t * t) - 1.0f);
+        float y;
         if ((x >= 0.0f) == (p >= 0.0f)) {
             y = k * q;
         } else {

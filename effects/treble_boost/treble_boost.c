@@ -16,10 +16,15 @@ FROST_NOINLINE FROST_OVL(treble_boost) void frost_treble_boost_block(
 {
     FrostTrebleBoost *s = (FrostTrebleBoost *)state;
     unsigned i;
-    const float cutoff = 350.0f + 5.5f * p[1], drive = 1.0f + 0.35f * p[0], bias = 0.15f,
-                a = frost_onepole(cutoff), rest = frost_germanium_clip(bias),
-                level = frost_level(p[2]);
-    float hp = s->hp, dc = s->dc, lp = s->lp;
+    const float cutoff = 350.0f + 5.5f * p[1];
+    const float drive = 1.0f + 0.35f * p[0];
+    const float bias = 0.15f;
+    const float a = frost_onepole(cutoff);
+    const float rest = frost_germanium_clip(bias);
+    const float level = frost_level(p[2]);
+    float hp = s->hp;
+    float dc = s->dc;
+    float lp = s->lp;
     (void)p_start;
     for (i = 0; i < n; ++i) {
         float y = frost_hp(&hp, x[i], a);

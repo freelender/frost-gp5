@@ -17,12 +17,14 @@ FROST_FINLINE void frost_split3(float *z, float x, float *b)
 /* Stable topology-preserving state variable filter, fc <= 8 kHz. */
 FROST_FINLINE float frost_svf_g(float hz)
 {
-    float w = FROST_PI * hz / FROST_FS, w2 = w * w;
+    float w = FROST_PI * hz / FROST_FS;
+    float w2 = w * w;
     return w * (1.0f + w2 * (0.33333333f + w2 * (0.13333333f + w2 * 0.05396825f)));
 }
 FROST_FINLINE float frost_svf(float *z, float x, float g, float damping)
 {
-    float v1 = (z[0] + g * (x - z[1])) / (1.0f + g * (g + damping)), v2 = z[1] + g * v1;
+    float v1 = (z[0] + g * (x - z[1])) / (1.0f + g * (g + damping));
+    float v2 = z[1] + g * v1;
     z[0] = 2.0f * v1 - z[0];
     z[1] = 2.0f * v2 - z[1];
     return v1;

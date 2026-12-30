@@ -19,9 +19,17 @@ FROST_NOINLINE FROST_OVL(multiband) void frost_multiband_block(
     void *state, const float *x, float *out, unsigned n, const float *p, const float *p_start)
 {
     FrostMultiband *s = (FrostMultiband *)state;
-    unsigned m, i, k = s->n;
-    const float mix = p[6], level = frost_level(p[7]);
-    float split[2], env[3], gain[3], target[3], attack = s->attack, release = s->release;
+    unsigned m;
+    unsigned i;
+    unsigned k = s->n;
+    const float mix = p[6];
+    const float level = frost_level(p[7]);
+    float split[2];
+    float env[3];
+    float gain[3];
+    float target[3];
+    float attack = s->attack;
+    float release = s->release;
     (void)p_start;
     split[0] = s->split[0];
     split[1] = s->split[1];
@@ -32,7 +40,8 @@ FROST_NOINLINE FROST_OVL(multiband) void frost_multiband_block(
     }
     for (m = 0; m < n; ++m) {
         const float xm = x[m];
-        float b[3], y = 0.0f;
+        float b[3];
+        float y = 0.0f;
         const unsigned update = !(k++ & 15u);
         if (update) {
             attack = frost_time_ms(p[4]);
@@ -43,8 +52,8 @@ FROST_NOINLINE FROST_OVL(multiband) void frost_multiband_block(
             float a = frost_absf(b[i]);
             env[i] += (a - env[i]) * (a > env[i] ? attack : release);
             if (update) {
-                float over = frost_gain_to_db(env[i]) - p[i],
-                      db = over > 0.0f ? over * (1.0f / p[3] - 1.0f) : 0.0f;
+                float over = frost_gain_to_db(env[i]) - p[i];
+                float db = over > 0.0f ? over * (1.0f / p[3] - 1.0f) : 0.0f;
                 target[i] = frost_db_to_gain(db);
             }
             gain[i] += (target[i] - gain[i]) * 0.01f;

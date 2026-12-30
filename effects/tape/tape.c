@@ -59,8 +59,12 @@ TAPE_HELPERS(tape_part, TAPE_OVL)
 static inline __attribute__((always_inline)) float
 tape_echo(FrostTape *s, FrostRingRun *m, float u, const TapeK *k)
 {
-    float diff, read, echo = 0.0f;
-    unsigned d, i, j;
+    float diff;
+    float read;
+    float echo = 0.0f;
+    unsigned d;
+    unsigned i;
+    unsigned j;
     if (!s->distance) {
         s->distance = k->desired;
     }
@@ -106,13 +110,15 @@ FROST_HOT FROST_NOINLINE TAPE_OVL void frost_tape_block(
 {
     FrostTape *s = (FrostTape *)state;
     FrostDelay *m;
-    unsigned i, tail = 0;
+    unsigned i;
+    unsigned tail = 0;
     TapeK k;
     FrostRingRun r;
     FrostDelayRate *rate;
     float most = 19200.0f;
     const unsigned std = p[7] > 0.5f; /* QUALITY: 0 HQ, 1 STD */
-    const float mix = p[2] * 0.01f, age = frost_onepole(7000.0f - 55.0f * p[4]);
+    const float mix = p[2] * 0.01f;
+    const float age = frost_onepole(7000.0f - 55.0f * p[4]);
     (void)p_start;
     if (std != s->q) {
         FROST_FAR(frost_tape_reset)(s);
@@ -158,7 +164,9 @@ FROST_HOT FROST_NOINLINE TAPE_OVL void frost_tape_block(
             k.desired = most;
         }
         for (i = 0; i < n; ++i) {
-            float u = 0.0f, echo = 0.0f, xi = x[i];
+            float u = 0.0f;
+            float echo = 0.0f;
+            float xi = x[i];
             unsigned odd = frost_dr_in(rate, xi, &u);
             if (odd) {
                 echo = tape_echo(s, &r, u, &k);
@@ -195,12 +203,18 @@ FROST_HOT FROST_NOINLINE TAPE_OVL void frost_tape_block(
     k.wf = 0.816326531f;
     k.poles = 1u;
     {
-        const float ain = FROST_DR_POLE(frost_onepole(3800.0f)),
-                    img = FROST_DR_POLE(frost_onepole(5000.0f));
+        const float ain = FROST_DR_POLE(frost_onepole(3800.0f));
+        const float img = FROST_DR_POLE(frost_onepole(5000.0f));
         unsigned ph = s->ph;
-        float za0 = s->za[0], za1 = s->za[1], uh = s->uh, ol = s->ol, zi = s->zi;
+        float za0 = s->za[0];
+        float za1 = s->za[1];
+        float uh = s->uh;
+        float ol = s->ol;
+        float zi = s->zi;
         for (i = 0; i < n; ++i) {
-            float u = 0.0f, echo = 0.0f, xi = x[i];
+            float u = 0.0f;
+            float echo = 0.0f;
+            float xi = x[i];
             unsigned odd = frost_dr_in(rate, xi, &u);
             if (odd) {
                 za0 += ain * (u - za0);
@@ -257,8 +271,12 @@ TAPE_HELPERS(tape_small, FROST_OVL(tape))
 static inline __attribute__((always_inline)) float
 tape_echo_small(FrostTape *s, FrostDelay *m, float u, const TapeK *k)
 {
-    float diff, read, echo = 0.0f;
-    unsigned d, i, j;
+    float diff;
+    float read;
+    float echo = 0.0f;
+    unsigned d;
+    unsigned i;
+    unsigned j;
     if (!s->distance) {
         s->distance = k->desired;
     }
@@ -307,7 +325,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(tape) void frost_tape_block(
     unsigned i;
     TapeK k;
     const unsigned std = p[7] > 0.5f; /* QUALITY: 0 HQ, 1 STD */
-    const float mix = p[2] * 0.01f, age = frost_onepole(7000.0f - 55.0f * p[4]);
+    const float mix = p[2] * 0.01f;
+    const float age = frost_onepole(7000.0f - 55.0f * p[4]);
     (void)p_start;
     if (std != s->q) {
         FROST_FAR(frost_tape_reset)(s);
@@ -330,7 +349,9 @@ FROST_HOT FROST_NOINLINE FROST_OVL(tape) void frost_tape_block(
         k.wf = 1.63265306f;
         k.poles = 2u;
         for (i = 0; i < n; ++i) {
-            float u = 0.0f, echo = 0.0f, xi = x[i];
+            float u = 0.0f;
+            float echo = 0.0f;
+            float xi = x[i];
             unsigned odd = frost_dr_in(&m->rate, xi, &u);
             if (odd) {
                 echo = tape_echo_small(s, m, u, &k);
@@ -354,12 +375,18 @@ FROST_HOT FROST_NOINLINE FROST_OVL(tape) void frost_tape_block(
     k.wf = 0.816326531f;
     k.poles = 1u;
     {
-        const float ain = FROST_DR_POLE(frost_onepole(3800.0f)),
-                    img = FROST_DR_POLE(frost_onepole(5000.0f));
+        const float ain = FROST_DR_POLE(frost_onepole(3800.0f));
+        const float img = FROST_DR_POLE(frost_onepole(5000.0f));
         unsigned ph = s->ph;
-        float za0 = s->za[0], za1 = s->za[1], uh = s->uh, ol = s->ol, zi = s->zi;
+        float za0 = s->za[0];
+        float za1 = s->za[1];
+        float uh = s->uh;
+        float ol = s->ol;
+        float zi = s->zi;
         for (i = 0; i < n; ++i) {
-            float u = 0.0f, echo = 0.0f, xi = x[i];
+            float u = 0.0f;
+            float echo = 0.0f;
+            float xi = x[i];
             unsigned odd = frost_dr_in(&m->rate, xi, &u);
             if (odd) {
                 za0 += ain * (u - za0);

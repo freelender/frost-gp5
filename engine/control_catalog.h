@@ -122,7 +122,8 @@ static inline float frost_control_to_dsp(unsigned type, unsigned p, int knob)
 {
     const FrostControlEffect *d = frost_control_find(type);
     const FrostControlParameter *c;
-    float t, value;
+    float t;
+    float value;
     if (!d || p >= d->count) {
         return 0.0f;
     }
@@ -166,7 +167,8 @@ static inline int frost_control_from_dsp(unsigned type, unsigned p, float value)
 {
     const FrostControlEffect *d = frost_control_find(type);
     const FrostControlParameter *c;
-    float t, x;
+    float t;
+    float x;
     if (!d || p >= d->count) {
         return 0;
     }

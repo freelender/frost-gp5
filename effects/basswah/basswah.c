@@ -20,18 +20,26 @@ FROST_HOT FROST_NOINLINE FROST_OVL(basswah) void frost_basswah_block(
 {
     FrostBassWah *s = (FrostBassWah *)state;
     unsigned i;
-    const float sens = p[0] * 0.01f, kenv = 3.675f * sens * sens, /* envelope to coefficient */
-        f0 = 2.0f * FROST_PI * frost_clampf(p[1], 80.0f, 600.0f) * (1.0f / FROST_FS),
-                q = 1.0f / (0.7f * frost_exp2(frost_clampf(p[2], 0.0f, 100.0f) *
-                                              0.03f)), /* damping 1/Q: Q 0.7 .. 5.6 */
-        gin = 0.6f + 0.4f * q,                         /* less input as Q rises */
-        a_att = 1.0f / (0.004f * FROST_FS),
-                a_rel = 1.0f / (0.001f * frost_clampf(p[3], 40.0f, 600.0f) * FROST_FS),
-                blend = p[4] * 0.01f;
-    float env = s->env, lp = s->lp, bp = s->bp;
+    const float sens = p[0] * 0.01f;
+    const float kenv = 3.675f * sens * sens;
+    const float /* envelope to coefficient */
+        f0 = 2.0f * FROST_PI * frost_clampf(p[1], 80.0f, 600.0f) * (1.0f / FROST_FS);
+    const float q = 1.0f / (0.7f * frost_exp2(frost_clampf(p[2], 0.0f, 100.0f) * 0.03f));
+    const float /* damping 1/Q: Q 0.7 .. 5.6 */
+        gin = 0.6f + 0.4f * q;
+    const float /* less input as Q rises */
+        a_att = 1.0f / (0.004f * FROST_FS);
+    const float a_rel = 1.0f / (0.001f * frost_clampf(p[3], 40.0f, 600.0f) * FROST_FS);
+    const float blend = p[4] * 0.01f;
+    float env = s->env;
+    float lp = s->lp;
+    float bp = s->bp;
     (void)p_start;
     for (i = 0; i < n; ++i) {
-        float xi = x[i], ax = __builtin_fabsf(xi), f, hp;
+        float xi = x[i];
+        float ax = __builtin_fabsf(xi);
+        float f;
+        float hp;
         env += (ax > env ? a_att : a_rel) * (ax - env);
         f = f0 + kenv * env;
         if (f > BW_FMAX) {

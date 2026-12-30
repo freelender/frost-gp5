@@ -47,7 +47,9 @@ static inline __attribute__((always_inline)) float na_rcp(float x)
  * (frost_soft_clip), so it never passes 1.0. FEEDBACK 0 is unchanged bit for bit. */
 static inline __attribute__((always_inline)) float na_knee(float v)
 {
-    float a = v < 0.0f ? -v : v, u, s;
+    float a = v < 0.0f ? -v : v;
+    float u;
+    float s;
     if (a <= 0.5f) {
         return v;
     }
@@ -69,21 +71,26 @@ FROST_HOT FROST_NOINLINE FROST_OVL(nasty) void frost_nasty_block(
     void *state, const float *x, float *y, unsigned n, const float *p, const float *p_start)
 {
     FrostNasty *s = (FrostNasty *)state;
-    unsigned i, cnt = s->count;
+    unsigned i;
+    unsigned cnt = s->count;
     int16_t *buf = s->buf;
     const int note = (int)(frost_clampf(p[0], -12.0f, 12.0f) + (p[0] < 0.0f ? -0.5f : 0.5f));
-    const float bend = frost_clampf(p[1], -100.0f, 100.0f) * 0.12f,
-                speed = frost_exp2(((float)note + bend) * (1.0f / 12.0f)),
-                grind = frost_clampf(p[2] * 0.01f, 0.0f, 1.0f),
-                fbk = frost_clampf(p[3] * 0.01f, 0.0f, 1.0f) * 0.98f,
-                wet = frost_clampf(p[4] * 0.01f, 0.0f, 1.0f), level = frost_level(p[5]),
-                gw = level * wet, gd = level * (1.0f - wet);
+    const float bend = frost_clampf(p[1], -100.0f, 100.0f) * 0.12f;
+    const float speed = frost_exp2(((float)note + bend) * (1.0f / 12.0f));
+    const float grind = frost_clampf(p[2] * 0.01f, 0.0f, 1.0f);
+    const float fbk = frost_clampf(p[3] * 0.01f, 0.0f, 1.0f) * 0.98f;
+    const float wet = frost_clampf(p[4] * 0.01f, 0.0f, 1.0f);
+    const float level = frost_level(p[5]);
+    const float gw = level * wet;
+    const float gd = level * (1.0f - wet);
     /* the original's width: samples per middle-C cycle over 2^(whole semitones / 12) */
     const unsigned width =
         (unsigned)(183.486239f * frost_exp2(-(float)((int)(grind * 72.0f) - 36) * (1.0f / 12.0f)));
     const float fwidth = (float)width;
     unsigned in = s->in;
-    float out = s->out, sw = s->sw, fb = s->fb;
+    float out = s->out;
+    float sw = s->sw;
+    float fb = s->fb;
     int tr = s->transition;
     (void)p_start;
     if (!buf) {
@@ -100,8 +107,14 @@ FROST_HOT FROST_NOINLINE FROST_OVL(nasty) void frost_nasty_block(
     }
     for (i = 0; i < n; ++i) {
         const float xi = x[i];
-        float v, f, a, b, head, d;
-        unsigned c, c1;
+        float v;
+        float f;
+        float a;
+        float b;
+        float head;
+        float d;
+        unsigned c;
+        unsigned c1;
         v = xi + fb * fbk;
         if (fb > 1.0f) {
             v *= na_rcp(fb);

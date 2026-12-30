@@ -80,10 +80,14 @@ FROST_HOT FROST_NOINLINE FROST_OVL(pog) void frost_octave_block(
 {
     FrostOctave *s = (FrostOctave *)state;
     FrostPsHistory *h = (FrostPsHistory *)(void *)s->ring;
-    FrostPsConfig down, up;
+    FrostPsConfig down;
+    FrostPsConfig up;
     unsigned i;
-    const float dry = p[0] * 0.01f, sub_level = p[1] * 0.01f, up_level = p[2] * 0.01f;
-    const unsigned sub_on = p[1] != 0.0f, up_on = p[2] != 0.0f;
+    const float dry = p[0] * 0.01f;
+    const float sub_level = p[1] * 0.01f;
+    const float up_level = p[2] * 0.01f;
+    const unsigned sub_on = p[1] != 0.0f;
+    const unsigned up_on = p[2] != 0.0f;
     (void)p_start;
     oct_config(&down,
                0.5f,
@@ -104,7 +108,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(pog) void frost_octave_block(
                64u,
                FROST_OCT_UP_FADE);
     for (i = 0; i < count; ++i) {
-        float u = 0.0f, d = 0.0f;
+        float u = 0.0f;
+        float d = 0.0f;
         const float in = x[i];
         if (pog_ps_input(&s->in, h, in, 1u, FROST_OCT_HOLD)) {
             if (s->down.d > FROST_OCT_SUB_MIN + 32.0f) {

@@ -35,7 +35,8 @@ void frost_wah_reset(FrostWah *s)
  */
 static inline __attribute__((always_inline)) float wah_g(float pos, float heel, float octaves)
 {
-    float w = FROST_PI * heel * (1.0f / FROST_FS) * frost_exp2(octaves * pos), w2 = w * w;
+    float w = FROST_PI * heel * (1.0f / FROST_FS) * frost_exp2(octaves * pos);
+    float w2 = w * w;
     return w * (1.0f + w2 * (0.33333333f + w2 * 0.13333333f));
 }
 static inline __attribute__((always_inline)) float wah_target(const float *p)
@@ -57,7 +58,18 @@ FROST_HOT FROST_NOINLINE FROST_OVL(wah) void frost_wah_block(
     void *state, const float *x, float *y, unsigned n, const float *p, const float *p_start)
 {
     FrostWah *s = (FrostWah *)state;
-    float *z = s->z, t = wah_target(p), p0, p1, r, k, g0, g1, dg, lv, c1 = z[0], c2 = z[1];
+    float *z = s->z;
+    float t = wah_target(p);
+    float p0;
+    float p1;
+    float r;
+    float k;
+    float g0;
+    float g1;
+    float dg;
+    float lv;
+    float c1 = z[0];
+    float c2 = z[1];
     unsigned i;
     (void)p_start;
     if (!n) {
@@ -94,16 +106,22 @@ FROST_HOT FROST_NOINLINE FROST_OVL(wah) void frost_wah_block(
     z[2] = p1;
     k = 1.0f / (2.5f + 7.5f * p[1] * 0.01f); /* Q 2.5 .. 10 (50: 6.25) */
     if (frost_bass_on(p[4])) {
-        const float gx = frost_onepole(150.0f), lows = WAH_BASS_LOWS * frost_level(p[2]);
+        const float gx = frost_onepole(150.0f);
+        const float lows = WAH_BASS_LOWS * frost_level(p[2]);
         float sub = z[8];
         g0 = wah_g(p0, WAH_BASS_HEEL_HZ, WAH_BASS_OCTAVES);
         g1 = wah_g(p1, WAH_BASS_HEEL_HZ, WAH_BASS_OCTAVES);
         dg = (g1 - g0) / (float)n;
         lv = WAH_PEAK * k * frost_level(p[2]);
-        float gl = -1.0f, a1 = 0.0f, a2 = 0.0f,
-              a3 = 0.0f; /* g >= 0: the first sample always computes */
+        float gl = -1.0f;
+        float a1 = 0.0f;
+        float a2 = 0.0f;
+        float a3 = 0.0f; /* g >= 0: the first sample always computes */
         for (i = 0; i < n; ++i) {
-            float g = g0 + dg * (float)(i + 1u), v3, v1, v2;
+            float g = g0 + dg * (float)(i + 1u);
+            float v3;
+            float v1;
+            float v2;
             if (g != gl) {
                 gl = g;
                 a1 = 1.0f / (1.0f + g * (g + k));
@@ -124,9 +142,15 @@ FROST_HOT FROST_NOINLINE FROST_OVL(wah) void frost_wah_block(
         g1 = wah_g(p1, WAH_HEEL_HZ, WAH_OCTAVES);
         dg = (g1 - g0) / (float)n;
         lv = WAH_PEAK * k * frost_level(p[2]);
-        float gl = -1.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f;
+        float gl = -1.0f;
+        float a1 = 0.0f;
+        float a2 = 0.0f;
+        float a3 = 0.0f;
         for (i = 0; i < n; ++i) {
-            float g = g0 + dg * (float)(i + 1u), v3, v1, v2;
+            float g = g0 + dg * (float)(i + 1u);
+            float v3;
+            float v1;
+            float v2;
             if (g != gl) {
                 gl = g;
                 a1 = 1.0f / (1.0f + g * (g + k));

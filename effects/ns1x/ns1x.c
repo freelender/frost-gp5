@@ -18,9 +18,17 @@ FROST_NOINLINE FROST_OVL(ns1x) void frost_ns1x_block(
     void *state, const float *x, float *out, unsigned n, const float *p, const float *p_start)
 {
     FrostNS1X *s = (FrostNS1X *)state;
-    unsigned m, i, k = s->n;
+    unsigned m;
+    unsigned i;
+    unsigned k = s->n;
     const unsigned gate = p[3] > 0.5f;
-    float split[2], env[3], gain[3], thr = s->thr, floor = s->floor, release = s->release, ithr;
+    float split[2];
+    float env[3];
+    float gain[3];
+    float thr = s->thr;
+    float floor = s->floor;
+    float release = s->release;
+    float ithr;
     (void)p_start;
     if (p[3] > 1.5f) {
         for (m = 0; m < n; ++m) {
@@ -39,7 +47,8 @@ FROST_NOINLINE FROST_OVL(ns1x) void frost_ns1x_block(
      * reset state). */
     ithr = thr > 0.0f ? 1.0f / thr : 0.0f;
     for (m = 0; m < n; ++m) {
-        float b[3], y = 0.0f;
+        float b[3];
+        float y = 0.0f;
         if (!(k++ & 15u)) {
             thr = frost_db_to_gain(-90.0f + 0.7f * p[0]);
             floor = frost_db_to_gain(-0.8f * p[2]);
@@ -48,7 +57,9 @@ FROST_NOINLINE FROST_OVL(ns1x) void frost_ns1x_block(
         }
         frost_split3(split, x[m], b);
         for (i = 0; i < 3; ++i) {
-            float a = frost_absf(b[i]), v, target;
+            float a = frost_absf(b[i]);
+            float v;
+            float target;
             env[i] += (a - env[i]) * (a > env[i] ? frost_time_ms(0.15f) : frost_time_ms(12.0f));
             v = env[i] * ithr;
             target = gate ? (v > 1.0f ? 1.0f : 0.0f) : frost_clampf(v * v, 0.0f, 1.0f);

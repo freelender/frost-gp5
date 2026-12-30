@@ -70,7 +70,8 @@ static inline __attribute__((always_inline)) float
 spd_ap(int16_t *b, unsigned base, unsigned *a, unsigned len, float x)
 {
     unsigned i = *a;
-    float d = frost_unpcm16(b[base + i]), w = x + SPD_G * d;
+    float d = frost_unpcm16(b[base + i]);
+    float w = x + SPD_G * d;
     spd_wr(b, base + i, w);
     *a = i + 1u == len ? 0u : i + 1u;
     return d - SPD_G * w;
@@ -78,8 +79,13 @@ spd_ap(int16_t *b, unsigned base, unsigned *a, unsigned len, float x)
 static inline __attribute__((always_inline)) float
 spd_ap_mod(int16_t *b, unsigned base, unsigned *a, unsigned len, float delay, float x)
 {
-    unsigned i = *a, n = (unsigned)delay, j = i + len - n, k;
-    float f = delay - (float)n, d, w;
+    unsigned i = *a;
+    unsigned n = (unsigned)delay;
+    unsigned j = i + len - n;
+    unsigned k;
+    float f = delay - (float)n;
+    float d;
+    float w;
     if (j >= len) {
         j -= len;
     }
@@ -99,42 +105,70 @@ FROST_HOT FROST_NOINLINE FROST_OVL(pad) void frost_pad_block(
     FrostDelay *m = s->ring;
     int16_t *b = m->line.pcm;
     unsigned i;
-    const unsigned hold = p[0] >= 0.5f, stack = p[6] >= 0.5f, autoon = p[7] >= 0.5f,
-                   he = hold | autoon;
+    const unsigned hold = p[0] >= 0.5f;
+    const unsigned stack = p[6] >= 0.5f;
+    const unsigned autoon = p[7] >= 0.5f;
+    const unsigned he = hold | autoon;
     const unsigned st = frost_side_on();
     /* at the core rate: RISE 10 ms .. 2 s, FALL 20 ms .. 4 s; one-pole 1 / (1 + tau * fs) */
-    const float rise_s = 0.010f * frost_exp2(p[1] * 0.076439f),
-                fall_s = 0.020f * frost_exp2(p[2] * 0.076439f),
-                a_rise = 1.0f / (1.0f + rise_s * SPD_FS), a_fall = 1.0f / (1.0f + fall_s * SPD_FS),
-                a_tone = frost_onepole(
-                    1600.0f *
-                    frost_exp2(
-                        p[3] *
-                        0.043219f)),  /* 800 Hz .. 16 kHz at half rate (the doubled frequency) */
-        a_hp = frost_onepole(200.0f), /* 100 Hz at half rate */
-        level = frost_clampf(p[4] * 0.01f, 0.0f, 1.0f),
-                o_rate = 1.0f / (frost_clampf(3.0f * rise_s, 0.05f, 0.25f) * SPD_FS),
-                /* SWEEP: the coefficient from SPD_SW_TOP down to 2^-(5 SWEEP) of it along a cube of
+    const float rise_s = 0.010f * frost_exp2(p[1] * 0.076439f);
+    const float fall_s = 0.020f * frost_exp2(p[2] * 0.076439f);
+    const float a_rise = 1.0f / (1.0f + rise_s * SPD_FS);
+    const float a_fall = 1.0f / (1.0f + fall_s * SPD_FS);
+    const float a_tone = frost_onepole(1600.0f * frost_exp2(p[3] * 0.043219f));
+    const float /* 800 Hz .. 16 kHz at half rate (the doubled frequency) */
+        a_hp = frost_onepole(200.0f);
+    const float /* 100 Hz at half rate */
+        level = frost_clampf(p[4] * 0.01f, 0.0f, 1.0f);
+    const float o_rate = 1.0f / (frost_clampf(3.0f * rise_s, 0.05f, 0.25f) * SPD_FS);
+    const float /* SWEEP: the coefficient from SPD_SW_TOP down to 2^-(5 SWEEP) of it along a cube of
                  * the LFO (close to exponential over five octaves); damping 1.3 .. 0.4 */
-        sweep = frost_clampf(p[8] * 0.01f, 0.0f, 1.0f),
-                sw_lo = SPD_SW_TOP * frost_exp2(-5.0f * sweep), sw_span = SPD_SW_TOP - sw_lo,
-                sw_q = 1.3f - 0.9f * sweep,
-                sw_inc = sweep > 0.0f
-                             ? (0.05f / FROST_HALF_FS) *
-                                   frost_exp2(frost_clampf(p[9], 0.0f, 100.0f) * 0.0664386f)
-                             : 0.0f; /* 0.05 .. 5 Hz */
-    unsigned rec = s->rec, play = s->play, seam = s->seam, oseam = s->oseam, gph = s->gph,
-             a1 = s->a1, a2 = s->a2, last = s->hold, pend = s->pend, fill = s->fill, tail = s->tail,
-             rng = s->rng, armed = s->armed;
-    float env = s->env, oenv = s->oenv, ostep = s->ostep, tone = s->tone, hp = s->hp,
-          side = s->side, lfo = s->lfo, ref = s->ref, want = s->want, power = s->power,
-          gain = s->gain, aim = s->aim, fb = s->fb, fast = s->fast, slow = s->slow, slp = s->slp,
-          sbp = s->sbp, slfo = s->slfo;
+        sweep = frost_clampf(p[8] * 0.01f, 0.0f, 1.0f);
+    const float sw_lo = SPD_SW_TOP * frost_exp2(-5.0f * sweep);
+    const float sw_span = SPD_SW_TOP - sw_lo;
+    const float sw_q = 1.3f - 0.9f * sweep;
+    const float sw_inc =
+        sweep > 0.0f
+            ? (0.05f / FROST_HALF_FS) * frost_exp2(frost_clampf(p[9], 0.0f, 100.0f) * 0.0664386f)
+            : 0.0f; /* 0.05 .. 5 Hz */
+    unsigned rec = s->rec;
+    unsigned play = s->play;
+    unsigned seam = s->seam;
+    unsigned oseam = s->oseam;
+    unsigned gph = s->gph;
+    unsigned a1 = s->a1;
+    unsigned a2 = s->a2;
+    unsigned last = s->hold;
+    unsigned pend = s->pend;
+    unsigned fill = s->fill;
+    unsigned tail = s->tail;
+    unsigned rng = s->rng;
+    unsigned armed = s->armed;
+    float env = s->env;
+    float oenv = s->oenv;
+    float ostep = s->ostep;
+    float tone = s->tone;
+    float hp = s->hp;
+    float side = s->side;
+    float lfo = s->lfo;
+    float ref = s->ref;
+    float want = s->want;
+    float power = s->power;
+    float gain = s->gain;
+    float aim = s->aim;
+    float fb = s->fb;
+    float fast = s->fast;
+    float slow = s->slow;
+    float slp = s->slp;
+    float sbp = s->sbp;
+    float slfo = s->slfo;
     (void)p_start;
     if (s->clear < SPD_CLEAR) { /* after a reset: clear the workspace in pieces, dry only (per
                                    sample, so block == sample) */
         uint32_t *w = (uint32_t *)(void *)b;
-        unsigned k = SPD_CLEAR - s->clear, from, to;
+        unsigned k = SPD_CLEAR - s->clear;
+        unsigned from;
+        unsigned to;
         if (k > n) {
             k = n;
         }
@@ -163,10 +197,15 @@ FROST_HOT FROST_NOINLINE FROST_OVL(pad) void frost_pad_block(
     }
     for (i = 0; i < n; ++i) {
         const float xi = x[i];
-        float u = 0.0f, out = 0.0f, wide = 0.0f;
+        float u = 0.0f;
+        float out = 0.0f;
+        float wide = 0.0f;
         const unsigned odd = frost_dr_in(&m->rate, xi, &u);
         if (odd) { /* one core sample, input u */
-            float mid = 0.0f, v, wet, cw = 0.0f;
+            float mid = 0.0f;
+            float v;
+            float wet;
+            float cw = 0.0f;
             unsigned on;
             if (he && !last) {
                 pend = FROST_PAD_WAIT;
@@ -219,10 +258,23 @@ FROST_HOT FROST_NOINLINE FROST_OVL(pad) void frost_pad_block(
             }
             if (env > 0.0f || oenv > 0.0f) { /* FREEZE's four grains */
                 const int16_t *now = b + play * FROST_PAD_LEN;
-                const unsigned t0 = gph, t1 = (gph + SPD_GQ) & SPD_GM, h0 = t0 & (SPD_GH - 1u),
-                               h1 = t1 & (SPD_GH - 1u);
-                unsigned i0, i1, i2, i3;
-                float uu, v0, v1, v2, v3, g[2], o[2] = {0.0f, 0.0f}, raw, old = 0.0f;
+                const unsigned t0 = gph;
+                const unsigned t1 = (gph + SPD_GQ) & SPD_GM;
+                const unsigned h0 = t0 & (SPD_GH - 1u);
+                const unsigned h1 = t1 & (SPD_GH - 1u);
+                unsigned i0;
+                unsigned i1;
+                unsigned i2;
+                unsigned i3;
+                float uu;
+                float v0;
+                float v1;
+                float v2;
+                float v3;
+                float g[2];
+                float o[2] = {0.0f, 0.0f};
+                float raw;
+                float old = 0.0f;
                 if (!(gph & (SPD_GQ - 1u))) {
                     rng = rng * 1664525u + 1013904223u;
                     s->start[(0u - gph / SPD_GQ) & 3u] =
@@ -292,7 +344,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(pad) void frost_pad_block(
             tone += a_tone * (wet - tone);
             wet = tone;
             if (sw_inc > 0.0f) { /* SWEEP: the resonant low-pass on the LFO */
-                float t, f;
+                float t;
+                float f;
                 slfo += sw_inc;
                 if (slfo >= 1.0f) {
                     slfo -= 1.0f;

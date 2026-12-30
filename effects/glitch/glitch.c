@@ -28,18 +28,27 @@ FROST_HOT FROST_NOINLINE FROST_OVL(glitch) void frost_glitch_block(
     const unsigned hold = p[0] >= 0.5f;
     const unsigned size = (unsigned)(FROST_HALF_KHZ * frost_clampf(p[1], 8.0f, 90.0f) +
                                      0.5f); /* SIZE in half-rate samples */
-    const float v = frost_clampf(p[2], 0.0f, 100.0f),
-                step = 0.5f * (v < 48.0f   ? frost_exp2((v - 48.0f) * (1.0f / 48.0f))
+    const float v = frost_clampf(p[2], 0.0f, 100.0f);
+    const float step = 0.5f * (v < 48.0f   ? frost_exp2((v - 48.0f) * (1.0f / 48.0f))
                                : v > 52.0f ? frost_exp2((v - 52.0f) * (1.0f / 48.0f))
-                                           : 1.0f), /* PITCH */
-        mix = frost_clampf(p[4], 0.0f, 100.0f) * 0.01f,
-                ramp = 1.0f / (size < 288u ? 0.25f * (float)size : 72.0f); /* the window's edges */
+                                           : 1.0f);
+    const float /* PITCH */
+        mix = frost_clampf(p[4], 0.0f, 100.0f) * 0.01f;
+    const float ramp = 1.0f / (size < 288u ? 0.25f * (float)size : 72.0f); /* the window's edges */
     const int move =
         (int)(frost_clampf(p[3], 0.0f, 100.0f) * 0.0025f * (float)size); /* SLIP, a pass */
-    float x1 = s->x1, pos = s->pos, g = s->g;
-    int off = s->off, dir = s->dir;
-    unsigned w = s->w, ph = s->ph, fill = s->fill, end = s->end, frozen = s->frozen,
-             armed = s->armed | !hold, on = hold && armed;
+    float x1 = s->x1;
+    float pos = s->pos;
+    float g = s->g;
+    int off = s->off;
+    int dir = s->dir;
+    unsigned w = s->w;
+    unsigned ph = s->ph;
+    unsigned fill = s->fill;
+    unsigned end = s->end;
+    unsigned frozen = s->frozen;
+    unsigned armed = s->armed | !hold;
+    unsigned on = hold && armed;
     (void)p_start;
     for (i = 0; i < n; ++i) {
         const float xi = x[i];
@@ -96,8 +105,13 @@ FROST_HOT FROST_NOINLINE FROST_OVL(glitch) void frost_glitch_block(
             const unsigned len = size < fill ? size : fill;
             const float flen = (float)len;
             const int room = (int)(fill - len);
-            float f, a, c, edge;
-            int at, j, next;
+            float f;
+            float a;
+            float c;
+            float edge;
+            int at;
+            int j;
+            int next;
             if (pos >= flen) {
                 pos = 0.0f; /* SIZE turned down */
             }

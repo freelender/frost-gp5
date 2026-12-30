@@ -90,7 +90,8 @@ static inline __attribute__((always_inline)) void rv_wr(int16_t *b, unsigned at,
 static inline __attribute__((always_inline)) float
 rv_ap(int16_t *b, unsigned base, unsigned t, unsigned len, float x)
 {
-    float d = rv_rd(b, base + len - t), w = x + RV_G * d;
+    float d = rv_rd(b, base + len - t);
+    float w = x + RV_G * d;
     rv_wr(b, base - t, w);
     return d - RV_G * w;
 }
@@ -101,7 +102,8 @@ rv_ap(int16_t *b, unsigned base, unsigned t, unsigned len, float x)
 static inline __attribute__((always_inline)) float
 rv_aps(int16_t *b, unsigned base, unsigned t, unsigned len, float x)
 {
-    float d = rv_rds(b, base + len - t), w = x + RV_G * d;
+    float d = rv_rds(b, base + len - t);
+    float w = x + RV_G * d;
     rv_wrs(b, base - t, w);
     return d - RV_G * w;
 }
@@ -139,18 +141,27 @@ FROST_HOT FROST_NOINLINE REVERSE_OVL void frost_reverse_block(
 {
     FrostReverse *s = (FrostReverse *)state;
     FrostDelay *m = s->ring;
-    unsigned i, k;
+    unsigned i;
+    unsigned k;
     const unsigned hq = p[4] > 0.5f; /* QUALITY: 0 STD, 1 HQ */
-    const unsigned nt = hq ? FROST_REVERSE_TAPS : RV_STAPS, neg = hq ? RV_NEG_HQ : RV_NEG_STD,
-                   base = hq ? RB_HL : RB_SL;
+    const unsigned nt = hq ? FROST_REVERSE_TAPS : RV_STAPS;
+    const unsigned neg = hq ? RV_NEG_HQ : RV_NEG_STD;
+    const unsigned base = hq ? RB_HL : RB_SL;
     const uint16_t *fr = hq ? rv_frac_hq : rv_frac_std;
-    const float mix = p[2] * 0.01f, shape = p[1] * 0.01f,
-                rate = hq ? FROST_HALF_KHZ : FROST_QUARTER_KHZ;
+    const float mix = p[2] * 0.01f;
+    const float shape = p[1] * 0.01f;
+    const float rate = hq ? FROST_HALF_KHZ : FROST_QUARTER_KHZ;
     const float tone = hq ? FROST_DR_POLE(frost_onepole(1000.0f + 80.0f * p[3]))
                           : RV_QPOLE(frost_onepole(1000.0f + 80.0f * p[3]));
-    const float dmin = 100.0f * rate, dmax = 650.0f * rate, glide = hq ? RV_GLIDE : 0.5f * RV_GLIDE;
-    float want = p[0] * rate, g[FROST_REVERSE_TAPS], e = 0.0f, norm;
-    unsigned tp[FROST_REVERSE_TAPS], ti;
+    const float dmin = 100.0f * rate;
+    const float dmax = 650.0f * rate;
+    const float glide = hq ? RV_GLIDE : 0.5f * RV_GLIDE;
+    float want = p[0] * rate;
+    float g[FROST_REVERSE_TAPS];
+    float e = 0.0f;
+    float norm;
+    unsigned tp[FROST_REVERSE_TAPS];
+    unsigned ti;
     (void)p_start;
     if (hq != s->hq) {
         s->hq = hq;
@@ -189,7 +200,9 @@ FROST_HOT FROST_NOINLINE REVERSE_OVL void frost_reverse_block(
      * 1,024 samples (16 blocks, 23 ms), dry meanwhile; the path's filters start from zero. */
     if (s->clear < RV_CLEAR) {
         uint32_t *w = (uint32_t *)(void *)m->line.pcm;
-        unsigned c = s->clear + n, b, end;
+        unsigned c = s->clear + n;
+        unsigned b;
+        unsigned end;
         if (!s->clear) {
             frost_dr_reset(&m->rate);
             s->n = s->ph = 0;
@@ -219,10 +232,13 @@ FROST_HOT FROST_NOINLINE REVERSE_OVL void frost_reverse_block(
         FrostDelayRate rt = m->rate;
         if (hq) {
             for (i = 0; i < n; ++i) {
-                float u = 0.0f, wet = 0.0f, xi = x[i];
+                float u = 0.0f;
+                float wet = 0.0f;
+                float xi = x[i];
                 unsigned odd = frost_dr_in(&rt, xi, &u);
                 if (odd) {
-                    float v = rv_ap(b, RB_HP1, t, RV_HP1, u), w;
+                    float v = rv_ap(b, RB_HP1, t, RV_HP1, u);
+                    float w;
                     v = rv_ap(b, RB_HP2, t, RV_HP2, v);
                     rv_wr(b, RB_HL - t, v);
                     w = g[0] * rv_rd(b, tp[0] - t);
@@ -242,18 +258,25 @@ FROST_HOT FROST_NOINLINE REVERSE_OVL void frost_reverse_block(
             /* STD: the half-rate stream band-limited (two poles at 3.8 kHz), each pair's mean into
              * the core at 12,000 Hz; the core's output back by linear interpolation and one pole
              * at 5 kHz (the interpolation's images). */
-            const float ain = FROST_DR_POLE(frost_onepole(3800.0f)),
-                        img = FROST_DR_POLE(frost_onepole(5000.0f));
+            const float ain = FROST_DR_POLE(frost_onepole(3800.0f));
+            const float img = FROST_DR_POLE(frost_onepole(5000.0f));
             unsigned ph = s->ph;
-            float za0 = s->za[0], za1 = s->za[1], uh = s->uh, ol = s->ol, zi = s->zi;
+            float za0 = s->za[0];
+            float za1 = s->za[1];
+            float uh = s->uh;
+            float ol = s->ol;
+            float zi = s->zi;
             for (i = 0; i < n; ++i) {
-                float u = 0.0f, wet = 0.0f, xi = x[i];
+                float u = 0.0f;
+                float wet = 0.0f;
+                float xi = x[i];
                 unsigned odd = frost_dr_in(&rt, xi, &u);
                 if (odd) {
                     za0 += ain * (u - za0);
                     za1 += ain * (za0 - za1);
                     if (ph) {
-                        float v = rv_aps(b, RB_SP1, t, RV_SP1, 0.5f * (uh + za1)), w;
+                        float v = rv_aps(b, RB_SP1, t, RV_SP1, 0.5f * (uh + za1));
+                        float w;
                         v = rv_aps(b, RB_SP2, t, RV_SP2, v);
                         rv_wrs(b, RB_SL - t, v);
                         w = g[0] * rv_rds(b, tp[0] - t);
@@ -305,18 +328,27 @@ FROST_HOT FROST_NOINLINE FROST_OVL(reverse) void frost_reverse_block(
 {
     FrostReverse *s = (FrostReverse *)state;
     FrostDelay *m = s->ring;
-    unsigned i, k;
+    unsigned i;
+    unsigned k;
     const unsigned hq = p[4] > 0.5f; /* QUALITY: 0 STD, 1 HQ */
-    const unsigned nt = hq ? FROST_REVERSE_TAPS : RV_STAPS, neg = hq ? RV_NEG_HQ : RV_NEG_STD,
-                   base = hq ? RB_HL : RB_SL;
+    const unsigned nt = hq ? FROST_REVERSE_TAPS : RV_STAPS;
+    const unsigned neg = hq ? RV_NEG_HQ : RV_NEG_STD;
+    const unsigned base = hq ? RB_HL : RB_SL;
     const uint16_t *fr = hq ? rv_frac_hq : rv_frac_std;
-    const float mix = p[2] * 0.01f, shape = p[1] * 0.01f,
-                rate = hq ? FROST_HALF_KHZ : FROST_QUARTER_KHZ;
+    const float mix = p[2] * 0.01f;
+    const float shape = p[1] * 0.01f;
+    const float rate = hq ? FROST_HALF_KHZ : FROST_QUARTER_KHZ;
     const float tone = hq ? FROST_DR_POLE(frost_onepole(1000.0f + 80.0f * p[3]))
                           : RV_QPOLE(frost_onepole(1000.0f + 80.0f * p[3]));
-    const float dmin = 100.0f * rate, dmax = 650.0f * rate, glide = hq ? RV_GLIDE : 0.5f * RV_GLIDE;
-    float want = p[0] * rate, g[FROST_REVERSE_TAPS], e = 0.0f, norm;
-    unsigned tp[FROST_REVERSE_TAPS], ti;
+    const float dmin = 100.0f * rate;
+    const float dmax = 650.0f * rate;
+    const float glide = hq ? RV_GLIDE : 0.5f * RV_GLIDE;
+    float want = p[0] * rate;
+    float g[FROST_REVERSE_TAPS];
+    float e = 0.0f;
+    float norm;
+    unsigned tp[FROST_REVERSE_TAPS];
+    unsigned ti;
     (void)p_start;
     if (hq != s->hq) {
         s->hq = hq;
@@ -355,7 +387,9 @@ FROST_HOT FROST_NOINLINE FROST_OVL(reverse) void frost_reverse_block(
      * 1,024 samples (16 blocks, 23 ms), dry meanwhile; the path's filters start from zero. */
     if (s->clear < RV_CLEAR) {
         uint32_t *w = (uint32_t *)(void *)m->line.pcm;
-        unsigned c = s->clear + n, b, end;
+        unsigned c = s->clear + n;
+        unsigned b;
+        unsigned end;
         if (!s->clear) {
             frost_dr_reset(&m->rate);
             s->n = s->ph = 0;
@@ -382,10 +416,13 @@ FROST_HOT FROST_NOINLINE FROST_OVL(reverse) void frost_reverse_block(
         FrostDelayRate rt = m->rate;
         if (hq) {
             for (i = 0; i < n; ++i) {
-                float u = 0.0f, wet = 0.0f, xi = x[i];
+                float u = 0.0f;
+                float wet = 0.0f;
+                float xi = x[i];
                 unsigned odd = frost_dr_in(&rt, xi, &u);
                 if (odd) {
-                    float v = rv_ap(b, RB_HP1, t, RV_HP1, u), w;
+                    float v = rv_ap(b, RB_HP1, t, RV_HP1, u);
+                    float w;
                     v = rv_ap(b, RB_HP2, t, RV_HP2, v);
                     rv_wr(b, RB_HL - t, v);
                     w = g[0] * rv_rd(b, tp[0] - t);
@@ -405,18 +442,25 @@ FROST_HOT FROST_NOINLINE FROST_OVL(reverse) void frost_reverse_block(
             /* STD: the half-rate stream band-limited (two poles at 3.8 kHz), each pair's mean into
              * the core at 12,000 Hz; the core's output back by linear interpolation and one pole
              * at 5 kHz (the interpolation's images). */
-            const float ain = FROST_DR_POLE(frost_onepole(3800.0f)),
-                        img = FROST_DR_POLE(frost_onepole(5000.0f));
+            const float ain = FROST_DR_POLE(frost_onepole(3800.0f));
+            const float img = FROST_DR_POLE(frost_onepole(5000.0f));
             unsigned ph = s->ph;
-            float za0 = s->za[0], za1 = s->za[1], uh = s->uh, ol = s->ol, zi = s->zi;
+            float za0 = s->za[0];
+            float za1 = s->za[1];
+            float uh = s->uh;
+            float ol = s->ol;
+            float zi = s->zi;
             for (i = 0; i < n; ++i) {
-                float u = 0.0f, wet = 0.0f, xi = x[i];
+                float u = 0.0f;
+                float wet = 0.0f;
+                float xi = x[i];
                 unsigned odd = frost_dr_in(&rt, xi, &u);
                 if (odd) {
                     za0 += ain * (u - za0);
                     za1 += ain * (za0 - za1);
                     if (ph) {
-                        float v = rv_ap(b, RB_SP1, t, RV_SP1, 0.5f * (uh + za1)), w;
+                        float v = rv_ap(b, RB_SP1, t, RV_SP1, 0.5f * (uh + za1));
+                        float w;
                         v = rv_ap(b, RB_SP2, t, RV_SP2, v);
                         rv_wr(b, RB_SL - t, v);
                         w = g[0] * rv_rd(b, tp[0] - t);

@@ -240,7 +240,10 @@ cc_block(void *state, const float *x, float *y, unsigned n, const float *p, cons
         if (s->clear < CC_CLEAR) {
             /* Reset, SELECT or QUALITY change: clear the ring in pieces, dry only meanwhile. */
             uint32_t *w = (uint32_t *)(void *)b;
-            unsigned k = n - i, from, to, j;
+            unsigned k = n - i;
+            unsigned from;
+            unsigned to;
+            unsigned j;
             if (!s->clear) {
                 s->pm = 0.0f;
                 s->fade = 0;
@@ -287,9 +290,17 @@ cc_block(void *state, const float *x, float *y, unsigned n, const float *p, cons
         }
         {
             const unsigned short *L = cc_len[s->sel];
-            unsigned j, c = n - i, k, fade = s->fade, sq = frost_side_pos;
+            unsigned j;
+            unsigned c = n - i;
+            unsigned k;
+            unsigned fade = s->fade;
+            unsigned sq = frost_side_pos;
             const unsigned fade0 = fade;
-            float fb0 = s->fb[0], fb1 = s->fb[1], fb2 = s->fb[2], fb3 = s->fb[3], pm = s->pm;
+            float fb0 = s->fb[0];
+            float fb1 = s->fb[1];
+            float fb2 = s->fb[2];
+            float fb3 = s->fb[3];
+            float pm = s->pm;
             if (c > FROST_SIDE_BLOCK) {
                 c = FROST_SIDE_BLOCK;
             }
@@ -308,7 +319,8 @@ cc_block(void *state, const float *x, float *y, unsigned n, const float *p, cons
                     ln[j].end = (unsigned short)(cc_base[j] + L[j] + 1u);
                 }
                 for (k = 0; k < c; ++k) {
-                    float wet, side;
+                    float wet;
+                    float side;
                     CC_TANK(CC_LN, x[i + k] * CC_SCALE);
                     y[i + k] = wet;
                     if (st) {
@@ -319,9 +331,12 @@ cc_block(void *state, const float *x, float *y, unsigned n, const float *p, cons
                     s->pos[j] = (unsigned short)(ln[j].at - cc_base[j]);
                 }
             } else {
-                unsigned rs[16], t = s->t;
+                unsigned rs[16];
+                unsigned t = s->t;
                 FrostDelayRate rt = m->rate;
-                float sh0 = s->sh[0], sh1 = s->sh[1], sh2 = s->sh[2];
+                float sh0 = s->sh[0];
+                float sh1 = s->sh[1];
+                float sh2 = s->sh[2];
                 for (j = 0; j < 16u; ++j) {
                     unsigned d = ((unsigned)L[j] + 1u) >> 1;
                     if (d < 2u) {
@@ -330,7 +345,10 @@ cc_block(void *state, const float *x, float *y, unsigned n, const float *p, cons
                     rs[j] = cc_bstd[j] + d;
                 }
                 for (k = 0; k < c; ++k) {
-                    float wet = 0.0f, side = 0.0f, u = 0.0f, hs[3];
+                    float wet = 0.0f;
+                    float side = 0.0f;
+                    float u = 0.0f;
+                    float hs[3];
                     unsigned odd = frost_dr_in(&rt, x[i + k], &u);
                     if (odd) {
                         float in = u * CC_SCALE;
@@ -369,9 +387,14 @@ cc_block(void *state, const float *x, float *y, unsigned n, const float *p, cons
             s->fb[3] = fb3;
             s->pm = pm;
             {
-                float s0 = s->st[0], s1 = s->st[1], s2 = s->st[2], s3 = s->st[3];
+                float s0 = s->st[0];
+                float s1 = s->st[1];
+                float s2 = s->st[2];
+                float s3 = s->st[3];
                 for (k = 0; k < c; ++k, ++i) {
-                    float xi = x[i], wet = y[i] * CC_UNSCALE, g = 1.0f;
+                    float xi = x[i];
+                    float wet = y[i] * CC_UNSCALE;
+                    float g = 1.0f;
                     if (wet > 1.0f) {
                         wet = 1.0f;
                     }

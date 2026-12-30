@@ -47,24 +47,44 @@ FROST_HOT FROST_NOINLINE FROST_OVL(doubler) void frost_doubler_block(
     int16_t *b = s->ring->line.pcm;
     unsigned i;
     const unsigned st = frost_side_on();
-    const float tight = p[0] * 0.01f, det = p[1] * 0.01f, m = p[2] * 0.01f, width = p[3] * 0.01f,
-                lo = 0.010f * FROST_FS,
-                span = (0.006f + 0.024f * tight) *
-                       FROST_FS,        /* 10..16 ms (tight) .. 10..40 ms (loose) */
-        maxr = 0.0006f + 0.0042f * det, /* samples a sample: about 1..8 cents */
-        a_hp = frost_onepole(180.0f), dry = 1.0f - m, wet = m,
-                norm = 1.0f / __builtin_sqrtf(
-                                  dry * dry +
-                                  wet * wet), /* constant power over MIX (VSQRT, once a block) */
-        gd = dry * norm, gw = wet * norm, sw = width * (st ? 1.0f : 0.0f);
-    unsigned w = s->w, cnt = s->cnt, r = s->rng;
-    float dl = s->dl, rate = s->rate, tdl = s->tdl, g = s->g, tg = s->tg, hp = s->hp;
+    const float tight = p[0] * 0.01f;
+    const float det = p[1] * 0.01f;
+    const float m = p[2] * 0.01f;
+    const float width = p[3] * 0.01f;
+    const float lo = 0.010f * FROST_FS;
+    const float span = (0.006f + 0.024f * tight) * FROST_FS;
+    const float /* 10..16 ms (tight) .. 10..40 ms (loose) */
+        maxr = 0.0006f + 0.0042f * det;
+    const float /* samples a sample: about 1..8 cents */
+        a_hp = frost_onepole(180.0f);
+    const float dry = 1.0f - m;
+    const float wet = m;
+    const float norm = 1.0f / __builtin_sqrtf(dry * dry + wet * wet);
+    const float /* constant power over MIX (VSQRT, once a block) */
+        gd = dry * norm;
+    const float gw = wet * norm;
+    const float sw = width * (st ? 1.0f : 0.0f);
+    unsigned w = s->w;
+    unsigned cnt = s->cnt;
+    unsigned r = s->rng;
+    float dl = s->dl;
+    float rate = s->rate;
+    float tdl = s->tdl;
+    float g = s->g;
+    float tg = s->tg;
+    float hp = s->hp;
     float *sd = frost_side;
     unsigned sq = frost_side_pos;
     (void)p_start;
     for (i = 0; i < n; ++i) {
-        float xi = x[i], d, f, a, v;
-        unsigned k, j0, j1;
+        float xi = x[i];
+        float d;
+        float f;
+        float a;
+        float v;
+        unsigned k;
+        unsigned j0;
+        unsigned j1;
         int32_t q;
         if (!cnt) {
             cnt = DB_STEP;

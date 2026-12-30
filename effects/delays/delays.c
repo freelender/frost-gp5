@@ -30,8 +30,11 @@ void frost_dd3_reset(FrostDD3 *s)
 }
 FROST_HOT FROST_NOINLINE static float dd3_tap(const FrostDelay *m, float distance)
 {
-    unsigned d = (unsigned)distance, i, j;
-    float f = distance - (float)d, a;
+    unsigned d = (unsigned)distance;
+    unsigned i;
+    unsigned j;
+    float f = distance - (float)d;
+    float a;
     if (d + 1u > m->valid || d + 1u >= FROST_DELAY_PCM) {
         return 0.0f;
     }
@@ -72,7 +75,8 @@ __attribute__((used)) static float (*volatile frost_far_dd3_tap)(const FrostDela
  * First call snaps. Half-rate samples (DD-3 and DM-2). */
 static inline __attribute__((always_inline)) float dd3_glide_h(float distance, float desired)
 {
-    float d = desired - distance, step = d * 0.00179457607f; /* the same ~0.2 s at half the steps */
+    float d = desired - distance;
+    float step = d * 0.00179457607f; /* the same ~0.2 s at half the steps */
     if (distance == 0.0f) {
         return desired;
     }
@@ -85,8 +89,11 @@ static inline __attribute__((always_inline)) float dd3_glide_h(float distance, f
 static inline __attribute__((always_inline)) float dd3_tap_local(const FrostRingRun *m,
                                                                  float distance)
 {
-    unsigned d = (unsigned)distance, i, j;
-    float f = distance - (float)d, a;
+    unsigned d = (unsigned)distance;
+    unsigned i;
+    unsigned j;
+    float f = distance - (float)d;
+    float a;
     if (d + 1u > m->valid || d + 1u >= m->len) {
         return 0.0f;
     }
@@ -99,7 +106,8 @@ static inline __attribute__((always_inline)) float dd3_tap_local(const FrostRing
 static inline __attribute__((always_inline)) float
 dd3_echo_h(FrostDD3 *s, FrostRingRun *m, float u, float desired, float fb, unsigned hold)
 {
-    float echo, a = FROST_DR_POLE(frost_onepole(7000.0f));
+    float echo;
+    float a = FROST_DR_POLE(frost_onepole(7000.0f));
     s->distance = dd3_glide_h(s->distance, desired);
     if (hold) {
         float g;
@@ -156,11 +164,14 @@ FROST_HOT FROST_NOINLINE FROST_OVL(dd3) void frost_dd3_block(
 {
     FrostDD3 *s = (FrostDD3 *)state;
     FrostDelay *m = s->ring;
-    unsigned i, hold = p[3] > 0.5f, tail = 0;
+    unsigned i;
+    unsigned hold = p[3] > 0.5f;
+    unsigned tail = 0;
     FrostDelayRate *rate;
     FrostRingRun r;
     float most = 19200.0f;
-    const float fb = 0.97f * p[1] * 0.01f, el = 1.2f * p[0] * 0.01f;
+    const float fb = 0.97f * p[1] * 0.01f;
+    const float el = 1.2f * p[0] * 0.01f;
     (void)p_start;
     if (m) {
         r.pcm = m->line.pcm;
@@ -184,7 +195,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(dd3) void frost_dd3_block(
     {
         const float desired = dd3_desired(p, most);
         for (i = 0; i < n; ++i) {
-            float u = 0.0f, echo = 0.0f;
+            float u = 0.0f;
+            float echo = 0.0f;
             unsigned odd = frost_dr_in(rate, x[i], &u);
             if (odd) {
                 echo = dd3_echo_h(s, &r, u, desired, fb, hold);
@@ -267,13 +279,23 @@ FROST_HOT FROST_NOINLINE DM2_OVL void frost_dm2_block(
     FrostDM2 *s = (FrostDM2 *)state;
     FrostDelay *m = s->ring;
     uint16_t *line;
-    unsigned i, mask = DM2_RING - 1u;
-    const float regen = 1.05f * p[2] * 0.01f, level = 1.1f * p[1] * 0.01f,
-                hpa = FROST_DR_POLE(frost_onepole(80.0f));
-    float desired = p[0] * FROST_HALF_KHZ, distance = s->distance, l0 = s->lp[0], l1 = s->lp[1],
-          hp = s->hp, pole = s->pole, wob = s->wob, dwob = s->dwob;
-    unsigned pos, valid;
-    FrostDelayRate r, *rate;
+    unsigned i;
+    unsigned mask = DM2_RING - 1u;
+    const float regen = 1.05f * p[2] * 0.01f;
+    const float level = 1.1f * p[1] * 0.01f;
+    const float hpa = FROST_DR_POLE(frost_onepole(80.0f));
+    float desired = p[0] * FROST_HALF_KHZ;
+    float distance = s->distance;
+    float l0 = s->lp[0];
+    float l1 = s->lp[1];
+    float hp = s->hp;
+    float pole = s->pole;
+    float wob = s->wob;
+    float dwob = s->dwob;
+    unsigned pos;
+    unsigned valid;
+    FrostDelayRate r;
+    FrostDelayRate *rate;
     (void)p_start;
     if (m) {
         line = m->line.half;
@@ -314,20 +336,24 @@ FROST_HOT FROST_NOINLINE DM2_OVL void frost_dm2_block(
     r = *rate;
     for (i = 0; i < n; ++i) {
         const float xi = x[i];
-        float u = 0.0f, echo = 0.0f;
+        float u = 0.0f;
+        float echo = 0.0f;
         const unsigned odd = frost_dr_in(&r, xi, &u);
         if (odd) {
-            float read, f, a, b;
+            float read;
+            float f;
+            float a;
+            float b;
             unsigned d;
             if (distance != desired) {
                 distance = dd3_glide_h(distance, desired);
             }
             if (!(pos & (DM2_TICK - 1u))) {
-                const float fc = DM2_BRIGHT *
-                                 frost_clampf(0.45f * 0.5f * 2048.0f * FROST_HALF_FS / distance,
+                const float fc =
+                    DM2_BRIGHT * frost_clampf(0.45f * 0.5f * 2048.0f * FROST_HALF_FS / distance,
                                               1500.0f,
-                                              4500.0f),
-                            one = frost_onepole(fc);
+                                              4500.0f);
+                const float one = frost_onepole(fc);
                 pole = FROST_DR_POLE(one);
                 wob = 0.0015f * frost_sin01(s->phase);
                 s->phase = frost_phase_advance(s->phase, 0.6f * 2.0f * (float)DM2_TICK);
@@ -401,11 +427,19 @@ FROST_HOT FROST_NOINLINE FROST_OVL(dm2) void frost_dm2_block(
     FrostDelay *m = s->ring;
     uint16_t *line = m->line.half;
     unsigned i;
-    const float desired = p[0] * FROST_HALF_KHZ, regen = 1.05f * p[2] * 0.01f,
-                level = 1.1f * p[1] * 0.01f, hpa = FROST_DR_POLE(frost_onepole(80.0f));
-    float distance = s->distance, l0 = s->lp[0], l1 = s->lp[1], hp = s->hp, pole = s->pole,
-          wob = s->wob, dwob = s->dwob;
-    unsigned pos = m->position, valid = m->valid;
+    const float desired = p[0] * FROST_HALF_KHZ;
+    const float regen = 1.05f * p[2] * 0.01f;
+    const float level = 1.1f * p[1] * 0.01f;
+    const float hpa = FROST_DR_POLE(frost_onepole(80.0f));
+    float distance = s->distance;
+    float l0 = s->lp[0];
+    float l1 = s->lp[1];
+    float hp = s->hp;
+    float pole = s->pole;
+    float wob = s->wob;
+    float dwob = s->dwob;
+    unsigned pos = m->position;
+    unsigned valid = m->valid;
     FrostDelayRate r;
     (void)p_start;
     /* First call after a reset: the resampler state is not frost_dm2_reset's (resident code, kept
@@ -417,20 +451,24 @@ FROST_HOT FROST_NOINLINE FROST_OVL(dm2) void frost_dm2_block(
     r = m->rate;
     for (i = 0; i < n; ++i) {
         const float xi = x[i];
-        float u = 0.0f, echo = 0.0f;
+        float u = 0.0f;
+        float echo = 0.0f;
         const unsigned odd = frost_dr_in(&r, xi, &u);
         if (odd) {
-            float read, f, a, b;
+            float read;
+            float f;
+            float a;
+            float b;
             unsigned d;
             if (distance != desired) {
                 distance = dd3_glide_h(distance, desired);
             }
             if (!(pos & (DM2_TICK - 1u))) {
-                const float fc = DM2_BRIGHT *
-                                 frost_clampf(0.45f * 0.5f * 2048.0f * FROST_HALF_FS / distance,
+                const float fc =
+                    DM2_BRIGHT * frost_clampf(0.45f * 0.5f * 2048.0f * FROST_HALF_FS / distance,
                                               1500.0f,
-                                              4500.0f),
-                            one = frost_onepole(fc);
+                                              4500.0f);
+                const float one = frost_onepole(fc);
                 pole = FROST_DR_POLE(one);
                 wob = 0.0015f * frost_sin01(s->phase);
                 s->phase = frost_phase_advance(s->phase, 0.6f * 2.0f * (float)DM2_TICK);

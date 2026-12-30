@@ -31,8 +31,22 @@ FROST_HOT FROST_NOINLINE FROST_OVL(bass) void frost_bass_block(
     float *z = s->z;
     unsigned i;
     const float lp70 = 0.00907978074f; /* frost_onepole(70 Hz) */
-    const float wet = p[0], dry = p[1], level = frost_level(p[3]);
-    float z0, z1, z2, z3, z4, z5, z6, z7, z8, z9, z10, z11, tone;
+    const float wet = p[0];
+    const float dry = p[1];
+    const float level = frost_level(p[3]);
+    float z0;
+    float z1;
+    float z2;
+    float z3;
+    float z4;
+    float z5;
+    float z6;
+    float z7;
+    float z8;
+    float z9;
+    float z10;
+    float z11;
+    float tone;
     (void)p_start;
     if (!n) {
         return;
@@ -56,7 +70,14 @@ FROST_HOT FROST_NOINLINE FROST_OVL(bass) void frost_bass_block(
     tone = z[13];
     for (i = 0; i < n; ++i) {
         const float xi = x[i];
-        float h, f, a, u, sub, y, ef, ei;
+        float h;
+        float f;
+        float a;
+        float u;
+        float sub;
+        float y;
+        float ef;
+        float ei;
         h = frost_hp(&z0, xi, 0.00520871499f); /* 40 Hz: hum and thumps out of the tracker */
         f = frost_lp(&z1, h, lp70);
         f = frost_lp(&z2, f, lp70);

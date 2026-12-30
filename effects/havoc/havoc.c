@@ -37,16 +37,23 @@ FROST_HOT FROST_NOINLINE FROST_OVL(havoc) void frost_havoc_block(
     unsigned i;
     int hold;
     float time_ms = frost_clampf(p[0], 20.0f, 90.0f);
-    float chaos = frost_clampf(p[1], 0.0f, 100.0f), tone = frost_clampf(p[2], 0.0f, 100.0f),
-          tail = frost_clampf(p[3], 0.0f, 100.0f);
+    float chaos = frost_clampf(p[1], 0.0f, 100.0f);
+    float tone = frost_clampf(p[2], 0.0f, 100.0f);
+    float tail = frost_clampf(p[3], 0.0f, 100.0f);
     unsigned delay_samp = (unsigned)(time_ms * FROST_KHZ + 0.5f);
-    float fb_hold = 1.03f + 0.15f * (chaos * 0.01f), fb_tail = 0.25f + 0.67f * (tail * 0.01f);
+    float fb_hold = 1.03f + 0.15f * (chaos * 0.01f);
+    float fb_tail = 0.25f + 0.67f * (tail * 0.01f);
     float tone_hz = 900.0f * frost_exp2(tone * 0.01f * 2.8524428f);
-    float a_lp = frost_onepole(tone_hz), a_hp = frost_onepole(140.0f);
-    float a_att = 1.0f / (0.005f * FROST_FS), a_rel = 1.0f / (0.040f * FROST_FS);
+    float a_lp = frost_onepole(tone_hz);
+    float a_hp = frost_onepole(140.0f);
+    float a_att = 1.0f / (0.005f * FROST_FS);
+    float a_rel = 1.0f / (0.040f * FROST_FS);
     int16_t *buf = s->buf;
     unsigned wr = s->wr;
-    float hp_z = s->hp_z, lp_z = s->lp_z, aa = s->aa, env = s->env;
+    float hp_z = s->hp_z;
+    float lp_z = s->lp_z;
+    float aa = s->aa;
+    float env = s->env;
     float fb_range = fb_hold - fb_tail;
     (void)p_start;
     if (p[4] <= 0.5f) {
@@ -66,7 +73,12 @@ FROST_HOT FROST_NOINLINE FROST_OVL(havoc) void frost_havoc_block(
         delay_samp = 1u;
     }
     for (i = 0; i < n; ++i) {
-        float xi = x[i], tap, hp_out, fb, raw, loopv;
+        float xi = x[i];
+        float tap;
+        float hp_out;
+        float fb;
+        float raw;
+        float loopv;
         unsigned rd;
         env += (hold ? a_att : a_rel) * ((hold ? 1.0f : 0.0f) - env);
         rd = (wr - delay_samp) & HV_MASK;
