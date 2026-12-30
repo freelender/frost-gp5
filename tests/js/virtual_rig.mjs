@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import { virtualRigArt, rigGraphic, virtualRig, paintRigValue, paintRigOn, rigStyle, ampProfile, cabProfile, virtualCabArt } from '../../web/virtual_rig.js';
+import { virtualRigArt, rigGraphic, virtualRig, paintRigValue, paintRigOn, rigStyle, ampProfile, cabProfile, virtualCabArt, patchCable, rigType } from '../../web/virtual_rig.js';
 const catalog = async file => (JSON.parse(await fs.readFile(new URL('../../web/'+file, import.meta.url),'utf8'))).effects;
 for (const file of ['effects.json','effects-48k.json']) {
   const effects=Object.values(await catalog(file)), get=short=>effects.find(e=>e.short===short);
@@ -53,3 +53,22 @@ startSkins();assert.equal(picker.value,'virtual-rig');assert.ok(virtualRig());
 picker.value='posterdark';listeners.change();assert.equal(attrs.appearance,undefined);assert.equal(attrs.skin,'color');assert.equal(attrs.palette,'poster');assert.equal(attrs.tone,'dark');
 picker.value='frost';listeners.change();assert.equal(attrs.skin,'frost');assert.equal(attrs.appearance,undefined);assert.equal(attrs.tone,undefined);assert.equal(attrs.palette,undefined);
 console.log('Virtual Rig art, both catalog generations, param counts, live art state, escaped text, and independent skin selection passed');
+
+const cable = patchCable({x:20,y:40},{x:70,y:47});
+assert.ok(cable.includes('class="vr-patch"'));
+assert.ok(cable.includes('translate(20 40) scale(1 1)'));
+assert.ok(cable.includes('translate(70 47) scale(-1 1)'));
+assert.equal(patchCable({x:70,y:47},{x:20,y:40}),'');
+assert.equal(patchCable(null,{x:20,y:40}),'');
+assert.ok(virtualCabArt('2X12 OPEN BACK').includes('data-rig-port="out"'));
+
+assert.notDeepEqual(rigType('gold-head'),rigType('diamond-combo'));
+assert.notDeepEqual(rigType('hinged'),rigType('round'));
+const boss=virtualRigArt(Object.values(await catalog('effects.json')).find(e=>e.short==='WARM'));
+assert.ok(boss.includes('data-rig-enclosure="hinged-compact"'));
+assert.ok(boss.includes('data-rig-type="hinged"'));
+assert.ok(boss.includes('>Chorus</text>'));
+
+const bassEq=Object.values(await catalog('effects.json')).find(e=>e.short==='BASSEQ');
+assert.equal([...virtualRigArt(bassEq).matchAll(/data-rig-slider=/g)].length,bassEq.params.length);
+assert.ok(virtualRigArt(bassEq).includes('data-rig-enclosure="hinged-compact"'));

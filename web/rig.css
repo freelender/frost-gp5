@@ -602,6 +602,21 @@
 .mtsettings .mtvol output { min-width: 42px; font: 700 12px var(--head); }
 .mtbpmrange { flex: 1 1 180px; }
 .mtbpmrange input { width: 100%; }
+/* Individual reset actions are outside their labels so they never toggle or focus the adjacent control. */
+.mtsettings .mtsettingrow { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; min-width: 0; }
+.mtsettings .mtsettingrow[hidden] { display: none; }
+.mtsettings .mtsettingrow > label:not(.mtvol):not(.lpcheck) { display: grid; flex: 1 1 auto; gap: 4px; min-width: 0; font-size: 11px; font-weight: 700; }
+.mtsettings .mtsettingrow > label.lpcheck { flex: 1 1 auto; min-width: 0; }
+.mtsettings .mtsettingrow .mtvol { flex: 1 1 auto; margin: 0; min-width: 0; }
+.mtsettings .mtsettingrow .mtvol input { min-width: 0; }
+.mtsettings .mtsettingrow .mtreset { flex: 0 0 auto; min-height: 32px; padding-inline: 9px; white-space: nowrap; }
+.mtsettings .mttempo { align-items: end; }
+.mtsettings .mttempo > label:first-child { flex: 0 0 70px; }
+.mtsettings .mttempo input { min-width: 0; width: 100%; }
+.mtsettings .mtloopcontrols .mtsettingrow { width: 100%; margin: 0; }
+.mtsettings .mtloopmodes { flex: 1 1 auto; min-width: 0; }
+.mtsettings select { min-width: 0; max-width: 100%; }
+@media (pointer: coarse), (max-width: 700px) { .mtsettings .mtsettingrow .mtreset { min-height: 44px; } }
 /* Drum loops on the Metronome page (metronome_view.js): the picker row, the mode switch, and one row per loop */
 .mtloopactions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 6px; }
 .mtloopcontrols { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; margin: 8px 0; }
@@ -644,7 +659,7 @@
 @media (min-width: 901px) and (min-height: 501px), (min-width: 1001px) {
   #view-metronome .mt { height: calc(100dvh - 284px); grid-template-columns: minmax(320px, 34%) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .mtstage { grid-column: 1; grid-row: 1; }
-  .mtsettings { grid-column: 1; grid-row: 2; align-self: start; }
+  .mtsettings { grid-column: 1; grid-row: 2; align-self: stretch; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
   .mtlibrary { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-direction: column; min-height: 0; }
   .mtlibgroups { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 22px; flex: 1; min-height: 0; }
   .mtlibgroupwrap { display: flex; flex-direction: column; min-height: 0; }
@@ -1176,7 +1191,7 @@ html[data-palette="poster"] .lp .frostonly, html:not([data-palette="poster"]) .l
 
 /* the drum pattern settings sit at the end of the Metronome panel (the patterns column keeps only the lists) */
 .mtsettings .mtloopcontrols { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--stroke, #0003); gap: 6px 18px; }
-.mtsettings .mtloopcontrols .mtloopvol { flex: 1 1 100%; margin: 0; }
+.mtsettings .mtloopcontrols .mtloopvol { flex: 1 1 auto; margin: 0; min-width: 0; }
 .mtsettings .mtloopcontrols ~ .ctlnote:empty { display: none; }
 
 #view-live .rig .knobrow > .cabbreak { flex: 0 0 100%; height: 0; margin-top: -22px; }   /* 22px: the row's gap (studio.css) */

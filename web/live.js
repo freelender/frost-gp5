@@ -15,7 +15,7 @@ import { tempo as globalTempo } from './tempo.js?v=1.21.22';
 import { effectInfo, useNativeInfo, infoButton, likeBlock, likeText } from './effect_info.js?v=1.21.22';
 import { showPhoneControls } from './phone_sections.js?v=1.21.22';
 import { valueBubble } from './value_bubble.js?v=1.21.22';
-import { virtualRig, virtualRigArt, rigFinish, paintRigValue, paintRigOn, rigGraphic, rigStyle, ampProfile, virtualCabArt, rigLightFinish } from './virtual_rig.js?v=1.21.22';
+import { virtualRig, virtualRigArt, rigFinish, paintRigValue, paintRigOn, rigGraphic, rigStyle, ampProfile, virtualCabArt, rigLightFinish, patchCable } from './virtual_rig.js?v=1.21.22';
 /** A phone-sized window (the layout of mobile.css). */
 const phone = () => typeof matchMedia === 'function' && matchMedia('(max-width: 760px), (max-width: 1000px) and (max-height: 500px)').matches;
 const lowScreen = () => window.innerHeight <= 500 && window.innerWidth >= 560;   // a phone on its side, not an upright one shortened by its keyboard
@@ -478,6 +478,7 @@ export class LiveView extends EventTarget {
       row.style.removeProperty('--gap'); strip.style.removeProperty('--gap'); strip.style.removeProperty('padding-left'); strip.style.removeProperty('padding-right');
       row.querySelector?.(':scope > svg.cables')?.remove();
       this.drawPaths();
+      this.drawRigCables();
       return;
     }
     const st = typeof getComputedStyle === 'function' ? getComputedStyle(row) : null;
@@ -503,7 +504,8 @@ export class LiveView extends EventTarget {
     }
     row.style.setProperty('--gap', `${gapPx}px`); strip.style.setProperty('--gap', `${gapPx}px`);
     for (const b of blocks) { const [a, h] = shape(b); const w = Math.floor(a * h * U); b.style.width = `${w}px`; b.style.height = `${Math.round(h * U)}px`; b.style.setProperty('--bw', `${w}px`); }
-    row.querySelector?.(':scope > svg.cables')?.remove();   // no patch cables between the blocks
+    row.querySelector?.(':scope > svg.cables')?.remove();   // no patch cables on the other skins
+    row.querySelector?.(':scope > svg.vr-cables')?.remove();
     // a phone: the row locks with a pedal in the middle of the screen (mobile.css), so its ends leave room to centre the first
     // and the last pedal too
     if (isPoster() && phone() && lowScreen()) strip.style.paddingLeft = strip.style.paddingRight = '34px';   // on its side several fit: from the edge
@@ -526,6 +528,38 @@ export class LiveView extends EventTarget {
       stage.style.setProperty('--pp-board-y', `${Math.round(y)}px`);
     }
     this.drawPaths();
+  }
+  /** Follow the visual jack positions even when the signal board scrolls.
+   *  A SPLIT is not a serial link: keep its existing labeled routing rails. */
+  drawRigCables() {
+    const row = this.strip?.parentElement;
+    if (!row?.getBoundingClientRect) return;
+    row.querySelector(':scope > svg.vr-cables')?.remove();
+    if (!virtualRig() || !row.offsetParent || !this.paths?.slots?.length) return;
+    const blocks = this.paths.slots.map(s => this.strip.querySelector(`.block[data-slot="${s}"]`));
+    const origin = row.getBoundingClientRect(), sx = row.scrollLeft - row.clientLeft, sy = row.scrollTop - row.clientTop;
+    const locate = (el, port) => {
+      const r = (el?.querySelector(`[data-rig-port="${port}"]`) || el)?.getBoundingClientRect();
+      if (!r?.width || !r.height) return null;
+      return { x: (port === 'out' ? r.right : r.left) - origin.left + sx, y: (r.top+r.bottom)/2 - origin.top + sy };
+    };
+    let content = '';
+    const connect = (left,right) => {
+      const a=locate(left,'out'),b=locate(right,'in');
+      if (a && b) content += patchCable(a,b);
+    };
+    for (let i=1;i<blocks.length;i++) {
+      if (!blocks[i-1]?.hasAttribute('data-rig-split')) connect(blocks[i-1],blocks[i]);
+    }
+    const input=row.querySelector(':scope > .chainin'),output=row.querySelector(':scope > .chainout');
+    if(input?.offsetParent && blocks[0]) connect(input,blocks[0]);
+    // The add-effect card is not a device and must not be crossed by a cable.
+    if(output?.offsetParent && !this.strip.querySelector('.block.empty') && !blocks.at(-1)?.hasAttribute('data-rig-split')) connect(blocks.at(-1),output);
+    if (!content) return;
+    const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('class','vr-cables'); svg.setAttribute('aria-hidden','true');
+    svg.setAttribute('width',row.scrollWidth); svg.setAttribute('height',row.scrollHeight);
+    svg.innerHTML=content; row.prepend(svg);
   }
   /** this.paths and this.lanes for the loaded blocks in signal order (chain_paths.js). */
   computePaths(c, shown) {
@@ -589,7 +623,7 @@ export class LiveView extends EventTarget {
     await this.renderOwned(c);   // read the blocks even while another reading holds the poll: the first board shows the pedal's own values
     this.poll(); return true;
   }
-  detach() { this.ui?.tuner?.stop(); clearTimeout(this.timer); this.timer = null; this.live = null; this.chainState = null; this.pending = new Map(); this.paramWork = null; this.controlDrag = null; this.vals = {}; this.ctlMask = undefined; this.clearHistory(); this.strip.textContent = ''; this.inspector.textContent = ''; this.stripShown = null; }
+  detach() { this.ui?.tuner?.stop(); clearTimeout(this.timer); this.timer = null; this.live = null; this.chainState = null; this.pending = new Map(); this.paramWork = null; this.controlDrag = null; this.vals = {}; this.ctlMask = undefined; this.clearHistory(); this.strip.textContent = ''; this.strip.parentElement?.querySelector(':scope > svg.vr-cables')?.remove(); this.inspector.textContent = ''; this.stripShown = null; }
   /** Pause polling. pause(true) returns a promise that settles when a poll and queued knob values already in flight are over: `await live.pause(true)` before a save, recall or upload so nothing overlaps. */
   pause(on) { this.paused = on; return on ? Promise.allSettled([this.inflight, this.paramWork, this.ctlWork]) : undefined; }
   /** The pedal's refusal count has moved: show its popup once (website edits and pedal edits alike). */
@@ -1812,6 +1846,7 @@ export class LiveView extends EventTarget {
       // Avoid rebuilding the SVG every poll or replacing a connected control.
       if (node.dataset.rigCabName !== name) {
         node.dataset.rigCabName = name; node.innerHTML = virtualCabArt(name, on);
+        if (node === icon) requestAnimationFrame(() => this.drawRigCables());
       }
       paintRigOn(node.querySelector('.virtual-gear'), on);
     };

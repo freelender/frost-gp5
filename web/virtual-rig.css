@@ -89,13 +89,12 @@
 :root[data-appearance="virtual-rig"] #view-live .rig .block.empty { min-height:244px;border:1px dashed #aaa;background:#141516;box-shadow:inset 0 3px 6px #0009; }
 :root[data-appearance="virtual-rig"] #view-live .rig .block:not(:last-child)::after,
 :root[data-appearance="virtual-rig"] .chainin::after,
-:root[data-appearance="virtual-rig"] .chainout::before {
-  content:'';display:block;position:absolute;z-index:1;pointer-events:none;box-sizing:border-box;
-  top:50%;right:-17px;width:16px;height:20px;background:none;
-  border:3px solid #0d0e0f;border-top:0;border-radius:0 0 9px 9px;
-  filter:drop-shadow(0 1px 0 #a0a4a6);box-shadow:inset 0 -1px 0 #7778;
+:root[data-appearance="virtual-rig"] .chainout::before { display:none; }
+:root[data-appearance="virtual-rig"] .signal > svg.vr-cables {
+  position:absolute;top:0;left:0;z-index:4;pointer-events:none;overflow:hidden;
+  filter:drop-shadow(0 2px 2px #000b);
 }
-:root[data-appearance="virtual-rig"] .chainout::before { right:auto;left:-17px; }
+:root[data-appearance="virtual-rig"] .signal > svg.vr-cables * { pointer-events:none; }
 :root[data-appearance="virtual-rig"] .rig .block[data-lane] .block-path { z-index:3; }
 :root[data-appearance="virtual-rig"] .rig .inspectorhead { background:var(--vr-brushed),var(--vr-steel); padding:12px 16px; border-bottom:1px solid #777c80; }
 :root[data-appearance="virtual-rig"] .rig .workbench-title { grid-template-columns:52px minmax(0,1fr);gap:4px 12px;min-width:160px; }

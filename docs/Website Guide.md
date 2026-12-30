@@ -748,6 +748,18 @@ with its own tempo and swing. They are written for Frost and played by the
 looper's synthesized kit, so adding one makes the loop in the browser and
 nothing is downloaded. You can also add your own loops.
 
+Changing the BPM number, tempo slider or TAP switches to **Follow the BPM**.
+Built-in patterns are rendered at the new tempo without pitch changes; imported
+audio keeps its existing playback-rate limits. **Follow the loop** restores the
+selected loop's own tempo. Individual **Reset** buttons restore tempo (100 BPM),
+beats per bar (the selected pattern's signature, or 4), accent, click volume
+(50%), output, send-to-pedal (off), loop tempo mode, click and loop volume (80%).
+These controls do not erase saved patterns or presets. Virtual Rig displays patch leads
+with right-angle plugs between the loaded gear; split-path rails retain their
+separate routing labels. The hardware illustrations use compact hinged pedal
+enclosures and model-inspired lettering, with actual Frost control names and
+values rather than manufacturer branding.
+
 ## Firmware
 
 Use this page to select a local `.bin`, review its identity/sections and
