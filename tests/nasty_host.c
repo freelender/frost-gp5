@@ -10,8 +10,26 @@
 #endif
 static FrostNasty na_state;
 static int16_t na_ring[2048];
-API void na_reset(void){na_state.buf=na_ring;frost_nasty_reset(&na_state);}
-API void na_block(const float *x,float *y,unsigned n,const float *p,unsigned chunk)
-{unsigned i;if(!chunk)return;for(i=0;i<n;i+=chunk){unsigned m=n-i<chunk?n-i:chunk;frost_nasty_block(&na_state,x+i,y+i,m,p,0);}}
-API void na_sample(const float *x,float *y,unsigned n,const float *p)
-{unsigned i;for(i=0;i<n;++i)y[i]=frost_nasty_sample(&na_state,x[i],p);}
+API void na_reset(void)
+{
+    na_state.buf = na_ring;
+    frost_nasty_reset(&na_state);
+}
+API void na_block(const float *x, float *y, unsigned n, const float *p, unsigned chunk)
+{
+    unsigned i;
+    if (!chunk) {
+        return;
+    }
+    for (i = 0; i < n; i += chunk) {
+        unsigned m = n - i < chunk ? n - i : chunk;
+        frost_nasty_block(&na_state, x + i, y + i, m, p, 0);
+    }
+}
+API void na_sample(const float *x, float *y, unsigned n, const float *p)
+{
+    unsigned i;
+    for (i = 0; i < n; ++i) {
+        y[i] = frost_nasty_sample(&na_state, x[i], p);
+    }
+}

@@ -10,8 +10,26 @@
 #endif
 static FrostEnsemble en_state;
 static int16_t en_ring[2048];
-API void en_reset(void){en_state.buf=en_ring;frost_ensemble_reset(&en_state);}
-API void en_block(const float *x,float *y,unsigned n,const float *p,unsigned chunk)
-{unsigned i;if(!chunk)return;for(i=0;i<n;i+=chunk){unsigned m=n-i<chunk?n-i:chunk;frost_ensemble_block(&en_state,x+i,y+i,m,p,0);}}
-API void en_sample(const float *x,float *y,unsigned n,const float *p)
-{unsigned i;for(i=0;i<n;++i)y[i]=frost_ensemble_sample(&en_state,x[i],p);}
+API void en_reset(void)
+{
+    en_state.buf = en_ring;
+    frost_ensemble_reset(&en_state);
+}
+API void en_block(const float *x, float *y, unsigned n, const float *p, unsigned chunk)
+{
+    unsigned i;
+    if (!chunk) {
+        return;
+    }
+    for (i = 0; i < n; i += chunk) {
+        unsigned m = n - i < chunk ? n - i : chunk;
+        frost_ensemble_block(&en_state, x + i, y + i, m, p, 0);
+    }
+}
+API void en_sample(const float *x, float *y, unsigned n, const float *p)
+{
+    unsigned i;
+    for (i = 0; i < n; ++i) {
+        y[i] = frost_ensemble_sample(&en_state, x[i], p);
+    }
+}

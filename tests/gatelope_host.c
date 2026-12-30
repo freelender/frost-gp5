@@ -8,8 +8,25 @@
 #define API __attribute__((visibility("default")))
 #endif
 static FrostGatelope gl_state;
-API void gl_reset(void){frost_gatelope_reset(&gl_state);}
-API void gl_block(const float *x,float *y,unsigned n,const float *p,unsigned chunk)
-{unsigned i;if(!chunk)return;for(i=0;i<n;i+=chunk){unsigned m=n-i<chunk?n-i:chunk;frost_gatelope_block(&gl_state,x+i,y+i,m,p,0);}}
-API void gl_sample(const float *x,float *y,unsigned n,const float *p)
-{unsigned i;for(i=0;i<n;++i)y[i]=frost_gatelope_sample(&gl_state,x[i],p);}
+API void gl_reset(void)
+{
+    frost_gatelope_reset(&gl_state);
+}
+API void gl_block(const float *x, float *y, unsigned n, const float *p, unsigned chunk)
+{
+    unsigned i;
+    if (!chunk) {
+        return;
+    }
+    for (i = 0; i < n; i += chunk) {
+        unsigned m = n - i < chunk ? n - i : chunk;
+        frost_gatelope_block(&gl_state, x + i, y + i, m, p, 0);
+    }
+}
+API void gl_sample(const float *x, float *y, unsigned n, const float *p)
+{
+    unsigned i;
+    for (i = 0; i < n; ++i) {
+        y[i] = frost_gatelope_sample(&gl_state, x[i], p);
+    }
+}
