@@ -6,6 +6,7 @@
 
 - [ ] `python -m unittest discover -s tests`
 - [ ] `python tools/check_repository.py --require-empty-build`
+- [ ] `python tools/check_format.py` and the C style rules in AGENTS.md
 - [ ] Browser tests (`node tests/js/...`) for web changes; `VERSION` in `web/app.js` bumped everywhere
 - [ ] New or changed effect: the AGENTS.md checklist, `tools/export_effects.py`, Effects list guide
 
