@@ -727,11 +727,14 @@ typedef struct {
 #define FROST_REVERB_PARAMETERS(X)                                                                 \
     FROST_PARAM_REVERB_DECAY(X), FROST_PARAM_REVERB_DAMP(X), FROST_PARAM_REVERB_MIX(X),            \
         FROST_PARAM_REVERB_QUALITY(X)
+/* The initialiser macros are laid out by hand: clang-format 18 patch releases disagree on them. */
+// clang-format off
 #define FROST_PARAMETER_DSP(name, label, unit, lo, hi, step, initial, scale, dlo, dhi, dinitial)   \
     {name, dlo, dhi, dinitial, 0u}
 #define FROST_PARAMETER_CONTROL(                                                                   \
     name, label, unit, lo, hi, step, initial, scale, dlo, dhi, dinitial)                           \
     {label, unit, lo, hi, step, initial, scale, 0}
+// clang-format on
 #define FROST_GAIN_NAME "GAIN"
 #define FROST_GATE_NAME "GATE"
 #define FROST_EQ_NAME "EQ"

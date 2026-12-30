@@ -619,6 +619,8 @@ static const char *const frost_labels_acoustic[] = {"STANDARD", "JUMBO", "PIEZO"
 #define FROST_LIB_RECTIFIER(X) FROST_AMP_CONTROLS(X, "PRESENCE", 50, 50, 50)
 #define FROST_LIB_5150(X) FROST_AMP_CONTROLS(X, "PRESENCE", 50, 50, 50)
 
+/* The initialiser macros are laid out by hand: clang-format 18 patch releases disagree on them. */
+// clang-format off
 #define FROST_LIB_DSP(label, unit, lo, hi, step, initial, scale, flags, labels)                    \
     {label,                                                                                        \
      (float)(lo) / (float)(scale),                                                                 \
@@ -627,6 +629,7 @@ static const char *const frost_labels_acoustic[] = {"STANDARD", "JUMBO", "PIEZO"
      flags}
 #define FROST_LIB_CONTROL(label, unit, lo, hi, step, initial, scale, flags, labels)                \
     {label, unit, lo, hi, step, initial, scale, labels}
+// clang-format on
 /* Parameter count of a list (constant expression; the literal is not evaluated). */
 #define FROST_LIB_COUNT(LIST)                                                                      \
     ((unsigned)(sizeof((FrostParameter[]){LIST(FROST_LIB_DSP)}) / sizeof(FrostParameter)))

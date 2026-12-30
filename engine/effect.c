@@ -1487,6 +1487,8 @@ FROST_LARGE_ONLY float frost_ampheads_sample(FrostEffectState *s, float x, const
 /* DSP firmware: effect and parameter names belong to the controller's catalog
  * (engine/control_catalog.h); no DSP code reads them, so the DSP image leaves
  * the strings out (DSP code flash is nearly full). Host builds keep them. */
+/* The initialiser macros are laid out by hand: clang-format 18 patch releases disagree on them. */
+// clang-format off
 #if defined(__arm__) && defined(GP5_FIRMWARE)
 #define FROST_DSP_NAME(s) 0
 #define FROST_EFFECT_ENTRY(name, count, params, bytes, ws, reset, sample)                          \
@@ -1510,6 +1512,7 @@ FROST_LARGE_ONLY float frost_ampheads_sample(FrostEffectState *s, float x, const
      (float)(hi) / (float)(scale),                                                                 \
      (float)(initial) / (float)(scale),                                                            \
      flags}
+// clang-format on
 #define FROST_LIB_ENTRY(id, short_name, title, LIST, category, stem, bytes, ws)                    \
     FROST_EFFECT_ENTRY(short_name,                                                                 \
                        FROST_LIB_COUNT(LIST),                                                      \
