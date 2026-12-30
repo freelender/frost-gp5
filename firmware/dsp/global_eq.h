@@ -32,8 +32,13 @@ FROST_GLOBAL_EQ_CODE void frost_global_eq_init(void)
 FROST_GLOBAL_EQ_CODE int frost_global_eq_block(float *x, unsigned n)
 {
     FrostGlobalEq *s = &frost_global_eq;
-    float step[3], gain[3], z[2];
-    unsigned i, j, settled = 1, flat = 1;
+    float step[3];
+    float gain[3];
+    float z[2];
+    unsigned i;
+    unsigned j;
+    unsigned settled = 1;
+    unsigned flat = 1;
     if (!n || !s->active) {
         return 1;
     }
@@ -41,7 +46,8 @@ FROST_GLOBAL_EQ_CODE int frost_global_eq_block(float *x, unsigned n)
     z[1] = s->z[1];
     if (s->active == 2u) {
         for (j = 0; j < 3; ++j) {
-            float target = frost_db_to_gain((float)s->db[j]) - 1.0f, d = target - s->delta[j];
+            float target = frost_db_to_gain((float)s->db[j]) - 1.0f;
+            float d = target - s->delta[j];
             if (d < 0.00001f && d > -0.00001f) {
                 s->delta[j] = target;
             } else {
@@ -116,7 +122,8 @@ FROST_GLOBAL_EQ_CODE void frost_global_eq_side(float *x, unsigned n)
 }
 FROST_GLOBAL_EQ_CODE void frost_global_eq_command(const uint8_t *p, unsigned n, uint8_t *reply)
 {
-    uint32_t v[6] = {0}, status = FROST_SLOT_BAD_FRAME;
+    uint32_t v[6] = {0};
+    uint32_t status = FROST_SLOT_BAD_FRAME;
     unsigned i;
     if (p && n >= 12) {
         v[1] = frost_wire_get32(p + 8);

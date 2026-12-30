@@ -55,8 +55,11 @@ static inline void
 frost_native_unpack20(const int32_t *wire, unsigned shift, unsigned stride, int32_t *samples)
 {
     for (unsigned i = 0; i < 64; i += 8, samples += 8 * stride, wire += 5) {
-        uint32_t a = (uint32_t)wire[0], b = (uint32_t)wire[1], c = (uint32_t)wire[2];
-        uint32_t d = (uint32_t)wire[3], e = (uint32_t)wire[4];
+        uint32_t a = (uint32_t)wire[0];
+        uint32_t b = (uint32_t)wire[1];
+        uint32_t c = (uint32_t)wire[2];
+        uint32_t d = (uint32_t)wire[3];
+        uint32_t e = (uint32_t)wire[4];
         samples[0] = frost_native_u20(a, shift);
         samples[stride] = frost_native_u20(a >> 20 | b << 12, shift);
         samples[2 * stride] = frost_native_u20(b >> 8, shift);

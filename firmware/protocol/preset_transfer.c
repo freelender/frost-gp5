@@ -20,7 +20,8 @@ void frost_preset_transfer_init(FrostPresetTransfer *t)
 }
 static uint32_t preset_crc_word(uint32_t crc, uint32_t word)
 {
-    unsigned i, j;
+    unsigned i;
+    unsigned j;
     for (i = 0; i < 4; ++i) {
         crc ^= (word >> (8 * i)) & 255u;
         for (j = 0; j < 8; ++j) {
@@ -74,7 +75,12 @@ int frost_preset_keep_irs(FrostChain *chain)
 {
     FrostPreset *p = &chain->pending_preset;
     const FrostIR *src[FROST_PRESET_IRS] = {0};
-    unsigned b, i, j, n = 0, used = 0, want = 0;
+    unsigned b;
+    unsigned i;
+    unsigned j;
+    unsigned n = 0;
+    unsigned used = 0;
+    unsigned want = 0;
     if (p->ir_taps[0] || p->ir_taps[1]) {
         return 0;
     }
@@ -128,7 +134,12 @@ static void preset_sync(FrostPresetTransfer *t, const FrostSlotProtocol *s, cons
 static unsigned
 preset_apply(FrostPresetTransfer *t, FrostSlotProtocol *s, FrostChain *chain, const uint32_t *v)
 {
-    unsigned i, j, op = v[2], count = 0, status, total;
+    unsigned i;
+    unsigned j;
+    unsigned op = v[2];
+    unsigned count = 0;
+    unsigned status;
+    unsigned total;
     if (v[0] != 1) {
         return FROST_SLOT_BAD_VERSION;
     }
@@ -319,7 +330,9 @@ void frost_preset_command(FrostPresetTransfer *t,
                           uint8_t *reply)
 {
     uint32_t v[11] = {0};
-    unsigned i, status = FROST_SLOT_BAD_FRAME, valid = 0;
+    unsigned i;
+    unsigned status = FROST_SLOT_BAD_FRAME;
+    unsigned valid = 0;
     if (request && bytes >= 12) {
         v[1] = frost_wire_get32(request + 8);
     }

@@ -153,7 +153,8 @@ static int record_has(const record *r, const uint8_t *u, uint32_t dl)
         uint32_t left = r->attrs[a].len;
         while (left) { /* flat walk: step into sequences, over everything else */
             uint8_t t;
-            uint32_t hl, el;
+            uint32_t hl;
+            uint32_t el;
             if (!de_head(p, left, &t, &hl, &el)) {
                 break;
             }
@@ -175,7 +176,8 @@ static int record_matches(const record *r, const uint8_t *pat, uint32_t len)
 {
     while (len) {
         uint8_t t;
-        uint32_t hl, dl;
+        uint32_t hl;
+        uint32_t dl;
         de_head(pat, len, &t, &hl, &dl);
         if (!record_has(r, pat + hl, dl)) {
             return 0;
@@ -272,7 +274,10 @@ static uint32_t
 parse_pattern(const uint8_t *p, uint32_t avail, const uint8_t **body, uint32_t *blen)
 {
     uint8_t t;
-    uint32_t hl, dl, left, count = 0;
+    uint32_t hl;
+    uint32_t dl;
+    uint32_t left;
+    uint32_t count = 0;
     const uint8_t *q;
     if (!de_head(p, avail, &t, &hl, &dl) || t != DE_SEQ || (p[0] & 7u) < 5) {
         return 0;
@@ -281,7 +286,8 @@ parse_pattern(const uint8_t *p, uint32_t avail, const uint8_t **body, uint32_t *
     left = dl;
     while (left) {
         uint8_t et;
-        uint32_t ehl, edl;
+        uint32_t ehl;
+        uint32_t edl;
         if (!de_head(q, left, &et, &ehl, &edl) || et != DE_UUID || ehl != 1 ||
             (edl != 2 && edl != 4 && edl != 16)) {
             return 0;
@@ -301,7 +307,9 @@ parse_pattern(const uint8_t *p, uint32_t avail, const uint8_t **body, uint32_t *
 static uint32_t parse_ids(const uint8_t *p, uint32_t avail, const uint8_t **body, uint32_t *blen)
 {
     uint8_t t;
-    uint32_t hl, dl, left;
+    uint32_t hl;
+    uint32_t dl;
+    uint32_t left;
     const uint8_t *q;
     if (!de_head(p, avail, &t, &hl, &dl) || t != DE_SEQ || (p[0] & 7u) < 5 || dl == 0) {
         return 0;
@@ -331,7 +339,8 @@ static uint32_t parse_ids(const uint8_t *p, uint32_t avail, const uint8_t **body
  * continuation (the transaction ID and length differ between the two requests). */
 static uint16_t request_check(uint8_t pid, const uint8_t *p, uint32_t n)
 {
-    uint32_t h = (0x811C9DC5u ^ pid) * 0x01000193u, i;
+    uint32_t h = (0x811C9DC5u ^ pid) * 0x01000193u;
+    uint32_t i;
     for (i = 0; i < n; i++) {
         h ^= p[i];
         h *= 0x01000193u;
@@ -358,12 +367,22 @@ static void on_data(void *ctx, uint8_t ch, const uint8_t *p, uint16_t len)
 {
     frost_sdp *s = (frost_sdp *)ctx;
     record rec[2];
-    unsigned nrec = records(s, rec), i;
+    unsigned nrec = records(s, rec);
+    unsigned i;
     uint8_t pid;
-    uint16_t tid, plen, room, check, max, off = 0;
-    uint32_t pos, n;
-    const uint8_t *pat = 0, *ids = 0, *cont;
-    uint32_t patlen = 0, idlen = 0;
+    uint16_t tid;
+    uint16_t plen;
+    uint16_t room;
+    uint16_t check;
+    uint16_t max;
+    uint16_t off = 0;
+    uint32_t pos;
+    uint32_t n;
+    const uint8_t *pat = 0;
+    const uint8_t *ids = 0;
+    const uint8_t *cont;
+    uint32_t patlen = 0;
+    uint32_t idlen = 0;
     int target = -1;
     uint16_t mtu = frost_l2cap_peer_mtu(s->l2, ch);
     s->requests++;
@@ -452,7 +471,11 @@ static void on_data(void *ctx, uint8_t ch, const uint8_t *p, uint16_t len)
     }
 
     if (pid == PDU_SEARCH_REQ) {
-        uint32_t handles[2], total = 0, cap, cnt, k;
+        uint32_t handles[2];
+        uint32_t total = 0;
+        uint32_t cap;
+        uint32_t cnt;
+        uint32_t k;
         uint8_t *o = s->rsp + 5;
         for (i = 0; i < nrec; i++) {
             if (record_matches(&rec[i], pat, patlen) && total < max) {
@@ -488,7 +511,8 @@ static void on_data(void *ctx, uint8_t ch, const uint8_t *p, uint16_t len)
     }
     {
         window w;
-        uint32_t total, chunk;
+        uint32_t total;
+        uint32_t chunk;
         uint8_t *o = s->rsp + 5;
         /* size of the whole AttributeList(s) */
         if (pid == PDU_ATTR_REQ) {

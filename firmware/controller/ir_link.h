@@ -197,7 +197,8 @@ static const int32_t *irl_find(const int32_t *raw)
 {
     const uint8_t *r = (const uint8_t *)raw;
     uint8_t *d = (uint8_t *)irl_in;
-    unsigned o, i;
+    unsigned o;
+    unsigned i;
     for (o = 0; o <= FROST_IRL_PAD; ++o) {
         if (r[o] == (uint8_t)FROST_IRL_SYNC_D && r[o + 1] == (uint8_t)(FROST_IRL_SYNC_D >> 8) &&
             r[o + 2] == (uint8_t)(FROST_IRL_SYNC_D >> 16) &&
@@ -426,7 +427,8 @@ static void __attribute__((unused)) irl_poll(uint32_t now)
 static unsigned __attribute__((unused)) irl_host_status(uint8_t *pl, unsigned max)
 {
     uint32_t v[17];
-    unsigned i, b;
+    unsigned i;
+    unsigned b;
     if (max < 2u + 4u * 17u) {
         return 0;
     }

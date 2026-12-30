@@ -48,7 +48,8 @@ static inline FROST_CTL_INLINE void frost_tx_committed(FrostLinkTx *s)
 }
 static inline FROST_CTL_INLINE unsigned frost_tx_frame(FrostLinkTx *s, const uint8_t *p, unsigned n)
 {
-    unsigned i, len;
+    unsigned i;
+    unsigned len;
     uint8_t crc = 0;
     if (n > FROST_TX_MAX_PAYLOAD || (n && !p) || n + 4u > frost_tx_room(s)) {
         frost_tx_count(&s->dropped);

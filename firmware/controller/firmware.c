@@ -151,7 +151,8 @@ static void render(void)
         arrow(113, 57, 102, 57);
         arrow(59, 57, 48, 57);
         for (i = 0; i < 6; ++i) {
-            int x = (int)xy[i][0], y = (int)xy[i][1];
+            int x = (int)xy[i][0];
+            int y = (int)xy[i][1];
             uint16_t color = i == selected ? FOCUS : WIRE;
             const char *status = enabled[i] ? "ON" : "OFF";
             rect(x, y, 42, 22, i == selected ? SELECTION : BG);
@@ -219,7 +220,8 @@ static void render(void)
 
 void fw_init(void)
 {
-    unsigned i, j;
+    unsigned i;
+    unsigned j;
     selected = 1;
     view = CHAIN;
     parameter = 0;
@@ -284,7 +286,8 @@ unsigned fw_active(void)
 int fw_take(uint32_t *id, uint32_t *value)
 {
 #ifdef FROST_CHAIN_BENCH
-    unsigned i, j;
+    unsigned i;
+    unsigned j;
     if (sync_state != FROST_SYNC_READY || sync_kind) {
         return 0;
     }
@@ -346,7 +349,12 @@ unsigned fw_sync_route_request(uint8_t *p)
 }
 int fw_sync_route_reply(const uint8_t *p, unsigned n)
 {
-    unsigned i, mask = 0, layout = 1, phase, position, status;
+    unsigned i;
+    unsigned mask = 0;
+    unsigned layout = 1;
+    unsigned phase;
+    unsigned position;
+    unsigned status;
     if (sync_kind != 1) {
         return 0;
     }
@@ -430,7 +438,9 @@ static uint32_t sync_desired(unsigned id)
 }
 int fw_sync_setting_reply(const uint8_t *p, unsigned n)
 {
-    uint32_t status, revision, actual;
+    uint32_t status;
+    uint32_t revision;
+    uint32_t actual;
     const FrostSetting *d;
     if (sync_kind != 2) {
         return 0;

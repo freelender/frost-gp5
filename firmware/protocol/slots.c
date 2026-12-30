@@ -16,7 +16,8 @@
 FROST_LARGE_ONLY static void
 frost_slots_modes(const FrostChain *chain, const unsigned *types, unsigned *modes)
 {
-    unsigned i, k;
+    unsigned i;
+    unsigned k;
     for (i = 0; i < FROST_SLOTS; ++i) {
         k = frost_load_mode_param(types[i]);
         if (types[i] == FROST_NAM && chain->slots[i].type == FROST_NAM) {
@@ -36,8 +37,11 @@ frost_slots_mode_fits(const FrostChain *chain, unsigned slot, unsigned parameter
 FROST_XCODE unsigned
 frost_slots_mode_fits(const FrostChain *chain, unsigned slot, unsigned parameter, float mode)
 {
-    unsigned i, t = chain->slots[slot].type, types[FROST_SLOTS], modes[FROST_SLOTS],
-                m = mode > 0.0f ? (unsigned)(mode + 0.5f) : 0u;
+    unsigned i;
+    unsigned t = chain->slots[slot].type;
+    unsigned types[FROST_SLOTS];
+    unsigned modes[FROST_SLOTS];
+    unsigned m = mode > 0.0f ? (unsigned)(mode + 0.5f) : 0u;
     for (i = 0; i < FROST_SLOTS; ++i) {
         types[i] = chain->slots[i].type;
     }
@@ -123,7 +127,8 @@ FROST_COLD unsigned frost_slots_request_preset(FrostSlotProtocol *s,
     }
 #if defined(FROST_ROUTE_ADMIT) || defined(FROST_LOAD_ADMIT)
     {
-        unsigned i, types[FROST_SLOTS];
+        unsigned i;
+        unsigned types[FROST_SLOTS];
         for (i = 0; i < FROST_SLOTS; ++i) {
             types[i] = preset->types[i];
         }
@@ -134,7 +139,8 @@ FROST_COLD unsigned frost_slots_request_preset(FrostSlotProtocol *s,
 #endif
 #ifdef FROST_LOAD_ADMIT
         {
-            unsigned k, modes[FROST_SLOTS];
+            unsigned k;
+            unsigned modes[FROST_SLOTS];
             for (i = 0; i < FROST_SLOTS; ++i) {
                 k = frost_load_mode_param(types[i]);
                 modes[i] = types[i] == FROST_NAM  ? frost_load_nam_mode(preset->parameters[i])
@@ -294,7 +300,8 @@ void frost_route_status(FrostSlotProtocol *s,
                         unsigned bytes,
                         uint8_t *reply)
 {
-    unsigned status = FROST_SLOT_BAD_FRAME, valid = 0;
+    unsigned status = FROST_SLOT_BAD_FRAME;
+    unsigned valid = 0;
     uint32_t token = 0;
     if (request && bytes >= 12) {
         token = frost_wire_get32(request + 8);
@@ -318,7 +325,8 @@ static unsigned frost_route_apply(FrostSlotProtocol *s,
                                   const unsigned *types,
                                   const unsigned *order)
 {
-    unsigned i, status;
+    unsigned i;
+    unsigned status;
     if (v[0] != FROST_SLOT_VERSION) {
         return FROST_SLOT_BAD_VERSION;
     }
@@ -351,8 +359,11 @@ void frost_route_command(
     FrostSlotProtocol *s, FrostChain *chain, const uint8_t *request, unsigned bytes, uint8_t *reply)
 {
     uint32_t v[FROST_SLOT_RECEIPT_WORDS] = {0};
-    unsigned i, types[FROST_SLOTS], order[FROST_SLOTS];
-    unsigned status = FROST_SLOT_BAD_FRAME, valid = 0;
+    unsigned i;
+    unsigned types[FROST_SLOTS];
+    unsigned order[FROST_SLOTS];
+    unsigned status = FROST_SLOT_BAD_FRAME;
+    unsigned valid = 0;
     if (request && bytes >= 12) {
         v[1] = frost_wire_get32(request + 8);
     }
@@ -373,8 +384,12 @@ void frost_route_command(
 FROST_CTL_RAM void frost_slots_command(
     FrostSlotProtocol *s, FrostChain *chain, const uint8_t *request, unsigned bytes, uint8_t *reply)
 {
-    uint32_t v[8], status = FROST_SLOT_BAD_FRAME, version = FROST_SLOT_VERSION;
-    unsigned i, valid = 0, base = 0;
+    uint32_t v[8];
+    uint32_t status = FROST_SLOT_BAD_FRAME;
+    uint32_t version = FROST_SLOT_VERSION;
+    unsigned i;
+    unsigned valid = 0;
+    unsigned base = 0;
     const FrostInstance *slot = 0;
     const FrostEffect *d = 0;
     /* Explicit clear (not an aggregate initializer): no library memset call

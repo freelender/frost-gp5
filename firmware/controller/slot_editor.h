@@ -692,7 +692,8 @@ static uint32_t tap_phase[FROST_SLOT_COUNT];
 static int tap_param(unsigned type)
 {
     const FrostControlEffect *e = frost_control_find(type);
-    unsigned j, cat;
+    unsigned j;
+    unsigned cat;
     if (!e || type == FROST_EMPTY || type == FROST_RINGMOD) {
         return -1;
     }
@@ -718,8 +719,15 @@ static int tap_param(unsigned type)
 #define TAIL_RATE 480u /* 48 kHz */
 static unsigned tail_cap_ms(unsigned slot)
 {
-    unsigned i, t = editor.types[slot], o = FROST_SLOT_COUNT, delays = 0, q, most, ms, st = 0,
-                duck = 0;
+    unsigned i;
+    unsigned t = editor.types[slot];
+    unsigned o = FROST_SLOT_COUNT;
+    unsigned delays = 0;
+    unsigned q;
+    unsigned most;
+    unsigned ms;
+    unsigned st = 0;
+    unsigned duck = 0;
     float qv = 0.0f;
     const FrostControlEffect *e;
     if (slot >= FROST_SLOT_COUNT || !frost_ring_tail_ok(t)) {
@@ -768,7 +776,8 @@ static unsigned tap_period(unsigned beat)
 }
 static void tap_apply(unsigned slot, unsigned beat, uint32_t now)
 {
-    int j = tap_param(editor.types[slot]), v;
+    int j = tap_param(editor.types[slot]);
+    int v;
     const Parameter *p;
     unsigned period = tap_period(beat);
     if (j < 0 || !period) {
@@ -862,7 +871,8 @@ static void tap_press(uint32_t now)
  * value is still the tapped one, otherwise the control's own period. */
 static unsigned tap_flash_beat(unsigned slot)
 {
-    int j = tap_param(editor.types[slot]), v;
+    int j = tap_param(editor.types[slot]);
+    int v;
     const Parameter *p;
     if (j < 0) {
         return 0;
@@ -902,7 +912,8 @@ static char name_clean(char ch)
 /* 1 = an IR is stored at `index` and its name is in `out`; 0 = empty slot. */
 static int stored_name(unsigned index, char out[11])
 {
-    unsigned s = index % NAME_CACHE, n;
+    unsigned s = index % NAME_CACHE;
+    unsigned n;
     if (name_cache[s].state && name_cache[s].epoch == files_epoch && name_cache[s].index == index) {
         for (n = 0; n < 11u; ++n) {
             out[n] = name_cache[s].name[n];
@@ -911,7 +922,8 @@ static int stored_name(unsigned index, char out[11])
     } else {
         char raw[17];
         unsigned ok = 0;
-        uint32_t crc, a;
+        uint32_t crc;
+        uint32_t a;
         const volatile uint8_t *q;
         raw[0] = 0;
         if ((a = store_ir_record(index, &crc))) {
@@ -952,7 +964,8 @@ static int stored_name(unsigned index, char out[11])
 static unsigned pick_name(unsigned kind, unsigned row, char out[11])
 {
     const char *t;
-    unsigned i, have;
+    unsigned i;
+    unsigned have;
     if (kind != 1u) { /* native files: NAM models (0 = none) and the cab a NAM of an old full preset
                          has (kind 2: none, built in) */
         if (!row) {
@@ -994,7 +1007,9 @@ static unsigned pick_name(unsigned kind, unsigned row, char out[11])
 static unsigned pick_row(unsigned kind, unsigned row, char out[24])
 {
     char name[11];
-    unsigned i, n = 0, have = pick_name(kind, row, name);
+    unsigned i;
+    unsigned n = 0;
+    unsigned have = pick_name(kind, row, name);
     out[n++] = (char)('0' + row / 10u % 10u);
     out[n++] = (char)('0' + row % 10u);
     out[n++] = ' ';
@@ -1025,7 +1040,9 @@ static void list_open(unsigned kind, unsigned row)
 static void text_heavy_adv(int x, int y, const char *str, uint16_t color, int scale, int adv)
 {
     for (; *str; ++str, x += adv) {
-        unsigned c = (unsigned char)*str, col, row;
+        unsigned c = (unsigned char)*str;
+        unsigned col;
+        unsigned row;
         if (c >= 'a' && c <= 'z') {
             c -= 32;
         }
@@ -1052,7 +1069,8 @@ static void text_heavy_center(int y, const char *str, uint16_t color, int scale)
 #include "fx_icons.h" /* the website's pictograms, 48 x 48, one bit a pixel */
 static void __attribute__((unused)) fx_icon(int x, int y, unsigned type, uint16_t color)
 {
-    unsigned r, c;
+    unsigned r;
+    unsigned c;
     if (type >= sizeof frost_fx_icons / sizeof frost_fx_icons[0]) {
         return;
     }
@@ -1393,8 +1411,10 @@ static void setting_line(unsigned n,
                          unsigned focus,
                          unsigned arrow)
 {
-    int y = 18 + (int)n * 21, lw;
-    char a[24], b[24];
+    int y = 18 + (int)n * 21;
+    int lw;
+    char a[24];
+    char b[24];
     if (selected_row) {
         rect(3, y - 3, 154, 20, SELECTION);
         text_tag(4, y, ">", FOCUS);
@@ -1414,7 +1434,9 @@ static void setting_line(unsigned n,
 static void text_stretch(int x, int y, const char *str, uint16_t color, int kx, int ky)
 {
     for (; *str; ++str, x += 6 * kx + 1) {
-        unsigned c = (unsigned char)*str, col, row;
+        unsigned c = (unsigned char)*str;
+        unsigned col;
+        unsigned row;
         if (c >= 'a' && c <= 'z') {
             c -= 32;
         }
@@ -1452,11 +1474,21 @@ static void stretch_fit(int n, int w, int h, int *kx, int *ky)
 static void __attribute__((unused))
 card_name(int x, int y, int w, int h, const char *name, uint16_t c)
 {
-    char l1[17], l2[17];
-    int m = (int)length(name), k, cut = -1, best = 99, kx, ky, kx2 = 0, ky2 = 0;
+    char l1[17];
+    char l2[17];
+    int m = (int)length(name);
+    int k;
+    int cut = -1;
+    int best = 99;
+    int kx;
+    int ky;
+    int kx2 = 0;
+    int ky2 = 0;
     for (k = 0; k < m; ++k) {
         if (name[k] == ' ') {
-            int a = k, b = m - k - 1, d = a > b ? a - b : b - a;
+            int a = k;
+            int b = m - k - 1;
+            int d = a > b ? a - b : b - a;
             if (d < best) {
                 best = d;
                 cut = k;
@@ -1479,7 +1511,8 @@ card_name(int x, int y, int w, int h, const char *name, uint16_t c)
         }
     }
     if (kx2 * ky2 > kx * ky) {
-        int lh = 7 * ky2 + 1, top = y + (h - 2 * lh - 3) / 2;
+        int lh = 7 * ky2 + 1;
+        int top = y + (h - 2 * lh - 3) / 2;
         text_stretch(x + (w - ((int)length(l1) * (6 * kx2 + 1) - 1)) / 2, top, l1, c, kx2, ky2);
         text_stretch(
             x + (w - ((int)length(l2) * (6 * kx2 + 1) - 1)) / 2, top + lh + 3, l2, c, kx2, ky2);
@@ -1498,11 +1531,22 @@ card_name(int x, int y, int w, int h, const char *name, uint16_t c)
  * and one of twelve or more letters with no sign either, in half: never the 1 x 1 letters. */
 static void stomp_name_mark(int x, int y, int w, int h, const char *name, uint16_t c, int mark)
 {
-    char l1[17], l2[18];
-    int m = (int)length(name), k, cut = -1, best = 99, n, adv, lh, n2, skip = 1;
+    char l1[17];
+    char l2[18];
+    int m = (int)length(name);
+    int k;
+    int cut = -1;
+    int best = 99;
+    int n;
+    int adv;
+    int lh;
+    int n2;
+    int skip = 1;
     for (k = 0; k < m; ++k) {
         if (name[k] == ' ') {
-            int a = k, b = m - k - 1, d = a > b ? a - b : b - a;
+            int a = k;
+            int b = m - k - 1;
+            int d = a > b ? a - b : b - a;
             if (d < best) {
                 best = d;
                 cut = k;
@@ -1566,7 +1610,9 @@ static void stomp_name(int x, int y, int w, int h, const char *name, uint16_t c)
 /* One line centred in (x, y, w, h), as big as it fits. */
 static void card_line_fit(int x, int y, int w, int h, const char *str, uint16_t c)
 {
-    int kx, ky, m = (int)length(str);
+    int kx;
+    int ky;
+    int m = (int)length(str);
     stretch_fit(m, w, h, &kx, &ky);
     text_stretch(x + (w - (m * (6 * kx + 1) - 1)) / 2, y + (h - (7 * ky + 1)) / 2, str, c, kx, ky);
 }
@@ -1585,7 +1631,8 @@ static uint16_t part_color(const char *name, unsigned index)
     static const char *const words[6] = {"INTRO", "VERSE", "CHORUS", "SOLO", "BRIDGE", "OUTRO"};
     static const uint32_t rgb[6] = {
         0x3D8EFFu, 0x48D878u, 0xFF4545u, 0xF0D452u, 0x9C7BFFu, 0xA9B6CCu};
-    unsigned w, k;
+    unsigned w;
+    unsigned k;
     for (w = 0; w < 6u; ++w) {
         for (k = 0; words[w][k] && name[k] == words[w][k]; ++k) {
         }
@@ -1626,8 +1673,8 @@ static void render_stage2b(const char *message)
             "TREBLE", "NOTE",   "TEMPO LED", "TAP TEMPO", "TARGET", "BACK",
             "FOOTSW", "FW",     "MONITOR",   "BLUETOOTH", "LED ON", "LED OFF",
             "CHAIN",  "LIST",   "REC",       "INSTR",     "LOOP"};
-        unsigned count = settings_count(settings_menu),
-                 first = settings_pos >= 3 ? settings_pos - 2 : 0;
+        unsigned count = settings_count(settings_menu);
+        unsigned first = settings_pos >= 3 ? settings_pos - 2 : 0;
         (void)labels;
         list_title(titles[settings_menu], message);
         for (i = first; i < count && i < first + 3; ++i) {
@@ -1667,9 +1714,11 @@ static void render_stage2b(const char *message)
          * left, the DSP load small at the top right, the name centred as big as it fits under them.
          * 2026-12-06: always light, the website's Flat Lite paper (#ECE6D6) with its black ink
          * (#0E0E0E), no longer the first effect's colour. */
-        char num[4] = "--", name[17];
+        char num[4] = "--";
+        char name[17];
         unsigned n;
-        const uint16_t card = COLOR(0xEC, 0xE6, 0xD6), ink = COLOR(0x0E, 0x0E, 0x0E);
+        const uint16_t card = COLOR(0xEC, 0xE6, 0xD6);
+        const uint16_t ink = COLOR(0x0E, 0x0E, 0x0E);
         round_fill(0, 0, 160, 80, 6, card);
         if (current_preset < FROST_PRESETS) {
             num[0] = (char)('0' + (current_preset + 1) / 10);
@@ -1707,12 +1756,14 @@ static void render_stage2b(const char *message)
          * part big under it in the part's colour (part_color), both as big as they fit; a missing
          * preset shows in place of the part */
         char name[24];
-        uint32_t song = setlist_song(set_order), part = setlist_part(set_order, set_part);
+        uint32_t song = setlist_song(set_order);
+        uint32_t part = setlist_part(set_order, set_part);
         const uint16_t ink = BG;
         if (set_picking && (song = setlist_song(set_pick)) != 0) {
             /* picked with PARA, not playing yet: one colour, its place on top and what starts it
              * below */
-            char at[12], *q = number(at, set_pick + 1u);
+            char at[12];
+            char *q = number(at, set_pick + 1u);
             *q++ = '/';
             q = number(q, set_count);
             *q = 0;
@@ -1767,9 +1818,12 @@ static void render_stage2b(const char *message)
         static const char *const names[12] = {
             "C", "C", "D", "D", "E", "F", "F", "G", "G", "A", "A", "B"};
         static const unsigned sharp[12] = {0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0};
-        const uint16_t good = COLOR(72, 216, 120), near = COLOR(240, 212, 82);
+        const uint16_t good = COLOR(72, 216, 120);
+        const uint16_t near = COLOR(240, 212, 82);
         unsigned have = tuner_client.have;
-        int cents = 0, target = 0, k;
+        int cents = 0;
+        int target = 0;
+        int k;
         char ref[8];
         char *q = number(ref, globals.tuner_ref);
         *q++ = 'H';
@@ -1786,15 +1840,18 @@ static void render_stage2b(const char *message)
             rect(114, 6, 7, 4, WIRE);
         }
         if (have) {
-            int idx = ((tuner_client.note % 12) + 12) % 12, oct = tuner_client.note / 12 - 1;
+            int idx = ((tuner_client.note % 12) + 12) % 12;
+            int oct = tuner_client.note / 12 - 1;
             unsigned in_tune;
-            char o[2] = {0, 0}, cs[8];
+            char o[2] = {0, 0};
+            char cs[8];
             unsigned n = 0;
             cents = (int)(tuner_client.cents + (tuner_client.cents >= 0.0f ? 0.5f : -0.5f));
             in_tune = cents >= -2 && cents <= 2;
             text_big(66, 13, names[idx], in_tune ? good : INK, 5);
             if (sharp[idx]) {
-                int x = 96, y = 14;
+                int x = 96;
+                int y = 14;
                 line(x + 2, y, x + 2, y + 12, INK);
                 line(x + 6, y, x + 6, y + 12, INK);
                 line(x, y + 4, x + 8, y + 3, INK);
@@ -1842,7 +1899,9 @@ static void render_stage2b(const char *message)
         /* Nineteen segments arc upward toward the in-tune centre. Only the
          * measured side lights; silence clears every segment and both arrows. */
         for (k = -9; k <= 9; ++k) {
-            int distance = k < 0 ? -k : k, x = 4 + (k + 9) * 8, y = 54 + distance;
+            int distance = k < 0 ? -k : k;
+            int x = 4 + (k + 9) * 8;
+            int y = 54 + distance;
             unsigned lit = have && ((k >= 0 && k <= target) || (k <= 0 && k >= target));
             rect(x,
                  y,
@@ -1858,9 +1917,16 @@ static void render_stage2b(const char *message)
         }
     } else if (chain_head) { /* STOMP's first screen: the preset (its name and the DSP load); PARA
                                 press opens PRESETS */
-        char name[17], l1[16], l2[16];
+        char name[17];
+        char l1[16];
+        char l2[16];
         unsigned n = 0;
-        int k, cut = -1, best = 99, m, h, top;
+        int k;
+        int cut = -1;
+        int best = 99;
+        int m;
+        int h;
+        int top;
         current_name(name);
         for (n = 0; name[n]; ++n) {
             unsigned c = (unsigned char)name[n];
@@ -1928,8 +1994,8 @@ static void render_stage2b(const char *message)
         }
     } else { /* STOMP: read from a distance, so thick, big letters and no hint line */
         char pos[8] = "0/0";
-        unsigned on = editor.desired_enabled[selected],
-                 empty = editor.types[selected] == FROST_EMPTY;
+        unsigned on = editor.desired_enabled[selected];
+        unsigned empty = editor.types[selected] == FROST_EMPTY;
         const char *name = screen_name(editor.types[selected]);
         uint16_t ink = empty ? WIRE : on ? effect_ink(editor.types[selected]) : INK;
         pos[2] = (char)('0' + FROST_SLOT_COUNT);
@@ -1978,7 +2044,8 @@ static void render_loop(void)
                  : loop_state == 5 ? COLOR(240, 240, 240)
                  : loop_state == 6 ? COLOR(180, 80, 255)
                                    : COLOR(70, 150, 255);
-    char line[24], *q = line;
+    char line[24];
+    char *q = line;
     unsigned w = 144u * (loop_pos > 127u ? 127u : loop_pos) / 127u;
     rect(0, 0, 160, 80, BG);
     text_center(4, loop_state == 6 ? "DRUM MODE" : "LOOP MODE", INK, 1);
@@ -2014,8 +2081,8 @@ static void render_popup(void)
                         : popup_kind == 3 ? "MEMORY IN USE"
                         : popup_kind == 4 ? "ONLY ONE"
                         : popup_kind == 5 ? "OLD PRESET"
-                                          : "DSP LIMIT",
-               *hint = popup_kind == 4   ? "ONE NAM AND ONE IR"
+                                          : "DSP LIMIT";
+    const char *hint = popup_kind == 4   ? "ONE NAM AND ONE IR"
                        : popup_kind == 5 ? "PICK NAM AND IR"
                                          : "REMOVE AN EFFECT";
     char lost[12];
@@ -2035,7 +2102,8 @@ static void render_popup(void)
     if (popup_kind == 3) { /* "SHARES WITH SHIMMER": the block that holds the memory (short name, at
                               most 9 letters) */
         const FrostControlEffect *d = frost_control_find(editor.clash);
-        const char *t = "SHARES WITH ", *nm = d ? d->short_name : "";
+        const char *t = "SHARES WITH ";
+        const char *nm = d ? d->short_name : "";
         char *q = shares;
         unsigned k = 0;
         while (*t) {
@@ -2049,7 +2117,9 @@ static void render_popup(void)
     }
     if (tap_mode) { /* 2026-12-06: full screen like STOMP: yellow, the BPM big, the ms at the top
                        right */
-        char big[12], ms[12], *q = big;
+        char big[12];
+        char ms[12];
+        char *q = big;
         const uint16_t y = COLOR(240, 212, 82);
         unsigned beat = tap_count ? tap_beat_now : tap_flash_beat(tap_slot);
         ms[0] = 0;
@@ -2123,7 +2193,9 @@ static void menu_word(int cx, int y, const char *s, uint16_t c, int room)
  * frame's bottom. */
 static void icon_word(int cx, const char *w, int scale, uint16_t c)
 {
-    int n = (int)length(w), tw = n * (6 * scale + 1) - 1, th = 7 * scale + 1;
+    int n = (int)length(w);
+    int tw = n * (6 * scale + 1) - 1;
+    int th = 7 * scale + 1;
     round_fill(cx - 22, 22, 44, 36, 5, c);
     text_heavy(cx - tw / 2, 22 + (36 - th) / 2, w, BG, scale);
 }
@@ -2139,7 +2211,8 @@ static void icon_ir(int cx, uint16_t c)
  * PARA steps between them; none assigned: every block. */
 static unsigned chain_only(void)
 {
-    unsigned i, m = 0;
+    unsigned i;
+    unsigned m = 0;
     if (globals.chain_size != FROST_CHAIN_LARGE || globals.footswitch_ctl != FOOT_CTL) {
         return 0;
     }
@@ -2155,7 +2228,9 @@ static unsigned chain_only(void)
  * up to nine; the selected block is always shown. PARA skips the others in CHAIN and STOMP. */
 static unsigned chain_shown(void)
 {
-    unsigned i, m = 1u << selected, empty = 0;
+    unsigned i;
+    unsigned m = 1u << selected;
+    unsigned empty = 0;
     for (i = 0; i < FROST_SLOT_COUNT; ++i) {
         unsigned sl = editor.order[i];
         if (editor.types[sl] != FROST_EMPTY) {
@@ -2183,7 +2258,8 @@ static void render(void)
          * bottom */
         FrostChainShow v;
         uint8_t shown[FROST_SLOT_COUNT];
-        unsigned n = 0, m = chain_shown();
+        unsigned n = 0;
+        unsigned m = chain_shown();
         for (i = 0; i < FROST_SLOT_COUNT; ++i) {
             if ((m >> editor.order[i]) & 1u) {
                 shown[n++] = editor.order[i];
@@ -2214,8 +2290,8 @@ static void render(void)
             "OD", "DST", "DLY", "REV", "MOD", "EQ", "CAB", "AMP", "PIT"};
         unsigned k;
         for (k = 0; k < 3u; ++k) {
-            unsigned c = k == 1u ? pick_category : picker_near(pick_category, k ? 1 : -1),
-                     back = c == FROST_CATEGORIES;
+            unsigned c = k == 1u ? pick_category : picker_near(pick_category, k ? 1 : -1);
+            unsigned back = c == FROST_CATEGORIES;
             int x = big_xs[k];
             if (k == 1u) {
                 big_ring(x, back ? FOCUS : category_focus(c));
@@ -2233,8 +2309,10 @@ static void render(void)
     } else if (view == TYPE_MODEL) {
         /* the category's effects as pedals, two across (2026-12-05: bigger names): pictogram and
          * name, the chosen one ringed; BACK at the end */
-        unsigned count = picker_count(pick_category), total = count + 1u,
-                 first = two_first(pick_model, total), k;
+        unsigned count = picker_count(pick_category);
+        unsigned total = count + 1u;
+        unsigned first = two_first(pick_model, total);
+        unsigned k;
         for (k = 0; k < 2u && first + k < total; ++k) {
             unsigned at = first + k;
             int x = two_xs[k];
@@ -2256,8 +2334,9 @@ static void render(void)
             text(80 - (int)(length(message) * 6u - 1u) / 2, 2, message, LIST_ALERT);
         }
     } else if (view == NAM_LIST || view == IR_LIST) {
-        unsigned kind = list_kind(), total = list_total(),
-                 first = list_pos >= 3u ? list_pos - 2u : 0u;
+        unsigned kind = list_kind();
+        unsigned total = list_total();
+        unsigned first = list_pos >= 3u ? list_pos - 2u : 0u;
         unsigned cur = kind ? ir_cabs[selected] : (unsigned)editor_integer(&editor, selected, 0);
         char label[24];
         list_title(kind == 2u ? "NAM CABS"
@@ -2275,7 +2354,8 @@ static void render(void)
     } else if (view == PRESETS || view == PRESET_CONFIRM) {
         char label[24];
         if (view == PRESETS) {
-            unsigned at = preset_row_pos(preset_choice), first = at >= 3 ? at - 2 : 0;
+            unsigned at = preset_row_pos(preset_choice);
+            unsigned first = at >= 3 ? at - 2 : 0;
             list_title("PRESETS", message);
             for (i = first; i < PRESET_ROWS && i < first + 3; ++i) {
                 unsigned c = preset_row_at(i);
@@ -2300,8 +2380,8 @@ static void render(void)
             /* the preset's name in the title, or (yellow) what the chosen answer does; the answers
              * as big rows */
             static const char *const answers[4] = {"CANCEL", "LOAD", "SAVE", "NAME"};
-            unsigned stored = store_preset(preset_choice) != 0,
-                     first = preset_action == 3u ? 1u : 0u;
+            unsigned stored = store_preset(preset_choice) != 0;
+            unsigned first = preset_action == 3u ? 1u : 0u;
             const char *q;
             preset_label(preset_choice, label);
             q = message              ? message
@@ -2332,9 +2412,12 @@ static void render(void)
          * the bold one. Below: the wheel, the character under the ring big, two each side smaller.
          */
         static const int wheel_x[5] = {10, 38, 80, 122, 150};
-        char auto_name[17], one[2] = {0, 0};
+        char auto_name[17];
+        char one[2] = {0, 0};
         const char *s = name_len ? name_text : auto_name;
-        int big = name_len <= 10u, adv = big ? 11 : 7, j;
+        int big = name_len <= 10u;
+        int adv = big ? 11 : 7;
+        int j;
         unsigned k;
         store_auto_name(preset_choice, auto_name);
         if (name_notice) {
@@ -2423,26 +2506,32 @@ static void render(void)
         /* 2026-12-05: the effect is two thirds of the first page (its name only, as big as it
          * fits), the first control beside it; then three controls a page. Slots: the effect takes 0
          * and 1, row r slot r+2. */
-        unsigned total = row_total(e) + 1u,
-                 shown_at = param_head && view == PARAMETERS ? 0u : parameter + 1u,
-                 page = (shown_at ? shown_at + 1u : 0u) / 3u;
+        unsigned total = row_total(e) + 1u;
+        unsigned shown_at = param_head && view == PARAMETERS ? 0u : parameter + 1u;
+        unsigned page = (shown_at ? shown_at + 1u : 0u) / 3u;
         static const int at[3][3] = {{80, 0, 0}, {52, 108, 0}, {27, 80, 133}};
-        unsigned first_v = page ? page * 3u - 1u : 0u,
-                 count = page ? (total - first_v > 3u ? 3u : total - first_v)
-                              : (total > 2u ? 2u : total),
-                 j;
+        unsigned first_v = page ? page * 3u - 1u : 0u;
+        unsigned count =
+            page ? (total - first_v > 3u ? 3u : total - first_v) : (total > 2u ? 2u : total);
+        unsigned j;
         uint16_t color =
             editor.types[selected] == FROST_EMPTY ? WIRE : effect_color(editor.types[selected]);
         for (j = 0; j < count; ++j) {
-            unsigned vrow = first_v + j, row = vrow - 1u, ip = 0, rk, sel, turning;
+            unsigned vrow = first_v + j;
+            unsigned row = vrow - 1u;
+            unsigned ip = 0;
+            unsigned rk;
+            unsigned sel;
+            unsigned turning;
             int cx = page ? at[count - 1u][j] : 133;
             char shown[24];
             const char *word = "";
             uint16_t wc;
             if (vrow ==
                 0u) { /* the effect: its block, outlined when off, a blue ring when selected */
-                unsigned t = editor.types[selected], empty = t == FROST_EMPTY,
-                         on = !empty && editor.desired_enabled[selected];
+                unsigned t = editor.types[selected];
+                unsigned empty = t == FROST_EMPTY;
+                unsigned on = !empty && editor.desired_enabled[selected];
                 uint16_t ink = on ? effect_ink(t) : empty ? MUTED : INK;
                 if (param_head && view == PARAMETERS) {
                     round_fill(1, 1, 104, 78, 6, effect_focus(t));
@@ -2538,8 +2627,8 @@ static void render(void)
                 }
                 if (p->labels) { /* a switch (two words a slide toggle, more a rotary selector), the
                                     current word under it */
-                    unsigned pos = (unsigned)(v - p->minimum),
-                             np = (unsigned)(p->maximum - p->minimum) + 1u;
+                    unsigned pos = (unsigned)(v - p->minimum);
+                    unsigned np = (unsigned)(p->maximum - p->minimum) + 1u;
                     if (np > 2u) {
                         draw_dy = -6;
                     }
@@ -2762,7 +2851,9 @@ static unsigned loop_light(uint32_t now)
 }
 unsigned fw_active(void)
 {
-    unsigned on = editor.desired_enabled[selected], slot = tap_mode ? tap_slot : selected, beat;
+    unsigned on = editor.desired_enabled[selected];
+    unsigned slot = tap_mode ? tap_slot : selected;
+    unsigned beat;
     uint32_t now;
     if (loop_state) {
         now = gp5_ms();
@@ -2902,7 +2993,9 @@ __attribute__((unused)) static int fw_ram_save(unsigned profile)
  * it to flash; LOAD uploads a stored record through the atomic recall. */
 static int capture_client_store(unsigned preset, const uint32_t *words)
 {
-    unsigned i, nam = 0, ir = 0;
+    unsigned i;
+    unsigned nam = 0;
+    unsigned ir = 0;
     for (i = 0; i < FROST_SLOT_COUNT; ++i) {
         if (words[FROST_PW_TYPES + i] == FROST_NAM) {
             nam = ir_cabs[i];
@@ -2941,7 +3034,8 @@ static unsigned preset_beside(unsigned from, int dir)
 /* The same over stored presets only (A/B); 255 if none stored. */
 static unsigned preset_step(unsigned from, int dir)
 {
-    unsigned k, i = from;
+    unsigned k;
+    unsigned i = from;
     for (k = 0; k < FROST_PRESETS; ++k) {
         i = preset_beside(i, dir);
         if (store_preset(i)) {
@@ -3020,7 +3114,10 @@ static int fw_flash_load(unsigned preset)
 {
     uint8_t rec[FROST_PST_BYTES];
     uint32_t r = store_preset(preset);
-    unsigned k, retain_ir = 0, reuse_ir = 0, custom_ir = 0;
+    unsigned k;
+    unsigned retain_ir = 0;
+    unsigned reuse_ir = 0;
+    unsigned custom_ir = 0;
     fw_recall_finish();
     if (preset >= FROST_PRESETS || ir_file_client.state || capture_client.state ||
         preset_client.state) {
@@ -3043,7 +3140,8 @@ static int fw_flash_load(unsigned preset)
         if (load_words[FROST_PW_TYPES + k] == FROST_IR) {
             unsigned ref = store_ir_cab - 1u;
             if (store_ir_cab) {
-                uint32_t crc = 0, r = store_ir_record(ref, &crc);
+                uint32_t crc = 0;
+                uint32_t r = store_ir_record(ref, &crc);
                 custom_ir |= 1u << k;
                 /* Keep the previous cabinet during the route fade, as compact
                  * legacy recall does. Changed cabinets still upload afterward. */
@@ -3118,7 +3216,8 @@ static unsigned last_preset_loud(void)
 #endif
 static void last_preset_service(uint32_t now)
 {
-    unsigned old, old_ab;
+    unsigned old;
+    unsigned old_ab;
     if (last_preset_loud()) {
         last_preset_quiet = now;
     }
@@ -3200,7 +3299,8 @@ static int setlist_playing(unsigned order, unsigned part)
 }
 static void setlist_step(int dir, int song_only)
 {
-    unsigned o, p;
+    unsigned o;
+    unsigned p;
     setlist_refresh();
     o = set_order;
     p = set_part;
@@ -3221,7 +3321,8 @@ static void setlist_step(int dir, int song_only)
  */
 static void setlist_pick(int detents)
 {
-    int n = (int)set_count, at = (int)(set_picking ? set_pick : set_order);
+    int n = (int)set_count;
+    int at = (int)(set_picking ? set_pick : set_order);
     if (!n) {
         return;
     }
@@ -3256,7 +3357,8 @@ static int setlist_start_pick(void)
 static void preset_label(unsigned i, char out[24])
 {
     char name[17];
-    unsigned k, n = 0;
+    unsigned k;
+    unsigned n = 0;
     out[n++] = (char)('0' + (i + 1) / 10);
     out[n++] = (char)('0' + (i + 1) % 10);
     out[n++] = ' ';
@@ -3291,7 +3393,8 @@ __attribute__((unused)) static int fw_preset_start(unsigned profile)
 unsigned fw_editor_request(uint8_t *p)
 {
     midi_service();
-    unsigned old = preset_client.state, saving = capture_client.state;
+    unsigned old = preset_client.state;
+    unsigned saving = capture_client.state;
     unsigned n;
     fw_recall_finish();
     if (!saving && !old && !global_client.state && !tuner_client.awaiting) {
@@ -3309,7 +3412,8 @@ unsigned fw_editor_request(uint8_t *p)
     if (!saving && !old && !global_client.state && !tuner_client.awaiting &&
         midi_bypass == ((global_client.dsp_mode & FROST_GLOBAL_BYPASS) != 0) &&
         (int32_t)(gp5_ms() - expr_next_ms) >= 0) {
-        unsigned kind = 0, v = midi_input_volume(); /* the volume first: it is the pedal's job while
+        unsigned kind = 0;
+        unsigned v = midi_input_volume(); /* the volume first: it is the pedal's job while
                                                        no WAH is on */
         if (v != vol_sent) {
             kind = 2;
@@ -3439,8 +3543,11 @@ unsigned fw_files_host(const uint8_t *request, unsigned bytes, uint8_t *reply, u
      * (o0..o(N-1), N = FROST_SLOT_COUNT) same editor route change as POSITION on the pedal;
      * settings stay with their blocks. -> 7E 1F ok */
     if (bytes == 2u + FROST_SLOT_COUNT && request[0] == 0x7e && request[1] == 0x1f && max >= 3u) {
-        uint8_t types[FROST_SLOT_COUNT], order[FROST_SLOT_COUNT];
-        unsigned i, mask = 0, ok = 0;
+        uint8_t types[FROST_SLOT_COUNT];
+        uint8_t order[FROST_SLOT_COUNT];
+        unsigned i;
+        unsigned mask = 0;
+        unsigned ok = 0;
         for (i = 0; i < FROST_SLOT_COUNT; ++i) {
             order[i] = request[2 + i];
             types[i] = editor.types[i];
@@ -3465,7 +3572,9 @@ unsigned fw_files_host(const uint8_t *request, unsigned bytes, uint8_t *reply, u
      * hi; 7E 23 lo hi sets the whole group like the CTL row (empty slots dropped; SAVE stores it)
      * -> 7E 23 ok. */
     if ((bytes == 2u || bytes == 4u) && request[0] == 0x7e && request[1] == 0x23 && max >= 5u) {
-        unsigned i, ok = 0, mask;
+        unsigned i;
+        unsigned ok = 0;
+        unsigned mask;
         reply[0] = 0x7e;
         reply[1] = 0x23;
         if (bytes == 2u) {
@@ -3514,7 +3623,8 @@ unsigned fw_files_host(const uint8_t *request, unsigned bytes, uint8_t *reply, u
         }
         reply[2] = 0;
         if (bytes <= 19u && request[2] < FROST_PRESETS && !capture_client.state) {
-            unsigned i, k = 0;
+            unsigned i;
+            unsigned k = 0;
             char label[17];
             for (i = 3; i < bytes; ++i) {
                 unsigned c = request[i];
@@ -3539,8 +3649,13 @@ unsigned fw_files_host(const uint8_t *request, unsigned bytes, uint8_t *reply, u
      * total(u32) clock(u32) kept first n w sysex(u32) copied_at(u32, ms; 0 = no copy yet), then n x
      * (ms u32, packet 4). Read-only. */
     if ((bytes == 3u || bytes == 4u) && request[0] == 0x7e && request[1] == 0x22 && max >= 23u) {
-        unsigned w = bytes == 4u && request[3] == 1u, first = request[2], n, k, o = 23;
-        uint32_t total = w ? midi_before_total : midi_log_total, oldest;
+        unsigned w = bytes == 4u && request[3] == 1u;
+        unsigned first = request[2];
+        unsigned n;
+        unsigned k;
+        unsigned o = 23;
+        uint32_t total = w ? midi_before_total : midi_log_total;
+        uint32_t oldest;
         const FrostMidiLog *log = w ? midi_before : midi_log;
         unsigned kept = w                        ? midi_before_kept
                         : total < FROST_MIDI_LOG ? (unsigned)total
@@ -3618,7 +3733,8 @@ static unsigned instr_index(unsigned type)
 }
 static void new_effect_defaults(void)
 {
-    unsigned s = new_effect_slot - 1u, p;
+    unsigned s = new_effect_slot - 1u;
+    unsigned p;
     if (!new_effect_slot) {
         return;
     }
@@ -3657,8 +3773,9 @@ static void join_levels(void)
 }
 int fw_editor_reply(const uint8_t *p, unsigned n)
 {
-    unsigned old_type = editor.types[selected], had_snapshot = editor.initialized,
-             quick = preset_client.quick;
+    unsigned old_type = editor.types[selected];
+    unsigned had_snapshot = editor.initialized;
+    unsigned quick = preset_client.quick;
     uint32_t old_revision = editor.revision;
     int result;
     if (ir_file_client.awaiting) {
@@ -3968,7 +4085,9 @@ static void foot_release(void)
             return;
         }
         if (ctl_pending) {
-            unsigned i, mask = 0, targets = 0;
+            unsigned i;
+            unsigned mask = 0;
+            unsigned targets = 0;
             ctl_pending = 0;
             if (!foot_long && (view == CHAIN || view == STOMP) && editor_editable(&editor)) {
                 ctl_sync();
@@ -4095,8 +4214,9 @@ static void settings_open(void)
 /* One level up: a submenu returns to its entry in the parent; the top saves and leaves. */
 static void settings_up(void)
 {
-    unsigned parent = settings_menu == SM_EQ ? SM_AUDIO : SM_TOP, i,
-             want = settings_menu_entry(settings_menu);
+    unsigned parent = settings_menu == SM_EQ ? SM_AUDIO : SM_TOP;
+    unsigned i;
+    unsigned want = settings_menu_entry(settings_menu);
     if (settings_menu == SM_TOP) {
         settings_leave();
         return;
@@ -4125,7 +4245,8 @@ static void settings_leave(void)
 static void globals_erase_screen(unsigned done, unsigned total)
 {
     static unsigned shown;
-    unsigned y, w = done < total ? done * 126u / total : 126u;
+    unsigned y;
+    unsigned w = done < total ? done * 126u / total : 126u;
     if (done && w == shown) {
         return;
     }
@@ -4181,7 +4302,8 @@ static void settings_press(void)
             boot_load_done = 0;
 #endif
         } else {
-            unsigned keep = globals.last_preset, factory = globals.factory_state;
+            unsigned keep = globals.last_preset;
+            unsigned factory = globals.factory_state;
             globals_defaults(&globals);
             globals.last_preset = keep;
             globals.factory_state = factory;
@@ -4320,14 +4442,16 @@ static void settings_turn(int d)
  * from it, the blocks of its home. */
 static void home_turn(int detents)
 {
-    int n = (int)FROST_SLOT_COUNT + 1, list = view == PRESET_HOME || view == SETLIST_HOME,
-        pos = list ? 0 : (int)editor_position(selected) + 1;
+    int n = (int)FROST_SLOT_COUNT + 1;
+    int list = view == PRESET_HOME || view == SETLIST_HOME;
+    int pos = list ? 0 : (int)editor_position(selected) + 1;
     unsigned only = view == CHAIN || (list && list_base == CHAIN) ? chain_only() : 0u;
     if (!only) {
         only = chain_shown(); /* the hidden empty slots are skipped */
     }
     {
-        int step = detents > 0 ? 1 : -1, k = detents > 0 ? detents : -detents;
+        int step = detents > 0 ? 1 : -1;
+        int k = detents > 0 ? detents : -detents;
         k %= n;
         while (k--) {
             do {
@@ -4416,7 +4540,8 @@ static void name_open(void)
 static void name_finish(void)
 {
     char label[17];
-    unsigned k, n = name_len;
+    unsigned k;
+    unsigned n = name_len;
     while (n && name_text[n - 1u] == ' ') {
         --n;
     }
@@ -4476,7 +4601,9 @@ static void name_press(void)
  * has (BACK there goes up to the categories); an empty block starts at the categories. */
 static void open_picker(void)
 {
-    unsigned t = editor.types[selected], i, n;
+    unsigned t = editor.types[selected];
+    unsigned i;
+    unsigned n;
     pick_category = frost_type_category(t);
     pick_model = 0; /* back out unchanged: on the effect again */
     if (t == FROST_EMPTY) {
@@ -4588,7 +4715,8 @@ void fw_para_push(void)
         if (pick_category == FROST_CATEGORIES) {
             view = PARAMETERS;
         } else {
-            unsigned i, n = picker_count(pick_category);
+            unsigned i;
+            unsigned n = picker_count(pick_category);
             view = TYPE_MODEL;
             pick_model = 0;
             for (i = 0; i < n; ++i) {
@@ -4603,7 +4731,8 @@ void fw_para_push(void)
         } else {
             if (editor_editable(&editor) &&
                 picker_type(pick_category, pick_model) != editor.types[selected]) {
-                uint8_t types[FROST_SLOT_COUNT], order[FROST_SLOT_COUNT];
+                uint8_t types[FROST_SLOT_COUNT];
+                uint8_t order[FROST_SLOT_COUNT];
                 unsigned i;
                 for (i = 0; i < FROST_SLOT_COUNT; ++i) {
                     types[i] = editor.types[i];
@@ -4636,7 +4765,8 @@ void fw_para_push(void)
             open_picker(); /* straight into the effects of the block's category */
         }
     } else if (view == PARAMETERS) {
-        unsigned pk = 0, kind = row_kind(e, parameter, &pk);
+        unsigned pk = 0;
+        unsigned kind = row_kind(e, parameter, &pk);
         if (kind == ROW_BACK) {
             view = home_view();
         } else if (kind == ROW_TYPE && editor_editable(&editor)) {
@@ -4686,8 +4816,10 @@ void fw_para_push(void)
     } else {
         unsigned kind = row_kind(e, parameter, 0);
         if (editor_editable(&editor) && kind != ROW_PARAM && kind != ROW_ACTIVE) {
-            uint8_t types[FROST_SLOT_COUNT], order[FROST_SLOT_COUNT];
-            unsigned i, pos = editor_position(selected);
+            uint8_t types[FROST_SLOT_COUNT];
+            uint8_t order[FROST_SLOT_COUNT];
+            unsigned i;
+            unsigned pos = editor_position(selected);
             for (i = 0; i < FROST_SLOT_COUNT; ++i) {
                 types[i] = editor.types[i];
                 order[i] = editor.order[i];
@@ -4789,7 +4921,8 @@ void fw_para_turn(int detents)
         int count = (int)picker_count(pick_category) + 1;
         pick_model = (unsigned)(((int)pick_model + detents % count + count) % count);
     } else if (view == PARAMETERS) { /* the title bar, then the rows, round again */
-        int count = (int)row_total(e) + 1, pos = param_head ? 0 : (int)parameter + 1;
+        int count = (int)row_total(e) + 1;
+        int pos = param_head ? 0 : (int)parameter + 1;
         pos = (pos + detents % count + count) % count;
         param_head = pos == 0;
         if (pos) {
@@ -4810,23 +4943,25 @@ void fw_para_turn(int detents)
                              (int)(FROST_IR_SLOTS + 1u)) %
                             (int)(FROST_IR_SLOTS + 1u));
     } else if (editor_editable(&editor)) {
-        unsigned pk = 0, kind = row_kind(e, parameter, &pk);
+        unsigned pk = 0;
+        unsigned kind = row_kind(e, parameter, &pk);
         if (kind == ROW_PARAM) {
             const Parameter *p = &e->p[pk];
-            int64_t cur = editor_integer(&editor, selected, pk),
-                    value = cur + (int64_t)detents * p->step;
+            int64_t cur = editor_integer(&editor, selected, pk);
+            int64_t value = cur + (int64_t)detents * p->step;
             /* turned fast (the third turn report or later, each under 90 ms after the one before,
              * same way), a knob with at least 50 steps moves ten steps a detent, landing on round
              * tens: 0 to 100 in about ten detents (2026-12-05). Slow turns still move one step. */
             {
                 uint32_t now = gp5_ms();
-                int dir = detents > 0 ? 1 : -1, k = detents > 0 ? detents : -detents;
+                int dir = detents > 0 ? 1 : -1;
+                int k = detents > 0 ? detents : -detents;
                 knob_run = now - knob_ms < 90u && dir == knob_dir ? knob_run + 1 : 1;
                 knob_ms = now;
                 knob_dir = dir;
                 if (knob_run >= 3 && (p->maximum - p->minimum) / p->step >= 50) {
-                    int64_t q = 10 * (int64_t)p->step,
-                            f = cur >= 0 ? cur / q
+                    int64_t q = 10 * (int64_t)p->step;
+                    int64_t f = cur >= 0 ? cur / q
                                          : -((-cur + q - 1) / q); /* f: cur rounded down to tens */
                     value = dir > 0 ? (f + k) * q : ((f * q == cur ? f : f + 1) - k) * q;
                 }
@@ -4841,8 +4976,8 @@ void fw_para_turn(int detents)
                 changed = 1;
             }
         } else if (kind == ROW_TYPE) {
-            int index = choice == FROST_EMPTY ? FROST_EFFECTS : (int)choice,
-                count = FROST_EFFECTS + 1;
+            int index = choice == FROST_EMPTY ? FROST_EFFECTS : (int)choice;
+            int count = FROST_EFFECTS + 1;
             index = (index + detents % count + count) % count;
             choice = index == FROST_EFFECTS ? FROST_EMPTY : (unsigned)index;
         } else {
@@ -4913,7 +5048,9 @@ int fw_draw(unsigned knob, int force)
         }
         /* The boot preset is written by last_preset_service once playing pauses. */
         {
-            uint32_t old_crc = set_crc, old_addr = set_addr, old_epoch = set_epoch;
+            uint32_t old_crc = set_crc;
+            uint32_t old_addr = set_addr;
+            uint32_t old_epoch = set_epoch;
             unsigned old_count = set_count;
             setlist_refresh();
             if (old_crc != set_crc || old_count != set_count || old_addr != set_addr ||
@@ -4970,7 +5107,8 @@ int fw_draw(unsigned knob, int force)
             /* 2026-11-18 (user): without a saved preset to recall, start with an
              * empty chain (all six slots empty) instead of the built-in demo chain. */
             else {
-                uint8_t types[FROST_SLOT_COUNT], order[FROST_SLOT_COUNT];
+                uint8_t types[FROST_SLOT_COUNT];
+                uint8_t order[FROST_SLOT_COUNT];
                 unsigned i;
                 for (i = 0; i < FROST_SLOT_COUNT; ++i) {
                     types[i] = (uint8_t)(i == 0u ? FROST_NAM : i == 1u ? FROST_IR : FROST_EMPTY);

@@ -73,7 +73,8 @@ static uint32_t read_preset_word(const FrostChain *chain, unsigned index)
         return chain->slots[index - FROST_PW_BYPASS].bypass_policy;
     }
     if (index < FROST_PW_TAPS) {
-        unsigned slot = (index - FROST_PW_PARAMS) / 3, p = (index - FROST_PW_PARAMS) % 3;
+        unsigned slot = (index - FROST_PW_PARAMS) / 3;
+        unsigned p = (index - FROST_PW_PARAMS) % 3;
         const FrostEffect *d = frost_effect_find(chain->slots[slot].type);
         return d && p < d->parameter_count ? read_float_bits(chain->slots[slot].target[p]) : 0;
     }
@@ -82,8 +83,8 @@ static uint32_t read_preset_word(const FrostChain *chain, unsigned index)
         return ir ? ir->taps : 0;
     }
     if (index >= FROST_PRESET_WORDS) {
-        unsigned slot = (index - FROST_PRESET_WORDS) / (FROST_PARAMETERS - 3u),
-                 p = 3u + (index - FROST_PRESET_WORDS) % (FROST_PARAMETERS - 3u);
+        unsigned slot = (index - FROST_PRESET_WORDS) / (FROST_PARAMETERS - 3u);
+        unsigned p = 3u + (index - FROST_PRESET_WORDS) % (FROST_PARAMETERS - 3u);
         const FrostEffect *d = frost_effect_find(chain->slots[slot].type);
         return d && p < d->parameter_count ? read_float_bits(chain->slots[slot].target[p]) : 0;
     }
@@ -122,7 +123,9 @@ unsigned frost_read_body_words(const FrostChain *chain, unsigned compact)
 static uint32_t read_preset_crc(const FrostChain *chain, unsigned compact)
 {
     uint32_t crc = UINT32_MAX;
-    unsigned i, j, k;
+    unsigned i;
+    unsigned j;
+    unsigned k;
     unsigned words = frost_read_body_words(chain, compact);
     for (i = 0; i < words; ++i) {
         uint32_t word = frost_read_body_word(chain, compact, i);
@@ -143,8 +146,12 @@ FROST_LARGE_ONLY void frost_preset_read_command(const FrostSlotProtocol *s,
                                                 unsigned bytes,
                                                 uint8_t *reply)
 {
-    uint32_t v[5] = {0}, data[5] = {0};
-    unsigned i, index = 0, count = 0, status = FROST_SLOT_BAD_FRAME;
+    uint32_t v[5] = {0};
+    uint32_t data[5] = {0};
+    unsigned i;
+    unsigned index = 0;
+    unsigned count = 0;
+    unsigned status = FROST_SLOT_BAD_FRAME;
     if (request && bytes >= 12) {
         v[1] = frost_wire_get32(request + 8);
     }
@@ -160,8 +167,8 @@ FROST_LARGE_ONLY void frost_preset_read_command(const FrostSlotProtocol *s,
         } else if (v[2] > FROST_PRESET_READ_COMPACT) {
             status = FROST_SLOT_BAD_OPERATION;
         } else {
-            unsigned compact = v[2] >= FROST_PRESET_DESCRIBE_COMPACT,
-                     read = v[2] == FROST_PRESET_READ || v[2] == FROST_PRESET_READ_COMPACT;
+            unsigned compact = v[2] >= FROST_PRESET_DESCRIBE_COMPACT;
+            unsigned read = v[2] == FROST_PRESET_READ || v[2] == FROST_PRESET_READ_COMPACT;
             if (!read && v[4]) {
                 status = FROST_SLOT_BAD_OFFSET;
             } else if (read && v[4] >= frost_read_body_words(chain, compact)) {

@@ -30,7 +30,8 @@ static uint64_t frost_btc_sync_word(uint32_t lap)
 {
     const uint64_t pn = 0x83848D96BBCC54FCull; /* p63..p0 */
     const uint64_t g = 0x585713DA9ull;         /* g(D) = octal 260534236651, degree 34 */
-    uint64_t x, r;
+    uint64_t x;
+    uint64_t r;
     int i;
     lap &= 0xFFFFFFu;
     /* Barker: 001101 after a0..a23 when a23 is 0, else 110010 (a24 first): written LSB first */
@@ -92,7 +93,8 @@ static void frost_btc_fhs(uint8_t out[FROST_BTC_FHS_BYTES],
  * bytes used. */
 static __attribute__((unused)) unsigned frost_btc_eir(uint8_t *out, unsigned size, const char *name)
 {
-    unsigned n = (unsigned)strlen(name), at = 0;
+    unsigned n = (unsigned)strlen(name);
+    unsigned at = 0;
     if (size > FROST_BTC_EIR_MAX) {
         size = FROST_BTC_EIR_MAX;
     }

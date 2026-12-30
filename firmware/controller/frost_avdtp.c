@@ -128,7 +128,8 @@ static uint8_t av_parse_capabilities(const frost_avdtp *s,
     *have_codec = 0;
     *cat = 0;
     while (pos < n) {
-        uint8_t c = p[pos], losc;
+        uint8_t c = p[pos];
+        uint8_t losc;
         const uint8_t *d;
         *cat = c;
         if (n - pos < 2 || p[pos + 1] > n - pos - 2) {
@@ -240,7 +241,8 @@ av_start_or_suspend(frost_avdtp *s, uint8_t label, uint8_t sig, const uint8_t *d
 /* One complete command (8.5-8.19). d/n is what follows the signal identifier. */
 static void av_command(frost_avdtp *s, uint8_t label, uint8_t sig, const uint8_t *d, uint16_t n)
 {
-    uint8_t out[12], seid = n ? (uint8_t)(d[0] >> 2) : 0;
+    uint8_t out[12];
+    uint8_t seid = n ? (uint8_t)(d[0] >> 2) : 0;
     switch (sig) {
     case 0x00:
         return; /* reserved: discarded (8.4.6) */
@@ -267,7 +269,9 @@ static void av_command(frost_avdtp *s, uint8_t label, uint8_t sig, const uint8_t
         return;
     case SIG_SET_CONFIGURATION: {
         frost_a2dp_sbc sbc;
-        uint8_t err, cat, int_seid;
+        uint8_t err;
+        uint8_t cat;
+        uint8_t int_seid;
         int have_codec;
         if (n < 2) {
             av_reject2(s, label, sig, 0, FROST_AVDTP_BAD_LENGTH);
@@ -316,7 +320,8 @@ static void av_command(frost_avdtp *s, uint8_t label, uint8_t sig, const uint8_t
         return;
     case SIG_RECONFIGURE: {
         frost_a2dp_sbc sbc;
-        uint8_t err, cat;
+        uint8_t err;
+        uint8_t cat;
         int have_codec;
         if (n < 1) {
             av_reject2(s, label, sig, 0, FROST_AVDTP_BAD_LENGTH);
@@ -432,7 +437,9 @@ static void av_command(frost_avdtp *s, uint8_t label, uint8_t sig, const uint8_t
 /* One L2CAP packet on the signaling channel (8.2-8.4). */
 static void av_on_signal(frost_avdtp *s, const uint8_t *p, uint16_t len)
 {
-    uint8_t label, pt, mt;
+    uint8_t label;
+    uint8_t pt;
+    uint8_t mt;
     if (len < 1) {
         return;
     }

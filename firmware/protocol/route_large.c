@@ -29,10 +29,16 @@ FROST_DSP_RAM int frost_chain_request_route_large(FrostChain *s,
                                                   const unsigned *order,
                                                   unsigned pre_count)
 {
-    unsigned i, irs = 0, delays = 0, mods = 0, reverbs = 0, mask = 0,
-                changed = pre_count != s->pre_count;
+    unsigned i;
+    unsigned irs = 0;
+    unsigned delays = 0;
+    unsigned mods = 0;
+    unsigned reverbs = 0;
+    unsigned mask = 0;
+    unsigned changed = pre_count != s->pre_count;
     FROST_ANTDLY_DECL
-    unsigned next_types[FROST_SLOTS], next_order[FROST_SLOTS];
+    unsigned next_types[FROST_SLOTS];
+    unsigned next_order[FROST_SLOTS];
     if (s->transition || !types || !order || pre_count > FROST_SLOTS) {
         return 0;
     }
@@ -182,8 +188,11 @@ FROST_DSP_RAM void frost_route_command_large(
     FrostSlotProtocol *s, FrostChain *chain, const uint8_t *request, unsigned bytes, uint8_t *reply)
 {
     uint32_t v[FROST_SLOT_RECEIPT_WORDS];
-    unsigned i, types[FROST_SLOTS], order[FROST_SLOTS];
-    unsigned status = FROST_SLOT_BAD_FRAME, valid = 0;
+    unsigned i;
+    unsigned types[FROST_SLOTS];
+    unsigned order[FROST_SLOTS];
+    unsigned status = FROST_SLOT_BAD_FRAME;
+    unsigned valid = 0;
     for (i = 0; i < FROST_SLOT_RECEIPT_WORDS; ++i) {
         v[i] = 0;
     }

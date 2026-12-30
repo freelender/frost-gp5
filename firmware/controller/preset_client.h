@@ -27,7 +27,8 @@ typedef struct {
 } FrostPresetClient;
 static uint32_t client_crc_word(uint32_t crc, uint32_t value)
 {
-    unsigned i, j;
+    unsigned i;
+    unsigned j;
     for (i = 0; i < 4; ++i) {
         crc ^= (value >> (8 * i)) & 255u;
         for (j = 0; j < 8; ++j) {
@@ -98,7 +99,9 @@ static inline int preset_client_start_snapshot(FrostPresetClient *c,
 static int preset_client_start_quick_assets(
     FrostPresetClient *c, FrostEditor *e, const uint32_t *w, uint32_t revision, unsigned retain_ir)
 {
-    unsigned i, j, pos = FROST_QUICK_HEADER;
+    unsigned i;
+    unsigned j;
+    unsigned pos = FROST_QUICK_HEADER;
     uint32_t token;
     if (!w || w[0] != FROST_PRESET_VERSION_COMPACT || !preset_client_begin(c, e, 0, w, revision)) {
         return 0;
@@ -121,7 +124,8 @@ static int preset_client_start_quick_assets(
     for (i = 0; i < FROST_SLOT_COUNT; ++i) {
         const FrostControlEffect *d = frost_control_find(w[FROST_PW_TYPES + i]);
         {
-            unsigned b = FROST_QUICK_ORDER_BITS * i, o = w[FROST_PW_ORDER + i] << (b % 8u);
+            unsigned b = FROST_QUICK_ORDER_BITS * i;
+            unsigned o = w[FROST_PW_ORDER + i] << (b % 8u);
             c->saved[FROST_QUICK_ORDER_AT + b / 8u] |= (uint8_t)o;
             if (o >> 8) {
                 c->saved[FROST_QUICK_ORDER_AT + 1u + b / 8u] |= (uint8_t)(o >> 8);
@@ -173,7 +177,8 @@ static inline int preset_client_start_quick(FrostPresetClient *c,
 static void
 preset_client_quick_adopt(FrostPresetClient *c, FrostEditor *e, uint32_t revision, uint32_t now)
 {
-    unsigned i, j;
+    unsigned i;
+    unsigned j;
     editor_reconnect(e, now);
     e->stage_pre = c->snapshot[2];
     e->stage_revision = revision;
@@ -205,7 +210,8 @@ static void preset_client_finish(FrostPresetClient *c, FrostEditor *e, uint32_t 
 }
 static unsigned preset_client_next(FrostPresetClient *c, FrostEditor *e, uint8_t *p, uint32_t now)
 {
-    unsigned i, op;
+    unsigned i;
+    unsigned op;
     uint32_t token;
     if (c->state == PRESET_QUICK || c->state == PRESET_QUICK_WAIT ||
         c->state == PRESET_QUICK_PROBE || c->state == PRESET_QUICK_PREPARE) {
@@ -283,8 +289,18 @@ static unsigned preset_client_next(FrostPresetClient *c, FrostEditor *e, uint8_t
 static int preset_client_reply(
     FrostPresetClient *c, FrostEditor *e, const uint8_t *p, unsigned n, uint32_t now)
 {
-    uint32_t status, revision, session, state, next, floor, phase, committed, crc, expected;
-    unsigned i, count;
+    uint32_t status;
+    uint32_t revision;
+    uint32_t session;
+    uint32_t state;
+    uint32_t next;
+    uint32_t floor;
+    uint32_t phase;
+    uint32_t committed;
+    uint32_t crc;
+    uint32_t expected;
+    unsigned i;
+    unsigned count;
     if (c->state == PRESET_IDLE || c->state == PRESET_REFRESH) {
         return editor_reply(e, p, n, now);
     }

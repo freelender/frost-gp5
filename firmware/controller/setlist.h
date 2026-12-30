@@ -37,8 +37,14 @@ static int set_name_valid(uint32_t a)
 }
 static void setlist_refresh(void)
 {
-    uint32_t a, d, crc = 0;
-    unsigned i, j, pos, count, orders;
+    uint32_t a;
+    uint32_t d;
+    uint32_t crc = 0;
+    unsigned i;
+    unsigned j;
+    unsigned pos;
+    unsigned count;
+    unsigned orders;
     uint16_t offsets[64];
     if (set_epoch == files_epoch && set_epoch != UINT32_MAX) {
         return;
@@ -74,7 +80,8 @@ static void setlist_refresh(void)
     }
     pos = 96u;
     for (i = 0; i < count; ++i) {
-        unsigned id, n;
+        unsigned id;
+        unsigned n;
         if (pos + 18u > FROST_SET_BYTES - 4u) {
             goto invalid;
         }
@@ -118,7 +125,8 @@ invalid:
 }
 static uint32_t setlist_song(unsigned order)
 {
-    unsigned id, offset;
+    unsigned id;
+    unsigned offset;
     if (!set_addr || order >= set_count) {
         return 0;
     }
@@ -158,7 +166,9 @@ static void setlist_init(void)
  * SETLIST). 0 = no such song. */
 static int setlist_beside(unsigned *order, unsigned *part, int dir, int song, unsigned loop_setlist)
 {
-    unsigned o = *order, p = *part, n;
+    unsigned o = *order;
+    unsigned p = *part;
+    unsigned n;
     uint32_t s = setlist_song(o);
     if (!s) {
         return 0;

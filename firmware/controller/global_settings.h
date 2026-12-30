@@ -274,7 +274,8 @@ static int globals_write(uint32_t now)
         return 0;
     }
     char name[8];
-    unsigned i, bytes = FROST_GLB_BYTES;
+    unsigned i;
+    unsigned bytes = FROST_GLB_BYTES;
     uint32_t old;
     if (files_host_written && (uint32_t)(now - files_host_write_ms) < FROST_STORE_GUARD_MS) {
         return 0;
@@ -419,7 +420,8 @@ static void globals_erase_used(uint32_t from, uint32_t to, unsigned *done, unsig
 }
 static void globals_factory_erase(void)
 {
-    unsigned done = 0, total;
+    unsigned done = 0;
+    unsigned total;
     globals_erase_screen(0, 1);
     while (store_job.step) {
         store_job_tick();

@@ -46,7 +46,8 @@ static void knob_ring(int cx, int cy, int r, uint16_t color)
 {
     int a;
     for (a = 0; a < 360; a += 4) {
-        int x, y;
+        int x;
+        int y;
         knob_point(cx, cy, a, r, &x, &y);
         pixel(x, y, color);
     }
@@ -57,8 +58,12 @@ static void knob_ring(int cx, int cy, int r, uint16_t color)
  * edge). */
 static void knob_draw(int cx, int cy, unsigned permille, uint16_t color, uint16_t ink, int R)
 {
-    int a, r, x, y, at = -135 + (int)(permille > 1000u ? 1000u : permille) * 270 / 1000,
-                    body = R * 2 / 3;
+    int a;
+    int r;
+    int x;
+    int y;
+    int at = -135 + (int)(permille > 1000u ? 1000u : permille) * 270 / 1000;
+    int body = R * 2 / 3;
     for (a = -135; a <= 135; a += 2) {
         for (r = R - 2; r <= R; ++r) {
             knob_point(cx, cy, a, r, &x, &y);
@@ -97,17 +102,29 @@ static void switch_draw(int cx, unsigned n, unsigned at, uint16_t color, uint16_
         at = n - 1u;
     }
     if (n == 2u) {
-        int x = cx - 20, y = 34, w = 40, h = 18, cy = y + h / 2, tx = at ? x + w - 10 : x + 9;
+        int x = cx - 20;
+        int y = 34;
+        int w = 40;
+        int h = 18;
+        int cy = y + h / 2;
+        int tx = at ? x + w - 10 : x + 9;
         round_fill(x, y, w, h, h / 2, at ? chain_dim(color) : KNOB_TRACK);
         knob_disc(tx, cy, 7, color);
         rect(tx - 2, cy - 3, 1, 7, chain_dim(color));
         rect(tx + 1, cy - 3, 1, 7, chain_dim(color)); /* the thumb's grip */
     } else {
-        int cy = 44, R = 17, span = (int)(n - 1u) * 60 > 270 ? 270 : (int)(n - 1u) * 60, body = 12,
-            a, r, x, y;
+        int cy = 44;
+        int R = 17;
+        int span = (int)(n - 1u) * 60 > 270 ? 270 : (int)(n - 1u) * 60;
+        int body = 12;
+        int a;
+        int r;
+        int x;
+        int y;
         unsigned i;
         for (i = 0; i < n; ++i) {
-            int ang = -span / 2 + (int)i * span / (int)(n - 1u), lit = i == at; /* the ticks */
+            int ang = -span / 2 + (int)i * span / (int)(n - 1u);
+            int lit = i == at; /* the ticks */
             for (r = R - 4; r <= R + lit; ++r) {
                 knob_point(cx, cy, ang, r, &x, &y);
                 rect(x - lit, y - lit, 2 + lit, 2 + lit, lit ? color : KNOB_TRACK);
@@ -132,7 +149,8 @@ static void
 pos_dial(int cx, int cy, unsigned shown, unsigned count, const uint16_t *colors, const uint8_t *lit)
 {
     unsigned i;
-    int x, y;
+    int x;
+    int y;
     char num[3] = {0, 0, 0};
     for (i = 0; i < count; ++i) {
         int a = -135 + (int)(count > 1u ? i * 270u / (count - 1u) : 0u);
@@ -164,7 +182,11 @@ static void icon_trash(int cx, int cy, uint16_t color)
 /* BACK: an X in a circle as big as a knob (its track's radius `R`, 3 px wide like the track). */
 static void icon_back(int cx, int cy, int R, uint16_t color)
 {
-    int a, r, x, y, k;
+    int a;
+    int r;
+    int x;
+    int y;
+    int k;
     for (a = 0; a < 360; a += 2) {
         for (r = R - 2; r <= R; ++r) {
             knob_point(cx, cy, a, r, &x, &y);

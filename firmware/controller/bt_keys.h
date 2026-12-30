@@ -47,7 +47,8 @@ static void bt_keys_load(void)
 }
 static void bt_keys_service(uint32_t now) /* after the other savers */
 {
-    unsigned i, gen;
+    unsigned i;
+    unsigned gen;
     uint8_t rec[FROST_BTC_KEYS_BYTES];
     uint32_t d;
     bt_keys_load();

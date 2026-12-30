@@ -42,7 +42,17 @@ static const uint32_t sha_k[64] = {
 
 static void sha_block(uint32_t h[8], const uint8_t *p)
 {
-    uint32_t w[16], a, b, c, d, e, f, g, hh, t1, t2;
+    uint32_t w[16];
+    uint32_t a;
+    uint32_t b;
+    uint32_t c;
+    uint32_t d;
+    uint32_t e;
+    uint32_t f;
+    uint32_t g;
+    uint32_t hh;
+    uint32_t t1;
+    uint32_t t2;
     unsigned i;
     for (i = 0; i < 16; i++) {
         w[i] = (uint32_t)p[4 * i] << 24 | (uint32_t)p[4 * i + 1] << 16 |
@@ -58,7 +68,8 @@ static void sha_block(uint32_t h[8], const uint8_t *p)
     hh = h[7];
     for (i = 0; i < 64; i++) {
         if (i >= 16) {
-            uint32_t w15 = w[(i + 1) & 15], w2 = w[(i + 14) & 15];
+            uint32_t w15 = w[(i + 1) & 15];
+            uint32_t w2 = w[(i + 14) & 15];
             w[i & 15] += (ROR(w15, 7) ^ ROR(w15, 18) ^ (w15 >> 3)) + w[(i + 9) & 15] +
                          (ROR(w2, 17) ^ ROR(w2, 19) ^ (w2 >> 10));
         }
@@ -123,8 +134,10 @@ void frost_sha256_update(frost_sha256_ctx *c, const uint8_t *p, uint32_t n)
 
 void frost_sha256_final(frost_sha256_ctx *c, uint8_t out[32])
 {
-    uint32_t hi = c->total_hi << 3 | c->total_lo >> 29, lo = c->total_lo << 3;
-    uint8_t len[8], pad = 0x80;
+    uint32_t hi = c->total_hi << 3 | c->total_lo >> 29;
+    uint32_t lo = c->total_lo << 3;
+    uint8_t len[8];
+    uint8_t pad = 0x80;
     unsigned i;
     for (i = 0; i < 4; i++) { /* the message length in bits, big-endian */
         len[i] = (uint8_t)(hi >> (24 - 8 * i));
@@ -393,7 +406,8 @@ static void fe_mul(fe r, const fe a, const fe b)
 {
     uint32_t t[12];
     uint64_t acc;
-    unsigned i, j;
+    unsigned i;
+    unsigned j;
     memset(t, 0, sizeof t);
     for (i = 0; i < 6; i++) {
         uint64_t carry = 0;
@@ -590,7 +604,8 @@ void frost_ecc_start(frost_ecc_job *j,
 static void select_sum(frost_ecc_job *j)
 {
     uint32_t mask = 0u - (j->k[j->bit >> 5] >> (j->bit & 31) & 1u);
-    unsigned i, r;
+    unsigned i;
+    unsigned r;
     for (r = 0; r < 3; r++) {
         for (i = 0; i < 6; i++) {
             j->reg[X1 + r][i] = (j->reg[X1 + r][i] & ~mask) | (j->reg[X2 + r][i] & mask);
@@ -678,7 +693,8 @@ static uint8_t exp45[256], log45[256];
 
 static void safer_tables(void)
 {
-    unsigned i, v = 1;
+    unsigned i;
+    unsigned v = 1;
     if (exp45[0]) {
         return; /* exp45[0] = 1 once built */
     }
@@ -699,7 +715,8 @@ static int xor_octet(unsigned i)
 static void safer_key_schedule(const uint8_t key[16], uint8_t sub[17][16])
 {
     uint8_t reg[17];
-    unsigned p, i;
+    unsigned p;
+    unsigned i;
     memcpy(reg, key, 16);
     reg[16] = 0;
     for (i = 0; i < 16; i++) {
@@ -722,8 +739,11 @@ static void safer_key_schedule(const uint8_t key[16], uint8_t sub[17][16])
 static void safer_encrypt(uint8_t sub[17][16], const uint8_t in[16], uint8_t out[16], int prime)
 {
     static const uint8_t shuffle[16] = {8, 11, 12, 15, 2, 1, 6, 5, 10, 9, 14, 13, 0, 7, 4, 3};
-    uint8_t x[16], t[16];
-    unsigned r, i, layer;
+    uint8_t x[16];
+    uint8_t t[16];
+    unsigned r;
+    unsigned i;
+    unsigned layer;
     memcpy(x, in, 16);
     for (r = 0; r < 8; r++) {
         if (prime && r == 2) { /* A'r: the input of round 1 joins the input of round 3 */
@@ -732,7 +752,8 @@ static void safer_encrypt(uint8_t sub[17][16], const uint8_t in[16], uint8_t out
             }
         }
         for (i = 0; i < 16; i++) {
-            const uint8_t *k1 = sub[2 * r], *k2 = sub[2 * r + 1];
+            const uint8_t *k1 = sub[2 * r];
+            const uint8_t *k2 = sub[2 * r + 1];
             if (xor_octet(i)) {
                 x[i] = (uint8_t)(exp45[x[i] ^ k1[i]] + k2[i]);
             } else {
@@ -741,7 +762,8 @@ static void safer_encrypt(uint8_t sub[17][16], const uint8_t in[16], uint8_t out
         }
         for (layer = 0; layer < 4; layer++) {
             for (i = 0; i < 16; i += 2) { /* pseudo-Hadamard transform */
-                uint8_t a = x[i], b = x[i + 1];
+                uint8_t a = x[i];
+                uint8_t b = x[i + 1];
                 x[i] = (uint8_t)(2 * a + b);
                 x[i + 1] = (uint8_t)(a + b);
             }
@@ -765,7 +787,9 @@ static void safer_hash(
     const uint8_t key[16], const uint8_t i1[16], const uint8_t *i2, unsigned l, uint8_t out[16])
 {
     static const uint8_t offset[8] = {233, 229, 223, 193, 179, 167, 149, 131};
-    uint8_t sub[17][16], kt[16], y[16];
+    uint8_t sub[17][16];
+    uint8_t kt[16];
+    uint8_t y[16];
     unsigned i;
     safer_tables();
     safer_key_schedule(key, sub);

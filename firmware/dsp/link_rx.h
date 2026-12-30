@@ -52,7 +52,11 @@ static inline void frost_rx_push(FrostLinkRx *s, uint8_t *buf, uint8_t byte, uin
  * Caller handles buf+4 before consume(), outside fw_process. */
 static inline unsigned frost_rx_next(FrostLinkRx *s, uint8_t *buf)
 {
-    unsigned pos = 0, headers = 0, work = 0, i, len;
+    unsigned pos = 0;
+    unsigned headers = 0;
+    unsigned work = 0;
+    unsigned i;
+    unsigned len;
     if (s->ready) {
         return s->ready;
     }
@@ -95,7 +99,8 @@ static inline unsigned frost_rx_next(FrostLinkRx *s, uint8_t *buf)
 }
 static inline void frost_rx_consume(FrostLinkRx *s, uint8_t *buf)
 {
-    unsigned i, n = s->ready;
+    unsigned i;
+    unsigned n = s->ready;
     if (!n) {
         return;
     }

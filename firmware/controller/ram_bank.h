@@ -34,7 +34,8 @@ static uint32_t ram_bank_word(unsigned profile, unsigned index)
 }
 static int ram_bank_publish(unsigned profile, const uint32_t *words)
 {
-    unsigned i, n = frost_preset_words(words[0]);
+    unsigned i;
+    unsigned n = frost_preset_words(words[0]);
     if (ram_bank.epoch == UINT32_MAX) {
         return 0;
     }

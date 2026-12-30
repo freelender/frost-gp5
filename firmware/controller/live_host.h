@@ -21,7 +21,9 @@
 /* The controller runs one NAM and one cab. */
 static unsigned one_cab(const uint8_t *types)
 {
-    unsigned i, nam = 0, ir = 0;
+    unsigned i;
+    unsigned nam = 0;
+    unsigned ir = 0;
     for (i = 0; i < FROST_SLOT_COUNT; ++i) {
         nam += types[i] == FROST_NAM;
         ir += types[i] == FROST_IR;
@@ -30,7 +32,9 @@ static unsigned one_cab(const uint8_t *types)
 }
 static unsigned live_host(const uint8_t *q, unsigned n, uint8_t *pl, unsigned max)
 {
-    unsigned i, ok = 0, slot = n >= 3 ? q[2] : FROST_SLOT_COUNT;
+    unsigned i;
+    unsigned ok = 0;
+    unsigned slot = n >= 3 ? q[2] : FROST_SLOT_COUNT;
     if (n < 2 || q[0] != 0x7e || q[1] < 0x14 || q[1] > 0x1a) {
         return 0;
     }
@@ -88,7 +92,8 @@ static unsigned live_host(const uint8_t *q, unsigned n, uint8_t *pl, unsigned ma
     }
     if (q[1] == 0x19 && n == 3 && max >= 25u) {
         unsigned cab = ir_cabs[slot];
-        uint32_t crc = 0, rec = cab ? store_ir_record(cab - 1u, &crc) : 0;
+        uint32_t crc = 0;
+        uint32_t rec = cab ? store_ir_record(cab - 1u, &crc) : 0;
         const char *name = "BUILT IN";
         if (editor.types[slot] != FROST_IR) {
             pl[2] = 0;
@@ -177,7 +182,8 @@ static unsigned live_host(const uint8_t *q, unsigned n, uint8_t *pl, unsigned ma
     } else if (q[1] == 0x17 && n == 4) {
         unsigned type = q[3];
         if ((type < FROST_EFFECTS || type == FROST_EMPTY) && editor_editable(&editor)) {
-            uint8_t types[FROST_SLOT_COUNT], order[FROST_SLOT_COUNT];
+            uint8_t types[FROST_SLOT_COUNT];
+            uint8_t order[FROST_SLOT_COUNT];
             for (i = 0; i < FROST_SLOT_COUNT; ++i) {
                 types[i] = editor.types[i];
                 order[i] = editor.order[i];

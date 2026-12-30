@@ -7,7 +7,9 @@ void frost_dsp_usage_init(FrostDSPUsage *s, uint32_t now)
 }
 void frost_dsp_usage_report(FrostDSPUsage *s, const uint8_t *p, unsigned n, uint32_t now)
 {
-    uint32_t word, code, cycles;
+    uint32_t word;
+    uint32_t code;
+    uint32_t cycles;
     if (!p || n < 8 || p[0] != 1 || p[1] != 0x40) {
         return;
     }
@@ -38,7 +40,9 @@ void frost_dsp_usage_report(FrostDSPUsage *s, const uint8_t *p, unsigned n, uint
 }
 unsigned frost_dsp_usage_tick(FrostDSPUsage *s, uint32_t now)
 {
-    unsigned valid, percent, changed;
+    unsigned valid;
+    unsigned percent;
+    unsigned changed;
     if ((uint32_t)(now - s->mark) < FROST_DSP_USAGE_REFRESH_MS) {
         return 0;
     }
@@ -55,7 +59,8 @@ unsigned frost_dsp_usage_tick(FrostDSPUsage *s, uint32_t now)
 }
 void frost_dsp_usage_text(const FrostDSPUsage *s, char *out)
 {
-    unsigned i = 0, p = s->percent;
+    unsigned i = 0;
+    unsigned p = s->percent;
     out[i++] = 'D';
     out[i++] = 'S';
     out[i++] = 'P';

@@ -400,7 +400,8 @@ static void tx_flush(frost_lmp *l)
 #define PDU_EXT(tid, ext) ((unsigned)(ext) << 8 | PDU(tid, OP_ESCAPE))
 static void send_pdu(frost_lmp *l, unsigned pdu, const uint8_t *param, unsigned n)
 {
-    unsigned at, k;
+    unsigned at;
+    unsigned k;
     uint8_t *p;
     if (!l->up || l->tx_count == FROST_LMP_TX_SLOTS) {
         return; /* poll keeps two slots free per input */
@@ -636,7 +637,11 @@ static void addrs(const frost_lmp *l, uint8_t central[6], uint8_t pedal[6])
 static void ssp_check_ea(frost_lmp *l, uint8_t tid, const uint8_t *value)
 {
     static const uint8_t r0[16]; /* r = 0 for Just Works */
-    uint8_t e[16], io[3], a[6], b[6], d = 0;
+    uint8_t e[16];
+    uint8_t io[3];
+    uint8_t a[6];
+    uint8_t b[6];
+    uint8_t d = 0;
     unsigned i;
     addrs(l, a, b);
     reverse(io, l->io_peer, 3); /* IOcap = authentication requirements, OOB data present, IO
@@ -661,7 +666,9 @@ static void ssp_check_ea(frost_lmp *l, uint8_t tid, const uint8_t *value)
 
 static void ssp_done(frost_lmp *l)
 {
-    uint8_t c[6], p[6], lk[16];
+    uint8_t c[6];
+    uint8_t p[6];
+    uint8_t lk[16];
     int bond = l->ssp_bond;
     addrs(l, c, p);
     frost_ssp_f2(
@@ -688,7 +695,9 @@ static void ssp_done(frost_lmp *l)
 static void on_name_req(frost_lmp *l, uint8_t tid, const uint8_t *p)
 {
     const char *name = l->cfg.name ? l->cfg.name : default_name;
-    unsigned len = (unsigned)strlen(name), off = p[0], i;
+    unsigned len = (unsigned)strlen(name);
+    unsigned off = p[0];
+    unsigned i;
     uint8_t q[16];
     if (len > 248) {
         len = 248;
@@ -747,7 +756,8 @@ static void send_own_au_rand(frost_lmp *l)
 
 static void on_sres(frost_lmp *l, const uint8_t *sres)
 {
-    uint8_t want[4], aco[12];
+    uint8_t want[4];
+    uint8_t aco[12];
     if (l->own_auth != OWN_SENT) {
         return; /* not asked for: ignored (Part C 2.5) */
     }
@@ -994,7 +1004,8 @@ static uint8_t on_set_afh(frost_lmp *l, const uint8_t *p)
 {
     uint32_t instant = get32(p);
     uint8_t mode = p[4];
-    unsigned used = 0, i;
+    unsigned used = 0;
+    unsigned i;
     if ((instant & 1u) || mode > 1) {
         return FROST_ERR_INVALID_PARAMETERS;
     }
@@ -1016,7 +1027,8 @@ static uint8_t on_set_afh(frost_lmp *l, const uint8_t *p)
  * slots between reports. */
 static uint8_t on_classification_req(frost_lmp *l, const uint8_t *p)
 {
-    uint32_t least = get16(p + 1), most = get16(p + 3);
+    uint32_t least = get16(p + 1);
+    uint32_t most = get16(p + 3);
     if (!l->ops.classify) {
         return FROST_ERR_UNSUPPORTED_FEATURE;
     }
@@ -1266,7 +1278,10 @@ dispatch(frost_lmp *l, uint8_t tid, uint8_t op, uint8_t ext, const uint8_t *p, u
 
 static void handle_pdu(frost_lmp *l, const uint8_t *pdu, uint8_t len)
 {
-    uint8_t tid, op, ext = 0, err;
+    uint8_t tid;
+    uint8_t op;
+    uint8_t ext = 0;
+    uint8_t err;
     const pdu_info *info;
     if (!len) {
         return;
@@ -1417,7 +1432,9 @@ int frost_lmp_idle(const frost_lmp *l)
 static void take_input(frost_lmp *l)
 {
     frost_lmp_rxq *q = &l->rxq;
-    uint8_t data[FROST_LMP_MAX_PDU], kind, len;
+    uint8_t data[FROST_LMP_MAX_PDU];
+    uint8_t kind;
+    uint8_t len;
     unsigned at;
     if (q->head == q->tail) {
         return;

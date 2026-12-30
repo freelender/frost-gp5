@@ -137,7 +137,8 @@ static void frost_control_command(FrostChain *chain,
                                   unsigned bytes,
                                   uint8_t *reply)
 {
-    uint32_t v[5] = {0}, status = FROST_SLOT_BAD_FRAME;
+    uint32_t v[5] = {0};
+    uint32_t status = FROST_SLOT_BAD_FRAME;
     unsigned i;
     v[3] = UINT32_MAX;
     if (request && bytes >= 12) {

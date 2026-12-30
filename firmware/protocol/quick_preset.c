@@ -80,8 +80,12 @@ FROST_COLD static unsigned quick_preset_apply(FrostPresetTransfer *t,
                                               FrostQuickBuiltin builtin)
 {
     FrostPreset *p = &chain->pending_preset;
-    unsigned i, j, pos = FROST_QUICK_HEADER, order;
-    uint32_t token = frost_wire_get32(q + 8), revision;
+    unsigned i;
+    unsigned j;
+    unsigned pos = FROST_QUICK_HEADER;
+    unsigned order;
+    uint32_t token = frost_wire_get32(q + 8);
+    uint32_t revision;
     if (frost_wire_get32(q + 4) != 1u) {
         return FROST_SLOT_BAD_VERSION;
     }
@@ -142,8 +146,8 @@ FROST_COLD static unsigned quick_preset_apply(FrostPresetTransfer *t,
     p->pre_count = q[16];
     p->ir_taps[0] = p->ir_taps[1] = 0;
     for (i = 0; i < FROST_SLOTS; ++i) {
-        unsigned type = q[FROST_QUICK_SLOTS_AT + 2 * i],
-                 flags = q[FROST_QUICK_SLOTS_AT + 1 + 2 * i];
+        unsigned type = q[FROST_QUICK_SLOTS_AT + 2 * i];
+        unsigned flags = q[FROST_QUICK_SLOTS_AT + 1 + 2 * i];
         const FrostEffect *d = type == FROST_EMPTY ? 0 : frost_effect_find(type);
         {
             unsigned b = FROST_QUICK_ORDER_BITS * i;
@@ -210,7 +214,8 @@ FROST_COLD static unsigned quick_preset_apply(FrostPresetTransfer *t,
         }
     }
     {
-        unsigned quiet = chain->transition == FROST_ROUTE_QUIET, status;
+        unsigned quiet = chain->transition == FROST_ROUTE_QUIET;
+        unsigned status;
         if (quiet) {
             chain->transition = FROST_ROUTE_IDLE;
         }
@@ -262,7 +267,8 @@ FROST_COLD void frost_quick_preset_command(FrostPresetTransfer *t,
         (void)quick_preset_status(t, s, chain, q, reply);
         return;
     }
-    unsigned i, status = FROST_SLOT_BAD_FRAME;
+    unsigned i;
+    unsigned status = FROST_SLOT_BAD_FRAME;
     uint32_t token = n >= 12u ? frost_wire_get32(q + 8) : 0;
     if (n >= 12u && (unsigned)(q[0] | q[1] << 8) == FROST_QUICK_COMMAND &&
         (unsigned)(q[2] | q[3] << 8) == n) {

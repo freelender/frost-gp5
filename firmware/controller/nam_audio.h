@@ -39,12 +39,16 @@ static volatile unsigned nam_ir_on,
     nam_ir_block; /* the IR block after the NAM: on, there (else the cab is the NAM's own) */
 static void irl_work(const int32_t *rx, int32_t *tx)
 {
-    static int32_t dry[64], model[64];
+    static int32_t dry[64];
+    static int32_t model[64];
     static uint32_t rec[64];
     static int32_t ir_level;
     static unsigned was_dry;
     unsigned played = 0;
-    uint32_t t0 = IRL_CYCLES(), t, shifts, i;
+    uint32_t t0 = IRL_CYCLES();
+    uint32_t t;
+    uint32_t shifts;
+    uint32_t i;
     const int32_t *in = irl_find(rx);
     int32_t *out = tx + 1;
     unsigned now = nam_stage;
@@ -78,7 +82,8 @@ static void irl_work(const int32_t *rx, int32_t *tx)
         cabq_run(&nam_cab, dry, out + 1);
         played = 1;
     } else if ((uint32_t)in[0] == NAM_SEND || (uint32_t)in[0] == NAM_DRY) {
-        unsigned have = nam_have, pass = !have || ((uint32_t)in[0] == NAM_DRY && nam_ir_block);
+        unsigned have = nam_have;
+        unsigned pass = !have || ((uint32_t)in[0] == NAM_DRY && nam_ir_block);
         int32_t to = nam_ir_on || !nam_ir_block ? 65536 : 0;
         const int32_t *sound = model;
         if (nam_stale) {
@@ -180,7 +185,8 @@ static int nam_bind(const uint32_t *data, unsigned bytes, a2r_capture_t *into, a
     }
     for (i = 0; i < 23u; ++i) {
         const a2r_layer_def_t *l = &into->layers[i];
-        int h = l->ez - into->m.eh, x = l->er - into->m.X;
+        int h = l->ez - into->m.eh;
+        int x = l->er - into->m.X;
         if (l->K != (i == 14u || i == 15u ? 15 : 6) || l->D != dilation[i] || h < 0 || h > 30 ||
             x < -30 || x > 30) {
             return 0;
@@ -212,9 +218,12 @@ static float ir_record_normal_scale(uint32_t address);
 static void nam_read_ir(uint32_t record)
 {
     float scale = ir_record_normal_scale(record) * (0.91875f / 32768.0f);
-    unsigned i, k;
+    unsigned i;
+    unsigned k;
     for (i = 0; i < 512u; ++i) {
-        uint32_t at = (i * 60211u) >> 4, frac = (at >> 6) & 63u, part = at & 63u;
+        uint32_t at = (i * 60211u) >> 4;
+        uint32_t frac = (at >> 6) & 63u;
+        uint32_t part = at & 63u;
         int from = (int)(at >> 12) - 7;
         float sum = 0.0f; /* 0.91875 samples a step */
         for (k = 0; k < 16u; ++k) {
@@ -240,9 +249,10 @@ static void nam_service(unsigned model, unsigned cab, uint32_t record, uint32_t 
 {
     static unsigned staged;
     static uint32_t staged_key;
-    uint32_t crc = model ? frost_store_crc(FROST_STORE_CAPTURE, model) : 0,
-             key = cab == 0u ? 0u : 1u;
-    unsigned i, bytes;
+    uint32_t crc = model ? frost_store_crc(FROST_STORE_CAPTURE, model) : 0;
+    uint32_t key = cab == 0u ? 0u : 1u;
+    unsigned i;
+    unsigned bytes;
     if (cab && record) {
         key = (record_crc ^ 0x5A5A5A5Au) | 4u;
     }

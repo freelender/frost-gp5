@@ -20,7 +20,8 @@ static void pixel(int x, int y, uint16_t color)
  * its bounds check per pixel (2026-12-05: the cards and the stretched letters are mostly rects). */
 static void rect(int x, int y, int width, int height, uint16_t color)
 {
-    int i, j;
+    int i;
+    int j;
     y += draw_dy;
     if (x < 0) {
         width += x;
@@ -45,8 +46,12 @@ static void rect(int x, int y, int width, int height, uint16_t color)
 }
 static void line(int x, int y, int end_x, int end_y, uint16_t color)
 {
-    int dx = end_x - x, dy = end_y - y, step_x = dx < 0 ? -1 : 1, step_y = dy < 0 ? -1 : 1;
-    int error, e2;
+    int dx = end_x - x;
+    int dy = end_y - y;
+    int step_x = dx < 0 ? -1 : 1;
+    int step_y = dy < 0 ? -1 : 1;
+    int error;
+    int e2;
     if (dx < 0) {
         dx = -dx;
     }
@@ -85,7 +90,9 @@ static void arrow(int x, int y, int end_x, int end_y)
 static void text(int x, int y, const char *s, uint16_t color)
 {
     for (; *s; ++s, x += 6) {
-        unsigned c = (unsigned char)*s, col, row;
+        unsigned c = (unsigned char)*s;
+        unsigned col;
+        unsigned row;
         if (c < 32 || c > 90) {
             continue;
         }

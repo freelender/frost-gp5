@@ -96,7 +96,8 @@ static int editor_integer(const FrostEditor *e, unsigned slot, unsigned p)
 }
 static void editor_init(FrostEditor *e, uint32_t now)
 {
-    unsigned i, j;
+    unsigned i;
+    unsigned j;
     for (i = 0; i < FROST_SLOT_COUNT; ++i) {
         e->types[i] = FROST_EMPTY;
         e->order[i] = (uint8_t)i;
@@ -159,7 +160,8 @@ static int editor_same_route(const uint8_t *a,
 }
 static void editor_adopt(FrostEditor *e)
 {
-    unsigned i, j;
+    unsigned i;
+    unsigned j;
     if (e->route_state == 1 && !editor_same_route(e->stage_types,
                                                   e->basis_types,
                                                   e->stage_order,
@@ -236,7 +238,15 @@ static int editor_queue_enable(FrostEditor *e, unsigned slot, unsigned value)
  * than one block). The new block is the first slot whose type differs from the live chain. */
 static unsigned editor_holder(const FrostEditor *e, const uint8_t *types)
 {
-    unsigned i, n, t, c, u, ring, rev = 0, alt = FROST_EMPTY, st = 0;
+    unsigned i;
+    unsigned n;
+    unsigned t;
+    unsigned c;
+    unsigned u;
+    unsigned ring;
+    unsigned rev = 0;
+    unsigned alt = FROST_EMPTY;
+    unsigned st = 0;
     for (n = 0; n < FROST_SLOT_COUNT && (types[n] == e->types[n] || types[n] == FROST_EMPTY); ++n) {
     }
     if (n == FROST_SLOT_COUNT) {
@@ -304,7 +314,13 @@ static int editor_refuse_route(FrostEditor *e, const uint8_t *types)
 static int
 editor_queue_route(FrostEditor *e, const uint8_t *types, const uint8_t *order, unsigned pre)
 {
-    unsigned i, irs = 0, delays = 0, mods = 0, reverbs = 0, ants = 0, mask = 0;
+    unsigned i;
+    unsigned irs = 0;
+    unsigned delays = 0;
+    unsigned mods = 0;
+    unsigned reverbs = 0;
+    unsigned ants = 0;
+    unsigned mask = 0;
     uint8_t paired[FROST_SLOT_COUNT];
     if (!editor_editable(e) || pre > FROST_SLOT_COUNT) {
         return 0;
@@ -385,7 +401,9 @@ static void editor_header(uint8_t *p, unsigned cmd, unsigned n, uint32_t token)
 }
 static unsigned editor_next(FrostEditor *e, uint8_t *p, uint32_t now)
 {
-    unsigned i, j, n = 0;
+    unsigned i;
+    unsigned j;
+    unsigned n = 0;
     uint32_t token;
     if (e->awaiting) {
         return 0;
@@ -510,7 +528,10 @@ static unsigned editor_next(FrostEditor *e, uint8_t *p, uint32_t now)
 }
 static int editor_snapshot(const uint8_t *p, uint8_t *types, uint8_t *order, unsigned *pre)
 {
-    unsigned i, mask = 0, phase = frost_wire_get32(p + 20), position = frost_wire_get32(p + 24);
+    unsigned i;
+    unsigned mask = 0;
+    unsigned phase = frost_wire_get32(p + 20);
+    unsigned position = frost_wire_get32(p + 24);
     *pre = frost_wire_get32(p + 28);
     if (phase > 2 || position >= 128 || (!phase && position) || *pre > FROST_SLOT_COUNT ||
         !frost_wire_get32(p + 16)) {
@@ -533,7 +554,8 @@ static int editor_slot_values(
 {
     unsigned i;
     const FrostControlEffect *d = frost_control_find(type);
-    uint32_t version = frost_wire_get32(p + 4), count = frost_wire_get32(p + 32);
+    uint32_t version = frost_wire_get32(p + 4);
+    uint32_t count = frost_wire_get32(p + 32);
     if (!d || frost_wire_get32(p + 24) != type || (count & 0xffffu) != d->count ||
         (count >> 16) != base || (base && version != FROST_SLOT_VERSION_WINDOWED) ||
         base >= FROST_PARAMETERS) {
@@ -556,10 +578,13 @@ static int editor_slot_values(
 }
 static int editor_reply(FrostEditor *e, const uint8_t *p, unsigned n, uint32_t now)
 {
-    unsigned i, j, kind = e->kind, status,
-                   cmd = e->kind == 1   ? FROST_ROUTE_STATUS_COMMAND
-                         : e->kind == 2 ? FROST_SLOT_COMMAND
-                                        : (unsigned)e->saved[0] | ((unsigned)e->saved[1] << 8);
+    unsigned i;
+    unsigned j;
+    unsigned kind = e->kind;
+    unsigned status;
+    unsigned cmd = e->kind == 1   ? FROST_ROUTE_STATUS_COMMAND
+                   : e->kind == 2 ? FROST_SLOT_COMMAND
+                                  : (unsigned)e->saved[0] | ((unsigned)e->saved[1] << 8);
     unsigned expected = cmd == FROST_SLOT_COMMAND ? 48 : FROST_ROUTE_STATUS_REPLY_BYTES;
     uint32_t revision;
     if (!e->awaiting) {
@@ -579,8 +604,10 @@ static int editor_reply(FrostEditor *e, const uint8_t *p, unsigned n, uint32_t n
         goto invalid;
     }
     if (kind == 1) {
-        uint8_t types[FROST_SLOT_COUNT], order[FROST_SLOT_COUNT];
-        unsigned pre, phase;
+        uint8_t types[FROST_SLOT_COUNT];
+        uint8_t order[FROST_SLOT_COUNT];
+        unsigned pre;
+        unsigned phase;
         if ((status != FROST_SLOT_APPLIED && status != FROST_SLOT_BUSY) ||
             !editor_snapshot(p, types, order, &pre)) {
             goto invalid;
@@ -660,7 +687,8 @@ static int editor_reply(FrostEditor *e, const uint8_t *p, unsigned n, uint32_t n
     if (cmd == FROST_ROUTE_WRITE_COMMAND &&
         (status == FROST_SLOT_APPLIED || status == FROST_SLOT_ACCEPTED ||
          status == FROST_SLOT_REPLAYED)) {
-        uint8_t types[FROST_SLOT_COUNT], order[FROST_SLOT_COUNT];
+        uint8_t types[FROST_SLOT_COUNT];
+        uint8_t order[FROST_SLOT_COUNT];
         unsigned pre;
         if (!editor_snapshot(p, types, order, &pre) ||
             frost_wire_get32(e->saved + 12) == UINT32_MAX ||
@@ -679,7 +707,8 @@ static int editor_reply(FrostEditor *e, const uint8_t *p, unsigned n, uint32_t n
     if (cmd == FROST_SLOT_COMMAND &&
         (status == FROST_SLOT_APPLIED || status == FROST_SLOT_REPLAYED)) {
         if (frost_wire_get32(e->saved + 12) == FROST_SLOT_ENABLE_MASK) {
-            unsigned mask = frost_wire_get32(e->saved + 32), dirty = 0;
+            unsigned mask = frost_wire_get32(e->saved + 32);
+            unsigned dirty = 0;
             if (revision != frost_wire_get32(e->saved + 16) + 1u || frost_wire_get32(p + 20) ||
                 frost_wire_get32(p + 24) != FROST_EMPTY || frost_wire_get32(p + 28) != mask ||
                 frost_wire_get32(p + 32) || frost_wire_get32(p + 36) || frost_wire_get32(p + 40) ||
@@ -699,9 +728,12 @@ static int editor_reply(FrostEditor *e, const uint8_t *p, unsigned n, uint32_t n
             e->saved_len = 0;
             return 1;
         }
-        unsigned slot = frost_wire_get32(e->saved + 20),
-                 parameter = frost_wire_get32(e->saved + 28), enabled, base;
-        uint32_t values[FROST_PARAMETERS], value = frost_wire_get32(e->saved + 32);
+        unsigned slot = frost_wire_get32(e->saved + 20);
+        unsigned parameter = frost_wire_get32(e->saved + 28);
+        unsigned enabled;
+        unsigned base;
+        uint32_t values[FROST_PARAMETERS];
+        uint32_t value = frost_wire_get32(e->saved + 32);
         base = parameter == UINT32_MAX || parameter >= FROST_PARAMETERS
                    ? 0
                    : parameter - parameter % FROST_SLOT_WINDOW;
@@ -752,8 +784,8 @@ static int editor_reply(FrostEditor *e, const uint8_t *p, unsigned n, uint32_t n
         if (frost_wire_get32(e->saved + 12) == FROST_SLOT_ENABLE_MASK) {
             e->mask_pending = 0;
         }
-        unsigned slot = frost_wire_get32(e->saved + 20),
-                 parameter = frost_wire_get32(e->saved + 28);
+        unsigned slot = frost_wire_get32(e->saved + 20);
+        unsigned parameter = frost_wire_get32(e->saved + 28);
         uint32_t value = frost_wire_get32(e->saved + 32);
         if (slot < FROST_SLOT_COUNT) {
             if (parameter == UINT32_MAX) {

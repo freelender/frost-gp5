@@ -71,7 +71,9 @@ FROST_LARGE_ONLY void frost_policy_command(
     FrostSlotProtocol *s, FrostChain *chain, const uint8_t *request, unsigned bytes, uint8_t *reply)
 {
     uint32_t v[8] = {0};
-    unsigned i, status = FROST_SLOT_BAD_FRAME, valid = 0;
+    unsigned i;
+    unsigned status = FROST_SLOT_BAD_FRAME;
+    unsigned valid = 0;
     if (request && bytes >= 12) {
         v[1] = frost_wire_get32(request + 8);
     }

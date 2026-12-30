@@ -18,10 +18,14 @@ void frost_media_record_mode(volatile const uint32_t *out_left, volatile const u
 FROST_XCODE_TAIL_APPEND FROST_NOINLINE void
 frost_media_record_mode(volatile const uint32_t *out_left, volatile const uint32_t *out_right)
 {
-    unsigned i, mode = frost_global_mode;
+    unsigned i;
+    unsigned mode = frost_global_mode;
     for (i = 0; i < GP5_BLOCK; ++i) {
         /* the two outputs, as just recorded (16 bits each) */
-        int32_t word = (int32_t)FROST_MEDIA_RECORD[i], l = (int16_t)word, r = word >> 16, d;
+        int32_t word = (int32_t)FROST_MEDIA_RECORD[i];
+        int32_t l = (int16_t)word;
+        int32_t r = word >> 16;
+        int32_t d;
         if (line_output.flags) {
             FROST_MEDIA_RECORD[i] = 0;
             continue;
@@ -69,17 +73,22 @@ frost_media_output(const int32_t *left,
 {
     FrostIrlState *s = FROST_IRL;
     const uint32_t *play = s->frame_ok ? FROST_MEDIA_PLAY : 0;
-    const float g0 = s->usb_direct_gain, target = s->frame_ok && s->usb_direct_off ? 0.0f : 1.0f;
+    const float g0 = s->usb_direct_gain;
+    const float target = s->frame_ok && s->usb_direct_off ? 0.0f : 1.0f;
     const uint32_t level = requested > 65536u ? 0u : requested; /* full-scale unity */
     const uint32_t before = frost_output_meter.frames; /* frost_output_sample counts its own */
-    uint32_t volume = line_output.gain, frames = GP5_BLOCK;
+    uint32_t volume = line_output.gain;
+    uint32_t frames = GP5_BLOCK;
     int32_t peak = frost_output_pack(frost_output_meter.peak);
-    float g = g0, gain = (float)volume * (1.0f / 65536.0f);
+    float g = g0;
+    float gain = (float)volume * (1.0f / 65536.0f);
     unsigned i;
     if (!line_output.flags) {
         for (i = 0; i < GP5_BLOCK; ++i) {
-            const int32_t a = left[i], b = right[i];
-            float l, r;
+            const int32_t a = left[i];
+            const int32_t b = right[i];
+            float l;
+            float r;
             /* outside +/-16, infinite or not a number */
             if ((uint32_t)a << 1 > 0x83000000u || (uint32_t)b << 1 > 0x83000000u) {
                 frost_output_count(&frost_output_meter.invalid);

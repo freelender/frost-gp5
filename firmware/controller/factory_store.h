@@ -19,7 +19,10 @@ static int factory_store_tick(uint32_t now)
 {
     static const char letters[] = {
         FROST_PST_LETTER, 'n', 't'}; /* the last two: earlier versions of regular Frost */
-    unsigned group, k, i, changed;
+    unsigned group;
+    unsigned k;
+    unsigned i;
+    unsigned changed;
     uint32_t old;
     char name[8];
     if (globals.factory_state == 1u || factory_error) {
@@ -68,7 +71,9 @@ static int factory_store_tick(uint32_t now)
         for (i = group * FROST_PST_SLOTS;
              i < FROST_FACTORY_COUNT && i < (group + 1u) * FROST_PST_SLOTS;
              ++i) {
-            unsigned at = (i % FROST_PST_SLOTS) * FROST_PST_BYTES, zero = 1, erased = 1;
+            unsigned at = (i % FROST_PST_SLOTS) * FROST_PST_BYTES;
+            unsigned zero = 1;
+            unsigned erased = 1;
             for (k = 0; k < FROST_PST_BYTES; ++k) {
                 if (store_buf[at + k]) {
                     zero = 0;

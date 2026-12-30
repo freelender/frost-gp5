@@ -57,7 +57,10 @@ static float tuner_log2(float x)
         float f;
         uint32_t u;
     } v;
-    float m, s, s2, ln;
+    float m;
+    float s;
+    float s2;
+    float ln;
     int e;
     v.f = x;
     e = (int)((v.u >> 23) & 255u) - 127;
@@ -75,7 +78,8 @@ static float tuner_log2(float x)
 }
 static void tuner_client_update(FrostTunerClient *c, unsigned ref_hz)
 {
-    float n, c_new;
+    float n;
+    float c_new;
     int note;
     if (c->freq < 20.0f || c->clarity < 0.5f) {
         c->have = 0;

@@ -59,7 +59,10 @@ static inline int
 frost_ble_long_message(frost_ble_long *q, uint16_t cid, const uint8_t *d, unsigned len)
 {
     uint8_t head[4] = {(uint8_t)len, (uint8_t)(len >> 8), (uint8_t)cid, (uint8_t)(cid >> 8)};
-    unsigned all = len + 4u, parts = (all + q->pdu - 1u) / q->pdu, at = 0, k;
+    unsigned all = len + 4u;
+    unsigned parts = (all + q->pdu - 1u) / q->pdu;
+    unsigned at = 0;
+    unsigned k;
     if (len > FROST_BLE_MTU || q->used + all + 2u * parts > FROST_BLE_RING) {
         return 0;
     }
@@ -90,7 +93,9 @@ static inline int frost_ble_long_next(const frost_ble_long *q, unsigned busy, in
 /* LL_LENGTH_REQ (9 bytes) -> LL_LENGTH_RSP: we send up to FROST_BLE_PDU and still take 27. */
 static inline void frost_ble_long_length(frost_ble_long *q, const uint8_t *p, uint8_t r[9])
 {
-    unsigned n = p[1] | (unsigned)p[2] << 8, us = p[3] | (unsigned)p[4] << 8, fit = us / 8u;
+    unsigned n = p[1] | (unsigned)p[2] << 8;
+    unsigned us = p[3] | (unsigned)p[4] << 8;
+    unsigned fit = us / 8u;
     fit = fit > 14u ? fit - 14u : 0u;
     if (n > fit) {
         n = fit;

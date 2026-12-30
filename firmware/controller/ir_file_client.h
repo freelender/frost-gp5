@@ -44,8 +44,12 @@ static void nam_service(unsigned model, unsigned cab, uint32_t record, uint32_t 
 static unsigned ir_file_next(FrostEditor *e, uint8_t *p, uint32_t now)
 {
     FrostIrFileClient *c = &ir_file_client;
-    unsigned i, cab = 0, nam = FROST_SLOT_COUNT, ir = FROST_SLOT_COUNT;
-    uint32_t r = 0, crc = 0;
+    unsigned i;
+    unsigned cab = 0;
+    unsigned nam = FROST_SLOT_COUNT;
+    unsigned ir = FROST_SLOT_COUNT;
+    uint32_t r = 0;
+    uint32_t crc = 0;
     (void)p;
     c->recover = 0;
     if (!editor_editable(e) || editor_pending(e)) {

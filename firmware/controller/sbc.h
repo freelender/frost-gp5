@@ -54,11 +54,25 @@ static const int16_t sbc_window4[4][10]
 
 static inline __attribute__((always_inline)) void sbc_dct8(const int32_t *S, int32_t *c) /* c / 2 */
 {
-    const int32_t s0 = S[0] + S[7], s1 = S[1] + S[6], s2 = S[2] + S[5], s3 = S[3] + S[4];
-    const int32_t d0 = S[0] - S[7], d1 = S[1] - S[6], d2 = S[2] - S[5], d3 = S[3] - S[4];
-    const int32_t e0 = s0 + s3, e1 = s1 + s2, f0 = s0 - s3, f1 = s1 - s2;
-    const int32_t k1 = 0x7D8A5F40, k2 = 0x7641AF3D, k3 = 0x6A6D98A4, k4 = 0x5A82799A,
-                  k5 = 0x471CECE7, k6 = 0x30FBC54D, k7 = 0x18F8B83C; /* cos(k pi / 16), Q31 */
+    const int32_t s0 = S[0] + S[7];
+    const int32_t s1 = S[1] + S[6];
+    const int32_t s2 = S[2] + S[5];
+    const int32_t s3 = S[3] + S[4];
+    const int32_t d0 = S[0] - S[7];
+    const int32_t d1 = S[1] - S[6];
+    const int32_t d2 = S[2] - S[5];
+    const int32_t d3 = S[3] - S[4];
+    const int32_t e0 = s0 + s3;
+    const int32_t e1 = s1 + s2;
+    const int32_t f0 = s0 - s3;
+    const int32_t f1 = s1 - s2;
+    const int32_t k1 = 0x7D8A5F40;
+    const int32_t k2 = 0x7641AF3D;
+    const int32_t k3 = 0x6A6D98A4;
+    const int32_t k4 = 0x5A82799A;
+    const int32_t k5 = 0x471CECE7;
+    const int32_t k6 = 0x30FBC54D;
+    const int32_t k7 = 0x18F8B83C; /* cos(k pi / 16), Q31 */
     c[0] = (e0 + e1) >> 1;
     c[4] = SBC_MACH(0, e0 - e1, k4);
     c[2] = SBC_MACH(SBC_MACH(0, f0, k2), f1, k6);
@@ -70,7 +84,10 @@ static inline __attribute__((always_inline)) void sbc_dct8(const int32_t *S, int
 }
 static inline __attribute__((always_inline)) void sbc_dct4(const int32_t *S, int32_t *c)
 {
-    const int32_t s0 = S[0] + S[3], s1 = S[1] + S[2], d0 = S[0] - S[3], d1 = S[1] - S[2];
+    const int32_t s0 = S[0] + S[3];
+    const int32_t s1 = S[1] + S[2];
+    const int32_t d0 = S[0] - S[3];
+    const int32_t d1 = S[1] - S[2];
     c[0] = (s0 + s1) >> 1;
     c[2] = SBC_MACH(0, s0 - s1, 0x5A82799A);
     c[1] = SBC_MACH(SBC_MACH(0, d0, 0x7641AF3D), d1, 0x30FBC54D);
@@ -124,7 +141,10 @@ sbc_slot(uint32_t *w, const int32_t *S, int16_t *out, const unsigned M)
  * alternating, when they share the pool). need[] and bits[] in the order the rule walks them. */
 static void sbc_bits(const int8_t *need, uint8_t *bits, unsigned n, int pool)
 {
-    int max = -99, count = 0, slice = 0, level;
+    int max = -99;
+    int count = 0;
+    int slice = 0;
+    int level;
     unsigned i;
     for (i = 0; i < n; i++) {
         if (need[i] > max) {
@@ -179,9 +199,10 @@ static uint8_t sbc_crc(uint8_t c, unsigned v, unsigned n) /* the top n bits of v
 /* A frame's size in bytes and its stereo frames, from its header; 0: not a header. */
 static unsigned sbc_size(const uint8_t *b, unsigned n, unsigned *frames)
 {
-    unsigned M
-    , B
-    , mode, ch;
+    unsigned M;
+    unsigned B;
+    unsigned mode;
+    unsigned ch;
     if (n < 4u || b[0] != 0x9Cu) {
         return 0;
     }
@@ -226,11 +247,22 @@ static int sbc_decode(struct sbc *s, const uint8_t *b, unsigned n, unsigned *use
                                        {-4, 0, 0, 0, 0, 0, 1, 2},
                                        {-4, 0, 0, 0, 0, 0, 1, 2}};
     static const int8_t loud4[4][4] = {{-1, 0, 0, 0}, {-2, 0, 0, 1}, {-2, 0, 0, 1}, {-2, 0, 0, 1}};
-    unsigned frames, size = sbc_size(b, n, &frames), M
-    , B
-    , mode, ch, join = 0, i, c, blk, left = 0, rate;
+    unsigned frames;
+    unsigned size = sbc_size(b, n, &frames);
+    unsigned M;
+    unsigned B;
+    unsigned mode;
+    unsigned ch;
+    unsigned join = 0;
+    unsigned i;
+    unsigned c;
+    unsigned blk;
+    unsigned left = 0;
+    unsigned rate;
     uint32_t acc = 0;
-    uint8_t sf[16], bits[16], crc;
+    uint8_t sf[16];
+    uint8_t bits[16];
+    uint8_t crc;
     int8_t need[16];
     const uint8_t *p = b + 4;
     int32_t(*const S)[8] = s->S;
@@ -278,7 +310,8 @@ static int sbc_decode(struct sbc *s, const uint8_t *b, unsigned n, unsigned *use
      * last bits alternating: this order does for both */
     for (i = 0; i < M; i++) {
         for (c = 0; c < ch; c++) {
-            const int f = sf[c * M + i], o = M
+            const int f = sf[c * M + i];
+            const int o = M
             == 8u ? loud8[rate][i] : loud4[rate][i];
             const int v = b[1] & 2u ? f : f ? (f - o > 0 ? (f - o) / 2 : f - o) : -5;
             need[mode < 2u ? c * M + i : i * ch + c] = (int8_t)v;
@@ -294,7 +327,8 @@ static int sbc_decode(struct sbc *s, const uint8_t *b, unsigned n, unsigned *use
     for (i = 0; i < M; i++) {
         for (c = 0; c < ch; c++) {
             const unsigned k = c * M
-            +i, v = bits[mode < 2u ? k : i * ch + c];
+            +i;
+            const unsigned v = bits[mode < 2u ? k : i * ch + c];
             s->q[k].bits = (uint8_t)v;
             s->q[k].inv = inv[v];
             s->q[k].down = (uint8_t)(29u - SBC_FRAC - sf[k]);
@@ -308,7 +342,8 @@ static int sbc_decode(struct sbc *s, const uint8_t *b, unsigned n, unsigned *use
         for (c = 0; c < ch; c++) {
             for (i = 0; i < M; i++) {
                 const unsigned k = c * M
-                +i, w = s->q[k].bits;
+                +i;
+                const unsigned w = s->q[k].bits;
                 if (!w) {
                     S[c][i] = 0;
                     continue;
@@ -327,7 +362,8 @@ static int sbc_decode(struct sbc *s, const uint8_t *b, unsigned n, unsigned *use
         if (join) {
             for (i = 0; i < M; i++) {
                 if (join & 0x80u >> i) {
-                    const int32_t m = S[0][i], d = S[1][i];
+                    const int32_t m = S[0][i];
+                    const int32_t d = S[1][i];
                     S[0][i] = m + d;
                     S[1][i] = m - d;
                 }

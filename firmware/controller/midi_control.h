@@ -16,7 +16,8 @@ static int midi_knob(unsigned cc)
  * their state. One mask, one revision. */
 static int midi_scene(unsigned first, unsigned count, unsigned value)
 {
-    unsigned i, mask = 0;
+    unsigned i;
+    unsigned mask = 0;
     for (i = 0; i < FROST_SLOT_COUNT; ++i) {
         if (editor.desired_enabled[i]) {
             mask |= 1u << i;
@@ -279,9 +280,9 @@ void fw_site_command(void)
         /* The website was quiet, so this command's SysEx start was logged a moment ago as the
          * newest entry: not in the copy. */
         const FrostMidiLog *e = &midi_log[(midi_log_total - 1u) % FROST_MIDI_LOG];
-        unsigned cin = e->p[0] & 0x0fu, own = midi_log_total && cin >= 4u && cin <= 7u &&
-                                              e->p[1] == 0xf0u &&
-                                              ((now - e->ms) & 0x7fffffffu) < 1000u;
+        unsigned cin = e->p[0] & 0x0fu;
+        unsigned own = midi_log_total && cin >= 4u && cin <= 7u && e->p[1] == 0xf0u &&
+                       ((now - e->ms) & 0x7fffffffu) < 1000u;
         for (i = 0; i < FROST_MIDI_LOG; ++i) {
             midi_before[i] = midi_log[i];
         }
@@ -317,7 +318,8 @@ static void midi_log_add(const uint8_t *p, uint32_t now)
 }
 static void fsw_reset(void)
 {
-    unsigned n, i;
+    unsigned n;
+    unsigned i;
     for (n = 0; n < FROST_FSW; ++n) {
         for (i = 0; i < 16u; ++i) {
             fsw[n].def[i] = 0;
@@ -351,7 +353,9 @@ static unsigned fsw_waits(unsigned kind, unsigned a)
  * the GP-5's own footswitch). */
 static void fsw_ctl(void)
 {
-    unsigned i, mask = 0, targets = 0;
+    unsigned i;
+    unsigned mask = 0;
+    unsigned targets = 0;
     ctl_sync();
     for (i = 0; i < FROST_SLOT_COUNT; ++i) {
         if (editor.types[i] != FROST_EMPTY) {
@@ -371,7 +375,11 @@ fsw_fire(FrostFsw *s,
          unsigned g) /* g: 0 tap, 1 double, 2 hold, 3 the pair with the next footswitch */
 {
     const uint8_t *d = s->def + 4u * g;
-    unsigned kind = d[0], a = d[1], b = d[2], c = d[3], v;
+    unsigned kind = d[0];
+    unsigned a = d[1];
+    unsigned b = d[2];
+    unsigned c = d[3];
+    unsigned v;
     uint8_t p[4];
     if (!fsw_has(s, g) || a > 127u) {
         return;
@@ -445,7 +453,8 @@ static unsigned fsw_pair(unsigned n, uint32_t now)
     unsigned k;
     for (k = 0; k < 2u; ++k) {
         unsigned m = k ? n + 1u : n - 1u;
-        FrostFsw *o, *low;
+        FrostFsw *o;
+        FrostFsw *low;
         if ((k == 0u && n == 0u) || m >= FROST_FSW) {
             continue;
         }
@@ -672,7 +681,8 @@ static int setlist_start(unsigned order, unsigned part);
 static int setlist_playing(unsigned order, unsigned part);
 static void midi_setlist(unsigned cc, unsigned value)
 {
-    unsigned o, p;
+    unsigned o;
+    unsigned p;
     if (!set_count) {
         return;
     }
@@ -703,7 +713,8 @@ static void midi_setlist(unsigned cc, unsigned value)
 }
 static void midi_setlist_service(void)
 {
-    unsigned o = set_want_order, p = set_want_part;
+    unsigned o = set_want_order;
+    unsigned p = set_want_part;
     if (o == 255u || set_pending || !midi_editable() || !fw_editor_ready() ||
         tuner_client.dsp_active || view == TUNER) {
         return;
@@ -777,7 +788,10 @@ static unsigned midi_input_volume(void)
 }
 void fw_midi_event(const uint8_t *packet)
 {
-    unsigned cin = packet[0], status = packet[1], cc = packet[2], value = packet[3];
+    unsigned cin = packet[0];
+    unsigned status = packet[1];
+    unsigned cc = packet[2];
+    unsigned value = packet[3];
     uint32_t now = gp5_ms();
     midi_log_add(packet, now);
     if (cin == 0x0fu && status >= 0xf8u) {

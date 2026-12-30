@@ -149,7 +149,9 @@ static uint32_t store_job_page[16];
 static int store_write_group(uint32_t firm, const char *name, unsigned bytes)
 {
     uint32_t h;
-    unsigned s, t, i;
+    unsigned s;
+    unsigned t;
+    unsigned i;
     uint8_t covered[FROST_FILES_SECTORS];
     if (store_job.step || bytes > FROST_GROUP_DATA) {
         return 0;
@@ -204,8 +206,11 @@ static void store_job_end(int failed)
 }
 static void store_job_tick(void)
 {
-    uint32_t a = FROST_FILES_BASE + store_job.sector * FROST_FILES_SECTOR, h;
-    unsigned i, n, s;
+    uint32_t a = FROST_FILES_BASE + store_job.sector * FROST_FILES_SECTOR;
+    uint32_t h;
+    unsigned i;
+    unsigned n;
+    unsigned s;
     if (!store_job.step || gp5_flash_service(FROST_STORE_SLICE_US)) {
         return;
     }
@@ -287,7 +292,8 @@ static void store_job_tick(void)
 static uint32_t store_preset(unsigned i)
 {
     char name[8];
-    uint32_t d, r;
+    uint32_t d;
+    uint32_t r;
     if (i >= FROST_PRESETS) {
         return 0;
     }
@@ -345,7 +351,8 @@ static float store_db(float x)
         uint32_t u;
     } v;
     int e;
-    float t, q;
+    float t;
+    float q;
     v.f = x;
     e = (int)(v.u >> 23) - 127;
     v.u = (v.u & 0x7fffffu) | 0x3f800000u;
@@ -365,7 +372,9 @@ static float store_db(float x)
 /* The controller runs one NAM and one cab: the record's first of each stays. */
 static unsigned store_first(const uint8_t *rec, unsigned type)
 {
-    unsigned i, n = store_rec_slots(rec), stride = store_rec_stride(rec);
+    unsigned i;
+    unsigned n = store_rec_slots(rec);
+    unsigned stride = store_rec_stride(rec);
     for (i = 0; i < n; ++i) {
         if (rec[32 + stride * i] == type) {
             return i;
@@ -387,10 +396,14 @@ static float store_word_float(uint32_t u)
 }
 static void store_read_cabs(const uint8_t *rec, uint32_t *w)
 {
-    const unsigned at = store_rec_refs(rec), nam = store_first(rec, FROST_NAM),
-                   ir = store_first(rec, FROST_IR), v4 = rec[2] >= 4u;
-    unsigned ref[2], i;
-    uint8_t types[FROST_SLOT_COUNT], order[FROST_SLOT_COUNT];
+    const unsigned at = store_rec_refs(rec);
+    const unsigned nam = store_first(rec, FROST_NAM);
+    const unsigned ir = store_first(rec, FROST_IR);
+    const unsigned v4 = rec[2] >= 4u;
+    unsigned ref[2];
+    unsigned i;
+    uint8_t types[FROST_SLOT_COUNT];
+    uint8_t order[FROST_SLOT_COUNT];
     for (i = 0; i < 2u; ++i) {
         ref[i] = rec[at + 2u * i] | (unsigned)rec[at + 1u + 2u * i] << 8;
     }
@@ -443,7 +456,9 @@ static void store_read_cabs(const uint8_t *rec, uint32_t *w)
 /* The two references of a version 4 record. */
 static void store_write_cabs(const uint32_t *w, unsigned nam_cab, unsigned ir_cab, uint16_t refs[2])
 {
-    unsigned i, nam = 0, ir = 0;
+    unsigned i;
+    unsigned nam = 0;
+    unsigned ir = 0;
     for (i = 0; i < FROST_SLOT_COUNT; ++i) {
         if (w[FROST_PW_TYPES + i] == FROST_NAM) {
             nam = 1;
@@ -475,9 +490,12 @@ static int store_type_here(unsigned type)
 static unsigned store_left_out, store_was_fcm;
 static int store_record_to_words(const uint8_t *rec, uint32_t *w)
 {
-    const unsigned nam_slot = store_first(rec, FROST_NAM), ir_slot = store_first(rec, FROST_IR);
+    const unsigned nam_slot = store_first(rec, FROST_NAM);
+    const unsigned ir_slot = store_first(rec, FROST_IR);
     store_left_out = store_was_fcm = 0;
-    unsigned i, j, slots = store_rec_slots(rec);
+    unsigned i;
+    unsigned j;
+    unsigned slots = store_rec_slots(rec);
     union {
         float f;
         uint32_t u;
@@ -500,7 +518,9 @@ static int store_record_to_words(const uint8_t *rec, uint32_t *w)
              * parameter count distinguishes old GAIN/HLPF saves from new ones. */
             unsigned oc =
                 s[3] < (store_rec_stride(rec) - 4u) / 4u ? s[3] : (store_rec_stride(rec) - 4u) / 4u;
-            float o0, o1, o2; /* the stored words are float32 bits */
+            float o0;
+            float o1;
+            float o2; /* the stored words are float32 bits */
             v.u = oc > 0 ? frost_wire_get32(s + 4) : 0;
             o0 = v.f;
             v.u = oc > 1 ? frost_wire_get32(s + 8) : 0;
@@ -525,7 +545,8 @@ static int store_record_to_words(const uint8_t *rec, uint32_t *w)
                 mp[4] = oc > 2 ? o2 : 0.0f;
                 mp[5] = mp[4];
             } else if (type == FROST_GAIN && oc < 2u) {
-                float lin = oc > 0 ? o0 : 1.0f, db = lin > 0.0001f ? store_db(lin) : -24.0f;
+                float lin = oc > 0 ? o0 : 1.0f;
+                float db = lin > 0.0001f ? store_db(lin) : -24.0f;
                 if (db < -24.0f) {
                     db = -24.0f;
                 } else if (db > 24.0f) {
@@ -608,7 +629,8 @@ static int store_record_to_words(const uint8_t *rec, uint32_t *w)
 static void
 store_words_to_record(const uint32_t *w, const char *name, const uint16_t *ir_refs, uint8_t *rec)
 {
-    unsigned i, j;
+    unsigned i;
+    unsigned j;
     for (i = 0; i < FROST_PST_BYTES; ++i) {
         rec[i] = 0;
     }
@@ -651,7 +673,10 @@ store_words_to_record(const uint32_t *w, const char *name, const uint16_t *ir_re
  * followed by its used floats. Expand it with built-in IR refs and a CRC. */
 static inline void store_expand_factory_record(const uint8_t *src, uint8_t *rec)
 {
-    unsigned i, j, slot, size;
+    unsigned i;
+    unsigned j;
+    unsigned slot;
+    unsigned size;
     for (i = 0; i < 32u; ++i) {
         rec[i] = *src++;
     }
@@ -678,7 +703,9 @@ static __attribute__((unused)) int store_convert_record(const uint8_t *src, uint
 {
     char name[17];
     uint16_t refs[2];
-    unsigned k, slots = store_rec_slots(src), ctl;
+    unsigned k;
+    unsigned slots = store_rec_slots(src);
+    unsigned ctl;
     if ((src[0] | src[1] << 8) != 0x5046u || (src[2] != 1u && src[2] != 2u && src[2] != 3u) ||
         slots > FROST_SLOT_COUNT) {
         return 0;
@@ -723,9 +750,11 @@ static uint32_t store_old_preset(unsigned i)
 {
     char name[8];
     unsigned v;
-    uint32_t d, r;
+    uint32_t d;
+    uint32_t r;
     for (v = 2u; v; --v) {
-        const unsigned n = v == 2u ? 11u : 15u, bytes = v == 2u ? 364u : 264u;
+        const unsigned n = v == 2u ? 11u : 15u;
+        const unsigned bytes = v == 2u ? 364u : 264u;
         if (!(d = store_old_group(v == 2u ? i / n : 6u + i / n, name))) {
             continue;
         }
@@ -744,8 +773,10 @@ static uint32_t store_old_preset(unsigned i)
 static void store_upgrade_record(uint32_t r, uint8_t *rec)
 {
     const volatile uint8_t *old = FROST_FILE_AT(r);
-    const unsigned slots = store_rec_slots(old), refs = store_rec_refs(old);
-    unsigned i, j;
+    const unsigned slots = store_rec_slots(old);
+    const unsigned refs = store_rec_refs(old);
+    unsigned i;
+    unsigned j;
     for (i = 0; i < FROST_PST_BYTES; ++i) {
         rec[i] = 0;
     }
@@ -793,8 +824,11 @@ static void store_forget_group(uint32_t firm, const char *name)
 static int store_upgrade_tick(uint32_t now)
 {
     char name[8];
-    unsigned i, k, changed = 0;
-    uint32_t d, r;
+    unsigned i;
+    unsigned k;
+    unsigned changed = 0;
+    uint32_t d;
+    uint32_t r;
     if (store_upgrade_at >= FROST_PST_FILES) {
         return 0;
     }
@@ -927,7 +961,8 @@ static char store_save_label[17];
 static unsigned store_ctl_mask;
 static int store_save_preset(unsigned i, const uint32_t *w, uint32_t now)
 {
-    char name[8], label[17];
+    char name[8];
+    char label[17];
     uint16_t refs[2] = {0xffffu, 0xffffu};
     uint32_t d;
     unsigned k;
@@ -979,7 +1014,8 @@ static int store_save_preset(unsigned i, const uint32_t *w, uint32_t now)
 static uint32_t store_ir_record(unsigned index, uint32_t *crc)
 {
     char name[8] = {'i', 'r', '-', 0, 0, 0, 0, 0};
-    uint32_t d, a;
+    uint32_t d;
+    uint32_t a;
     unsigned g = index / 3u;
     if (index >= FROST_IR_SLOTS) {
         return 0;

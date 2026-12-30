@@ -148,8 +148,12 @@ static unsigned capture_client_next(FrostCaptureClient *c, FrostEditor *e, uint8
 static int capture_client_reply(
     FrostCaptureClient *c, FrostEditor *e, const uint8_t *p, unsigned n, uint32_t now)
 {
-    unsigned i, count, status;
-    uint32_t revision, index, crc;
+    unsigned i;
+    unsigned count;
+    unsigned status;
+    uint32_t revision;
+    uint32_t index;
+    uint32_t crc;
     if (c->state == CAPTURE_REFRESH) {
         return editor_reply(e, p, n, now);
     }

@@ -897,7 +897,8 @@ float frost_expr_volume_gain(void);
 FROST_NOINLINE float frost_expr_volume_gain(void)
 {
     FrostExprVolume *v = &frost_expr_volume;
-    float t = v->target, r;
+    float t = v->target;
+    float r;
     if (t != v->last) {
         v->step =
             (t - v->ramp) / (v->blocks < FROST_EXPR_RAMP_MIN ? FROST_EXPR_RAMP_MIN : v->blocks);
@@ -924,7 +925,8 @@ FROST_DSP_RAM static void frost_bypass_blend(const float *dry, float *wet)
 {
     unsigned i;
     float target = (frost_global_mode & FROST_GLOBAL_BYPASS) ? 1.0f : 0.0f;
-    float mix = frost_bypass_mix, step = (target - mix) / (float)GP5_BLOCK;
+    float mix = frost_bypass_mix;
+    float step = (target - mix) / (float)GP5_BLOCK;
     for (i = 0; i < GP5_BLOCK; ++i) {
         mix += step;
         wet[i] += mix * (dry[i] - wet[i]);
@@ -941,10 +943,14 @@ frost_output_blend(const float *dry, float *wet, unsigned phase, unsigned positi
     unsigned i;
     if (frost_line_used & FROST_SPLIT_PENDING) { /* effects/split: path A joins path B; wet and the
                                                     side already carry the route fade */
-        float b = frost_split.b0, bs = (frost_split.b1 - b) * (1.0f / GP5_BLOCK),
-              w = frost_split.w0, ws = (frost_split.w1 - w) * (1.0f / GP5_BLOCK), g = 1.0f,
-              gs = 0.0f;
-        const unsigned side = frost_side_used, wide = w != 0.0f || frost_split.w1 != 0.0f;
+        float b = frost_split.b0;
+        float bs = (frost_split.b1 - b) * (1.0f / GP5_BLOCK);
+        float w = frost_split.w0;
+        float ws = (frost_split.w1 - w) * (1.0f / GP5_BLOCK);
+        float g = 1.0f;
+        float gs = 0.0f;
+        const unsigned side = frost_side_used;
+        const unsigned wide = w != 0.0f || frost_split.w1 != 0.0f;
         if (phase == FROST_ROUTE_OUT) {
             g = (float)(FROST_ROUTE_FADE - position) * (1.0f / FROST_ROUTE_FADE);
             gs = -1.0f / FROST_ROUTE_FADE;
@@ -955,7 +961,8 @@ frost_output_blend(const float *dry, float *wet, unsigned phase, unsigned positi
             g = 0.0f; /* WARM: silent */
         }
         for (i = 0; i < GP5_BLOCK; ++i) {
-            float a, e;
+            float a;
+            float e;
             g += gs;
             b += bs;
             w += ws;
@@ -1134,18 +1141,24 @@ FROST_COLD static void fw_init(void)
 FROST_HOT FROST_CORE __attribute__((noinline)) FROST_AUDIO_RAM static void
 fw_process(const int32_t *in, int32_t *left, int32_t *right)
 {
-    float dry[GP5_BLOCK], wet[GP5_BLOCK], side[GP5_BLOCK],
-        g = frost_in_gain, dg = 0.0f, target = FROST_FAR(frost_expr_volume_gain)();
+    float dry[GP5_BLOCK];
+    float wet[GP5_BLOCK];
+    float side[GP5_BLOCK];
+    float g = frost_in_gain;
+    float dg = 0.0f;
+    float target = FROST_FAR(frost_expr_volume_gain)();
     unsigned i; /* no new veneer in LARGE */
-    unsigned recall = frost_chain.recall_token, phase = frost_chain.transition,
-             position = frost_chain.fade_position;
+    unsigned recall = frost_chain.recall_token;
+    unsigned phase = frost_chain.transition;
+    unsigned position = frost_chain.fade_position;
     frost_side = side; /* beta.14: this block's stereo side signal (engine/stereo.h) */
     /* The tuner (output muted anyway) hears the full input, so it works with the pedal at heel. */
     target = frost_in_gain_target * (FROST_TUNER_ACTIVE ? 1.0f : target);
     /* Glide toward the target, ramped across the block (an expression volume sweep must not step).
      */
     if (g != target) {
-        float d = target - g, g1 = d < 1e-4f && d > -1e-4f ? target : g + 0.25f * d;
+        float d = target - g;
+        float g1 = d < 1e-4f && d > -1e-4f ? target : g + 0.25f * d;
         dg = (g1 - g) * (1.0f / (float)GP5_BLOCK);
         frost_in_gain = g1;
     }
@@ -1288,13 +1301,16 @@ fw_output_block(const int32_t *left,
  * Reinitialization may alter instruction residency: timing remains unproven. */
 __attribute__((unused, noinline)) static void fw_prepare(void)
 {
-    int32_t input[GP5_BLOCK] = {0}, left[GP5_BLOCK], right[GP5_BLOCK];
+    int32_t input[GP5_BLOCK] = {0};
+    int32_t left[GP5_BLOCK];
+    int32_t right[GP5_BLOCK];
     uint32_t faults;
     fw_process(input, left, right);
 #ifdef FROST_LINE_TEST
     /* Rehearse the output stage too, into private scratch at level0. */
     {
-        uint32_t scratch_left[GP5_BLOCK], scratch_right[GP5_BLOCK];
+        uint32_t scratch_left[GP5_BLOCK];
+        uint32_t scratch_right[GP5_BLOCK];
         fw_output_block(left, right, scratch_left, scratch_right, 0);
     }
 #endif
@@ -1405,7 +1421,8 @@ FROST_XCODE_TAIL_APPEND FROST_NOINLINE void
 frost_meter_read(uint32_t cmd, const uint8_t *p, unsigned n, uint8_t *reply)
 {
     uint8_t q[12];
-    unsigned i, window = p && n == 12u && frost_wire_get32(p + 4) == 2u;
+    unsigned i;
+    unsigned window = p && n == 12u && frost_wire_get32(p + 4) == 2u;
     if (window) {
         for (i = 0; i < 12u; ++i) {
             q[i] = p[i];
@@ -1445,7 +1462,8 @@ frost_meter_read(uint32_t cmd, const uint8_t *p, unsigned n, uint8_t *reply)
 }
 static int fw_command(uint32_t cmd, const uint8_t *p, uint32_t n)
 {
-    unsigned i, b;
+    unsigned i;
+    unsigned b;
     if (cmd == FROST_EXPRESSION_COMMAND) { /* expression pedal (WAH position or input volume): store
                                               only (expression_wire.h) */
         uint8_t reply[FROST_EXPRESSION_REPLY_BYTES] = {0x52, 0x7f, FROST_EXPRESSION_REPLY_BYTES, 0};
@@ -1654,7 +1672,8 @@ static int fw_command(uint32_t cmd, const uint8_t *p, uint32_t n)
         return 1;
     }
     if (cmd == 0x7f10 && n == 12) {
-        uint32_t id = gp5_get32(p + 4), value = gp5_get32(p + 8);
+        uint32_t id = gp5_get32(p + 4);
+        uint32_t value = gp5_get32(p + 8);
         if (slot_protocol.revision != UINT32_MAX && frost_control_set(&frost_chain, id, value)) {
             frost_slots_legacy_changed(&slot_protocol);
             ++commands;
@@ -1744,7 +1763,8 @@ static int fw_command(uint32_t cmd, const uint8_t *p, uint32_t n)
     if (cmd == FROST_GLOBAL_COMMAND) {
         /* Stage 2b global audio settings (firmware/protocol/global_wire.h). */
         uint8_t reply[FROST_GLOBAL_REPLY_BYTES];
-        uint32_t v[6] = {0}, status = FROST_SLOT_BAD_FRAME;
+        uint32_t v[6] = {0};
+        uint32_t status = FROST_SLOT_BAD_FRAME;
         if (p && n >= 12) {
             v[1] = gp5_get32(p + 8);
         }
@@ -1856,7 +1876,8 @@ static int fw_command(uint32_t cmd, const uint8_t *p, uint32_t n)
     if (cmd == FROST_TUNER_COMMAND) {
         /* Stage 2c tuner (firmware/protocol/tuner_wire.h). */
         uint8_t reply[FROST_TUNER_REPLY_BYTES];
-        uint32_t v[3] = {0}, status = FROST_SLOT_BAD_FRAME;
+        uint32_t v[3] = {0};
+        uint32_t status = FROST_SLOT_BAD_FRAME;
         if (p && n >= 12) {
             v[1] = gp5_get32(p + 8);
         }

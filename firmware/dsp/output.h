@@ -77,7 +77,9 @@ static void frost_output_read(const FrostOutputMeter *m,
                               unsigned n,
                               uint8_t *reply)
 {
-    uint32_t token = 0, status = FROST_SLOT_BAD_FRAME, v[11] = {1, 0, 0};
+    uint32_t token = 0;
+    uint32_t status = FROST_SLOT_BAD_FRAME;
+    uint32_t v[11] = {1, 0, 0};
     unsigned i;
     if (p && n >= 12) {
         token = frost_wire_get32(p + 8);

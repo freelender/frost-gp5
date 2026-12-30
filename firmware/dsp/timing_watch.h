@@ -37,7 +37,8 @@ static FrostLoadWatch frost_load;
 static inline void frost_slot_load_note(unsigned slot, unsigned type, uint32_t begin, uint32_t end)
 {
     FrostLoadWindow *c = &frost_load.current;
-    uint32_t cycles = end - begin, bit = 1u << slot;
+    uint32_t cycles = end - begin;
+    uint32_t bit = 1u << slot;
     if (!(c->slot_mask & bit)) {
         c->slot_type[slot] = (uint16_t)type;
     } else if (c->slot_type[slot] != type) {
@@ -51,7 +52,8 @@ static inline void frost_slot_load_note(unsigned slot, unsigned type, uint32_t b
 static inline void
 frost_slot_load_read(const FrostLoadWatch *l, const uint8_t *p, unsigned n, uint8_t *reply)
 {
-    uint32_t v[FROST_SLOT_LOAD_WORDS] = {1, 0, FROST_SLOT_BAD_FRAME}, index = 0;
+    uint32_t v[FROST_SLOT_LOAD_WORDS] = {1, 0, FROST_SLOT_BAD_FRAME};
+    uint32_t index = 0;
     unsigned i;
     if (p && n >= 12) {
         v[1] = frost_wire_get32(p + 8);
@@ -294,7 +296,8 @@ static inline void frost_timing_read(const FrostTimingTrace *t,
                                      unsigned n,
                                      uint8_t *reply)
 {
-    uint32_t v[11] = {1, 0, FROST_SLOT_BAD_FRAME}, index = 0;
+    uint32_t v[11] = {1, 0, FROST_SLOT_BAD_FRAME};
+    uint32_t index = 0;
     unsigned i;
     if (p && n >= 12) {
         v[1] = frost_wire_get32(p + 8);
@@ -338,7 +341,8 @@ static inline void frost_timing_read(const FrostTimingTrace *t,
 static inline void
 frost_load_read(const FrostLoadWatch *l, const uint8_t *p, unsigned n, uint8_t *reply)
 {
-    uint32_t v[11] = {1, 0, FROST_SLOT_BAD_FRAME}, index = 0;
+    uint32_t v[11] = {1, 0, FROST_SLOT_BAD_FRAME};
+    uint32_t index = 0;
     unsigned i;
     if (p && n >= 12) {
         v[1] = frost_wire_get32(p + 8);
@@ -382,7 +386,8 @@ static inline void frost_service_read(const FrostTimingTrace *t,
                                       unsigned n,
                                       uint8_t *reply)
 {
-    uint32_t v[11] = {1, 0, FROST_SLOT_BAD_FRAME}, index = 0;
+    uint32_t v[11] = {1, 0, FROST_SLOT_BAD_FRAME};
+    uint32_t index = 0;
     unsigned i;
     if (p && n >= 12) {
         v[1] = frost_wire_get32(p + 8);

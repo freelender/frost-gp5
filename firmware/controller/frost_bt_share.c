@@ -86,7 +86,8 @@ static int take_back(uint32_t from, uint32_t n, uint32_t now)
 
 int frost_bt_share_from(uint32_t *slot, unsigned length, uint32_t now, int wait)
 {
-    uint32_t at = *slot & SLOTS, n = length + 2u; /* the window, and an answer after it */
+    uint32_t at = *slot & SLOTS;
+    uint32_t n = length + 2u; /* the window, and an answer after it */
     if (sh.on && apart(sh.to, now) > 0 && meets(at, n, sh.from, claimed()) &&
         (wait || sh.held >= 0)) {
         uint32_t to = sh.to;

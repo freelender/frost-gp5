@@ -188,7 +188,8 @@ static inline __attribute__((always_inline)) void
 frost_nam_out(FrostIrlState *s, float *y, unsigned on)
 { /* fades in and out over four blocks */
     unsigned i;
-    float g = s->gain, d = on ? 1.0f / 256.0f : -1.0f / 256.0f;
+    float g = s->gain;
+    float d = on ? 1.0f / 256.0f : -1.0f / 256.0f;
     if (on && g == 1.0f) {
         for (i = 0; i < 64u; ++i) {
             y[i] = s->hold[i];
@@ -211,7 +212,8 @@ frost_nam_out(FrostIrlState *s, float *y, unsigned on)
 static inline __attribute__((always_inline)) void
 frost_nam_send(FrostIrlState *s, const float *x, uint32_t magic)
 {
-    int32_t q[64], *t = (int32_t *)(void *)(frost_nam_tx(s->tx) + 1);
+    int32_t q[64];
+    int32_t *t = (int32_t *)(void *)(frost_nam_tx(s->tx) + 1);
     unsigned sh;
     if (s->filled) {
         return;

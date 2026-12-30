@@ -85,11 +85,23 @@ static void nam_post(const int32_t *z,
                      int32_t *xo,
                      int32_t *head)
 {
-    const int down = -L->sh_head, up = -L->sh_r;
-    const uint32_t p0 = L->l1p[0], p1 = L->l1p[1], p2 = L->l1p[2], p3 = L->l1p[3], p4 = L->l1p[4];
-    const int32_t b0 = L->l1b[0], b1 = L->l1b[1], b2 = L->l1b[2];
+    const int down = -L->sh_head;
+    const int up = -L->sh_r;
+    const uint32_t p0 = L->l1p[0];
+    const uint32_t p1 = L->l1p[1];
+    const uint32_t p2 = L->l1p[2];
+    const uint32_t p3 = L->l1p[3];
+    const uint32_t p4 = L->l1p[4];
+    const int32_t b0 = L->l1b[0];
+    const int32_t b1 = L->l1b[1];
+    const int32_t b2 = L->l1b[2];
     for (int t = B; t > 0; t--) {
-        int32_t a0 = *z++, a1 = *z++, a2 = *z++, r0 = b0, r1 = b1, r2 = b2;
+        int32_t a0 = *z++;
+        int32_t a1 = *z++;
+        int32_t a2 = *z++;
+        int32_t r0 = b0;
+        int32_t r1 = b1;
+        int32_t r2 = b2;
         NAM_LEAKY(a0);
         NAM_LEAKY(a1);
         NAM_LEAKY(a2);
@@ -123,8 +135,10 @@ static void nam_post_last(const int32_t *z, const a2r_layer_rt_t *L, uint32_t sl
 static void nam_run(a2r_state_t *s, const int32_t *u, int32_t *out)
 {
     const a2r_model_t *m = s->m;
-    const int kh = m->kh, nl = m->nl;
-    int32_t *head = &s->hbuf[(kh - 1) * C], *x = room(&s->L[0]);
+    const int kh = m->kh;
+    const int nl = m->nl;
+    int32_t *head = &s->hbuf[(kh - 1) * C];
+    int32_t *x = room(&s->L[0]);
     const uint32_t slope = (uint32_t)m->slope_q16;
     wzero(head, B * C);
     for (int t = 0; t < B; t++) {
@@ -147,7 +161,9 @@ static void nam_run(a2r_state_t *s, const int32_t *u, int32_t *out)
     }
     for (int t = 0; t < B; t++) {
         const int32_t *h = &s->hbuf[t * C];
-        const int16_t *w = m->hw, *w1 = w + kh, *w2 = w1 + kh;
+        const int16_t *w = m->hw;
+        const int16_t *w1 = w + kh;
+        const int16_t *w2 = w1 + kh;
         int64_t y = 0;
         for (int j = kh; j > 0; j--) {
             y += (int64_t)*w++ * *h++;

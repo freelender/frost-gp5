@@ -153,7 +153,9 @@ static inline void frost_line_render(FrostLineOutput *s,
             out_left[i] = out_right[i] = 0;
             continue;
         }
-        float l = frost_output_unpack(left[i]), r = frost_output_unpack(right[i]), gain;
+        float l = frost_output_unpack(left[i]);
+        float r = frost_output_unpack(right[i]);
+        float gain;
         if (s->gain < target) {
             s->gain += target - s->gain < 4u ? target - s->gain : 4u;
         } else if (s->gain > target) {

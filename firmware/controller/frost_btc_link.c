@@ -63,9 +63,13 @@ static struct {
 static uint8_t secret[32];      /* the main loop's */
 void frost_btc_stir(uint32_t v) /* the radio's interrupt, or with interrupts off */
 {
-    uint32_t c = cycles(), gap = c - noise.last, g1 = noise.gap[(noise.at - 1u) & 15u],
-             g2 = noise.gap[(noise.at - 2u) & 15u], *p = &noise.pool[noise.at & 7u];
-    unsigned i, seen = gap - g1 == g1 - g2;
+    uint32_t c = cycles();
+    uint32_t gap = c - noise.last;
+    uint32_t g1 = noise.gap[(noise.at - 1u) & 15u];
+    uint32_t g2 = noise.gap[(noise.at - 2u) & 15u];
+    uint32_t *p = &noise.pool[noise.at & 7u];
+    unsigned i;
+    unsigned seen = gap - g1 == g1 - g2;
     for (i = 0; i < 16u; i++) {
         seen |= noise.gap[i] == gap;
     }
@@ -122,7 +126,8 @@ static void random_absorb(const uint8_t *more,
 static int
 random_bytes(void *ctx, uint8_t *out, uint8_t n) /* main loop; 0: not yet, and out is left alone */
 {
-    uint8_t in[33], h[32];
+    uint8_t in[33];
+    uint8_t h[32];
     (void)ctx;
     if (!random_ready()) {
         return 0;
@@ -188,7 +193,8 @@ unsigned frost_btc_keys_changed(void)
 }
 unsigned frost_btc_keys_held(void)
 {
-    unsigned i, n = 0;
+    unsigned i;
+    unsigned n = 0;
     for (i = 0; i < KEYS; i++) {
         n += keys[i].used;
     }
@@ -196,7 +202,9 @@ unsigned frost_btc_keys_held(void)
 }
 unsigned frost_btc_keys_get(uint8_t out[FROST_BTC_KEYS_BYTES])
 {
-    unsigned i, n, g = gp5_irq_global_state();
+    unsigned i;
+    unsigned n;
+    unsigned g = gp5_irq_global_state();
     memset(out, 0, FROST_BTC_KEYS_BYTES);
     gp5_irq_global(0);
     out[0] = oldest;
@@ -215,7 +223,8 @@ unsigned frost_btc_keys_get(uint8_t out[FROST_BTC_KEYS_BYTES])
 }
 void frost_btc_keys_put(const uint8_t in[FROST_BTC_KEYS_BYTES])
 {
-    unsigned i, g = gp5_irq_global_state();
+    unsigned i;
+    unsigned g = gp5_irq_global_state();
     gp5_irq_global(0);
     oldest = (uint8_t)(in[0] % KEYS);
     for (i = 0; i < KEYS; i++) {
@@ -397,8 +406,12 @@ void frost_btc_link_sent(const uint8_t *p)
 static uint8_t heard_dbm, heard_bad;
 static void judge_power(uint32_t ms)
 {
-    static uint32_t at, was[3];
-    uint32_t good, bad, sum, k;
+    static uint32_t at;
+    static uint32_t was[3];
+    uint32_t good;
+    uint32_t bad;
+    uint32_t sum;
+    uint32_t k;
     if (ms - at < 500u) {
         return;
     }
@@ -418,7 +431,8 @@ static void judge_power(uint32_t ms)
 }
 void frost_btc_link_poll(void) /* main loop */
 {
-    unsigned i, open;
+    unsigned i;
+    unsigned open;
     if (noise.waiting >= 64u) {
         random_absorb(0, 0);
     }

@@ -61,14 +61,17 @@ static void audio_reset(void)
 /* The frames in a packet of whole SBC frames, from the first one's header; 0: no SBC header. */
 static unsigned sbc_frames(const uint8_t *b, unsigned n)
 {
-    unsigned frames, len = sbc_size(b, n, &frames);
+    unsigned frames;
+    unsigned len = sbc_size(b, n, &frames);
     return len ? n / len * frames : 0;
 }
 /* The queue: a word (bytes | frames << 16), then the packet; a word 0 sends the reader back to the
  * start. */
 static void audio_packet(const uint8_t *b, unsigned n)
 {
-    unsigned w = 1u + (n + 3u) / 4u, frames = sbc_frames(b, n), skip = 0;
+    unsigned w = 1u + (n + 3u) / 4u;
+    unsigned frames = sbc_frames(b, n);
+    unsigned skip = 0;
     if (!n || w > QBYTES / 8u) {
         au.errors++;
         return;
@@ -115,9 +118,13 @@ static void audio_service(void) /* main loop */
         au.ring_min = bts_head - bts_tail;
     }
     while (q_used && bts_head - bts_tail <= PRING - 128u && guard--) {
-        uint32_t c = __nds32__mfsr(NDS32_SR_PFMC0), h = bts_head, n;
+        uint32_t c = __nds32__mfsr(NDS32_SR_PFMC0);
+        uint32_t h = bts_head;
+        uint32_t n;
         const uint8_t *b;
-        unsigned i, used, got;
+        unsigned i;
+        unsigned used;
+        unsigned got;
         int r;
         if (!bts_q[q_out]) {
             q_used -= QBYTES / 4u - q_out;
@@ -195,7 +202,10 @@ void frost_bts_wait(void)
 unsigned frost_bts_pull(uint32_t *out, unsigned max)
 {
     static uint32_t acc;
-    uint32_t have = bts_head - bts_tail, t = bts_tail, n, i;
+    uint32_t have = bts_head - bts_tail;
+    uint32_t t = bts_tail;
+    uint32_t n;
+    uint32_t i;
     int32_t e = (int32_t)(have + bts_queued) - (int32_t)bts_aim;
     if (!bts_flow) {
         return 0;

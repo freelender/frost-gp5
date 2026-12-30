@@ -75,7 +75,9 @@ static uint32_t files_crc(uint32_t a, uint32_t n)
 /* A valid header at sector s: its address, else 0. */
 static uint32_t files_header(unsigned s)
 {
-    uint32_t a = FROST_FILES_BASE + s * FROST_FILES_SECTOR, len, n;
+    uint32_t a = FROST_FILES_BASE + s * FROST_FILES_SECTOR;
+    uint32_t len;
+    uint32_t n;
     if (s == files_busy) {
         return 0;
     }
@@ -106,7 +108,9 @@ static int files_name_is(uint32_t a, const char *name)
 /* Newest copy (highest sequence) of firm/name, or 0. */
 static uint32_t files_find(uint32_t firm, const char *name)
 {
-    uint32_t best = 0, seq = 0, a;
+    uint32_t best = 0;
+    uint32_t seq = 0;
+    uint32_t a;
     unsigned s;
     for (s = 0; s < FROST_FILES_SECTORS; ++s) {
         if ((a = files_header(s)) && files_word(a + 8) == firm && files_name_is(a, name) &&
@@ -136,7 +140,8 @@ void frost_store_scan(void);
 static unsigned files_keys_job; /* the background job writes the keys */
 static int files_secret(uint32_t a, unsigned n)
 {
-    uint32_t s, b;
+    uint32_t s;
+    uint32_t b;
     if (a >= FROST_FILES_END || a + n <= FROST_FILES_BASE) {
         return 0;
     }
@@ -166,7 +171,8 @@ static unsigned frost_files_host(const uint8_t *q, unsigned len, uint8_t *pl, un
     uint32_t a = len >= 6 ? (uint32_t)q[2] | ((uint32_t)q[3] << 8) | ((uint32_t)q[4] << 16) |
                                 ((uint32_t)q[5] << 24)
                           : 0;
-    unsigned i, cnt;
+    unsigned i;
+    unsigned cnt;
     if (len < 2 || q[0] != 0x7e) {
         return 0;
     }

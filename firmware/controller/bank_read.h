@@ -30,7 +30,8 @@ static unsigned bank_name_length(unsigned entry)
 }
 static uint32_t bank_body_crc(unsigned entry)
 {
-    unsigned i, n = ram_bank_words(entry);
+    unsigned i;
+    unsigned n = ram_bank_words(entry);
     uint32_t crc = UINT32_MAX;
     for (i = 0; i < n; ++i) {
         crc = bank_crc_word(crc, ram_bank_word(entry, i));
@@ -41,7 +42,8 @@ static uint32_t bank_body_crc(unsigned entry)
  * 1101 once any entry uses version 2. INFO reports each entry's length. */
 static unsigned bank_max_words(void)
 {
-    unsigned p, n = FROST_PRESET_WORDS;
+    unsigned p;
+    unsigned n = FROST_PRESET_WORDS;
     for (p = 0; p < FROST_BANK_COUNT; ++p) {
         if (ram_bank_words(p) > n) {
             n = ram_bank_words(p);
@@ -51,7 +53,9 @@ static unsigned bank_max_words(void)
 }
 static uint32_t bank_all_crc(void)
 {
-    unsigned p, i, n;
+    unsigned p;
+    unsigned i;
+    unsigned n;
     uint32_t crc = UINT32_MAX;
     crc = bank_crc_word(crc, 1);
     crc = bank_crc_word(crc, FROST_BANK_COUNT);
@@ -75,8 +79,12 @@ static uint32_t bank_all_crc(void)
  * Request/reply may share unaligned memory, neither aliases bank storage. */
 static unsigned bank_read_command(const uint8_t *request, unsigned bytes, uint8_t *reply)
 {
-    uint32_t v[7] = {0}, data[5] = {0};
-    unsigned i, n = 0, status = FROST_SLOT_BAD_FRAME, valid = 0;
+    uint32_t v[7] = {0};
+    uint32_t data[5] = {0};
+    unsigned i;
+    unsigned n = 0;
+    unsigned status = FROST_SLOT_BAD_FRAME;
+    unsigned valid = 0;
     if (request && bytes >= 12) {
         v[1] = frost_wire_get32(request + 8);
     }

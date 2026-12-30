@@ -35,8 +35,13 @@ static __attribute__((unused)) float ir_record_normal_scale(uint32_t address)
                                        {0.9996988187f, -0.02454122852f},
                                        {0.9999247018f, -0.01227153829f},
                                        {0.9999811753f, -0.006135884649f}};
-    float l1 = 0.0f, peak = 0.0f, gain;
-    unsigned i, j = 0, n, stage;
+    float l1 = 0.0f;
+    float peak = 0.0f;
+    float gain;
+    unsigned i;
+    unsigned j = 0;
+    unsigned n;
+    unsigned stage;
     union {
         float f;
         uint32_t u;
@@ -75,12 +80,18 @@ static __attribute__((unused)) float ir_record_normal_scale(uint32_t address)
     }
     for (n = 2u, stage = 0; n <= 1024u; n <<= 1, ++stage) {
         for (i = 0; i < 1024u; i += n) {
-            float wr = 1.0f, wi = 0.0f;
+            float wr = 1.0f;
+            float wi = 0.0f;
             for (j = 0; j < n / 2u; ++j) {
-                unsigned a = i + j, b = a + n / 2u;
-                float br = ir_norm_re[b], bi = ir_norm_im[b];
-                float tr = wr * br - wi * bi, ti = wr * bi + wi * br, ar = ir_norm_re[a],
-                      ai = ir_norm_im[a], next;
+                unsigned a = i + j;
+                unsigned b = a + n / 2u;
+                float br = ir_norm_re[b];
+                float bi = ir_norm_im[b];
+                float tr = wr * br - wi * bi;
+                float ti = wr * bi + wi * br;
+                float ar = ir_norm_re[a];
+                float ai = ir_norm_im[a];
+                float next;
                 ir_norm_re[a] = ar + tr;
                 ir_norm_im[a] = ai + ti;
                 ir_norm_re[b] = ar - tr;

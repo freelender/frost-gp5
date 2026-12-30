@@ -50,8 +50,9 @@ static uint32_t test_bank_word(unsigned preset, unsigned index)
         return (b->cut >> (index - FROST_PW_BYPASS)) & 1u;
     }
     if (index < FROST_PW_TAPS) {
-        unsigned slot = (index - FROST_PW_PARAMS) / 3, p = (index - FROST_PW_PARAMS) % 3,
-                 type = test_bank_type(b, slot);
+        unsigned slot = (index - FROST_PW_PARAMS) / 3;
+        unsigned p = (index - FROST_PW_PARAMS) % 3;
+        unsigned type = test_bank_type(b, slot);
         const FrostControlEffect *d = frost_control_find(type);
         if (p >= d->count) {
             return 0;

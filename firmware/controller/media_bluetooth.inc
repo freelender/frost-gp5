@@ -69,7 +69,9 @@ static void frost_ble_core_reset(void)
 {
     static const uint16_t keep[6] = {0x70, 0x74, 0x78, 0x7C, 0x80, 0x190};
     uint32_t v[6];
-    unsigned i, n, b;
+    unsigned i;
+    unsigned n;
+    unsigned b;
     for (i = 0; i < 6u; i++) {
         v[i] = R32(BLE + keep[i]);
     }
@@ -175,7 +177,8 @@ static int frost_ble_music(void)
 uint8_t frost_ble_revived; /* wraps */
 static void frost_ble_revive(void)
 {
-    static uint32_t events, again;
+    static uint32_t events;
+    static uint32_t again;
     if (ble.state != BLE_ADVERTISING || ble.events != events) {
         events = ble.events;
         again = ble.adv_restarts;

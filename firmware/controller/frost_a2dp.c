@@ -37,9 +37,14 @@ void frost_a2dp_sbc_caps(uint8_t out[4], uint8_t max_bitpool)
 
 uint8_t frost_a2dp_sbc_check(const uint8_t info[4], uint8_t max_bitpool, frost_a2dp_sbc *sbc)
 {
-    unsigned freq = info[0] >> 4, mode = info[0] & 0x0Fu, blocks = info[1] >> 4,
-             sb = (info[1] >> 2) & 3u, alloc = info[1] & 3u;
-    unsigned mn = info[2], mx = info[3], ours = max_bitpool ? max_bitpool : 53u;
+    unsigned freq = info[0] >> 4;
+    unsigned mode = info[0] & 0x0Fu;
+    unsigned blocks = info[1] >> 4;
+    unsigned sb = (info[1] >> 2) & 3u;
+    unsigned alloc = info[1] & 3u;
+    unsigned mn = info[2];
+    unsigned mx = info[3];
+    unsigned ours = max_bitpool ? max_bitpool : 53u;
     static const uint32_t rates[4] = {16000u, 32000u, 44100u, 48000u};
     if (!a2_one_bit(freq)) {
         return FROST_A2DP_ERR_INVALID_SAMPLING_FREQUENCY;
@@ -92,7 +97,8 @@ static uint8_t a2_crc_bits(uint8_t crc, const uint8_t *p, unsigned bits)
 {
     unsigned i;
     for (i = 0; i < bits; i++) {
-        unsigned b = (p[i >> 3] >> (7u - (i & 7u))) & 1u, fb = ((crc >> 7) & 1u) ^ b;
+        unsigned b = (p[i >> 3] >> (7u - (i & 7u))) & 1u;
+        unsigned fb = ((crc >> 7) & 1u) ^ b;
         crc = (uint8_t)(crc << 1);
         if (fb) {
             crc ^= 0x1D;
@@ -104,7 +110,16 @@ static uint8_t a2_crc_bits(uint8_t crc, const uint8_t *p, unsigned bits)
 uint16_t
 frost_a2dp_sbc_frame_length(const frost_a2dp_sbc *sbc, const uint8_t *p, uint16_t n, int *crc_ok)
 {
-    unsigned h, freq, blocks, mode, alloc, sb, bp, ch, len, side;
+    unsigned h;
+    unsigned freq;
+    unsigned blocks;
+    unsigned mode;
+    unsigned alloc;
+    unsigned sb;
+    unsigned bp;
+    unsigned ch;
+    unsigned len;
+    unsigned side;
     if (n < 4 || p[0] != 0x9C) {
         return 0;
     }
@@ -154,7 +169,11 @@ unsigned frost_a2dp_media(frost_a2dp_rx *rx,
                           void *ctx)
 {
     frost_a2dp_frame f;
-    unsigned hdr, end, count, i, pos;
+    unsigned hdr;
+    unsigned end;
+    unsigned count;
+    unsigned i;
+    unsigned pos;
     uint16_t seq;
     rx->packets++;
     if (len < 12) {

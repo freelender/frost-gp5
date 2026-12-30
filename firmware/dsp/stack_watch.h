@@ -13,7 +13,9 @@ static inline void frost_stack_read(const volatile uint32_t *base,
                                     uint8_t *reply)
 {
     uint32_t v[11] = {1, 0, FROST_SLOT_BAD_FRAME};
-    unsigned i, free_words = 0, flags = 0;
+    unsigned i;
+    unsigned free_words = 0;
+    unsigned flags = 0;
     if (p && n >= 12) {
         v[1] = frost_wire_get32(p + 8);
     }

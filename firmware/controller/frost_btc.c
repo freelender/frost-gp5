@@ -216,7 +216,8 @@ void frost_btc_packets(int edr)
  * no order, further away the longer the silence. Returns the length's field. */
 unsigned frost_btc_widen(uint32_t gone, uint32_t *off, uint32_t *place)
 {
-    uint32_t grow = gone / SPAN_SLOTS, m = (grow + 4u) / 8u;
+    uint32_t grow = gone / SPAN_SLOTS;
+    uint32_t m = (grow + 4u) / 8u;
     int32_t f = (int32_t)*place - opens;
     if (m) {
         f += 8 * ((int32_t)(((gone >> 1) * 2654435761u >> 16) % (2u * m + 1u)) - (int32_t)m);
@@ -337,7 +338,8 @@ static void hop(uint32_t clk) /* the caller's clock at the next window */
 }
 void frost_btc_channels(uint32_t at, int fewer, const uint8_t map[10])
 {
-    unsigned g = gp5_irq_global_state(), i;
+    unsigned g = gp5_irq_global_state();
+    unsigned i;
     gp5_irq_global(0);
     for (i = 0; i < 10u; i++) {
         s.map[i] = fewer ? map[i] : 0xFFu;
@@ -354,8 +356,12 @@ void frost_btc_channels(uint32_t at, int fewer, const uint8_t map[10])
  * core skips those that fall in a long packet. */
 static void keep_windows(void)
 {
-    uint32_t n, off = s.off, fine = s.fine;
-    unsigned g = gp5_irq_global_state(), w, k;
+    uint32_t n;
+    uint32_t off = s.off;
+    uint32_t fine = s.fine;
+    unsigned g = gp5_irq_global_state();
+    unsigned w;
+    unsigned k;
     gp5_irq_global(0);
     n = now();
     w = frost_btc_widen((n + 1u - s.seen) & CLK, &off, &fine);
@@ -381,7 +387,8 @@ static void keep_windows(void)
         SETMEM(LINK + L_WINDOW, w);
     }
     for (k = 2; k < 15u; k++) {
-        uint32_t at = n + k, e = 4u * (at & 15u);
+        uint32_t at = n + k;
+        uint32_t e = 4u * (at & 15u);
         unsigned st = MEM(e);
         if ((at + off) & 1u || st == 1u) {
             continue;
@@ -431,8 +438,10 @@ void frost_btc_refill(void) /* the interrupts off, or in one */
  * for a diagnosis (7E 5B 10). */
 static int overdue(void)
 {
-    uint32_t n = now(), ended = (s.until - STUCK) & CLK;
-    unsigned i, k = 0;
+    uint32_t n = now();
+    uint32_t ended = (s.until - STUCK) & CLK;
+    unsigned i;
+    unsigned k = 0;
     for (i = 0; i < 16u; i++) {
         unsigned st = MEM(4u * i);
         frost_btc_quiet.table[i] = (uint8_t)st;
@@ -471,7 +480,8 @@ static void wait_search(void)
                                    0,
                                    0,
                                    0};
-    uint8_t fhs[FROST_BTC_FHS_BYTES], eir[18];
+    uint8_t fhs[FROST_BTC_FHS_BYTES];
+    uint8_t eir[18];
     unsigned n;
     frost_btc_fhs(fhs, s.addr, FROST_BTC_COD, 0, 0, 1, 1);
     n = frost_btc_eir(eir, sizeof eir, "Frost Audio");
@@ -503,7 +513,8 @@ void frost_btc_show(int on)
 } /* from the next window on */
 static void scan(void)
 {
-    unsigned i, was = s.search;
+    unsigned i;
+    unsigned was = s.search;
     unplace();
     s.state = FROST_BTC_SCAN;
     if (frost_bt_share_often(now())) { /* frost_btc_poll comes back: once a slot until one is
@@ -558,7 +569,9 @@ static void next(uint32_t after, uint32_t length)
 {
     unsigned i;
     for (i = 0; i < 4u; i++) {
-        uint32_t at = (now() + (uint32_t)AHEAD) & CLK, off = s.off, fine = s.fine;
+        uint32_t at = (now() + (uint32_t)AHEAD) & CLK;
+        uint32_t off = s.off;
+        uint32_t fine = s.fine;
         unsigned w;
         if (apart(after, at) >= 0) {
             at = after;
@@ -637,7 +650,8 @@ static void note_piece(unsigned n, unsigned h, unsigned head, unsigned twice)
 static void heard(unsigned h,
                   unsigned head) /* an LMP message; h: the packet's header, head: its payload's */
 {
-    uint8_t p[18], op;
+    uint8_t p[18];
+    uint8_t op;
     unsigned k;
     uint32_t sum = fetch(RXCTL(s.rx), 18u, head, p);
     if (came_twice(h, sum)) {
@@ -701,7 +715,9 @@ uint8_t
     frost_btc_classified[2]; /* how often the caller was given an answer; bad places in the last */
 void frost_btc_classify(uint8_t map[10], uint32_t ms) /* main loop */
 {
-    unsigned i, bad = 0, g = gp5_irq_global_state();
+    unsigned i;
+    unsigned bad = 0;
+    unsigned g = gp5_irq_global_state();
     for (i = 0; i < PLACES; i++) {
         bad += chan.is[i] == 3u;
     }
@@ -709,7 +725,9 @@ void frost_btc_classify(uint8_t map[10], uint32_t ms) /* main loop */
         map[i] = 0;
     }
     for (i = 0; i < PLACES; i++) {
-        unsigned good, broken, was = chan.is[i];
+        unsigned good;
+        unsigned broken;
+        unsigned was = chan.is[i];
         gp5_irq_global(0);
         good = chan.n[i][0];
         broken = chan.n[i][1];
@@ -765,9 +783,13 @@ static void count_channel(unsigned w, int bad)
 static uint32_t received(uint8_t *fhs) /* in a link: of the last window, its place already used */
 {
     uint32_t types = 0;
-    unsigned n, i;
+    unsigned n;
+    unsigned i;
     for (n = 0; n < RXN && (MEM(RXD(s.rx)) & 0x8000u); n++) {
-        unsigned d = RXD(s.rx), st = MEM(d + 2u), h = MEM(d + 4u), type = h >> 3 & 15u;
+        unsigned d = RXD(s.rx);
+        unsigned st = MEM(d + 2u);
+        unsigned h = MEM(d + 4u);
+        unsigned type = h >> 3 & 15u;
         frost_btc_count.last_status = st | h << 16;
         if (frost_btc_afters < 12u && type && s.hit && type != 1u) {
             frost_btc_after[frost_btc_afters++] = st | h << 16;
@@ -845,7 +867,8 @@ static int in_step(void)
 static void called(const uint8_t *fhs) /* to the caller's channel */
 {
     uint8_t a[6];
-    uint32_t clk, at = ((uint32_t)MEM(LINK + L_AT0) | (uint32_t)MEM(LINK + L_AT1) << 16) & CLK;
+    uint32_t clk;
+    uint32_t at = ((uint32_t)MEM(LINK + L_AT0) | (uint32_t)MEM(LINK + L_AT1) << 16) & CLK;
     if (!frost_btc_read_fhs(fhs, a, &s.lt, &clk)) {
         frost_btc_count.fhs_bad++;
         scan();
@@ -1011,7 +1034,8 @@ static void off(void)
 }
 static void reset_core(void)
 {
-    unsigned i, n;
+    unsigned i;
+    unsigned n;
     for (i = 31; i >= 30u; i--) {
         bits(CTRL, 1u << i, 1u << i);
         for (n = 0; n < 20000u && (REG(CTRL) & 1u << i); n++) {
@@ -1128,7 +1152,8 @@ int frost_btc_playing(void)
 
 void frost_btc_irq(void)
 {
-    uint32_t st = 0, v;
+    uint32_t st = 0;
+    uint32_t v;
     unsigned n = 0;
     while ((v = REG(IRQ_NOW) & BTC_MINE) != 0u && ++n < 8u) {
         SETREG(IRQ_CLEAR, v);
@@ -1171,7 +1196,8 @@ static void taken(void) /* the core marks a message empty again once it was ackn
 }
 void frost_btc_cipher(const uint8_t *key)
 {
-    unsigned g = gp5_irq_global_state(), i;
+    unsigned g = gp5_irq_global_state();
+    unsigned i;
     if (!key) {
         ciphered = 0;
         return;
@@ -1196,7 +1222,9 @@ void frost_btc_cipher(const uint8_t *key)
 }
 int frost_btc_send(const uint8_t *p, unsigned n)
 {
-    unsigned g = gp5_irq_global_state(), i, d = TXD(s.tx);
+    unsigned g = gp5_irq_global_state();
+    unsigned i;
+    unsigned d = TXD(s.tx);
     int ok;
     if (!n || n > 17u) {
         return 0;
@@ -1226,7 +1254,9 @@ int frost_btc_send(const uint8_t *p, unsigned n)
 /* One DM1 of L2CAP. Only with nothing else waiting: a place stays free for the link manager. */
 int frost_btc_send_data(int start, const uint8_t *p, unsigned n)
 {
-    unsigned g = gp5_irq_global_state(), i, d;
+    unsigned g = gp5_irq_global_state();
+    unsigned i;
+    unsigned d;
     int ok;
     if (!n || n > 17u) {
         return 0;
@@ -1426,10 +1456,8 @@ unsigned frost_btc_report(uint8_t *p, unsigned max, unsigned page)
     }
     if (page > 2u) {
         for (i = 0; i < 64u; i += 2u) {
-            unsigned at = page == 3u ? LINK + i
-                          : i < 40u  ? LINK + 64u + i
-                                     : TXD(0) + i - 40u,
-                     w = !key_in && (i < 60u || page == 3u) ? MEM(at) : 0; /* never a key */
+            unsigned at = page == 3u ? LINK + i : i < 40u ? LINK + 64u + i : TXD(0) + i - 40u;
+            unsigned w = !key_in && (i < 60u || page == 3u) ? MEM(at) : 0; /* never a key */
             p[8u + i] = (uint8_t)w;
             p[9u + i] = (uint8_t)(w >> 8);
         }

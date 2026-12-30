@@ -113,7 +113,8 @@ static int ring_reserve(uint16_t head, uint16_t tail, uint16_t size, uint16_t ne
 }
 static uint16_t ring_largest(uint16_t head, uint16_t tail, uint16_t size)
 {
-    uint16_t a, b;
+    uint16_t a;
+    uint16_t b;
     if (head < tail) {
         return (uint16_t)(tail - head - 1);
     }
@@ -136,7 +137,10 @@ static uint16_t ring_next(const uint8_t *buf, uint16_t tail, uint16_t head, uint
 /* ------------------------------------------------------------ interrupt side */
 static int rx_put(frost_l2cap *l, unsigned kind, const uint8_t *p, uint16_t len)
 {
-    uint16_t head = l->rx_head, tail = l->rx_tail, at, need = (uint16_t)(len + 2u);
+    uint16_t head = l->rx_head;
+    uint16_t tail = l->rx_tail;
+    uint16_t at;
+    uint16_t need = (uint16_t)(len + 2u);
     FROST_BARRIER();
     /* fragments leave 8 octets so that link up/down always fit */
     if (len > FROST_L2CAP_FRAGMENT_MAX ||
@@ -243,7 +247,9 @@ static void tx_pump(frost_l2cap *l)
     int burst;
     uint16_t frag = l->cfg.fragment;
     for (burst = 0; burst < FROST_L2CAP_TX_BURST; burst++) {
-        uint16_t at = ring_next(l->tx_ring, l->tx_tail, l->tx_head, FROST_L2CAP_TX_RING), len, n;
+        uint16_t at = ring_next(l->tx_ring, l->tx_tail, l->tx_head, FROST_L2CAP_TX_RING);
+        uint16_t len;
+        uint16_t n;
         if (at == l->tx_head) {
             l->tx_tail = at;
             return;
@@ -363,7 +369,8 @@ static void send_pending(frost_l2cap *l)
     for (i = 0; i < FROST_L2CAP_CHANNELS; i++) {
         frost_l2cap_channel *c = &l->ch[i];
         if (c->flags & F_NEED_DISC) {
-            uint8_t d[4], id = new_ident(l);
+            uint8_t d[4];
+            uint8_t id = new_ident(l);
             put16(d, c->remote_cid);
             put16(d + 2, c->local_cid);
             if (!sig_send(l, SIG_DISC_REQ, id, d, 4)) {
@@ -375,8 +382,10 @@ static void send_pending(frost_l2cap *l)
             c->req_ident = id;
             c->req_deadline = deadline(l->now, FROST_L2CAP_RTX_MS);
         } else if (c->flags & F_NEED_CFG && c->state == CH_CONFIG && !c->req_code) {
-            uint8_t d[8], id = new_ident(l);
-            uint16_t n = 4, mtu = c->rx_mtu;
+            uint8_t d[8];
+            uint8_t id = new_ident(l);
+            uint16_t n = 4;
+            uint16_t mtu = c->rx_mtu;
             put16(d, c->remote_cid);
             put16(d + 2, 0);
             if (!(c->flags & F_CFG_EMPTY) && mtu != FROST_L2CAP_DEFAULT_MTU) {
@@ -417,9 +426,13 @@ void frost_l2cap_close(frost_l2cap *l, uint8_t ch)
 /* ------------------------------------------------------------ signaling commands */
 static void on_conn_req(frost_l2cap *l, uint8_t ident, const uint8_t *d)
 {
-    uint16_t psm = get16(d), scid = get16(d + 2), result = CONN_OK;
+    uint16_t psm = get16(d);
+    uint16_t scid = get16(d + 2);
+    uint16_t result = CONN_OK;
     uint8_t rsp[8];
-    int i, slot = -1, svc = -1;
+    int i;
+    int slot = -1;
+    int svc = -1;
     for (i = 0; i < FROST_L2CAP_CHANNELS; i++) {
         frost_l2cap_channel *c = &l->ch[i];
         if (c->state == CH_FREE) {
@@ -492,10 +505,17 @@ static void on_conn_req(frost_l2cap *l, uint8_t ident, const uint8_t *d)
  * malformed (answered with a command reject). */
 static int on_conf_req(frost_l2cap *l, uint8_t ident, const uint8_t *d, uint16_t len)
 {
-    uint16_t dcid = get16(d), flags = get16(d + 2), pos = 4, n = 6, result = CONF_OK, new_mtu = 0;
-    uint8_t *rsp, *out;
+    uint16_t dcid = get16(d);
+    uint16_t flags = get16(d + 2);
+    uint16_t pos = 4;
+    uint16_t n = 6;
+    uint16_t result = CONF_OK;
+    uint16_t new_mtu = 0;
+    uint8_t *rsp;
+    uint8_t *out;
     uint16_t at;
-    int i = find_local(l, dcid), dup;
+    int i = find_local(l, dcid);
+    int dup;
     frost_l2cap_channel *c;
     if (i < 0 || l->ch[i].state == CH_WAIT_DISC) {
         sig_reject(l, ident, REJ_INVALID_CID, dcid, 0);
@@ -509,7 +529,8 @@ static int on_conf_req(frost_l2cap *l, uint8_t ident, const uint8_t *d, uint16_t
     }
     rsp = out + 4;
     while (pos < len) {
-        uint8_t type, olen;
+        uint8_t type;
+        uint8_t olen;
         const uint8_t *o = d + pos;
         if (len - pos < 2 || len - pos - 2 < o[1]) {
             return 0; /* nothing committed: the ring slot is reused */
@@ -617,8 +638,12 @@ static int on_conf_req(frost_l2cap *l, uint8_t ident, const uint8_t *d, uint16_t
 
 static void on_conf_rsp(frost_l2cap *l, uint8_t ident, const uint8_t *d, uint16_t len)
 {
-    uint16_t scid = get16(d), flags = get16(d + 2), result = get16(d + 4), pos = 6;
-    int i = find_local(l, scid), mtu_ok = 1;
+    uint16_t scid = get16(d);
+    uint16_t flags = get16(d + 2);
+    uint16_t result = get16(d + 4);
+    uint16_t pos = 6;
+    int i = find_local(l, scid);
+    int mtu_ok = 1;
     uint16_t mtu = 0;
     frost_l2cap_channel *c;
     if (i < 0) {
@@ -664,7 +689,8 @@ static void on_conf_rsp(frost_l2cap *l, uint8_t ident, const uint8_t *d, uint16_
 
 static void on_disc_req(frost_l2cap *l, uint8_t ident, const uint8_t *d)
 {
-    uint16_t dcid = get16(d), scid = get16(d + 2);
+    uint16_t dcid = get16(d);
+    uint16_t scid = get16(d + 2);
     int i = find_local(l, dcid);
     uint8_t rsp[4];
     put16(rsp, dcid);
@@ -690,7 +716,8 @@ static void on_disc_req(frost_l2cap *l, uint8_t ident, const uint8_t *d)
 
 static void on_disc_rsp(frost_l2cap *l, uint8_t ident, const uint8_t *d)
 {
-    uint16_t dcid = get16(d), scid = get16(d + 2);
+    uint16_t dcid = get16(d);
+    uint16_t scid = get16(d + 2);
     int i = find_local(l, scid);
     if (i < 0 || l->ch[i].req_code != SIG_DISC_REQ || l->ch[i].req_ident != ident ||
         l->ch[i].remote_cid != dcid) {
@@ -738,8 +765,10 @@ static int is_response(uint8_t code)
 static int signal_step(frost_l2cap *l)
 {
     const uint8_t *p = l->pdu + 4 + l->sig_off;
-    uint16_t left = (uint16_t)(l->pdu_want - 4 - l->sig_off), dlen;
-    uint8_t code, ident;
+    uint16_t left = (uint16_t)(l->pdu_want - 4 - l->sig_off);
+    uint16_t dlen;
+    uint8_t code;
+    uint8_t ident;
     if (left < 4) {
         return 1; /* too short to be a command */
     }
@@ -832,7 +861,8 @@ static void link_reset(frost_l2cap *l)
 /* A complete PDU waits in l->pdu. Returns 1 when it has been dealt with. */
 static int dispatch(frost_l2cap *l)
 {
-    uint16_t cid = get16(l->pdu + 2), len = (uint16_t)(l->pdu_want - 4);
+    uint16_t cid = get16(l->pdu + 2);
+    uint16_t len = (uint16_t)(l->pdu_want - 4);
     int i;
     if (cid == FROST_L2CAP_CID_SIGNALING) {
         int done = signal_step(l);
@@ -876,7 +906,8 @@ static void too_long(frost_l2cap *l)
 
 static void append(frost_l2cap *l, const uint8_t *p, uint16_t n)
 {
-    uint16_t room = (uint16_t)(sizeof l->pdu - l->pdu_have), take = n < room ? n : room;
+    uint16_t room = (uint16_t)(sizeof l->pdu - l->pdu_have);
+    uint16_t take = n < room ? n : room;
     if (take) {
         memcpy(l->pdu + l->pdu_have, p, take);
         l->pdu_have = (uint16_t)(l->pdu_have + take);
@@ -966,11 +997,13 @@ void frost_l2cap_poll(frost_l2cap *l, uint32_t now_ms)
             l->pdu_state = 0;
         }
     } else {
-        uint16_t head = l->rx_head, at;
+        uint16_t head = l->rx_head;
+        uint16_t at;
         FROST_BARRIER();
         at = ring_next(l->rx_ring, l->rx_tail, head, FROST_L2CAP_RX_RING);
         if (at != head) {
-            uint16_t h = get16(l->rx_ring + at), n = h & 0x1FFFu;
+            uint16_t h = get16(l->rx_ring + at);
+            uint16_t n = h & 0x1FFFu;
             rx_record(l, h >> 14, (h >> 13) & 1u, l->rx_ring + at + 2, n);
             at = (uint16_t)(at + 2 + n);
             if (at == FROST_L2CAP_RX_RING) {
