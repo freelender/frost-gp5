@@ -16,11 +16,11 @@
  * IR banks correspond to IR slots in ascending stable slot-ID order. Unused
  * parameters/banks/coefficient tails must be zero. Never memcpy onto a wire. */
 typedef struct {
-    uint8_t types[FROST_SLOT_COUNT],order[FROST_SLOT_COUNT];
-    uint8_t enabled[FROST_SLOT_COUNT],bypass[FROST_SLOT_COUNT];
+    uint8_t types[FROST_SLOT_COUNT], order[FROST_SLOT_COUNT];
+    uint8_t enabled[FROST_SLOT_COUNT], bypass[FROST_SLOT_COUNT];
     float parameters[FROST_SLOT_COUNT][FROST_PARAMETERS];
     unsigned ir_taps[FROST_PRESET_IRS];
     float ir_coefficients[FROST_PRESET_IRS][FROST_IR_MAX];
-    unsigned pre_count,version,sample_rate;
+    unsigned pre_count, version, sample_rate;
 } FrostPreset;
 #endif
