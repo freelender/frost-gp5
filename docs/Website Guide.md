@@ -116,8 +116,10 @@ and control-panel styles. Cabinet IR art uses explicit speaker counts/sizes or
 recognizable model names from the stored IR label; an unknown or built-in IR
 gets a generic cabinet rather than an invented speaker configuration. Named
 IRs also have cabinet thumbnails in the library. The Chocolate Plus controller
-uses its horizontal four-switch housing and center display; the illustrated
-display previews the selected editing group and does not read the pedal screen.
+uses a slim black four-switch housing, chrome hex nuts, the printed E/F lines
+and recessed three-digit display; the illustrated display previews the selected
+editing group and does not read the pedal screen. The indicator lenses do not
+represent battery or wireless status.
 The action captions and B+C programming remain below the drawing.
 
 Visual references include [Dunlop EQ](https://www.jimdunlop.com/mxr-ten-band-eq/),
