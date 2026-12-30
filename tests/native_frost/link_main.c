@@ -6,7 +6,8 @@ void ct_files(const char *, const char *);
 void ct_init(void);
 void ct_exchange(const void *, void *, unsigned, unsigned);
 void ct_service(unsigned, unsigned, unsigned);
-unsigned ct_stage(void), ct_warm(void);
+unsigned ct_stage(void);
+unsigned ct_warm(void);
 uint32_t ct_refused(void);
 const float *ct_taps(void);
 extern uint32_t ct_rec[64];
@@ -20,18 +21,28 @@ void ds_pair(const float *, float *, unsigned);
 void ct_ir_block(unsigned, unsigned);
 void ds_end(void);
 void ds_record(unsigned);
-uint32_t ds_played(unsigned), ds_stat(unsigned);
+uint32_t ds_played(unsigned);
+uint32_t ds_stat(unsigned);
 int ds_control(unsigned);
-void ds_loader(void), ds_busy(int);
-void ct_watch(void), ct_poll(unsigned), ct_fail(unsigned, unsigned);
+void ds_loader(void);
+void ds_busy(int);
+void ct_watch(void);
+void ct_poll(unsigned);
+void ct_fail(unsigned, unsigned);
 unsigned ct_watched(unsigned);
 void *rf_new(const uint32_t *, unsigned, const float *, int);
 void rf_run(void *, int, const float *, float *);
 enum { NONE, NAM, IR, PAIR, PAIR_DRY };
-static unsigned B
-, lag = 8, bad;
-static float in[1 << 16][64], out[1 << 16][64];
-static unsigned model, cab = 1, ir, rec_bad, play_bad;
+static unsigned B;
+static unsigned lag = 8;
+static unsigned bad;
+static float in[1 << 16][64];
+static float out[1 << 16][64];
+static unsigned model;
+static unsigned cab = 1;
+static unsigned ir;
+static unsigned rec_bad;
+static unsigned play_bad;
 static uint32_t lastplay;
 static int checkmedia;
 static void step(int kind, unsigned lose)
@@ -140,7 +151,8 @@ int main(int c, char **v)
     checkmedia = 1;
     lastplay = ds_played(0);
     step(NAM, 0);
-    rec_bad = play_bad = 0;
+    play_bad = 0;
+    rec_bad = 0;
     run(NAM, 300);
     check("USB: recording mono on both sides, playback in order", !rec_bad && !play_bad);
     unsigned b0 = B;
@@ -211,7 +223,8 @@ int main(int c, char **v)
     }
     check("the DSP knows a cab plays", ds_cab());
     b0 = B;
-    cab = ir = 0;
+    ir = 0;
+    cab = 0;
     run(NAM, 400);
     check("the DSP knows no cab plays", !ds_cab());
     d = snr(rf_new(f, n, 0, 1), 1, b0 - 300, 200);
@@ -306,7 +319,8 @@ int main(int c, char **v)
         d = snr(rf_new(f, n, stored, 0), 1, b0 - 300, 100);
         sprintf(t, "IR block on again: %.1f dB", d);
         check(t, d > 70);
-        for (q = 0, b = b0; b < B; ++b) {
+        q = 0;
+        for (b = b0; b < B; ++b) {
             q += power(b, b + 1) == 0;
         }
         check("no silent block at any of these switches", !q);
@@ -327,7 +341,8 @@ int main(int c, char **v)
         d = snr(rf_new(0, 0, 0, 1), 0, B - 150, 100);
         sprintf(t, "IR block off: the guitar alone, %.1f dB", d);
         check(t, d > 70);
-        for (q = 0, b = b0; b < B; ++b) {
+        q = 0;
+        for (b = b0; b < B; ++b) {
             q += power(b, b + 1) == 0;
         }
         check("no silent block at any of these switches either", !q);

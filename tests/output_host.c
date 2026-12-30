@@ -15,8 +15,10 @@ API void output_read(uint8_t *p, unsigned n)
 }
 API void output_set_counts(uint32_t n)
 {
-    frost_output_meter.frames = frost_output_meter.outside_unity = frost_output_meter.pcm_rails =
-        frost_output_meter.invalid = n;
+    frost_output_meter.invalid = n;
+    frost_output_meter.pcm_rails = n;
+    frost_output_meter.outside_unity = n;
+    frost_output_meter.frames = n;
 }
 API void output_fault(void)
 {

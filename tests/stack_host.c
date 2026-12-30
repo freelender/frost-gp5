@@ -1,6 +1,8 @@
 #include "slot_protocol_host.c"
 static struct {
-    uint32_t before, words[1024], after;
+    uint32_t before;
+    uint32_t words[1024];
+    uint32_t after;
 } painted;
 API void stack_init(void)
 {

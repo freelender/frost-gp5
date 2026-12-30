@@ -13,10 +13,16 @@
 #include "effects/reverbs/reverbs16.c"
 static FrostReverb16 bench_ws;
 static FrostReverbModel16 bench_rv;
-float bench_x[64], bench_y[64], bench_p[11], bench_side[64];
+float bench_x[64];
+float bench_y[64];
+float bench_p[11];
+float bench_side[64];
 float *frost_side = bench_side;
-unsigned frost_side_pos, frost_side_used, frost_stereo_output, frost_side_route_ok = 1u,
-                                                               frost_side_slot;
+unsigned frost_side_pos;
+unsigned frost_side_used;
+unsigned frost_stereo_output;
+unsigned frost_side_route_ok = 1u;
+unsigned frost_side_slot;
 uint32_t bench_rng = 1u;
 unsigned bench_t;
 void *memset(void *d, int c, unsigned n)
@@ -50,11 +56,13 @@ void bench_reset(unsigned k)
 void bench_fill(unsigned kind)
 {
     unsigned i;
-    for (i = 0; i < 64u; ++i, ++bench_t) {
+    for (i = 0; i < 64u; ++i) {
         float v = 0.0f;
         if (kind) {
-            float t = (float)bench_t * (1.0f / 48000.0f), a = 82.41f * t, b = 123.47f * t,
-                  c = 164.81f * t;
+            float t = (float)bench_t * (1.0f / 48000.0f);
+            float a = 82.41f * t;
+            float b = 123.47f * t;
+            float c = 164.81f * t;
             v = 0.12f * (frost_sin01(a - (float)(int)a) + 0.8f * frost_sin01(b - (float)(int)b) +
                          0.6f * frost_sin01(c - (float)(int)c));
             if (kind == 2 && bench_t % 17640u < 200u) {
@@ -63,12 +71,14 @@ void bench_fill(unsigned kind)
             }
         }
         bench_x[i] = v;
+        ++bench_t;
     }
 }
 void bench_block(unsigned k)
 {
     (void)k;
-    frost_side_pos = frost_side_used = 0;
+    frost_side_used = 0;
+    frost_side_pos = 0;
     frost_16_rv6_block(&bench_rv, bench_x, bench_y, 64u, bench_p);
 }
 void _start(void)

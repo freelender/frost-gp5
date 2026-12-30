@@ -27,7 +27,8 @@
 #define GP5_CYCLE_COUNT() 0u
 #include "audio.h"
 
-static int32_t link_in[FROST_NATIVE_LINK], link_out[FROST_NATIVE_LINK];
+static int32_t link_in[FROST_NATIVE_LINK];
+static int32_t link_out[FROST_NATIVE_LINK];
 static const int32_t *gp5_link_in(void)
 {
     return link_in;
@@ -78,7 +79,9 @@ enum { MODE_SAMPLES = 8192, MODES = 5, TOTAL = MODE_SAMPLES * MODES };
 enum { CASES = 4, SOUND = 48000 / 64 * 64, CASE_SAMPLES = 3 * SOUND, SETTLE = SOUND };
 static a2r_capture_t capture;
 static a2r_state_t whole;
-static int32_t model_history[45000], expected_model[TOTAL], dry[TOTAL];
+static int32_t model_history[45000];
+static int32_t expected_model[TOTAL];
+static int32_t dry[TOTAL];
 static void (*controller)(const int32_t *, int32_t *);
 
 void frost_test_dsp_start(void);
@@ -94,12 +97,15 @@ void gp5_link_start(void (*callback)(const int32_t *, int32_t *))
 
 /* Four blocks from input to output, checked sample by sample in the first part. */
 static unsigned chain_blocks;
-static int32_t chain_input[FROST_NATIVE_LINK], chain_replies[2][FROST_NATIVE_LINK];
+static int32_t chain_input[FROST_NATIVE_LINK];
+static int32_t chain_replies[2][FROST_NATIVE_LINK];
 
 /* What the computer records: every block the DSP played, one block later, whatever the frame around
  * it was. */
-static int32_t recorded[A2R_BLOCK], heard[A2R_BLOCK];
-static unsigned records, loudest;
+static int32_t recorded[A2R_BLOCK];
+static int32_t heard[A2R_BLOCK];
+static unsigned records;
+static unsigned loudest;
 void gp5_usb_audio_record(const int32_t *left, const int32_t *right)
 {
     ++records;
@@ -131,13 +137,15 @@ static void run_controller(const int32_t *in, int32_t *out, const int32_t *playe
 
 static void chain_block(const int32_t *in, int32_t *out, int damaged)
 {
-    int32_t *returning = chain_replies[chain_blocks & 1u], refused[FROST_NATIVE_LINK];
+    int32_t *returning = chain_replies[chain_blocks & 1u];
+    int32_t refused[FROST_NATIVE_LINK];
     if (damaged) {
         memcpy(refused, returning, sizeof(refused));
         --refused[LW_RTAG];
         refused[LW_FLAGS] ^= FROST_NATIVE_ALL;
     }
-    frost_test_dsp_block(in, out, chain_input, damaged ? refused : returning);
+    const int32_t *reply = damaged ? refused : returning;
+    frost_test_dsp_block(in, out, chain_input, reply);
     run_controller(chain_input, returning, out);
     ++chain_blocks;
 }
@@ -157,7 +165,8 @@ static int32_t case_input(unsigned i, unsigned impulse)
     if (impulse) {
         return i == 0 ? 1 << 30 : 0;
     }
-    double t = (double)i / FROST_NATIVE_RATE, pluck = exp(-6.0 * fmod(t, 0.25));
+    double t = (double)i / FROST_NATIVE_RATE;
+    double pluck = exp(-6.0 * fmod(t, 0.25));
     return i >= SOUND ? 0
                       : (int32_t)(2147483648.0 * 0.1 * pluck * (1 - exp(-400 * fmod(t, 0.25))) *
                                   (0.4 * sin(2073.5 * t) + 0.35 * sin(3103.0 * t) +
@@ -166,7 +175,8 @@ static int32_t case_input(unsigned i, unsigned impulse)
 
 static void settle(unsigned mask)
 {
-    int32_t silence[A2R_BLOCK] = {0}, output[A2R_BLOCK];
+    int32_t silence[A2R_BLOCK] = {0};
+    int32_t output[A2R_BLOCK];
     /* Both effects stop and clear first, so every case starts from the same empty state. */
     frost_native_enable(mask & FROST_NATIVE_BOTH);
     for (unsigned i = 0; i < SETTLE; i += A2R_BLOCK) {
@@ -181,7 +191,8 @@ static void run_case(unsigned mask, unsigned impulse, float *result)
 {
     settle(mask);
     for (unsigned i = 0; i < CASE_SAMPLES; i += A2R_BLOCK) {
-        int32_t in[A2R_BLOCK], out[A2R_BLOCK];
+        int32_t in[A2R_BLOCK];
+        int32_t out[A2R_BLOCK];
         for (unsigned j = 0; j < A2R_BLOCK; ++j) {
             in[j] = case_input(i + j, impulse);
         }
@@ -197,11 +208,14 @@ static void run_case(unsigned mask, unsigned impulse, float *result)
 static void reference_delay(const float *in, float *out)
 {
     static double line[7680];
-    double tone[2] = {0}, x1 = 0, h[3] = {0};
+    double tone[2] = {0};
+    double x1 = 0;
+    double h[3] = {0};
     const double pole = pow(1 / (1 + 2 * M_PI * 7000 / 44100), 2 * 44100.0 / 48000.0);
     memset(line, 0, sizeof(line));
     for (unsigned i = 0; i < CASE_SAMPLES; i += 2) {
-        double *slot = &line[i / 2 % 7680], u = 0.25 * x1 + 0.5 * in[i] + 0.25 * in[i + 1];
+        double *slot = &line[i / 2 % 7680];
+        double u = 0.25 * x1 + 0.5 * in[i] + 0.25 * in[i + 1];
         tone[0] += (1 - pole) * (*slot - tone[0]);
         tone[1] += (1 - pole) * (tone[0] - tone[1]);
         *slot = u + 0.291 * tone[1];
@@ -216,9 +230,11 @@ static void reference_delay(const float *in, float *out)
 
 static double relative_db(const float *signal, const float *reference, const float *dry)
 {
-    double error = 0, energy = 0;
+    double error = 0;
+    double energy = 0;
     for (unsigned i = 0; i < CASE_SAMPLES; ++i) {
-        double delta = (double)signal[i] - reference[i], wet = (double)reference[i] - dry[i];
+        double delta = (double)signal[i] - reference[i];
+        double wet = (double)reference[i] - dry[i];
         error += delta * delta;
         energy += wet * wet;
     }
@@ -253,19 +269,24 @@ static void check_post_effects(const char *directory)
         "nam-cab", "nam-cab-delay", "nam-cab-reverb", "nam-cab-delay-reverb"};
     static const unsigned masks[CASES] = {
         0, FROST_NATIVE_ECHO, FROST_NATIVE_REVERB, FROST_NATIVE_ECHO | FROST_NATIVE_REVERB};
-    static float impulse[CASES][CASE_SAMPLES], played[CASES][CASE_SAMPLES], reference[CASE_SAMPLES];
-    const unsigned latency = FROST_NATIVE_DELAY * A2R_BLOCK, echo = 15360;
+    static float impulse[CASES][CASE_SAMPLES];
+    static float played[CASES][CASE_SAMPLES];
+    static float reference[CASE_SAMPLES];
+    const unsigned latency = FROST_NATIVE_DELAY * A2R_BLOCK;
+    const unsigned echo = 15360;
 
     /* NAM and cab bypassed: the impulse reaches the effects unchanged, four blocks late. */
     for (unsigned c = 0; c < CASES; ++c) {
         run_case(masks[c], 1, impulse[c]);
     }
     for (unsigned i = 0; i < CASE_SAMPLES; ++i) {
-        assert(impulse[0][i] == (i == latency ? 0.5f : 0.0f));
+        float wanted = i == latency ? 0.5f : 0.0f;
+        assert(impulse[0][i] == wanted);
     }
 
     for (unsigned repeat = 1; repeat <= 3; ++repeat) {
-        unsigned from = latency + repeat * echo, at = from - 200;
+        unsigned from = latency + repeat * echo;
+        unsigned at = from - 200;
         for (unsigned i = from - 200; i < from + 200; ++i) {
             if (fabsf(impulse[1][i]) > fabsf(impulse[1][at])) {
                 at = i;
@@ -346,19 +367,23 @@ static void check_post_effects(const char *directory)
 
     /* Switching in the middle of a sound: every pair of settings, one second each, against a steady
      * dry input. */
-    float previous = 0, jump = 0, steady = 0;
+    float previous = 0;
+    float jump = 0;
+    float steady = 0;
     unsigned order[] = {0, 1, 3, 2, 0, 2, 3, 1, 0, 3, 0};
     for (unsigned step = 0; step < sizeof(order) / sizeof(order[0]); ++step) {
         frost_native_enable(masks[order[step]]);
         for (unsigned i = 0; i < SOUND; i += A2R_BLOCK) {
-            int32_t in[A2R_BLOCK], out[A2R_BLOCK];
+            int32_t in[A2R_BLOCK];
+            int32_t out[A2R_BLOCK];
             for (unsigned j = 0; j < A2R_BLOCK; ++j) {
                 in[j] =
                     (int32_t)(3e8 * sin(2 * M_PI * 200 * ((step * SOUND + i + j) % 240) / 48000.0));
             }
             chain_block(in, out, 0);
             for (unsigned j = 0; j < A2R_BLOCK; ++j) {
-                float sample = (float)out[j] / 2147483648.0f, slope = fabsf(sample - previous);
+                float sample = (float)out[j] / 2147483648.0f;
+                float slope = fabsf(sample - previous);
                 previous = sample;
                 if (step == 0 && i > 1024) {
                     steady = fmaxf(steady, slope);
@@ -376,7 +401,8 @@ static void check_post_effects(const char *directory)
     settle(FROST_NATIVE_ECHO);
     unsigned tail = 0;
     for (unsigned block = 0; block < 500; ++block) {
-        int32_t in[A2R_BLOCK], out[A2R_BLOCK];
+        int32_t in[A2R_BLOCK];
+        int32_t out[A2R_BLOCK];
         for (unsigned j = 0; j < A2R_BLOCK; ++j) {
             in[j] = block < 100 ? case_input(block * A2R_BLOCK + j, 0) : 0;
         }
@@ -400,7 +426,8 @@ enum { VARIANT = 3, DAMAGED = 4, OTHER_SHAPE = 5, OWN_CAB = 2 };
 static uint32_t variant[sizeof(frost_native_model) / 4];
 static uint32_t own_cab[4 + FROST_NATIVE_CAB_TAPS] = {
     0x31424143u, FROST_NATIVE_CAB_TAPS, FROST_NATIVE_RATE, 0};
-static double played_in[1 << 19], played_model[2][1 << 19];
+static double played_in[1 << 19];
+static double played_model[2][1 << 19];
 static unsigned played_count;
 static a2r_state_t reference_state[2];
 static a2r_capture_t reference_capture[2];
@@ -435,7 +462,10 @@ static unsigned play(unsigned blocks, int damage, float *largest_step, int32_t *
     static int32_t previous;
     unsigned silent = 0;
     for (unsigned block = 0; block < blocks; ++block) {
-        int32_t in[A2R_BLOCK], out[A2R_BLOCK], model[A2R_BLOCK], peak = 0;
+        int32_t in[A2R_BLOCK];
+        int32_t out[A2R_BLOCK];
+        int32_t model[A2R_BLOCK];
+        int32_t peak = 0;
         for (unsigned j = 0; j < A2R_BLOCK; ++j) {
             in[j] = (int32_t)(1.6e8 * (sin(0.0432 * (played_count + j)) +
                                        0.5 * sin(0.0811 * (played_count + j))));
@@ -475,7 +505,8 @@ static unsigned play(unsigned blocks, int damage, float *largest_step, int32_t *
 static void check_sound(const char *name, unsigned which, const float *taps)
 {
     static int32_t out[64 * A2R_BLOCK];
-    double error = 0, energy = 0;
+    double error = 0;
+    double energy = 0;
     play(64, 0, 0, out);
     unsigned from = played_count - 64 * A2R_BLOCK - FROST_NATIVE_DELAY * A2R_BLOCK;
     for (unsigned i = 0; i < 64 * A2R_BLOCK; ++i) {
@@ -499,7 +530,9 @@ static void reseal(uint32_t *data)
 static void check_files(void)
 {
     static int32_t memory[2][45000];
-    float steady = 0, step = 0, *own_taps = (float *)(own_cab + 4);
+    float steady = 0;
+    float step = 0;
+    float *own_taps = (float *)(own_cab + 4);
     memset(test_flash, 0xff, TEST_FLASH_BYTES);
     memcpy(variant, frost_native_model, sizeof(variant));
     int16_t *weights = (int16_t *)variant;
@@ -615,7 +648,8 @@ static double convolution(unsigned i, const int32_t *signal)
 static void check_whole_chain(void)
 {
     enum { QUIET = 400, BLOCKS = QUIET + 750 };
-    static frost_effects_t before, after;
+    static frost_effects_t before;
+    static frost_effects_t after;
     static int32_t model[BLOCKS * A2R_BLOCK];
     static const char *const names[] = {"gate",
                                         "drive",
@@ -670,7 +704,9 @@ static void check_whole_chain(void)
                 .order = FROST_ORDER_START}};
     int32_t frame[1 + FROST_TUNING_WORDS];
     for (unsigned c = 0; c < sizeof(masks) / sizeof(masks[0]); ++c) {
-        double error = 0, energy = 0, change = 0;
+        double error = 0;
+        double energy = 0;
+        double change = 0;
         memset(&before, 0, sizeof(before));
         memset(&after, 0, sizeof(after));
         frost_effects_start(&before);
@@ -685,14 +721,18 @@ static void check_whole_chain(void)
             frost_native_tune(&other.tuning);
             frost_effects_tune(&before, frame);
             frost_effects_tune(&after, frame);
-            before.order = after.order = other.tuning.order;
+            after.order = other.tuning.order;
+            before.order = other.tuning.order;
             while (before.gliding) { /* its back half, where settings move, is not used */
                 frost_effects_glide(&before);
             }
         }
         frost_native_enable(FROST_NATIVE_BOTH);
         for (unsigned block = 0; block < BLOCKS; ++block) {
-            int32_t in[A2R_BLOCK], out[A2R_BLOCK], expected[A2R_BLOCK], plain[A2R_BLOCK];
+            int32_t in[A2R_BLOCK];
+            int32_t out[A2R_BLOCK];
+            int32_t expected[A2R_BLOCK];
+            int32_t plain[A2R_BLOCK];
             if (block == QUIET - 50) {
                 frost_native_enable(FROST_NATIVE_BOTH | masks[c]);
             }
@@ -702,9 +742,9 @@ static void check_whole_chain(void)
             chain_block(in, out, 0);
             /* A choice is in the reply to its block, which the DSP reads three blocks later: after
              * that block's input. */
-            a2r_process(&whole,
-                        frost_effects_front(&before, in, block >= QUIET - 46 ? masks[c] : 0),
-                        model + block * A2R_BLOCK);
+            uint32_t front_mask = block >= QUIET - 46 ? masks[c] : 0;
+            a2r_process(
+                &whole, frost_effects_front(&before, in, front_mask), model + block * A2R_BLOCK);
             for (unsigned j = 0; j < A2R_BLOCK; ++j) {
                 unsigned at = block * A2R_BLOCK + j;
                 double sum = 0;
@@ -714,9 +754,11 @@ static void check_whole_chain(void)
                     sum += (double)frost_native_cab[k] *
                            model[at - FROST_NATIVE_DELAY * A2R_BLOCK - k];
                 }
-                expected[j] = plain[j] = (int32_t)sum;
+                plain[j] = (int32_t)sum;
+                expected[j] = plain[j];
             }
-            frost_effects_back(&after, expected, block >= QUIET - 47 ? masks[c] : 0);
+            uint32_t back_mask = block >= QUIET - 47 ? masks[c] : 0;
+            frost_effects_back(&after, expected, back_mask);
             for (unsigned j = 0; block >= QUIET && j < A2R_BLOCK; ++j) {
                 error += ((double)out[j] - expected[j]) * ((double)out[j] - expected[j]);
                 change += ((double)plain[j] - expected[j]) * ((double)plain[j] - expected[j]);
@@ -756,9 +798,11 @@ int main(int argc, char **argv)
     };
     const char *names[MODES] = {
         "NAM + cab", "NAM only", "both bypassed", "cab only", "NAM + cab restored"};
-    int32_t *input = chain_input, (*replies)[FROST_NATIVE_LINK] = chain_replies,
-            rejected[FROST_NATIVE_LINK];
-    double error[MODES] = {0}, energy[MODES] = {0};
+    int32_t *input = chain_input;
+    int32_t(*replies)[FROST_NATIVE_LINK] = chain_replies;
+    int32_t rejected[FROST_NATIVE_LINK];
+    double error[MODES] = {0};
+    double energy[MODES] = {0};
     unsigned first_audible_block = 0;
     assert(!a2r_capture_parse(&capture, frost_native_model, sizeof(frost_native_model)));
     assert(!a2r_bind(&whole, &capture.m, model_history, sizeof(model_history)));
@@ -768,7 +812,8 @@ int main(int argc, char **argv)
     for (unsigned i = 0; i < TOTAL; i += A2R_BLOCK) {
         unsigned block = i / A2R_BLOCK;
         unsigned mode = i / MODE_SAMPLES;
-        int32_t output[A2R_BLOCK], stale[FROST_NATIVE_LINK];
+        int32_t output[A2R_BLOCK];
+        int32_t stale[FROST_NATIVE_LINK];
         int32_t *returning = replies[block & 1u];
         if (i % MODE_SAMPLES == 0) {
             frost_native_enable(modes[mode]);
@@ -784,7 +829,8 @@ int main(int argc, char **argv)
             memcpy(stale, returning, sizeof(stale));
             --stale[LW_RTAG];
         }
-        frost_test_dsp_block(dry + i, output, input, block == 12 ? stale : returning);
+        const int32_t *reply = block == 12 ? stale : returning;
+        frost_test_dsp_block(dry + i, output, input, reply);
         if (block == 13) {
             for (unsigned j = 0; j < A2R_BLOCK; ++j) {
                 assert(output[j] == 0);

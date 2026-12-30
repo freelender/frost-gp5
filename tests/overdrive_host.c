@@ -17,19 +17,38 @@ API int od_policy(unsigned c, unsigned slot, unsigned p)
 API float od_history(unsigned c, unsigned slot, unsigned i)
 {
     FrostOverdrive *s = &chains[c].slots[slot].state.overdrive;
-    return i == 0 ? s->previous : i == 1 ? s->highpass : s->tone;
+    if (i == 0) {
+        return s->previous;
+    }
+    if (i == 1) {
+        return s->highpass;
+    }
+    return s->tone;
 }
 API int od_meta(unsigned p, unsigned field)
 {
     const FrostControlParameter *d = &frost_control_find(FROST_OVERDRIVE)->p[p];
-    return field == 0   ? d->minimum
-           : field == 1 ? d->maximum
-           : field == 2 ? d->initial
-           : field == 3 ? d->scale
-                        : d->step;
+    switch (field) {
+    case 0:
+        return d->minimum;
+    case 1:
+        return d->maximum;
+    case 2:
+        return d->initial;
+    case 3:
+        return d->scale;
+    default:
+        return d->step;
+    }
 }
 API float od_bound(unsigned p, unsigned field)
 {
     const FrostParameter *d = &frost_effect_find(FROST_OVERDRIVE)->parameters[p];
-    return field == 0 ? d->minimum : field == 1 ? d->maximum : d->initial;
+    if (field == 0) {
+        return d->minimum;
+    }
+    if (field == 1) {
+        return d->maximum;
+    }
+    return d->initial;
 }

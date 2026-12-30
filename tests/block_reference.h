@@ -24,12 +24,14 @@ static float ref_phase90_sample(FrostPhase90 *s, float x, const float *p)
     float c;
     unsigned i;
     /* Break frequency updated at an 8-sample control rate (<= 10 Hz LFO). */
-    if (!(s->n++ & 7u)) {
+    unsigned tick = s->n++;
+    if (!(tick & 7u)) {
         float u = 0.5f + 0.5f * frost_triangle01(s->phase);
         s->c = frost_allpass_coef(180.0f * frost_exp2(3.807f * u));
     }
     c = s->c;
-    y = x + (p[1] > 0.5f ? 0.45f : 0.0f) * s->fb;
+    float feedback_gain = p[1] > 0.5f ? 0.45f : 0.0f;
+    y = x + feedback_gain * s->fb;
     for (i = 0; i < 4; ++i) {
         y = frost_allpass1(&s->ap[i], y, c);
     }
@@ -79,7 +81,8 @@ static void ref_ring_write(FrostModState *s, float v)
 {
     FrostModulation *m = s->ring;
     m->line.samples[m->position] = frost_rail(v, 4.0f);
-    if (++m->position == FROST_MOD_SAMPLES) {
+    ++m->position;
+    if (m->position == FROST_MOD_SAMPLES) {
         m->position = 0;
     }
     if (m->valid < FROST_MOD_SAMPLES) {
@@ -105,7 +108,8 @@ static float ref_mistress_sample(FrostModState *s, float x, const float *p)
 static float ref_m117_sample(FrostModState *s, float x, const float *p)
 {
     float d = 0.25f + 5.5f * p[0] * 0.01f + 4.0f * p[1] * 0.01f * frost_triangle01(s->phase);
-    float wet = ref_bbd_filter(s, ref_ring_read(s, MS(d < 0.1f ? 0.1f : d)), 9000.0f);
+    float delay_ms = d < 0.1f ? 0.1f : d;
+    float wet = ref_bbd_filter(s, ref_ring_read(s, MS(delay_ms)), 9000.0f);
     ref_ring_write(s, x + 0.92f * p[3] * 0.01f * wet);
     s->phase = frost_phase_advance(s->phase, p[2]);
     return 0.5f * (x + wet);
@@ -131,7 +135,7 @@ static float ref_vb2_sample(FrostModState *s, float x, const float *p)
 }
 static float ref_rotary_sample(FrostRotary *s, float x, const float *p)
 {
-    float fast = p[0] > 1.5f ? 1.4f : p[0] > 0.5f ? 1.0f : 0.0f;
+    float fast = 0.0f;
     float depth = p[1] * 0.01f;
     float bal = p[2] * 0.01f; /* + TURBO */
     float lo;
@@ -147,6 +151,11 @@ static float ref_rotary_sample(FrostRotary *s, float x, const float *p)
     unsigned i;
     unsigned j;
     unsigned k;
+    if (p[0] > 1.5f) {
+        fast = 1.4f;
+    } else if (p[0] > 0.5f) {
+        fast = 1.0f;
+    }
     s->horn_rate += (0.8f + 6.0f * fast - s->horn_rate) * 3.472875e-05f;
     s->drum_rate += (0.67f + 5.23f * fast - s->drum_rate) * 8.360625e-06f;
     s->horn_phase = frost_phase_advance(s->horn_phase, s->horn_rate);
@@ -202,8 +211,8 @@ static float ref_swell_sample(FrostSwell *s, float x, const float *p)
 {
     float a = frost_absf(x);
     float th = frost_db_to_gain(-30.0f - 0.3f * p[1]);
-    s->env += (a - s->env) *
-              (a > s->env ? 0.0204147938f : 0.00034913039f); /* ~1 ms attack, ~60 ms release */
+    float follow = a > s->env ? 0.0204147938f : 0.00034913039f; /* ~1 ms attack, ~60 ms release */
+    s->env += (a - s->env) * follow;
     if (s->env < 0.5f * th) {
         s->gain = 0.0f;
     } else if (s->gain < 1.0f) {
@@ -223,7 +232,8 @@ static float ref_ns1x_sample(FrostNS1X *s, float x, const float *p)
     if (p[3] > 1.5f) {
         return 0.0f;
     }
-    if (!(s->n++ & 15u)) {
+    unsigned tick = s->n++;
+    if (!(tick & 15u)) {
         s->thr = frost_db_to_gain(-90.0f + 0.7f * p[0]);
         s->floor = frost_db_to_gain(-0.8f * p[2]);
         s->release = frost_time_ms(5.0f + 14.95f * p[1]);
@@ -233,13 +243,17 @@ static float ref_ns1x_sample(FrostNS1X *s, float x, const float *p)
         float a = frost_absf(b[i]);
         float v;
         float target;
-        s->env[i] +=
-            (a - s->env[i]) * (a > s->env[i] ? frost_time_ms(0.15f) : frost_time_ms(12.0f));
+        float follow = a > s->env[i] ? frost_time_ms(0.15f) : frost_time_ms(12.0f);
+        s->env[i] += (a - s->env[i]) * follow;
         v = s->env[i] / s->thr;
-        target = gate ? (v > 1.0f ? 1.0f : 0.0f) : frost_clampf(v * v, 0.0f, 1.0f);
+        if (gate) {
+            target = v > 1.0f ? 1.0f : 0.0f;
+        } else {
+            target = frost_clampf(v * v, 0.0f, 1.0f);
+        }
         target = s->floor + (1.0f - s->floor) * target;
-        s->gain[i] +=
-            (target - s->gain[i]) * (target > s->gain[i] ? frost_time_ms(0.2f) : s->release);
+        float gain_follow = target > s->gain[i] ? frost_time_ms(0.2f) : s->release;
+        s->gain[i] += (target - s->gain[i]) * gain_follow;
         y += b[i] * s->gain[i];
     }
     return y;
@@ -257,7 +271,8 @@ static float ref_multiband_sample(FrostMultiband *s, float x, const float *p)
     frost_split3(s->split, x, b);
     for (i = 0; i < 3; ++i) {
         float a = frost_absf(b[i]);
-        s->env[i] += (a - s->env[i]) * (a > s->env[i] ? s->attack : s->release);
+        float follow = a > s->env[i] ? s->attack : s->release;
+        s->env[i] += (a - s->env[i]) * follow;
         if (update) {
             float over = frost_gain_to_db(s->env[i]) - p[i];
             float db = over > 0.0f ? over * (1.0f / p[3] - 1.0f) : 0.0f;
@@ -275,7 +290,8 @@ static float ref_foxx_sample(FrostFoxx *s, float x, const float *p)
     unsigned i;
     unsigned stages = p[3] > 0.5f ? 10u : 6u;
     s->phase = frost_phase_advance(s->phase, p[0]);
-    if (!(s->n++ & 7u)) {
+    unsigned tick = s->n++;
+    if (!(tick & 7u)) {
         float sweep =
             p[5] > 0.5f ? p[4] * 0.01f : 0.5f + 0.005f * p[1] * frost_triangle01(s->phase);
         s->coef = frost_allpass_coef(140.0f + 2700.0f * sweep * sweep);
@@ -293,7 +309,8 @@ static float ref_autowah_sample(FrostAutowah *s, float x, const float *p)
     float sweep;
     float y;
     int mode = (int)p[3];
-    s->env += (a - s->env) * (a > s->env ? frost_time_ms(2.0f) : frost_time_ms(p[2]));
+    float follow = a > s->env ? frost_time_ms(2.0f) : frost_time_ms(p[2]);
+    s->env += (a - s->env) * follow;
     s->phase = frost_phase_advance(s->phase, p[6]);
     sweep = frost_clampf(s->env * p[0] * 0.15f, 0.0f, 1.0f);
     if (mode == 1) {
@@ -302,31 +319,60 @@ static float ref_autowah_sample(FrostAutowah *s, float x, const float *p)
     if (mode == 4) {
         sweep = 0.5f + 0.5f * frost_triangle01(s->phase);
     }
-    if (!(s->n++ & 7u)) {
+    unsigned tick = s->n++;
+    if (!(tick & 7u)) {
         float f;
         if (mode == 3) { /* Public vowel formant targets, A E I O U; no tables in relocated code. */
             int v1 = (int)p[4];
             int v2 = (int)p[5];
-            float lo1 = v1 == 0   ? 800.0f
-                        : v1 == 1 ? 500.0f
-                        : v1 == 2 ? 300.0f
-                        : v1 == 3 ? 500.0f
-                                  : 350.0f;
-            float lo2 = v2 == 0   ? 800.0f
-                        : v2 == 1 ? 500.0f
-                        : v2 == 2 ? 300.0f
-                        : v2 == 3 ? 500.0f
-                                  : 350.0f;
-            float hi1 = v1 == 0   ? 1150.0f
-                        : v1 == 1 ? 1900.0f
-                        : v1 == 2 ? 2300.0f
-                        : v1 == 3 ? 900.0f
-                                  : 700.0f;
-            float hi2 = v2 == 0   ? 1150.0f
-                        : v2 == 1 ? 1900.0f
-                        : v2 == 2 ? 2300.0f
-                        : v2 == 3 ? 900.0f
-                                  : 700.0f;
+            float lo1;
+            float lo2;
+            float hi1;
+            float hi2;
+            switch (v1) {
+            case 0:
+                lo1 = 800.0f;
+                hi1 = 1150.0f;
+                break;
+            case 1:
+                lo1 = 500.0f;
+                hi1 = 1900.0f;
+                break;
+            case 2:
+                lo1 = 300.0f;
+                hi1 = 2300.0f;
+                break;
+            case 3:
+                lo1 = 500.0f;
+                hi1 = 900.0f;
+                break;
+            default:
+                lo1 = 350.0f;
+                hi1 = 700.0f;
+                break;
+            }
+            switch (v2) {
+            case 0:
+                lo2 = 800.0f;
+                hi2 = 1150.0f;
+                break;
+            case 1:
+                lo2 = 500.0f;
+                hi2 = 1900.0f;
+                break;
+            case 2:
+                lo2 = 300.0f;
+                hi2 = 2300.0f;
+                break;
+            case 3:
+                lo2 = 500.0f;
+                hi2 = 900.0f;
+                break;
+            default:
+                lo2 = 350.0f;
+                hi2 = 700.0f;
+                break;
+            }
             s->g[0] = frost_svf_g(lo1 + sweep * (lo2 - lo1));
             s->g[1] = frost_svf_g(hi1 + sweep * (hi2 - hi1));
             s->damping = 0.18f;
@@ -363,7 +409,8 @@ static inline float ref_sd1_step(FrostDrive2 *s, float x, const float *p)
     v = frost_lp(&s->z[1], v, frost_onepole(fc));
     y = v >= 0.0f ? v * (1.0f / 0.45f) : v * (1.0f / 0.9f);
     y = frost_soft_clip_aa(&s->z[2], y);
-    y = x + (y >= 0.0f ? 0.45f : 0.9f) * y;
+    float side_gain = y >= 0.0f ? 0.45f : 0.9f;
+    y = x + side_gain * y;
     lp = frost_lp(&s->z[4], y, frost_onepole(1000.0f));
     out = lp + (0.1f + 1.2f * tone) * (y - lp);
     out = frost_lp(&s->z[5], out, frost_onepole(8000.0f));
@@ -453,12 +500,14 @@ static float ref_dynacomp_sample(FrostDynaComp *s, float x, const float *p)
         k = 6.0f * s->sm;
         y = x * (1.0f + 15.0f * sens * sens) / (1.0f + k * k);
         r = frost_absf(frost_bass_split(&s->sc, y, frost_onepole(100.0f)));
-        s->env += (r - s->env) * (r > s->env ? ref_time_coef(15.0f) : ref_time_coef(500.0f));
+        float follow = r > s->env ? ref_time_coef(15.0f) : ref_time_coef(500.0f);
+        s->env += (r - s->env) * follow;
         s->sm += (s->env - s->sm) * ref_time_coef(20.0f);
     } else {
         y = x * (1.0f + 15.0f * sens * sens) / (1.0f + k * k);
         r = frost_absf(y);
-        s->env += (r - s->env) * (r > s->env ? ref_time_coef(2.0f) : ref_time_coef(500.0f));
+        float follow = r > s->env ? ref_time_coef(2.0f) : ref_time_coef(500.0f);
+        s->env += (r - s->env) * follow;
     }
     y = frost_lp(&s->lp, y, frost_onepole(8000.0f));
     return frost_rail(0.8f * y * frost_level(p[0]), 8.0f);
@@ -469,18 +518,37 @@ static float ref_compplus_sample(FrostCompPlus *s, float x, const float *p)
     float blend = p[2] * 0.01f;
     float c;
     float hi;
-    unsigned mode = p[4] > 1.5f ? 2u : p[4] > 0.5f ? 1u : 0u;
-    float in = mode == 1u ? 0.7f * x : x;
-    float r = mode == 2u ? frost_absf(frost_bass_split(&s->sc, in, frost_onepole(100.0f)))
-                         : frost_absf(in);
-    s->env += (r - s->env) * (r > s->env ? (mode == 2u   ? ref_time_coef(20.0f)
-                                            : mode == 1u ? ref_time_coef(8.0f)
-                                                         : ref_time_coef(3.0f))
-                                         : (mode == 2u   ? ref_time_coef(600.0f)
-                                            : mode == 1u ? ref_time_coef(400.0f)
-                                                         : ref_time_coef(250.0f)));
+    unsigned mode = 0u;
+    float in;
+    float r;
+    float time_ms;
+    if (p[4] > 1.5f) {
+        mode = 2u;
+    } else if (p[4] > 0.5f) {
+        mode = 1u;
+    }
+    in = mode == 1u ? 0.7f * x : x;
+    r = mode == 2u ? frost_absf(frost_bass_split(&s->sc, in, frost_onepole(100.0f)))
+                   : frost_absf(in);
+    if (r > s->env) { /* attack */
+        time_ms = 3.0f;
+        if (mode == 2u) {
+            time_ms = 20.0f;
+        } else if (mode == 1u) {
+            time_ms = 8.0f;
+        }
+    } else { /* release */
+        time_ms = 250.0f;
+        if (mode == 2u) {
+            time_ms = 600.0f;
+        } else if (mode == 1u) {
+            time_ms = 400.0f;
+        }
+    }
+    s->env += (r - s->env) * ref_time_coef(time_ms);
     /* Gain computer and shelf factor at a 4-sample control rate. */
-    if (!(s->n++ & 3u)) {
+    unsigned tick = s->n++;
+    if (!(tick & 3u)) {
         float sus = p[0] * 0.01f;
         float thr = -12.0f - 30.0f * sus;
         float ratio = 2.0f + 8.0f * sus;
@@ -519,7 +587,8 @@ static float ref_ns2_sample(FrostNS2 *s, float x, const float *p)
         s->close = 0.6f * s->thr;
         s->rel = ref_time_coef(5.0f * frost_exp2(p[1] * 0.0864f));
     }
-    s->env += (sc - s->env) * (sc > s->env ? 0.5f : ref_time_coef(15.0f));
+    float follow = sc > s->env ? 0.5f : ref_time_coef(15.0f);
+    s->env += (sc - s->env) * follow;
     thr = s->thr;
     close = s->close;
     if (s->open) {
@@ -539,7 +608,8 @@ static float ref_ns2_sample(FrostNS2 *s, float x, const float *p)
             target = 1.0f;
         }
     }
-    s->gain += (target - s->gain) * (target > s->gain ? ref_time_coef(0.5f) : s->rel);
+    float gain_follow = target > s->gain ? ref_time_coef(0.5f) : s->rel;
+    s->gain += (target - s->gain) * gain_follow;
     return x * s->gain;
 }
 
@@ -610,7 +680,8 @@ static float ref_bass_sample(FrostBass *s, float x, const float *p)
     /* Every other cycle inverted: half the frequency, joined at the zero crossings;
      * 0.75 below brings it back to about the input level (Node model, 30/11). */
     sub = z[7] * u * ei;
-    z[9] += 0.00413513204f * ((ei > REF_BASS_FLOOR ? 1.0f : 0.0f) - z[9]); /* gate, ~5 ms */
+    float open = ei > REF_BASS_FLOOR ? 1.0f : 0.0f;
+    z[9] += 0.00413513204f * (open - z[9]); /* gate, ~5 ms */
     if (p[2] != z[12]) {
         z[12] = p[2];
         z[13] = frost_onepole(frost_taper_log(p[2], 100.0f, 4.32192809f));

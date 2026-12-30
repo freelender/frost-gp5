@@ -21,7 +21,8 @@ API void nb_start(unsigned cab, float scale)
     nb_scale = scale;
     frost_nam_fn = nb_wire;
     frost_instance_init_workspace(&nb, FROST_NAM, &nb_ring);
-    nb.wet = nb.wet_target = 1.0f;
+    nb.wet_target = 1.0f;
+    nb.wet = 1.0f;
 }
 API void nb_cab(unsigned cab)
 {

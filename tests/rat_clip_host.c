@@ -9,7 +9,8 @@
 #else
 #define API __attribute__((visibility("default")))
 #endif
-static FrostDrive rc_new, rc_ref;
+static FrostDrive rc_new;
+static FrostDrive rc_ref;
 API void rc_reset(void)
 {
     frost_drive_reset(&rc_new);

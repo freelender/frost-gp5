@@ -27,16 +27,29 @@ void frost_bts_rate(uint32_t r)
 #endif
 static uint32_t reg[0x400 / 4];
 static uint16_t mem[0x4000 / 2];
-static double t, caller_t0,
-    caller_rate;                  /* the caller's slot grid: slot k starts at t0 + k * 625 * rate */
-static uint32_t base, caller_clk; /* our clock at t = 0; the caller's at its slot 0 */
+static double t;
+/* the caller's slot grid: slot k starts at t0 + k * 625 * rate */
+static double caller_t0;
+static double caller_rate;
+/* our clock at t = 0; the caller's at its slot 0 */
+static uint32_t base;
+static uint32_t caller_clk;
 static uint32_t pend;
-static int running = -1, over; /* the entry the core is at; times one was written under it */
-static int calling, silent, irqs_off, wedge, fault_at, corrupt, answer_only;
+/* the entry the core is at; times one was written under it */
+static int running = -1;
+static int over;
+static int calling;
+static int silent;
+static int irqs_off;
+static int wedge;
+static int fault_at;
+static int corrupt;
+static int answer_only;
 static double irq_delay;
 static unsigned rx_at; /* which receive descriptor is next */
-static int stuck,
-    resets; /* switched off in the middle of a window: it skips the later ones until a reset */
+/* switched off in the middle of a window: it skips the later ones until a reset */
+static int stuck;
+static int resets;
 /* what the caller asks, one after the other's answer; the last one wants none */
 static const uint8_t asks[8][12] = {{37 << 1, 8, 2, 0, 1, 0},
                                     {39 << 1, 0xFF},
@@ -47,17 +60,36 @@ static const uint8_t asks[8][12] = {{37 << 1, 8, 2, 0, 1, 0},
                                     {49 << 1},
                                     {11 << 1}};
 static uint8_t replies[20][20];
-static int asked, answered, waiting, twice, repeat, again;
+static int asked;
+static int answered;
+static int waiting;
+static int twice;
+static int repeat;
+static int again;
 static unsigned seqn;
-static uint8_t to_send[8][20], came[600]; /* L2CAP: the caller's pieces (LLID, length, bytes); ours
-                                             as they came: LLID | length << 3, bytes */
-static int pieces, piece, came_n, big;
+/* L2CAP: the caller's pieces (LLID, length, bytes); ours
+   as they came: LLID | length << 3, bytes */
+static uint8_t to_send[8][20];
+static uint8_t came[600];
+static int pieces;
+static int piece;
+static int came_n;
+static int big;
 static uint8_t caller_addr[6] = {0x56, 0x34, 0x12, 0x9A, 0xBC, 0xDE};
 static struct {
-    int early, bad_parity, window_us, every, irq_calls, heard, fresh, wrong_clock, first_after;
+    int early;
+    int bad_parity;
+    int window_us;
+    int every;
+    int irq_calls;
+    int heard;
+    int fresh;
+    int wrong_clock;
+    int first_after;
 } sim;
 /* the CPU's cycle count: 426.67 a us, and up to 1023 more by chance; or as h_stir says */
-static uint32_t chance = 1, set_cycles;
+static uint32_t chance = 1;
+static uint32_t set_cycles;
 static int cycles_set;
 uint32_t btc_host_cycles(void)
 {
@@ -164,14 +196,20 @@ static void deliver(unsigned type, const uint8_t *body, unsigned n, double when)
     if (type == 3u && !twice) {
         seqn ^= 1u;
     }
-    mem[(d + 4) / 2] =
-        (uint16_t)(type << 3 | (type == 2u ? 0x280u : 1u) | (type == 3u ? seqn << 9 : 0u));
+    {
+        unsigned flags = 1u;
+        unsigned seq_bit = type == 3u ? seqn << 9 : 0u;
+        if (type == 2u) {
+            flags = 0x280u;
+        }
+        mem[(d + 4) / 2] = (uint16_t)(type << 3 | flags | seq_bit);
+    }
     if ((type == 3u && n < 200u) || type == 15u) {
         mem[(d + 6) / 2] = (uint16_t)(llid | 4u | n << 3);
     }
+    unsigned buffer_at = (type == 3u || type == 15u) && llid != 3u ? 10u : 12u;
     for (i = 0; i < n; i += 2u) {
-        mem[(mem[(d + ((type == 3u || type == 15u) && llid != 3u ? 10u : 12u)) / 2] + i) / 2] =
-            (uint16_t)(body[i] | body[i + 1u] << 8);
+        mem[(mem[(d + buffer_at) / 2] + i) / 2] = (uint16_t)(body[i] | body[i + 1u] << 8);
     }
     mem[(d + 8u) / 2] = (uint16_t)((rx_at * 26u) << 8 | 0xC4u); /* the channel; -60 dBm */
     mem[d / 2] |= 0x8000u;
@@ -203,7 +241,9 @@ static unsigned found_n;
 static uint8_t found[80];
 static int too_early;
 static uint32_t hop_at;
-static int hop_to, hop_was, deaf;
+static int hop_to;
+static int hop_was;
+static int deaf;
 static double window(uint32_t e, double start) /* one entry; returns when it ends */
 {
     unsigned mode = mem[LINK / 2] & 31u;
@@ -259,7 +299,9 @@ static double window(uint32_t e, double start) /* one entry; returns when it end
         stamp(g);
         deliver(2, fhs, 18, g);
         calling = 0;
-        asked = answered = waiting = 0;
+        waiting = 0;
+        answered = 0;
+        asked = 0;
         sim.fresh = 1;
         return g + 625.0;
     }
@@ -292,10 +334,13 @@ static double window(uint32_t e, double start) /* one entry; returns when it end
                 int i2;
                 int same = 1;
                 for (i2 = 0; i2 < 5; i2++) {
-                    same &=
-                        mem[(LINK + L_MAP) / 2 + i2] == (now_fewer ? (i2 == 4 ? 0x7000u : 0x0F0Fu)
-                                                         : i2 == 4 ? 0x7FFFu
-                                                                   : 0xFFFFu);
+                    unsigned expected = 0xFFFFu;
+                    if (now_fewer) {
+                        expected = i2 == 4 ? 0x7000u : 0x0F0Fu;
+                    } else if (i2 == 4) {
+                        expected = 0x7FFFu;
+                    }
+                    same &= mem[(LINK + L_MAP) / 2 + i2] == expected;
                 }
                 if ((mem[(LINK + L_ID) / 2] >> 14 & 1u) != (unsigned)now_fewer || !same) {
                     deaf++;
@@ -401,11 +446,22 @@ API void sim_start(uint32_t our, uint32_t theirs, double phase, double ppm, int 
     found_n = 0;
     too_early = 0;
     hop_at = 0;
-    hop_to = hop_was = deaf = 0;
-    pieces = piece = came_n = big = 0;
+    deaf = 0;
+    hop_was = 0;
+    hop_to = 0;
+    big = 0;
+    came_n = 0;
+    piece = 0;
+    pieces = 0;
     llid = 3u;
     twice = 0;
-    calling = silent = irqs_off = wedge = fault_at = corrupt = answer_only = 0;
+    answer_only = 0;
+    corrupt = 0;
+    fault_at = 0;
+    wedge = 0;
+    irqs_off = 0;
+    silent = 0;
+    calling = 0;
     irq_delay = delay;
     frost_btc_start(a);
 }
@@ -430,7 +486,8 @@ API void sim_run(double ms, double loop)
     static double kept_irq = 1e18;
     static int busy;
     if (t == 0) {
-        kept_ends = kept_irq = 1e18;
+        kept_irq = 1e18;
+        kept_ends = 1e18;
         busy = 0;
     }
     ends = kept_ends;

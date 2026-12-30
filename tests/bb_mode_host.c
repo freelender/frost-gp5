@@ -10,7 +10,8 @@
 #else
 #define API __attribute__((visibility("default")))
 #endif
-static FrostDrive bm_new, bm_ref;
+static FrostDrive bm_new;
+static FrostDrive bm_ref;
 API void bm_reset(void)
 {
     frost_drive_reset(&bm_new);

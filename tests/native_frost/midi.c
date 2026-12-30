@@ -41,7 +41,9 @@ static void restart(void)
         fp_end(1);
     }
     memcpy(keep, host_files, sizeof keep);
-    fp_dead = fp_cut = fp_pieces = 0;
+    fp_pieces = 0;
+    fp_cut = 0;
+    fp_dead = 0;
     ge_init();
     host_load_budget = 211000u;
     memcpy(host_files, keep, sizeof keep);
@@ -232,7 +234,8 @@ int main(int c, char **v)
         cc(3, 64);
         settle();
         check("63 is off, 64 is on", ok && mask() == 0x1ffu);
-        for (m = 0, ok = 1; m < 64; ++m) {
+        ok = 1;
+        for (m = 0; m < 64; ++m) {
             cc(106, m);
             cc(107, m & 7);
             settle();
@@ -560,7 +563,8 @@ int main(int c, char **v)
         check("  and it is the chain once the tuner closes",
               ge_view() != TUNER && !ge_tuner(3) && ge_current_preset() == 24 &&
                   ge_actual_type(8) == FROST_RV6 && !ge_faults());
-        for (k = 0, ok = 1; k < 2; ++k) {
+        ok = 1;
+        for (k = 0; k < 2; ++k) {
             for (i = 0; i < 60; ++i) {
                 unsigned to = i & 1 ? 24 : 20;
                 cc(105, 127);
@@ -728,7 +732,16 @@ int main(int c, char **v)
             if (a == 105 || a == 100) {
                 continue;
             }
-            ge_midi((s & 3) ? 11 : s & 4 ? 12 : 15, (s & 3) ? 0xb0 : s & 4 ? 0xc0 : 0xf8, a, b);
+            unsigned channel = 15;
+            unsigned status = 0xf8;
+            if (s & 3) {
+                channel = 11;
+                status = 0xb0;
+            } else if (s & 4) {
+                channel = 12;
+                status = 0xc0;
+            }
+            ge_midi(channel, status, a, b);
             if (!(i & 31)) {
                 run(1);
             }

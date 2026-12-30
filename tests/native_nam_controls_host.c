@@ -11,16 +11,24 @@
 #include "audio.h"
 
 struct ble_state ble;
-uint32_t frost_ble_empty, frost_ble_worst_us = 41, frost_ble_request_us;
-volatile uint32_t gp5_flash_hold_worst = 640, gp5_flash_windows;
+uint32_t frost_ble_empty;
+uint32_t frost_ble_worst_us = 41;
+uint32_t frost_ble_request_us;
+volatile uint32_t gp5_flash_hold_worst = 640;
+volatile uint32_t gp5_flash_windows;
 static int advertising;
 void gp5_bt_set_enabled(int on)
 {
     advertising = on;
 }
 
-static uint32_t now, blocks;
-static unsigned heard_mask, heard_capture, heard_cab, busy, fault;
+static uint32_t now;
+static uint32_t blocks;
+static unsigned heard_mask;
+static unsigned heard_capture;
+static unsigned heard_cab;
+static unsigned busy;
+static unsigned fault;
 static uint16_t panel[GP5_SCREEN_W * GP5_SCREEN_H];
 
 uint32_t gp5_ms(void)
@@ -108,8 +116,8 @@ static void shot(const char *directory, const char *name)
 
 static void put(unsigned kind, unsigned slot, const char *name)
 {
-    uint32_t data[4] = {slot, 1, 2, 3},
-             address = kind == FROST_STORE_CAPTURE
+    uint32_t data[4] = {slot, 1, 2, 3};
+    uint32_t address = kind == FROST_STORE_CAPTURE
                            ? FROST_STORE_BASE + 2 * (slot - 1) * FROST_STORE_CAPTURE_BANK
                            : FROST_STORE_CABS + 2 * (slot - 1) * FROST_STORE_CAB_BANK;
     frost_store_header_t header = {FROST_STORE_MAGIC,
@@ -213,21 +221,23 @@ int main(int argc, char **argv)
                                        FROST_NATIVE_ECHO,
                                        FROST_NATIVE_REVERB};
     fw_para_turn(-20);
-    for (unsigned slot = 0; slot < 10; ++slot, fw_para_turn(1)) {
+    for (unsigned slot = 0; slot < 10; ++slot) {
         unsigned before = heard_mask;
         fw_foot_down();
         assert(heard_mask == (before ^ chain[slot]));
         fw_foot_down();
         assert(heard_mask == before);
         if (slot == 4 || slot == 5) {
+            fw_para_turn(1); /* on to the next block */
             continue;
         }
-        static const uint8_t first[10] = {16, 32, 35, 17, 0, 0, 20, 23, 26, 29},
-                             lines[10] = {1, 3, 2, 3, 0, 0, 3, 3, 3, 3};
-        unsigned id = first[slot], count = lines[slot];
+        static const uint8_t first[10] = {16, 32, 35, 17, 0, 0, 20, 23, 26, 29};
+        static const uint8_t lines[10] = {1, 3, 2, 3, 0, 0, 3, 3, 3, 3};
+        unsigned id = first[slot];
+        unsigned count = lines[slot];
         fw_para_click();
         fw_para_turn(-3); /* stays on the first setting */
-        for (unsigned line = 0; line < count; ++line, fw_para_turn(1)) {
+        for (unsigned line = 0; line < count; ++line) {
             uint32_t was = value(id + line);
             frost_tuning_t old = heard;
             assert(was == frost_setting[id + line - 16].initial);
@@ -236,18 +246,33 @@ int main(int argc, char **argv)
             fw_para_turn(1);
             assert(value(id + line) == was + 1 && memcmp(&old, &heard, sizeof(heard)));
             if (!line) {
-                shot(directory,
-                     slot == 3   ? "drive-editing"
-                     : slot == 1 ? "wah-editing"
-                     : slot == 2 ? "comp-editing"
-                     : slot == 6 ? "eq-editing"
-                     : slot == 8 ? "delay-editing"
-                                 : "page");
+                const char *picture = "page";
+                switch (slot) {
+                case 1:
+                    picture = "wah-editing";
+                    break;
+                case 2:
+                    picture = "comp-editing";
+                    break;
+                case 3:
+                    picture = "drive-editing";
+                    break;
+                case 6:
+                    picture = "eq-editing";
+                    break;
+                case 8:
+                    picture = "delay-editing";
+                    break;
+                default:
+                    break;
+                }
+                shot(directory, picture);
             }
             wait(100);
             fw_para_turn(-1);
             assert(value(id + line) == was && !memcmp(&old, &heard, sizeof(heard)));
             fw_para_click();
+            fw_para_turn(1); /* on to the next setting */
         }
         fw_foot_down(); /* on the page too */
         assert(heard_mask == (before ^ chain[slot]));
@@ -258,6 +283,7 @@ int main(int argc, char **argv)
         }
         fw_para_click();
         assert(heard_mask == before);
+        fw_para_turn(1); /* on to the next block */
     }
     fw_foot_down();
     fw_foot_down();
@@ -295,7 +321,9 @@ int main(int argc, char **argv)
 
     /* All of it comes back at the next start; nothing is written while nothing changes or while a
      * file loads. */
-    heard_capture = heard_cab = heard_mask = 0;
+    heard_mask = 0;
+    heard_cab = 0;
+    heard_capture = 0;
     frost_tuning_t kept = heard;
     memset(&heard, 0, sizeof(heard));
     fw_init();
@@ -416,9 +444,13 @@ int main(int argc, char **argv)
     assert(!fw_param_set(6, 0) && !fw_param_set(5, 5) && !fw_param_set(14, 4) &&
            !fw_param_set(7, 10));
     assert(fw_param_set(14, 5) && value(13) == 4 && value(14) == 5 && heard.order >> 24 == 8);
-    for (unsigned i = 0, seed = 5; i < 5000; ++i) {
+    unsigned seed = 5;
+    for (unsigned i = 0; i < 5000; ++i) {
         seed = seed * 1664525u + 1013904223u;
-        unsigned place = (seed >> 16) % 10, block = (seed >> 24) % 11, seen = 0, nam = 0;
+        unsigned place = (seed >> 16) % 10;
+        unsigned block = (seed >> 24) % 11;
+        unsigned seen = 0;
+        unsigned nam = 0;
         uint32_t was = heard.order;
         if (fw_param_set(5 + place, block)) {
             assert(value(5 + place) == block);
@@ -433,7 +465,8 @@ int main(int argc, char **argv)
                heard.order >> 24 == nam);
     }
     wait(2500);
-    uint32_t order = heard.order, places[10];
+    uint32_t order = heard.order;
+    uint32_t places[10];
     for (unsigned at = 0; at < 10; ++at) {
         places[at] = value(5 + at);
     }

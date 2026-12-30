@@ -196,7 +196,8 @@ static void check_turning(void)
     float worst = 0;
     unsigned which = 0;
     for (unsigned i = 0; i < FROST_SETTINGS; ++i) {
-        float steady = 0, turning = 0;
+        float steady = 0;
+        float turning = 0;
         unsigned block = 0;
         defaults();
         memset(&fx, 0, sizeof(fx));
@@ -212,7 +213,9 @@ static void check_turning(void)
             }
         }
         /* 5 counts every 20 ms */
-        for (int at = frost_setting[i].most, way = -5, turns = 0; turns < 4;) {
+        int at = frost_setting[i].most;
+        int way = -5;
+        for (int turns = 0; turns < 4;) {
             at += way;
             if (at <= 0 || at >= frost_setting[i].most) {
                 at = at <= 0 ? 0 : frost_setting[i].most;
@@ -285,9 +288,13 @@ static void check_extremes(void)
             for (unsigned i = 0; i < FROST_SETTINGS; ++i) {
                 random = random * 1664525u + 1013904223u;
                 unsigned pick = random >> 24;
-                value[i] = pick < 80    ? 0
-                           : pick < 160 ? frost_setting[i].most
-                                        : (uint8_t)(pick % (frost_setting[i].most + 1u));
+                if (pick < 80) {
+                    value[i] = 0;
+                } else if (pick < 160) {
+                    value[i] = frost_setting[i].most;
+                } else {
+                    value[i] = (uint8_t)(pick % (frost_setting[i].most + 1u));
+                }
             }
         }
         if (block == 30000) {
@@ -301,7 +308,10 @@ static void check_extremes(void)
         send(0);
         for (unsigned i = 0; i < FROST_POST_FRAMES; ++i) {
             random = random * 1664525u + 1013904223u;
-            samples[i] = block >= 34000 ? 0 : random >> 31 ? INT32_MAX : INT32_MIN;
+            samples[i] = 0;
+            if (block < 34000) {
+                samples[i] = random >> 31 ? INT32_MAX : INT32_MIN;
+            }
         }
         memmove(samples, frost_effects_front(&fx, samples, FROST_NATIVE_ALL), sizeof(samples));
         frost_effects_back(&fx, samples, FROST_NATIVE_ALL);

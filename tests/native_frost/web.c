@@ -6,12 +6,18 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
-static uint8_t host_files[33u * 4096u], web_store[0xdc000u], web_nothing[4096];
+static uint8_t host_files[33u * 4096u];
+static uint8_t web_store[0xdc000u];
+static uint8_t web_nothing[4096];
 static uint8_t *web_flash(uint32_t a)
 {
-    return a >= 0x13f000u && a < 0x160000u   ? host_files + (a - 0x13f000u)
-           : a >= 0x060000u && a < 0x13c000u ? web_store + (a - 0x060000u)
-                                             : web_nothing;
+    if (a >= 0x13f000u && a < 0x160000u) {
+        return host_files + (a - 0x13f000u);
+    }
+    if (a >= 0x060000u && a < 0x13c000u) {
+        return web_store + (a - 0x060000u);
+    }
+    return web_nothing;
 }
 /* the driver's own limits (tools/build_native_frost.py FILES, STORE) */
 static int web_refused(uint32_t a, uint32_t n)
@@ -120,8 +126,12 @@ static int serve(void)
 {
     uint8_t q[256];
     int n;
-    while ((n = getchar()) != EOF) {
+    for (;;) {
         unsigned r;
+        n = getchar();
+        if (n == EOF) {
+            break;
+        }
         if (fread(q, 1, (size_t)n, stdin) != (size_t)n) {
             break;
         }
@@ -247,14 +257,17 @@ int main(int c, char **v)
               frost_store_crc(FROST_STORE_CAPTURE, 1));
     memset(web_store + 0x2000, 0x5a, 4096);
     web_store[sizeof web_store - 1] = 0;
-    for (ok = i = 0; i < sizeof web_store; i += 4096u) {
+    ok = 0;
+    for (i = 0; i < sizeof web_store; i += 4096u) {
         ok += !flash_sector_blank(0x060000u + i);
     }
     for (i = 0; i < 33u; ++i) {
         ok += !store_sector_blank(i);
     }
     memset(web_nothing, 0, sizeof web_nothing);
-    fp_erases = fp_silent = fp_silent_most = 0;
+    fp_silent_most = 0;
+    fp_silent = 0;
+    fp_erases = 0;
     globals_factory_erase();
     check("a factory reset forgets the captures",
           !frost_store_crc(FROST_STORE_CAPTURE, 1) && !frost_store_crc(FROST_STORE_CAPTURE, 55));

@@ -1,6 +1,10 @@
 #include "slot_editor_host.c"
-static uint8_t proto_req[64], bank_host_reply[100];
-static unsigned proto_req_len, bank_host_reply_len, bank_host_class, bank_host_index;
+static uint8_t proto_req[64];
+static uint8_t bank_host_reply[100];
+static unsigned proto_req_len;
+static unsigned bank_host_reply_len;
+static unsigned bank_host_class;
+static unsigned bank_host_index;
 static void proto_reply(uint8_t cls, uint8_t index, const uint8_t *p, unsigned n)
 {
     unsigned i;

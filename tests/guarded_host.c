@@ -1,5 +1,7 @@
 #include "chain_host.c"
-static unsigned amp_calls, amp_resets, fire_at = UINT32_MAX;
+static unsigned amp_calls;
+static unsigned amp_resets;
+static unsigned fire_at = UINT32_MAX;
 static float guarded_amp(void *context, float x)
 {
     unsigned n = amp_calls++;
@@ -18,13 +20,15 @@ static const FrostAmpStage stage = {guarded_amp, guarded_reset, 0};
 API void guarded_init(void)
 {
     chain_init();
-    amp_calls = amp_resets = 0;
+    amp_resets = 0;
+    amp_calls = 0;
     fire_at = UINT32_MAX;
 }
 API void guarded_fire(unsigned sample)
 {
     fire_at = sample;
-    amp_calls = amp_resets = 0;
+    amp_resets = 0;
+    amp_calls = 0;
 }
 API unsigned guarded_process(const float *x, float *y, unsigned n, unsigned amp)
 {

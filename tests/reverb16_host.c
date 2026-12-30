@@ -74,10 +74,13 @@ API int rv16_quantizer_random(unsigned count)
 {
     uint32_t rng = 0x31b00b5u;
     unsigned i;
-    union {
+    typedef union {
         uint32_t u;
         float f;
-    } value, error, scale;
+    } FloatBits;
+    FloatBits value;
+    FloatBits error;
+    FloatBits scale;
     for (i = 0; i < count; ++i) {
         rng = rng * 1664525u + 1013904223u;
         value.u = rng;
@@ -104,7 +107,13 @@ API int rv16_limit_random(unsigned count)
         float b;
         rng = rng * 1664525u + 1013904223u;
         value.u = rng;
-        a = value.f > 16.0f ? 16.0f : value.f < -16.0f ? -16.0f : value.f;
+        if (value.f > 16.0f) {
+            a = 16.0f;
+        } else if (value.f < -16.0f) {
+            a = -16.0f;
+        } else {
+            a = value.f;
+        }
         b = reverb16_limit(value.f);
         if (memcmp(&a, &b, sizeof a)) {
             return (int)(i + 1);
@@ -129,7 +138,10 @@ API int rv16_render(unsigned compact,
     FrostReverbModel16 b = {&rv16_compact.w};
     memset(&rv16_float, 0xa5, sizeof rv16_float);
     memset(&rv16_compact, 0xa5, sizeof rv16_compact);
-    rv16_float.before = rv16_float.after = rv16_compact.before = rv16_compact.after = 0x12345678u;
+    rv16_compact.after = 0x12345678u;
+    rv16_compact.before = 0x12345678u;
+    rv16_float.after = 0x12345678u;
+    rv16_float.before = 0x12345678u;
     if (kind == 0) {
         frost_reverb_reset(a.ws);
         frost_reverb16_reset(b.ws);
@@ -191,7 +203,10 @@ API int rv16_space(unsigned stereo,
         !frost_chain_configure(&chain, types + !ping, ping ? 2u : 1u)) {
         return -1;
     }
-    frost_chain_set(&chain, slot, 0, ping > 1u ? 0.0f : 50.0f);
+    {
+        float first = ping > 1u ? 0.0f : 50.0f;
+        frost_chain_set(&chain, slot, 0, first);
+    }
     frost_chain_set(&chain, slot, 2, 50.0f);
     frost_chain_set(&chain, slot, 3, (float)mode);
     if (!frost_chain_set(&chain, slot, 5, pre)) {

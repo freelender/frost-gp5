@@ -16,20 +16,43 @@
 
 #define BLE_CS 0x3C0u /* CS(0) beside the link (tools/media_compat.py) */
 static struct {
-    int on, every, adv, run,
-        hook;            /* interval (slots), advertising, slots on air, rearm after resets */
-    uint32_t next, slot; /* the next event's start; the planned one */
-    int pending, armed, timer,
-        timer_resets; /* the fine timer counts only if set after the core's last reset */
-    uint32_t timer_at, planned_at;
-    double ends, end_irq;
-    int busy, deaf; /* deaf: the core was reset in the middle of its event */
-    uint32_t offs, run_n, missed, late, collide_ble, collide_classic, stalls, gap, gap_most, plans;
+    /* interval (slots), advertising, slots on air, rearm after resets */
+    int on;
+    int every;
+    int adv;
+    int run;
+    int hook;
+    /* the next event's start; the planned one */
+    uint32_t next;
+    uint32_t slot;
+    int pending;
+    int armed;
+    int timer;
+    int timer_resets; /* the fine timer counts only if set after the core's last reset */
+    uint32_t timer_at;
+    uint32_t planned_at;
+    double ends;
+    double end_irq;
+    int busy;
+    int deaf; /* deaf: the core was reset in the middle of its event */
+    uint32_t offs;
+    uint32_t run_n;
+    uint32_t missed;
+    uint32_t late;
+    uint32_t collide_ble;
+    uint32_t collide_classic;
+    uint32_t stalls;
+    uint32_t gap;
+    uint32_t gap_most;
+    uint32_t plans;
 } b;
-static double s_ends = 1e18, s_irq = 1e18;
+static double s_ends = 1e18;
+static double s_irq = 1e18;
 static int s_busy;
-static int line18, race; /* line 18 is up: only its rise calls; race: windows end while BLE's timer
-                            is being answered */
+/* line 18 is up: only its rise calls; race: windows end while BLE's timer
+   is being answered */
+static int line18;
+static int race;
 static void window_over(void)
 {
     s_ends = 1e18;
@@ -46,7 +69,10 @@ static void window_over(void)
 static int ble_claims; /* slots an event claims, if not the usual: a wide first window */
 static unsigned ble_slots(void)
 {
-    return ble_claims ? (unsigned)ble_claims : b.adv ? 8u : 1u + FROST_BLE_EVENT_SLOTS;
+    if (ble_claims) {
+        return (unsigned)ble_claims;
+    }
+    return b.adv ? 8u : 1u + FROST_BLE_EVENT_SLOTS;
 } /* as frost_ble_slots(): a short window */
 static void ble_timer(uint32_t at) /* fine_timer(): BT+0xB8, BT+0x18 = 0x200, BT+0x0C |= 0x200 */
 {
@@ -99,16 +125,19 @@ static void ble_next(void) /* after an event or a skipped one */
     if (b.gap > b.gap_most) {
         b.gap_most = b.gap;
     }
-    b.next =
-        (b.next + (uint32_t)(b.adv ? (uint32_t)b.every + (slot_at(t) & 7u) : (uint32_t)b.every)) &
-        CLK;
+    uint32_t interval = (uint32_t)b.every;
+    if (b.adv) {
+        interval += slot_at(t) & 7u;
+    }
+    b.next = (b.next + interval) & CLK;
     ble_plan();
 }
 static void ble_rearm(void)
 {
     uint32_t n = slot_at(t);
     if (b.on && b.pending) {
-        ble_timer(apart(b.slot, n) > 10 ? b.slot - 8u : n + 1u);
+        uint32_t when = apart(b.slot, n) > 10 ? b.slot - 8u : n + 1u;
+        ble_timer(when);
     }
 }
 static void ble_around(int on) /* frost_ble_around(): off before a reset, afresh after */
@@ -116,11 +145,14 @@ static void ble_around(int on) /* frost_ble_around(): off before a reset, afresh
     if (mem[4u * (b.slot & 15u) / 2] == 2u) {
         mem[4u * (b.slot & 15u) / 2] = 0;
     }
-    b.pending = b.armed = b.timer = 0;
+    b.timer = 0;
+    b.armed = 0;
+    b.pending = 0;
     frost_bt_share_release();
     b.on = on;
     b.busy = 0;
-    b.ends = b.end_irq = 1e18;
+    b.end_irq = 1e18;
+    b.ends = 1e18;
     if (on) {
         b.offs++;
         b.deaf = 0;
@@ -142,7 +174,15 @@ static void bt_irq_once(void) /* line 18, as beside() leaves gp5_bt_irq */
     if (race && s_busy && s.state == FROST_BTC_LINK) {
         window_over();
     }
-    while ((v = btc_host_read(IRQ_NOW) & FROST_BT_SHARE_BLE_TIMER) != 0u && ++k < 8u) {
+    for (;;) {
+        v = btc_host_read(IRQ_NOW) & FROST_BT_SHARE_BLE_TIMER;
+        if (v == 0u) {
+            break;
+        }
+        ++k;
+        if (k >= 8u) {
+            break;
+        }
         btc_host_write(IRQ_CLEAR, v);
         st |= v;
     }
@@ -161,9 +201,16 @@ static void bt_irq_once(void) /* line 18, as beside() leaves gp5_bt_irq */
 static void bt_irq(void)
 {
     unsigned k = 0;
-    do {
+    for (;;) {
         bt_irq_once();
-    } while (FROST_IRQ_AGAIN && (pend & reg[IRQ_ON / 4]) && ++k < 4u);
+        if (!(FROST_IRQ_AGAIN && (pend & reg[IRQ_ON / 4]))) {
+            break;
+        }
+        ++k;
+        if (k >= 4u) {
+            break;
+        }
+    }
 }
 static void ble_irq(void) /* line 19: the event's end */
 {
@@ -193,13 +240,15 @@ API void share_start(uint32_t our,
     memset(&b, 0, sizeof b);
     memset(&frost_bt_share_count, 0, sizeof frost_bt_share_count);
     frost_bt_share_release();
-    s_ends = s_irq = 1e18;
+    s_irq = 1e18;
+    s_ends = 1e18;
     s_busy = 0;
     b.every = every;
     b.adv = adv;
     b.run = run;
     b.hook = hook;
-    b.ends = b.end_irq = 1e18;
+    b.end_irq = 1e18;
+    b.ends = 1e18;
     frost_bt_share_rearm = hook ? ble_rearm : 0;
     frost_bt_share_ble = hook && every ? ble_around : 0;
     if (every) {
@@ -371,8 +420,13 @@ API void share_ble(int every, int claims)
     if (mem[4u * (b.slot & 15u) / 2] == 2u) {
         mem[4u * (b.slot & 15u) / 2] = 0;
     }
-    b.pending = b.armed = b.timer = b.adv = b.busy = 0;
-    b.ends = b.end_irq = 1e18;
+    b.busy = 0;
+    b.adv = 0;
+    b.timer = 0;
+    b.armed = 0;
+    b.pending = 0;
+    b.end_irq = 1e18;
+    b.ends = 1e18;
     frost_bt_share_release();
     b.on = every != 0;
     b.every = every;
@@ -413,7 +467,8 @@ API void share_first_start(void)
     frost_btc_stop();
     s.ran = 0;
     s.scanned = 0;
-    s.scan_at = s.scan_try = 0;
+    s.scan_try = 0;
+    s.scan_at = 0;
     reg[CTRL / 4] &= ~CTRL_ON;
     frost_btc_start(a);
 }

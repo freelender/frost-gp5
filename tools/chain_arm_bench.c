@@ -37,14 +37,20 @@ static FrostChain cb_chain;
 static FrostDelay cb_delay;
 static FrostModulation cb_mod[FROST_MOD_WORKSPACES];
 static FrostReverbWorkspace cb_reverb;
-float bench_in[64], bench_out[64], bench_p[16];
-unsigned bench_np, bench_rng = 12345u, bench_amp_mode, bench_blocks;
+float bench_in[64];
+float bench_out[64];
+float bench_p[16];
+unsigned bench_np;
+unsigned bench_rng = 12345u;
+unsigned bench_amp_mode;
+unsigned bench_blocks;
 volatile int bench_ok;
 /* One effect type (FROST_EMPTY: none) in slot 0 with bench_p[0..bench_np) as its knobs, switched
  * on. */
 void bench_setup(unsigned type)
 {
-    unsigned t[1], i;
+    unsigned t[1];
+    unsigned i;
     cb_map();
     frost_chain_init(&cb_chain);
     (void)frost_chain_bind_delay(&cb_chain, &cb_delay);
@@ -62,11 +68,13 @@ void bench_setup(unsigned type)
 }
 /* A chain of n slots: bench_types[i] with bench_cp[i][0..bench_cnp[i]) as its knobs, all switched
  * on (a preset). */
-unsigned bench_types[FROST_SLOT_COUNT], bench_cnp[FROST_SLOT_COUNT];
+unsigned bench_types[FROST_SLOT_COUNT];
+unsigned bench_cnp[FROST_SLOT_COUNT];
 float bench_cp[FROST_SLOT_COUNT][16];
 void bench_setup_chain(unsigned n)
 {
-    unsigned i, j;
+    unsigned i;
+    unsigned j;
     cb_map();
     frost_chain_init(&cb_chain);
     (void)frost_chain_bind_delay(&cb_chain, &cb_delay);

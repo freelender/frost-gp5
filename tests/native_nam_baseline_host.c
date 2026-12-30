@@ -15,9 +15,12 @@ _Static_assert(A2R_BLOCK == 64, "unexpected upstream block size");
 _Static_assert(LW_YD + A2R_BLOCK * 3 / 4 <= LINK_WORDS, "packed output exceeds frame");
 
 static a2r_capture_t capture;
-static a2r_state_t whole, first, last;
+static a2r_state_t whole;
+static a2r_state_t first;
+static a2r_state_t last;
 static cabq_t cab;
-static int32_t nam_output[SAMPLES], cab_output[SAMPLES];
+static int32_t nam_output[SAMPLES];
+static int32_t cab_output[SAMPLES];
 static const double q31 = 2147483648.0;
 
 static size_t load_file(const char *path, void *data, size_t capacity)
@@ -79,7 +82,9 @@ static unsigned exchange(int32_t *words, int32_t *samples, int count, int groups
 static void split_model(const int32_t *input, int32_t *output)
 {
     int32_t wire[LINK_WORDS] = {0};
-    int32_t u[A2R_BLOCK], residual[A2R_BLOCK * A2R_C], dsp_share[A2R_BLOCK];
+    int32_t u[A2R_BLOCK];
+    int32_t residual[A2R_BLOCK * A2R_C];
+    int32_t dsp_share[A2R_BLOCK];
     for (int i = 0; i < A2R_BLOCK; ++i) {
         u[i] = input[i];
     }
@@ -127,7 +132,10 @@ int main(int argc, char **argv)
         return 1;
     }
     struct {
-        uint32_t magic, taps, rate, reserved;
+        uint32_t magic;
+        uint32_t taps;
+        uint32_t rate;
+        uint32_t reserved;
         float h[CAB_TAPS];
     } ir;
     if (load_file(argv[2], &ir, sizeof(ir)) != sizeof(ir) || ir.magic != 0x31424143u ||
@@ -142,9 +150,11 @@ int main(int argc, char **argv)
     cab.variant = 1;
     cabq_set(&cab, ir.h, CAB_TAPS);
 
-    double model_energy = 0.0, model_error = 0.0;
+    double model_energy = 0.0;
+    double model_error = 0.0;
     for (int offset = 0; offset < SAMPLES; offset += A2R_BLOCK) {
-        int32_t input[A2R_BLOCK], reference[A2R_BLOCK];
+        int32_t input[A2R_BLOCK];
+        int32_t reference[A2R_BLOCK];
         for (int i = 0; i < A2R_BLOCK; ++i) {
             input[i] = stimulus(offset + i);
         }
@@ -159,7 +169,9 @@ int main(int argc, char **argv)
         }
     }
 
-    double cab_energy = 0.0, cab_error = 0.0, cab_change = 0.0;
+    double cab_energy = 0.0;
+    double cab_error = 0.0;
+    double cab_change = 0.0;
     unsigned clipped = 0;
     for (int i = 0; i < SAMPLES; ++i) {
         double expected = 0.0;

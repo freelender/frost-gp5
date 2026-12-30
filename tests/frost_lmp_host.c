@@ -39,15 +39,22 @@ static const uint8_t PEDAL_ADDR[6] = {
     0x11, 0x22, 0x33, 0x44, 0x55, 0x66}; /* made-up test addresses */
 static const uint8_t PHONE_ADDR[6] = {0xa1, 0xa2, 0xa3, 0xa4, 0xa5, 0xa6};
 typedef struct {
-    uint8_t len, b[FROST_LMP_MAX_PDU];
+    uint8_t len;
+    uint8_t b[FROST_LMP_MAX_PDU];
 } pdu;
 static pdu air[256];
-static unsigned air_head, air_tail, not_now_percent, sent_total, refused_total;
-static int events[64][2], event_count;
+static unsigned air_head;
+static unsigned air_tail;
+static unsigned not_now_percent;
+static unsigned sent_total;
+static unsigned refused_total;
+static int events[64][2];
+static int event_count;
 static frost_lmp_crypt last_crypt;
 static int crypt_calls;
 static uint32_t afh_instant;
-static uint8_t afh_mode, afh_map[10];
+static uint8_t afh_mode;
+static uint8_t afh_map[10];
 static int afh_calls;
 static uint8_t class_now[10];
 static int class_given = 1;
@@ -56,8 +63,10 @@ static void cb_classify(void *ctx, uint8_t map[10])
     (void)ctx;
     memcpy(map, class_now, 10);
 }
-static uint8_t pedal_store_addr[6], pedal_store_key[16];
-static int pedal_has_key, deletes;
+static uint8_t pedal_store_addr[6];
+static uint8_t pedal_store_key[16];
+static int pedal_has_key;
+static int deletes;
 static uint32_t worst_poll_mul32;
 
 static int cb_send(void *ctx, const uint8_t *p, uint8_t len)
@@ -177,7 +186,8 @@ static void pedal_init(uint32_t ecc_limit, uint8_t min_key)
     ops.event = cb_event;
     ops.ctx = 0;
     frost_lmp_init(&L, &cfg, &ops);
-    air_head = air_tail = 0;
+    air_tail = 0;
+    air_head = 0;
     event_count = 0;
     crypt_calls = 0;
     afh_calls = 0;
@@ -236,7 +246,11 @@ static int air_empty(void)
 static pdu next_pdu(uint32_t limit)
 {
     pdu p;
-    while (air_empty() && limit--) {
+    while (air_empty()) {
+        if (!limit) {
+            break;
+        }
+        limit--;
         poll_once();
     }
     CHECK(!air_empty());
@@ -346,11 +360,16 @@ static int pair(int mode, int stop_after)
     uint8_t q[17];
     uint8_t wire[48];
     pdu p;
-    int step = 0, i;
+    int step = 0;
+    int i;
 #define STEP()                                                                                     \
     do {                                                                                           \
-        if (stop_after && ++step == stop_after)                                                    \
-            return step;                                                                           \
+        if (stop_after) {                                                                          \
+            ++step;                                                                                \
+            if (step == stop_after) {                                                              \
+                return step;                                                                       \
+            }                                                                                      \
+        }                                                                                          \
     } while (0)
     memset(z, 0, 16);
     do {
@@ -894,7 +913,8 @@ static void s_no_random(void)
 {
     int left;
     pedal_init(0, 0);
-    phone_has_key = pedal_has_key = 0;
+    pedal_has_key = 0;
+    phone_has_key = 0;
     connect();
     frost_lmp_allow_pairing(&L, 1);
     for (left = 0; left < 3;

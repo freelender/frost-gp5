@@ -66,11 +66,18 @@ API unsigned chain_effect_count(void)
 }
 API unsigned chain_workspace_capacity(unsigned group)
 {
-    return group == 0   ? FROST_IR_WORKSPACES
-           : group == 1 ? FROST_DELAY_WORKSPACES
-           : group == 2 ? FROST_MOD_WORKSPACES
-           : group == 3 ? FROST_REVERB_WORKSPACES
-                        : 0;
+    switch (group) {
+    case 0:
+        return FROST_IR_WORKSPACES;
+    case 1:
+        return FROST_DELAY_WORKSPACES;
+    case 2:
+        return FROST_MOD_WORKSPACES;
+    case 3:
+        return FROST_REVERB_WORKSPACES;
+    default:
+        return 0;
+    }
 }
 API unsigned chain_type_workspace(unsigned type)
 {
@@ -99,7 +106,13 @@ API float chain_parameter_bound(unsigned type, unsigned p, unsigned field)
         return 0.0f;
     }
     v = &d->parameters[p];
-    return field == 0 ? v->minimum : field == 1 ? v->maximum : v->initial;
+    if (field == 0) {
+        return v->minimum;
+    }
+    if (field == 1) {
+        return v->maximum;
+    }
+    return v->initial;
 }
 API int chain_configure(const unsigned *types, unsigned count)
 {

@@ -10,7 +10,13 @@
 #include "flash_pieces.h"
 /* stands in for frost_btc.c, frost_btc_link.c */
 static uint8_t phones[101];
-static unsigned changes, playing, gave_up, starts, stops, pairs, running;
+static unsigned changes;
+static unsigned playing;
+static unsigned gave_up;
+static unsigned starts;
+static unsigned stops;
+static unsigned pairs;
+static unsigned running;
 uint8_t frost_btc_slots = 1;
 unsigned frost_btc_keys_get(uint8_t out[101])
 {
@@ -87,12 +93,19 @@ static void restart(void)
         fp_end(1);
     }
     memcpy(keep, host_files, sizeof keep);
-    fp_dead = fp_cut = fp_pieces = 0;
+    fp_pieces = 0;
+    fp_cut = 0;
+    fp_dead = 0;
     memset(phones, 0, sizeof phones);
     changes = 0;
     memset(&bt_keys, 0, sizeof bt_keys);
     memset(&bt_classic, 0, sizeof bt_classic);
-    starts = stops = pairs = running = playing = gave_up = 0;
+    gave_up = 0;
+    playing = 0;
+    running = 0;
+    pairs = 0;
+    stops = 0;
+    starts = 0;
     files_keys_job = 0;
     globals_next = 0;
     ge_init();
@@ -117,7 +130,8 @@ static unsigned files(void)
     unsigned n = 0;
     uint32_t h;
     for (s = 0; s < 33; ++s) {
-        n += (h = files_header(s)) && files_word(h + 8) == FROST_BTK_FIRM;
+        h = files_header(s);
+        n += h && files_word(h + 8) == FROST_BTK_FIRM;
     }
     return n;
 }
@@ -149,7 +163,8 @@ static unsigned key_sector(void)
     unsigned s;
     uint32_t h;
     for (s = 0; s < 33; ++s) {
-        if ((h = files_header(s)) && files_word(h + 8) == FROST_BTK_FIRM) {
+        h = files_header(s);
+        if (h && files_word(h + 8) == FROST_BTK_FIRM) {
             return s;
         }
     }
@@ -200,7 +215,8 @@ int main(int c, char **v)
     check("they are back after a power-off", !memcmp(phones, want, 101));
     k = key_sector();
     check("the computer sees the file, not the keys", k < 33 && asked(k) == 2);
-    for (i = 0, total = 0; i < 33; ++i) {
+    total = 0;
+    for (i = 0; i < 33; ++i) {
         if (i != k) {
             total += asked(i) != 3;
         }
@@ -260,7 +276,8 @@ int main(int c, char **v)
             store_job.step = 0;
             files_writing = 0;
             files_busy = FROST_FILES_SECTORS;
-            fp_dead = fp_cut = 0;
+            fp_cut = 0;
+            fp_dead = 0;
             fp_left = 0;
             store_job_failed = 0;
             ++files_epoch;

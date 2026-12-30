@@ -3,7 +3,10 @@ static FrostDelay delay_memory[2];
 static FrostModulation mod_memory[2][FROST_MOD_WORKSPACES];
 static FrostReverb reverb_memory[2];
 static struct {
-    unsigned frames, invalid, clips, hash;
+    unsigned frames;
+    unsigned invalid;
+    unsigned clips;
+    unsigned hash;
     float peak;
 } result[2];
 API int qa_setup(unsigned c, const unsigned *types, unsigned count, unsigned policy)
@@ -67,7 +70,9 @@ API int qa_run(unsigned c, unsigned frames, unsigned chunk, unsigned controls, f
     if (!chunk || chunk > 257) {
         return 0;
     }
-    result[c].frames = result[c].invalid = result[c].clips = 0;
+    result[c].clips = 0;
+    result[c].invalid = 0;
+    result[c].frames = 0;
     result[c].hash = 2166136261u;
     result[c].peak = 0.0f;
     while (position < frames) {
@@ -116,11 +121,18 @@ API int qa_run(unsigned c, unsigned frames, unsigned chunk, unsigned controls, f
 }
 API unsigned qa_value(unsigned c, unsigned field)
 {
-    return field == 0   ? result[c].frames
-           : field == 1 ? result[c].invalid
-           : field == 2 ? result[c].clips
-           : field == 3 ? result[c].hash
-                        : chains[c].faults;
+    switch (field) {
+    case 0:
+        return result[c].frames;
+    case 1:
+        return result[c].invalid;
+    case 2:
+        return result[c].clips;
+    case 3:
+        return result[c].hash;
+    default:
+        return chains[c].faults;
+    }
 }
 API float qa_peak(unsigned c)
 {

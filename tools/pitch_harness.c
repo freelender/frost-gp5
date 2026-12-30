@@ -68,8 +68,11 @@ API int ph_process(unsigned k, const float *x, float *y, unsigned n, const float
 
 /* Splice log of the last DROP run (working-tree splicer only). */
 #ifdef FROST_PS_N
-static unsigned ph_log_n, ph_log_t[4096];
-static float ph_log_j[4096], ph_log_s[4096], ph_log_d[4096];
+static unsigned ph_log_n;
+static unsigned ph_log_t[4096];
+static float ph_log_j[4096];
+static float ph_log_s[4096];
+static float ph_log_d[4096];
 API unsigned ph_drop_log(unsigned i, float *j, float *score, float *d)
 {
     if (i >= ph_log_n || i >= 4096u) {
@@ -120,7 +123,8 @@ static double ph_noise(void)
  * stiff-string inharmonicity B, per-harmonic exponential decay (higher
  * harmonics faster; decay_s <= 0 means sustained), 1.5 ms attack ramp and a
  * short pick click (x only: noise has no defined pitch). */
-static double ph_vib_cents = 0.0, ph_vib_hz = 5.5;
+static double ph_vib_cents = 0.0;
+static double ph_vib_hz = 5.5;
 /* Vibrato for the following ph_add_note calls (0 = none). */
 API void ph_set_vibrato(double cents, double hz)
 {
@@ -138,8 +142,11 @@ API void ph_add_note(float *x,
                      unsigned seed,
                      double click)
 {
-    unsigned i, h, H;
-    double ph0[24], vp = 0.0;
+    unsigned i;
+    unsigned h;
+    unsigned H;
+    double ph0[24];
+    double vp = 0.0;
     ph_seed = seed * 2654435761u + 7u;
     H = (unsigned)(7000.0 / f0);
     if (H > 24u) {
@@ -152,14 +159,17 @@ API void ph_add_note(float *x,
         ph0[h] = 6.283185307 * (0.5 + 0.5 * ph_noise());
     }
     for (i = start; i < n; ++i) {
-        double t = (double)(i - start) / PH_FS, a = t < 0.0015 ? t / 0.0015 : 1.0, s = 0.0, r = 0.0,
-               tt;
+        double t = (double)(i - start) / PH_FS;
+        double a = t < 0.0015 ? t / 0.0015 : 1.0;
+        double s = 0.0;
+        double r = 0.0;
+        double tt;
         /* vibrato: warped time whose rate is the instantaneous frequency factor */
         vp += pow(2.0, ph_vib_cents / 1200.0 * sin(6.283185307 * ph_vib_hz * t)) / PH_FS;
         tt = ph_vib_cents != 0.0 ? vp : t;
         for (h = 1; h <= H; ++h) {
-            double fh = f0 * (double)h * sqrt(1.0 + 0.00012 * (double)(h * h)),
-                   g = amp / (double)h * (0.6 + 0.4 * fabs(sin(0.9 * (double)h)));
+            double fh = f0 * (double)h * sqrt(1.0 + 0.00012 * (double)(h * h));
+            double g = amp / (double)h * (0.6 + 0.4 * fabs(sin(0.9 * (double)h)));
             double e = decay_s > 0.0 ? exp(-t * (1.0 + 0.35 * (double)(h - 1)) / decay_s) : 1.0;
             if (fh * ratio > 20000.0) {
                 continue;
@@ -187,7 +197,9 @@ API void ph_add_note(float *x,
 API void ph_add_pluck(float *x, unsigned n, unsigned start, double f0, double amp, unsigned seed)
 {
     static float line[4096];
-    unsigned L = (unsigned)(PH_FS / f0 + 0.5), i, k = 0;
+    unsigned L = (unsigned)(PH_FS / f0 + 0.5);
+    unsigned i;
+    unsigned k = 0;
     float prev = 0.0f;
     if (L < 2u) {
         L = 2u;
@@ -200,10 +212,12 @@ API void ph_add_pluck(float *x, unsigned n, unsigned start, double f0, double am
         line[i] = (float)(amp * ph_noise());
     }
     for (i = start; i < n; ++i) {
-        float v = line[k], nv = 0.996f * 0.5f * (v + prev);
+        float v = line[k];
+        float nv = 0.996f * 0.5f * (v + prev);
         prev = v;
         line[k] = nv;
-        if (++k == L) {
+        ++k;
+        if (k == L) {
             k = 0;
         }
         x[i] += v;
@@ -213,7 +227,10 @@ API void ph_add_pluck(float *x, unsigned n, unsigned start, double f0, double am
 /* ---------------- metrics ------------------------------------------------ */
 static void ph_fft(double *re, double *im, unsigned N)
 {
-    unsigned i, j = 0, len, k;
+    unsigned i;
+    unsigned j = 0;
+    unsigned len;
+    unsigned k;
     for (i = 1; i < N; ++i) {
         unsigned bit = N >> 1;
         for (; j & bit; bit >>= 1) {
@@ -230,13 +247,18 @@ static void ph_fft(double *re, double *im, unsigned N)
         }
     }
     for (len = 2; len <= N; len <<= 1) {
-        double ang = -6.283185307179586 / (double)len, wr = cos(ang), wi = sin(ang);
+        double ang = -6.283185307179586 / (double)len;
+        double wr = cos(ang);
+        double wi = sin(ang);
         for (i = 0; i < N; i += len) {
-            double cr = 1.0, ci = 0.0;
+            double cr = 1.0;
+            double ci = 0.0;
             for (k = 0; k < len / 2u; ++k) {
-                double ur = re[i + k], ui = im[i + k],
-                       vr = re[i + k + len / 2] * cr - im[i + k + len / 2] * ci,
-                       vi = re[i + k + len / 2] * ci + im[i + k + len / 2] * cr, t;
+                double ur = re[i + k];
+                double ui = im[i + k];
+                double vr = re[i + k + len / 2] * cr - im[i + k + len / 2] * ci;
+                double vi = re[i + k + len / 2] * ci + im[i + k + len / 2] * cr;
+                double t;
                 re[i + k] = ur + vr;
                 im[i + k] = ui + vi;
                 re[i + k + len / 2] = ur - vr;
@@ -249,7 +271,8 @@ static void ph_fft(double *re, double *im, unsigned N)
     }
 }
 #define PH_N 4096u
-static double ph_re[PH_N], ph_im[PH_N];
+static double ph_re[PH_N];
+static double ph_im[PH_N];
 static void ph_spectrum(const float *x, unsigned n, unsigned at, double *mag)
 {
     unsigned i;
@@ -272,10 +295,15 @@ static void ph_spectrum(const float *x, unsigned n, unsigned at, double *mag)
 API double
 ph_lsd(const float *y, const float *ref, unsigned n, unsigned lag, unsigned from, unsigned to)
 {
-    static double a[PH_N / 2], b[PH_N / 2];
-    double total = 0.0, emax = 0.0;
-    unsigned at, frames = 0, i, lo = (unsigned)(50.0 * PH_N / PH_FS),
-                 hi = (unsigned)(9000.0 * PH_N / PH_FS);
+    static double a[PH_N / 2];
+    static double b[PH_N / 2];
+    double total = 0.0;
+    double emax = 0.0;
+    unsigned at;
+    unsigned frames = 0;
+    unsigned i;
+    unsigned lo = (unsigned)(50.0 * PH_N / PH_FS);
+    unsigned hi = (unsigned)(9000.0 * PH_N / PH_FS);
     if (to > n) {
         to = n;
     }
@@ -289,7 +317,9 @@ ph_lsd(const float *y, const float *ref, unsigned n, unsigned lag, unsigned from
         }
     }
     for (at = from; at + PH_N <= to && at + lag + PH_N <= n; at += 1024u) {
-        double e = 0.0, peak = 0.0, d = 0.0;
+        double e = 0.0;
+        double peak = 0.0;
+        double d = 0.0;
         for (i = 0; i < PH_N; ++i) {
             e += (double)ref[at + i] * ref[at + i];
         }
@@ -304,8 +334,9 @@ ph_lsd(const float *y, const float *ref, unsigned n, unsigned lag, unsigned from
             }
         }
         for (i = lo; i < hi; ++i) {
-            double fa = a[i] > peak * 1e-7 ? a[i] : peak * 1e-7,
-                   fb = b[i] > peak * 1e-7 ? b[i] : peak * 1e-7, v = 10.0 * log10(fa / fb);
+            double fa = a[i] > peak * 1e-7 ? a[i] : peak * 1e-7;
+            double fb = b[i] > peak * 1e-7 ? b[i] : peak * 1e-7;
+            double v = 10.0 * log10(fa / fb);
             d += v * v;
         }
         total += sqrt(d / (double)(hi - lo));
@@ -326,8 +357,13 @@ API double ph_partial_ratio(const float *y,
                             double cents)
 {
     static double a[PH_N / 2];
-    double in = 0.0, out = 0.0;
-    unsigned at, i, j, lo = (unsigned)(50.0 * PH_N / PH_FS), hi = (unsigned)(9000.0 * PH_N / PH_FS);
+    double in = 0.0;
+    double out = 0.0;
+    unsigned at;
+    unsigned i;
+    unsigned j;
+    unsigned lo = (unsigned)(50.0 * PH_N / PH_FS);
+    unsigned hi = (unsigned)(9000.0 * PH_N / PH_FS);
     double tol = pow(2.0, cents / 1200.0);
     if (to > n) {
         to = n;
@@ -357,13 +393,19 @@ API double ph_partial_ratio(const float *y,
 API double ph_envelope_mod(
     const float *y, const float *ref, unsigned n, unsigned lag, unsigned from, unsigned to)
 {
-    unsigned f = 220u, at, i, c = 0;
-    double s = 0.0, s2 = 0.0;
+    unsigned f = 220u;
+    unsigned at;
+    unsigned i;
+    unsigned c = 0;
+    double s = 0.0;
+    double s2 = 0.0;
     if (to > n) {
         to = n;
     }
     for (at = from; at + f <= to && at + lag + f <= n; at += f) {
-        double ey = 0.0, er = 0.0, v;
+        double ey = 0.0;
+        double er = 0.0;
+        double v;
         for (i = 0; i < f; ++i) {
             ey += (double)y[at + lag + i] * y[at + lag + i];
             er += (double)ref[at + i] * ref[at + i];
@@ -389,9 +431,19 @@ API double ph_envelope_mod(
  * modulation of that note show up here even inside a chord. */
 API double ph_partial_am(const float *y, unsigned n, unsigned from, unsigned to, double f)
 {
-    double w = 6.283185307 * f / PH_FS, a = 1.0 - exp(-6.283185307 * 25.0 / PH_FS), i1 = 0, q1 = 0,
-           i2 = 0, q2 = 0, sx = 0, sy = 0, sxx = 0, sxy = 0, syy = 0;
-    unsigned k, c = 0;
+    double w = 6.283185307 * f / PH_FS;
+    double a = 1.0 - exp(-6.283185307 * 25.0 / PH_FS);
+    double i1 = 0;
+    double q1 = 0;
+    double i2 = 0;
+    double q2 = 0;
+    double sx = 0;
+    double sy = 0;
+    double sxx = 0;
+    double sxy = 0;
+    double syy = 0;
+    unsigned k;
+    unsigned c = 0;
     if (to > n) {
         to = n;
     }
@@ -402,7 +454,8 @@ API double ph_partial_am(const float *y, unsigned n, unsigned from, unsigned to,
         i2 += a * (i1 - i2);
         q2 += a * (q1 - q2);
         if (k > from + 2000u && !(k % 88u)) {
-            double m = 10.0 * log10(i2 * i2 + q2 * q2 + 1e-20), t = (double)k / PH_FS;
+            double m = 10.0 * log10(i2 * i2 + q2 * q2 + 1e-20);
+            double t = (double)k / PH_FS;
             sx += t;
             sy += m;
             sxx += t * t;
@@ -415,22 +468,33 @@ API double ph_partial_am(const float *y, unsigned n, unsigned from, unsigned to,
         return -1.0;
     }
     {
-        double mx = sx / c, my = sy / c, vx = sxx / c - mx * mx, cxy = sxy / c - mx * my,
-               vy = syy / c - my * my, r = vy - (vx > 0 ? cxy * cxy / vx : 0.0);
+        double mx = sx / c;
+        double my = sy / c;
+        double vx = sxx / c - mx * mx;
+        double cxy = sxy / c - mx * my;
+        double vy = syy / c - my * my;
+        double explained = vx > 0 ? cxy * cxy / vx : 0.0; /* the straight line's share */
+        double r = vy - explained;
         return sqrt(fmax(r, 0.0));
     }
 }
 /* Lag (samples, 0..max_lag) maximising the correlation of 2 ms RMS envelopes. */
 API unsigned ph_envelope_lag(const float *y, const float *ref, unsigned n, unsigned max_lag)
 {
-    static float ey[8192], er[8192];
-    unsigned f = 88u, m = n / f, i, k, best = 0;
+    static float ey[8192];
+    static float er[8192];
+    unsigned f = 88u;
+    unsigned m = n / f;
+    unsigned i;
+    unsigned k;
+    unsigned best = 0;
     double bs = -1.0;
     if (m > 8192u) {
         m = 8192u;
     }
     for (k = 0; k < m; ++k) {
-        double a = 0.0, b = 0.0;
+        double a = 0.0;
+        double b = 0.0;
         for (i = 0; i < f; ++i) {
             a += (double)y[k * f + i] * y[k * f + i];
             b += (double)ref[k * f + i] * ref[k * f + i];
@@ -449,7 +513,9 @@ API unsigned ph_envelope_lag(const float *y, const float *ref, unsigned n, unsig
         }
     }
     { /* refine to a sample with a full-rate envelope around the coarse lag */
-        unsigned lo = best * f > f ? best * f - f : 0u, hi = best * f + f, l;
+        unsigned lo = best * f > f ? best * f - f : 0u;
+        unsigned hi = best * f + f;
+        unsigned l;
         double bs2 = -1.0;
         unsigned b2 = best * f;
         for (l = lo; l <= hi && l <= max_lag; l += 4u) {
@@ -469,7 +535,9 @@ API unsigned ph_envelope_lag(const float *y, const float *ref, unsigned n, unsig
  * the maximum envelope within [from, from+window). */
 API unsigned ph_onset(const float *y, unsigned n, unsigned from, unsigned window, double frac)
 {
-    unsigned i, k, f = 44u;
+    unsigned i;
+    unsigned k;
+    unsigned f = 44u;
     double mx = 0.0;
     for (i = from; i + f <= n && i < from + window; i += 4u) {
         double e = 0.0;
@@ -496,12 +564,21 @@ API unsigned ph_onset(const float *y, unsigned n, unsigned from, unsigned window
  * peak wins). Returns the error in cents. */
 API double ph_pitch_cents(const float *y, unsigned from, unsigned to, double expect)
 {
-    double best = -1.0, bc = 0.0;
+    double best = -1.0;
+    double bc = 0.0;
     int c;
-    unsigned i, n = to - from;
+    unsigned i;
+    unsigned n = to - from;
     for (c = -600; c <= 600; ++c) {
-        double f = expect * pow(2.0, (double)c / 4800.0), w = 6.283185307 * f / PH_FS, cr = cos(w),
-               ci = sin(w), re = 0.0, im = 0.0, pr = 1.0, pi = 0.0, t;
+        double f = expect * pow(2.0, (double)c / 4800.0);
+        double w = 6.283185307 * f / PH_FS;
+        double cr = cos(w);
+        double ci = sin(w);
+        double re = 0.0;
+        double im = 0.0;
+        double pr = 1.0;
+        double pi = 0.0;
+        double t;
         for (i = 0; i < n; ++i) {
             double h = (0.5 - 0.5 * cos(6.283185307 * (double)i / (double)n)) * (double)y[from + i];
             re += h * pr;

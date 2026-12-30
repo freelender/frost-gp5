@@ -39,9 +39,13 @@ mo_render(unsigned kind, const float *x, float *y, unsigned n, const float *p, u
     unsigned i;
     if (!chunk) {
         for (i = 0; i < n; ++i) {
-            y[i] = kind == 0   ? frost_stutter_sample(&st, x[i], p)
-                   : kind == 1 ? frost_tapestop_sample(&ts, x[i], p)
-                               : frost_glitch_sample(&gl, x[i], p);
+            if (kind == 0) {
+                y[i] = frost_stutter_sample(&st, x[i], p);
+            } else if (kind == 1) {
+                y[i] = frost_tapestop_sample(&ts, x[i], p);
+            } else {
+                y[i] = frost_glitch_sample(&gl, x[i], p);
+            }
         }
         return;
     }

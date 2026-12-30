@@ -1,10 +1,13 @@
 #include <stdint.h>
 #include "gp5_firmware.h"
-static uint32_t GP5_CYCLES_LAST, GP5_CYCLES_WORST, GP5_LATE_BLOCKS;
+static uint32_t GP5_CYCLES_LAST;
+static uint32_t GP5_CYCLES_WORST;
+static uint32_t GP5_LATE_BLOCKS;
 #define GP5_BLOCK 64u
 #define GP5_FULL_SCALE 2147483648.0f
 static uint8_t response[128];
-static unsigned response_bytes, reply_count; /* the nine-slot load-meter reply is 108 bytes */
+static unsigned response_bytes;
+static unsigned reply_count; /* the nine-slot load-meter reply is 108 bytes */
 static uint32_t gp5_get32(const uint8_t *p)
 {
     return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
@@ -35,7 +38,8 @@ static void gp5_reply(const uint8_t *p, uint32_t n)
 API void protocol_init(void)
 {
     dsp_init();
-    response_bytes = reply_count = 0;
+    reply_count = 0;
+    response_bytes = 0;
 }
 API int protocol_send(uint32_t cmd, const uint8_t *p, unsigned n)
 {

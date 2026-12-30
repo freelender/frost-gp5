@@ -21,7 +21,8 @@ __attribute__((no_instrument_function)) void __cyg_profile_func_exit(void *funct
 API void startup_init(void)
 {
     protocol_init();
-    process_calls = inject_fault = 0;
+    inject_fault = 0;
+    process_calls = 0;
 }
 API void startup_fail_rehearsal(void)
 {

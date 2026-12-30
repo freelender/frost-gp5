@@ -26,9 +26,12 @@ static void window(void) /* the prototype, back from the decoder's rounded one *
     }
 }
 struct fmt {
-    int rate, B
-    , mode, snr, M
-    , pool;
+    int rate;
+    int B;
+    int mode;
+    int snr;
+    int M;
+    int pool;
 };
 static void
 alloc(const struct fmt *f, int sf[2][8], int bits[2][8]) /* the description's text, step by step */
@@ -51,7 +54,13 @@ alloc(const struct fmt *f, int sf[2][8], int bits[2][8]) /* the description's te
             } else if (!sf[ch][sb]) {
                 need[ch][sb] = -5;
             } else {
-                int l = sf[ch][sb] - (f->M == 8 ? o8[f->rate][sb] : o4[f->rate][sb]);
+                int offset;
+                if (f->M == 8) {
+                    offset = o8[f->rate][sb];
+                } else {
+                    offset = o4[f->rate][sb];
+                }
+                int l = sf[ch][sb] - offset;
                 need[ch][sb] = l > 0 ? l / 2 : l;
             }
         }
@@ -101,7 +110,9 @@ alloc(const struct fmt *f, int sf[2][8], int bits[2][8]) /* the description's te
                 }
             }
         }
-        for (ch = c0, sb = 0; bitcount < f->pool && sb < f->M;) {
+        ch = c0;
+        sb = 0;
+        while (bitcount < f->pool && sb < f->M) {
             if (bits[ch][sb] >= 2 && bits[ch][sb] < 16) {
                 bits[ch][sb]++;
                 bitcount++;
@@ -109,24 +120,29 @@ alloc(const struct fmt *f, int sf[2][8], int bits[2][8]) /* the description's te
                 bits[ch][sb] = 2;
                 bitcount += 2;
             }
-            if (++ch == c1) {
+            ++ch;
+            if (ch == c1) {
                 ch = c0;
                 sb++;
             }
         }
-        for (ch = c0, sb = 0; bitcount < f->pool && sb < f->M;) {
+        ch = c0;
+        sb = 0;
+        while (bitcount < f->pool && sb < f->M) {
             if (bits[ch][sb] < 16) {
                 bits[ch][sb]++;
                 bitcount++;
             }
-            if (++ch == c1) {
+            ++ch;
+            if (ch == c1) {
                 ch = c0;
                 sb++;
             }
         }
     }
 }
-static double X[2][80], V[2][160];
+static double X[2][80];
+static double V[2][160];
 static int bitpos;
 static uint8_t *bout;
 static void put(unsigned v, int n)
@@ -223,7 +239,8 @@ static int encode(const struct fmt *f, const double *in /* 2 a frame */, uint8_t
             put((unsigned)sf[ch][i], 4);
         }
     }
-    for (crc = 0x0F, i = 8; i < bitpos; i++) {
+    crc = 0x0F;
+    for (i = 8; i < bitpos; i++) {
         if (i < 24 || i >= 32) {
             int x = (crc >> 7) ^ (b[i >> 3] >> (7 - (i & 7)) & 1);
             crc = (uint8_t)(crc << 1 ^ (x ? 0x1D : 0));
@@ -282,7 +299,12 @@ static int encode(const struct fmt *f, const double *in /* 2 a frame */, uint8_t
                 for (i = 0; i < 10; i++) {
                     x += U[j + M * i] * c[j + M * i] * -M;
                 }
-                want[2 * (blk * M + j) + ch] = x > 32767 ? 32767 : x < -32768 ? -32768 : x;
+                if (x > 32767) {
+                    x = 32767;
+                } else if (x < -32768) {
+                    x = -32768;
+                }
+                want[2 * (blk * M + j) + ch] = x;
             }
         }
     }
@@ -329,10 +351,20 @@ int main(int argc, char **argv)
                             if (top > 250) {
                                 top = 250;
                             }
-                            fm.pool = k == 0   ? 2 + rand() % 8
-                                      : k == 1 ? 53
-                                      : k == 2 ? top
-                                               : 2 + rand() % (top - 1);
+                            switch (k) {
+                            case 0:
+                                fm.pool = 2 + rand() % 8;
+                                break;
+                            case 1:
+                                fm.pool = 53;
+                                break;
+                            case 2:
+                                fm.pool = top;
+                                break;
+                            default:
+                                fm.pool = 2 + rand() % (top - 1);
+                                break;
+                            }
                             if (fm.pool > top) {
                                 fm.pool = top;
                             }
@@ -348,16 +380,25 @@ int main(int argc, char **argv)
                                 unsigned frames;
                                 int n;
                                 int r;
-                                double level = k == 3 ? 32767 : f < 30 ? 12000 : 300;
-                                for (i = 0; i < B * M; i++, t++) {
+                                double level = 300;
+                                if (k == 3) {
+                                    level = 32767;
+                                } else if (f < 30) {
+                                    level = 12000;
+                                }
+                                for (i = 0; i < B * M; i++) {
                                     for (ch = 0; ch < 2; ch++) {
-                                        in[2 * i + ch] =
-                                            level *
-                                            (k == 3 ? (rand() & 1 ? 1 : -1)
-                                                    : .6 * sin(t * (.05 + .07 * ch)) +
-                                                          .3 * sin(t * 1.1) +
-                                                          .1 * (rand() / (RAND_MAX / 2.0) - 1));
+                                        double wave;
+                                        if (k == 3) {
+                                            wave = rand() & 1 ? 1 : -1;
+                                        } else {
+                                            wave = .6 * sin(t * (.05 + .07 * ch)) +
+                                                   .3 * sin(t * 1.1) +
+                                                   .1 * (rand() / (RAND_MAX / 2.0) - 1);
+                                        }
+                                        in[2 * i + ch] = level * wave;
                                     }
+                                    t++;
                                 }
                                 n = encode(&fm, in, b, want);
                                 out[B * M] = 0xDEADBEEF;

@@ -1,11 +1,14 @@
 #include <stdint.h>
 #include "gp5_firmware.h"
 #include "engine/metadata.h"
-static uint32_t GP5_CYCLES_LAST, GP5_CYCLES_WORST, GP5_LATE_BLOCKS;
+static uint32_t GP5_CYCLES_LAST;
+static uint32_t GP5_CYCLES_WORST;
+static uint32_t GP5_LATE_BLOCKS;
 #define GP5_BLOCK 64u
 #define GP5_FULL_SCALE 2147483648.0f
 static uint8_t response[128];
-static unsigned response_bytes, reply_count;
+static unsigned response_bytes;
+static unsigned reply_count;
 static uint32_t gp5_get32(const uint8_t *p)
 {
     return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
@@ -55,7 +58,8 @@ static uint32_t host_load_budget = UINT32_MAX;
 #undef fw_init
 #ifdef FROST_TEST_USB_MONITOR
 #define FROST_USB_AUDIO 1
-static unsigned host_direct = 1, host_bluetooth = 1;
+static unsigned host_direct = 1;
+static unsigned host_bluetooth = 1;
 void gp5_bt_set_enabled(int on)
 {
     host_bluetooth = on != 0;
@@ -71,7 +75,8 @@ int gp5_usb_audio_direct(void)
 #endif
 static uint32_t now;
 static uint16_t pixels[160 * 80];
-static unsigned bad_blit, host_blits;
+static unsigned bad_blit;
+static unsigned host_blits;
 uint32_t gp5_ms(void)
 {
     return now;
@@ -99,7 +104,10 @@ void gp5_blit(unsigned x, unsigned y, unsigned w, unsigned h, const uint16_t *p)
 }
 /* Controller flash files run A, simulated (flash_files.h reads it memory-mapped). */
 static uint8_t host_files[33u * 4096u];
-static unsigned host_rx_resets, host_flash_ops, host_flash_cut, host_flash_cut_bytes;
+static unsigned host_rx_resets;
+static unsigned host_flash_ops;
+static unsigned host_flash_cut;
+static unsigned host_flash_cut_bytes;
 /* Power-cut injection: after host_flash_cut operations (0 = never) flash stops changing;
  * the cutting operation applies only its first host_flash_cut_bytes bytes. */
 #ifndef FROST_FILE_AT                  /* tests/native_frost/web.c has more flash */
@@ -192,7 +200,12 @@ void led_set_effect(uint32_t on)
 #endif
 #define FROST_SLOT_EDITOR 1
 #include "../firmware/controller/firmware.c"
-static unsigned drop_count, drop_mode, wire_calls, mutations, poison, busy_reads;
+static unsigned drop_count;
+static unsigned drop_mode;
+static unsigned wire_calls;
+static unsigned mutations;
+static unsigned poison;
+static unsigned busy_reads;
 static unsigned dsp_link_raw(
     const uint8_t *p, unsigned n, uint8_t *out, unsigned max, unsigned wait, uint8_t *status)
 {
@@ -257,7 +270,8 @@ static unsigned dsp_link_raw(
     *status = 1;
     return response_bytes;
 }
-static uint32_t fx_next, fx_startup_acked;
+static uint32_t fx_next;
+static uint32_t fx_startup_acked;
 #define DSP_CTL_DONE 1
 #if defined(_WIN32)
 #define API __declspec(dllexport)
@@ -283,10 +297,19 @@ API void ge_init(void)
     }
 #endif
 #endif
-    host_rx_resets = host_flash_ops = host_flash_cut = host_flash_cut_bytes = 0;
+    host_flash_cut_bytes = 0;
+    host_flash_cut = 0;
+    host_flash_ops = 0;
+    host_rx_resets = 0;
     now = 1000;
-    bad_blit = drop_count = drop_mode = wire_calls = mutations = poison = 0;
-    fx_next = fx_startup_acked = 0;
+    poison = 0;
+    mutations = 0;
+    wire_calls = 0;
+    drop_mode = 0;
+    drop_count = 0;
+    bad_blit = 0;
+    fx_startup_acked = 0;
+    fx_next = 0;
     dsp_init();
     fw_init();
     fw_dsp_ready();
@@ -532,7 +555,13 @@ API int ge_value(unsigned slot, unsigned p)
 static unsigned ge_dsp_scale(unsigned slot, unsigned p)
 {
     unsigned type = editor.types[slot];
-    return type == FROST_GATE ? 1000000u : type == FROST_DELAY && p == 0 ? 1u : 1000u;
+    if (type == FROST_GATE) {
+        return 1000000u;
+    }
+    if (type == FROST_DELAY && p == 0) {
+        return 1u;
+    }
+    return 1000u;
 }
 API int ge_value_raw(unsigned slot, unsigned p)
 {
@@ -757,7 +786,13 @@ API const char *ge_human_name(unsigned type, unsigned p)
 API float ge_dsp_meta(unsigned type, unsigned p, unsigned field)
 {
     const FrostParameter *d = &frost_control_find(type)->dsp[p];
-    return field == 0 ? d->minimum : field == 1 ? d->maximum : d->initial;
+    if (field == 0) {
+        return d->minimum;
+    }
+    if (field == 1) {
+        return d->maximum;
+    }
+    return d->initial;
 }
 API const char *ge_human_hint(unsigned type, unsigned p)
 {
@@ -813,7 +848,11 @@ API void ge_deliver(void)
     uint8_t r[48];
     uint8_t status;
     unsigned n = dsp_link_raw(prepared, prepared_bytes, r, sizeof(r), 100, &status);
-    fw_editor_reply(status == 1 ? r : 0, status == 1 ? n : 0);
+    if (status == 1) {
+        fw_editor_reply(r, n);
+    } else {
+        fw_editor_reply(0, 0);
+    }
 }
 API unsigned ge_prepared_word(unsigned i)
 {
@@ -1072,7 +1111,9 @@ API unsigned ge_make_ir_group(unsigned g)
     name[2] = '-';
     name[3] = (char)('0' + g / 10u);
     name[4] = (char)('0' + g % 10u);
-    name[5] = name[6] = name[7] = 0;
+    name[7] = 0;
+    name[6] = 0;
+    name[5] = 0;
     for (k = 0; k < 3u * FROST_IR_RECORD_BYTES; ++k) {
         store_buf[k] = (uint8_t)k;
     }
@@ -1099,10 +1140,18 @@ API unsigned ge_file_exists(unsigned ir, unsigned g)
         name[2] = '-';
         name[3] = (char)('0' + g / 10u);
         name[4] = (char)('0' + g % 10u);
-        name[5] = name[6] = name[7] = 0;
+        name[7] = 0;
+        name[6] = 0;
+        name[5] = 0;
         return files_find(FROST_IR_FIRM, name) != 0;
     }
-    store_group_name(name, 'p', 's', (char)(g >= 200u ? 'x' : g >= 100u ? 'n' : 't'), g % 100u);
+    char suffix = 't';
+    if (g >= 200u) {
+        suffix = 'x';
+    } else if (g >= 100u) {
+        suffix = 'n';
+    }
+    store_group_name(name, 'p', 's', suffix, g % 100u);
     return files_find(FROST_PST_FIRM, name) != 0;
 }
 API unsigned ge_rx_resets(void)
@@ -1572,9 +1621,9 @@ API float ge_play(unsigned blocks, float amp, float hz, unsigned master)
             if (ge_wave_phase >= 1.0f) {
                 ge_wave_phase -= 1.0f;
             }
-            x[k] = (int32_t)(amp * 2147483520.0f *
-                             (ge_wave_phase < 0.5f ? 4.0f * ge_wave_phase - 1.0f
-                                                   : 3.0f - 4.0f * ge_wave_phase));
+            float triangle =
+                ge_wave_phase < 0.5f ? 4.0f * ge_wave_phase - 1.0f : 3.0f - 4.0f * ge_wave_phase;
+            x[k] = (int32_t)(amp * 2147483520.0f * triangle);
         }
         fw_process(x, l, r);
         if (master) {

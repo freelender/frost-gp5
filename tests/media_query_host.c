@@ -15,9 +15,15 @@ struct media_query_ble ble;
 struct frost_btc_quiet frost_btc_quiet;
 struct frost_bt_share_count frost_bt_share_count;
 volatile uint32_t bt_cht[48];
-unsigned frost_bt_trim, frost_bt_trim_boot, frost_bt_trim_src, frost_bt_trim_raw;
-uint8_t frost_ble_upd_result, frost_ble_upd_retry, frost_btc_slots = 5;
-static int asked, changed;
+unsigned frost_bt_trim;
+unsigned frost_bt_trim_boot;
+unsigned frost_bt_trim_src;
+unsigned frost_bt_trim_raw;
+uint8_t frost_ble_upd_result;
+uint8_t frost_ble_upd_retry;
+uint8_t frost_btc_slots = 5;
+static int asked;
+static int changed;
 unsigned frost_btc_report(uint8_t *p, unsigned max, unsigned page)
 {
     (void)p;

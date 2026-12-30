@@ -2,11 +2,21 @@
  * pieces, and until its last one the sector it changes reads as garbage. A power cut after fp_cut
  * pieces leaves the operation half done. */
 #include <string.h>
-static unsigned fp_slow = 1, fp_left, fp_at, fp_n, fp_program, fp_pieces, fp_cut, fp_dead,
-                fp_seed = 1, fp_erases;
-static unsigned fp_silent, fp_silent_most; /* pieces since the LED code last heard from the main
-                                              loop, and the most of them */
-static void (*fp_watch)(void);             /* called there too, to look at the screen meanwhile */
+static unsigned fp_slow = 1;
+static unsigned fp_left;
+static unsigned fp_at;
+static unsigned fp_n;
+static unsigned fp_program;
+static unsigned fp_pieces;
+static unsigned fp_cut;
+static unsigned fp_dead;
+static unsigned fp_seed = 1;
+static unsigned fp_erases;
+/* pieces since the LED code last heard from the main
+   loop, and the most of them */
+static unsigned fp_silent;
+static unsigned fp_silent_most;
+static void (*fp_watch)(void); /* called there too, to look at the screen meanwhile */
 void led_set_effect(uint32_t on)
 {
     (void)on;
@@ -15,7 +25,8 @@ void led_set_effect(uint32_t on)
         fp_watch();
     }
 }
-static uint8_t fp_new[256], fp_old[4096];
+static uint8_t fp_new[256];
+static uint8_t fp_old[4096];
 static unsigned fp_random(void)
 {
     fp_seed = fp_seed * 1103515245u + 12345u;
@@ -45,15 +56,18 @@ int gp5_flash_service(uint32_t budget)
     if (fp_dead || !fp_left) {
         return 0;
     }
-    if (++fp_silent > fp_silent_most) {
+    ++fp_silent;
+    if (fp_silent > fp_silent_most) {
         fp_silent_most = fp_silent;
     }
-    if (++fp_pieces == fp_cut) {
+    ++fp_pieces;
+    if (fp_pieces == fp_cut) {
         fp_end(1);
         fp_dead = 1;
         return 0;
     }
-    if (--fp_left) {
+    --fp_left;
+    if (fp_left) {
         return 1;
     }
     fp_end(0);

@@ -62,7 +62,9 @@ static void restart(void)
         fp_end(1);
     }
     memcpy(keep, host_files, sizeof keep);
-    fp_dead = fp_cut = fp_pieces = 0;
+    fp_pieces = 0;
+    fp_cut = 0;
+    fp_dead = 0;
     ge_init();
     host_load_budget = 211000u;
     memcpy(host_files, keep, sizeof keep);

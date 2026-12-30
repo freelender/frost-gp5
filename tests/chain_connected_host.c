@@ -1,10 +1,13 @@
 #include <stdint.h>
 #include "gp5_firmware.h"
-static uint32_t GP5_CYCLES_LAST, GP5_CYCLES_WORST, GP5_LATE_BLOCKS;
+static uint32_t GP5_CYCLES_LAST;
+static uint32_t GP5_CYCLES_WORST;
+static uint32_t GP5_LATE_BLOCKS;
 #define GP5_BLOCK 64u
 #define GP5_FULL_SCALE 2147483648.0f
 static uint8_t reply[80];
-static unsigned reply_length, acks;
+static unsigned reply_length;
+static unsigned acks;
 static uint32_t gp5_get32(const uint8_t *p)
 {
     return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
@@ -64,7 +67,8 @@ static void connected_poll_internal(void)
     }
 }
 static unsigned link_mode;
-static uint32_t fx_next, fx_startup_acked;
+static uint32_t fx_next;
+static uint32_t fx_startup_acked;
 static unsigned
 dsp_link_raw(const uint8_t *p, unsigned n, uint8_t *r, unsigned max, unsigned wait, uint8_t *status)
 {
@@ -87,8 +91,11 @@ dsp_link_raw(const uint8_t *p, unsigned n, uint8_t *r, unsigned max, unsigned wa
 API void connected_init(void)
 {
     now = 1000;
-    acks = reply_length = link_mode = 0;
-    fx_next = fx_startup_acked = 0;
+    link_mode = 0;
+    reply_length = 0;
+    acks = 0;
+    fx_startup_acked = 0;
+    fx_next = 0;
     dsp_init();
     fw_init();
     fw_dsp_ready();
@@ -120,7 +127,11 @@ API unsigned connected_drain(void)
             break;
         }
         received = dsp_link_raw(p, bytes, r, sizeof(r), 100, &status);
-        fw_sync_setting_reply(status == 1 ? r : 0, status == 1 ? received : 0);
+        if (status == 1) {
+            fw_sync_setting_reply(r, received);
+        } else {
+            fw_sync_setting_reply(0, 0);
+        }
         ++n;
         if (n > 11) {
             break;
@@ -186,7 +197,13 @@ API float connected_registry_meta(unsigned id, unsigned field)
 {
     const FrostSetting *d = &frost_settings[id];
     const FrostParameter *p = &frost_effects[d->type].parameters[d->parameter];
-    return field == 0 ? p->minimum : field == 1 ? p->maximum : p->initial;
+    if (field == 0) {
+        return p->minimum;
+    }
+    if (field == 1) {
+        return p->maximum;
+    }
+    return p->initial;
 }
 API float connected_target(unsigned id)
 {
@@ -340,7 +357,11 @@ API void connected_deliver_lost(unsigned mode)
     unsigned n;
     link_mode = mode;
     n = dsp_link_raw(prepared, sizeof(prepared), r, sizeof(r), 100, &status);
-    fw_sync_setting_reply(status == 1 ? r : 0, status == 1 ? n : 0);
+    if (status == 1) {
+        fw_sync_setting_reply(r, n);
+    } else {
+        fw_sync_setting_reply(0, 0);
+    }
 }
 API unsigned connected_prepared_word(unsigned i)
 {

@@ -5,7 +5,10 @@
 #define FROST_LINE_TEST 1
 static uint32_t usage_now;
 static uint16_t usage_pixels[160 * 80];
-static unsigned usage_blits, usage_bad_blit, usage_last_y, usage_max_y;
+static unsigned usage_blits;
+static unsigned usage_bad_blit;
+static unsigned usage_last_y;
+static unsigned usage_max_y;
 uint32_t gp5_ms(void)
 {
     return usage_now;
@@ -118,7 +121,10 @@ API void du_ui_init(void)
         }
     }
     usage_now = 0;
-    usage_blits = usage_bad_blit = usage_last_y = usage_max_y = 0;
+    usage_max_y = 0;
+    usage_last_y = 0;
+    usage_bad_blit = 0;
+    usage_blits = 0;
     fw_init();
     editor.ready = 1;
     editor.revision = 1;
@@ -145,7 +151,8 @@ API void du_ui_draw(uint32_t now)
 }
 API void du_ui_reset_blits(void)
 {
-    usage_blits = usage_max_y = 0;
+    usage_max_y = 0;
+    usage_blits = 0;
 }
 API void du_ui_view(unsigned v)
 {

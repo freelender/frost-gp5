@@ -11,8 +11,8 @@
 API void ge_dsp_percent(unsigned percent)
 {
     uint8_t p[24] = {1, 0x40, 24, 0, 'F', 'R', 'X', '1'};
-    uint32_t cycles = percent * FROST_DSP_USAGE_BUDGET / 100u,
-             code = cycles / FROST_DSP_USAGE_UNIT + 1u;
+    uint32_t cycles = percent * FROST_DSP_USAGE_BUDGET / 100u;
+    uint32_t code = cycles / FROST_DSP_USAGE_UNIT + 1u;
     p[16] = 0;
     p[17] = 0;
     p[18] = 0;

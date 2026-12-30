@@ -11,9 +11,18 @@
 #define API __attribute__((visibility("default")))
 #endif
 static FrostLinkRx frost_link_rx;
-static uint8_t buf[512], fifo[31], report_payload[24];
-static uint32_t stats[32], clock_now, tick, delay, read_have, read_pos, tx_block, dispatches,
-    reports;
+static uint8_t buf[512];
+static uint8_t fifo[31];
+static uint8_t report_payload[24];
+static uint32_t stats[32];
+static uint32_t clock_now;
+static uint32_t tick;
+static uint32_t delay;
+static uint32_t read_have;
+static uint32_t read_pos;
+static uint32_t tx_block;
+static uint32_t dispatches;
+static uint32_t reports;
 #define ST stats
 #define UART0 0x40005000u
 static uint32_t read_reg(uint32_t a)
@@ -71,7 +80,8 @@ static void handle(const uint8_t *p, unsigned n)
 #include "firmware/protocol/slot_wire.h"
 #include "firmware/protocol/quick_preset_wire.h"
 #include "firmware/protocol/sync_wire.h"
-static unsigned slot_fast, route_fast;
+static unsigned slot_fast;
+static unsigned route_fast;
 static void log_frame(uint32_t c, const uint8_t *a, uint32_t n)
 {
     (void)c;
@@ -101,11 +111,20 @@ API void cs_init(void)
     memset(&frost_timing, 0, sizeof frost_timing);
     frost_timing.last_end = 100000;
     frost_service.epoch = 1;
-    frost_service_wait_epoch = frost_service_waits = frost_service_deferred = frost_service_forced =
-        0;
+    frost_service_forced = 0;
+    frost_service_deferred = 0;
+    frost_service_waits = 0;
+    frost_service_wait_epoch = 0;
     clock_now = 100000;
-    tick = delay = read_have = read_pos = tx_block = dispatches = reports = slot_fast = route_fast =
-        0;
+    route_fast = 0;
+    slot_fast = 0;
+    reports = 0;
+    dispatches = 0;
+    tx_block = 0;
+    read_pos = 0;
+    read_have = 0;
+    delay = 0;
+    tick = 0;
 }
 API void cs_feed(const uint8_t *p, unsigned n)
 {

@@ -133,7 +133,8 @@ typedef struct {
     float spectrum[FROST_IR_WORKSPACES][FROST_IR_FFT_PARTS][FROST_IR_FFT_SIZE];
 #endif
 } Rig;
-static Rig a, b;
+static Rig a;
+static Rig b;
 static void rig_init(Rig *r, unsigned ffts)
 {
 #ifdef FROST_IR_FFT_SPLIT_SPECTRUM

@@ -7,16 +7,36 @@ static uint32_t regs[128];
 #define R32(a) regs[(a) / 4u]
 #define BIT_SET(a, mask, v) (R32(a) = (R32(a) & ~(mask)) | (v))
 static struct {
-    unsigned state, disconnects, last_reason, midi_notify, connects, interval, events, adv_restarts;
+    unsigned state;
+    unsigned disconnects;
+    unsigned last_reason;
+    unsigned midi_notify;
+    unsigned connects;
+    unsigned interval;
+    unsigned events;
+    unsigned adv_restarts;
 } ble;
 static struct {
-    unsigned pending, armed, slot;
+    unsigned pending;
+    unsigned armed;
+    unsigned slot;
 } ev;
 static struct {
     unsigned rxi;
 } cn;
-static unsigned frost_ble_ready, irq_on, core_calls, adv_calls, schedules, tx_calls;
-static unsigned portq_head, portq_n, sxn, in_sx, oxn, ch_n, ch_status;
+static unsigned frost_ble_ready;
+static unsigned irq_on;
+static unsigned core_calls;
+static unsigned adv_calls;
+static unsigned schedules;
+static unsigned tx_calls;
+static unsigned portq_head;
+static unsigned portq_n;
+static unsigned sxn;
+static unsigned in_sx;
+static unsigned oxn;
+static unsigned ch_n;
+static unsigned ch_status;
 static uint8_t cccd[2];
 static unsigned gp5_irq_global_state(void)
 {
@@ -54,7 +74,9 @@ static void adv_schedule(unsigned slot)
     ev.pending = 1;
 }
 /* L2CAP stand-in: records what frost_ble_ask_interval sends on the signaling channel. */
-static unsigned l2cap_calls, l2cap_cid, l2cap_len;
+static unsigned l2cap_calls;
+static unsigned l2cap_cid;
+static unsigned l2cap_len;
 static uint8_t l2cap_last[16];
 static void l2cap_send(unsigned cid, const uint8_t *p, unsigned n)
 {
@@ -81,10 +103,21 @@ API void init(unsigned ready, unsigned state, unsigned irq)
     frost_ble_ready = ready;
     ble.state = state;
     irq_on = irq;
-    ble.disconnects = ble.last_reason = 0;
-    ble.midi_notify = cccd[0] = cccd[1] = 1;
-    core_calls = adv_calls = schedules = tx_calls = 0;
-    portq_head = portq_n = sxn = in_sx = ev.armed = ev.pending = 1;
+    ble.last_reason = 0;
+    ble.disconnects = 0;
+    cccd[1] = 1;
+    cccd[0] = 1;
+    ble.midi_notify = 1;
+    tx_calls = 0;
+    schedules = 0;
+    adv_calls = 0;
+    core_calls = 0;
+    ev.pending = 1;
+    ev.armed = 1;
+    in_sx = 1;
+    sxn = 1;
+    portq_n = 1;
+    portq_head = 1;
     R32(BLE) = 1u << 8;
     R32(BLE + 0x0C) = 0x33A;
     R32(BT + 0x0C) = 0x200;
@@ -108,18 +141,28 @@ API void ask(unsigned now)
 API void l2cap_reset(void)
 {
     unsigned i;
-    l2cap_calls = l2cap_cid = l2cap_len = 0;
+    l2cap_len = 0;
+    l2cap_cid = 0;
+    l2cap_calls = 0;
     for (i = 0; i < sizeof l2cap_last; ++i) {
         l2cap_last[i] = 0;
     }
 }
 API unsigned l2cap(unsigned i)
 {
-    return i == 0                       ? l2cap_calls
-           : i == 1                     ? l2cap_cid
-           : i == 2                     ? l2cap_len
-           : i - 3u < sizeof l2cap_last ? l2cap_last[i - 3u]
-                                        : 0u;
+    if (i == 0) {
+        return l2cap_calls;
+    }
+    if (i == 1) {
+        return l2cap_cid;
+    }
+    if (i == 2) {
+        return l2cap_len;
+    }
+    if (i - 3u < sizeof l2cap_last) {
+        return l2cap_last[i - 3u];
+    }
+    return 0u;
 }
 API unsigned asked(void)
 {

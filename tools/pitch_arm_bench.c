@@ -12,7 +12,9 @@
 static FrostModulation bench_ring;
 static FrostDropTune bench_drop;
 static FrostOctave bench_oct;
-float bench_x[64], bench_y[64], bench_p[4];
+float bench_x[64];
+float bench_y[64];
+float bench_p[4];
 uint32_t bench_rng = 1u;
 unsigned bench_t;
 void *memset(void *d, int c, unsigned n)
@@ -53,11 +55,13 @@ void bench_reset(unsigned k)
 void bench_fill(unsigned kind)
 {
     unsigned i;
-    for (i = 0; i < 64u; ++i, ++bench_t) {
+    for (i = 0; i < 64u; ++i) {
         float v = 0.0f;
         if (kind) {
-            float t = (float)bench_t * (1.0f / 48000.0f), a = 82.41f * t, b = 123.47f * t,
-                  c = 164.81f * t;
+            float t = (float)bench_t * (1.0f / 48000.0f);
+            float a = 82.41f * t;
+            float b = 123.47f * t;
+            float c = 164.81f * t;
             v = 0.12f * (frost_sin01(a - (float)(int)a) + 0.8f * frost_sin01(b - (float)(int)b) +
                          0.6f * frost_sin01(c - (float)(int)c));
             if (kind == 2 && bench_t % 17640u < 200u) {
@@ -66,6 +70,7 @@ void bench_fill(unsigned kind)
             }
         }
         bench_x[i] = v;
+        ++bench_t;
     }
 }
 void bench_block(unsigned k)

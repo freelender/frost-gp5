@@ -52,10 +52,16 @@ API float lib_bound(unsigned type, unsigned p, unsigned field)
         return -1e9f;
     }
     v = &d->parameters[p];
-    return field == 0   ? v->minimum
-           : field == 1 ? v->maximum
-           : field == 2 ? v->initial
-                        : (float)v->flags;
+    if (field == 0) {
+        return v->minimum;
+    }
+    if (field == 1) {
+        return v->maximum;
+    }
+    if (field == 2) {
+        return v->initial;
+    }
+    return (float)v->flags;
 }
 API unsigned lib_workspace(unsigned type)
 {
@@ -95,7 +101,8 @@ API unsigned lib_rv6_samples(unsigned mode)
 }
 /* 27a: block vs per-sample RV-6, bitwise, through warmup, all modes, TIME/
  * TONE/LEVEL/mode changes between blocks and steady wraps. -1 = identical. */
-static FrostReverb rv6_wa, rv6_wb;
+static FrostReverb rv6_wa;
+static FrostReverb rv6_wb;
 API int lib_rv6_block_matches(unsigned total, unsigned seed)
 {
     FrostReverbModel a = {&rv6_wa};
@@ -113,7 +120,8 @@ API int lib_rv6_block_matches(unsigned total, unsigned seed)
     /* Stale workspace contents (e.g. a previous reverb-class model) must never
      * be heard: the reference masks them by validity, 27b by zero-filling. */
     for (k = 0; k < FROST_REVERB_SAMPLES; ++k) {
-        rv6_wa.samples[k] = rv6_wb.samples[k] = 0.25f + (float)(k % 7u);
+        rv6_wb.samples[k] = 0.25f + (float)(k % 7u);
+        rv6_wa.samples[k] = rv6_wb.samples[k];
     }
     frost_rv6_reset(&a);
     frost_rv6_reset(&b);
@@ -168,8 +176,10 @@ API int lib_rv6_block_matches(unsigned total, unsigned seed)
 /* 9-slot work: the TS, DIGI and CHORUS block entries against their per-sample
  * kernels (random chunk lengths, knob changes between chunks, HOLD for DIGI).
  * Returns -1 when every output sample and the final state match bit for bit. */
-static FrostDelay blk_da, blk_db;
-static FrostModulation blk_ma, blk_mb;
+static FrostDelay blk_da;
+static FrostDelay blk_db;
+static FrostModulation blk_ma;
+static FrostModulation blk_mb;
 API int lib_block_matches(unsigned type, unsigned total, unsigned seed)
 {
     FrostEffectState a;
@@ -832,8 +842,11 @@ API unsigned lib_revision(unsigned c)
 /* Route write 0x7f42 through the flash original (large=0) or the LARGE copy. */
 API const uint8_t *lib_route_write(unsigned c, unsigned large, const uint8_t *request, unsigned n)
 {
-    (large ? frost_route_command_large
-           : frost_route_command)(&fx[c].protocol, &fx[c].chain, request, n, fx[c].reply);
+    if (large) {
+        frost_route_command_large(&fx[c].protocol, &fx[c].chain, request, n, fx[c].reply);
+    } else {
+        frost_route_command(&fx[c].protocol, &fx[c].chain, request, n, fx[c].reply);
+    }
     return fx[c].reply;
 }
 /* Chain route state for comparisons: pending/current types and order, pre_count, transition, fade.
@@ -842,20 +855,36 @@ API unsigned lib_route_state(unsigned c, unsigned which, unsigned i)
 {
     const FrostChain *s = &fx[c].chain;
     const FrostSlotProtocol *p = &fx[c].protocol;
-    return which == 0    ? s->slots[i].type
-           : which == 1  ? s->order[i]
-           : which == 2  ? s->pending_types[i]
-           : which == 3  ? s->pending_order[i]
-           : which == 4  ? s->pre_count
-           : which == 5  ? s->pending_pre_count
-           : which == 6  ? s->transition
-           : which == 7  ? s->fade_position
-           : which == 8  ? s->pending_policy_value
-           : which == 9  ? s->pending_policy_slot
-           : which == 10 ? s->pending_preset_active
-           : which == 11 ? p->revision
-           : which == 12 ? p->cached
-                         : p->last_write[i];
+    switch (which) {
+    case 0:
+        return s->slots[i].type;
+    case 1:
+        return s->order[i];
+    case 2:
+        return s->pending_types[i];
+    case 3:
+        return s->pending_order[i];
+    case 4:
+        return s->pre_count;
+    case 5:
+        return s->pending_pre_count;
+    case 6:
+        return s->transition;
+    case 7:
+        return s->fade_position;
+    case 8:
+        return s->pending_policy_value;
+    case 9:
+        return s->pending_policy_slot;
+    case 10:
+        return s->pending_preset_active;
+    case 11:
+        return p->revision;
+    case 12:
+        return p->cached;
+    default:
+        return p->last_write[i];
+    }
 }
 API int lib_pending_valid(unsigned c)
 {
@@ -868,9 +897,16 @@ API float lib_pending_parameter(unsigned c, unsigned slot, unsigned p)
 API unsigned lib_pending_field(unsigned c, unsigned which, unsigned i)
 {
     const FrostPreset *p = &fx[c].chain.pending_preset;
-    return which == 0   ? p->version
-           : which == 1 ? p->types[i]
-           : which == 2 ? p->enabled[i]
-           : which == 3 ? p->ir_taps[i]
-                        : p->pre_count;
+    switch (which) {
+    case 0:
+        return p->version;
+    case 1:
+        return p->types[i];
+    case 2:
+        return p->enabled[i];
+    case 3:
+        return p->ir_taps[i];
+    default:
+        return p->pre_count;
+    }
 }

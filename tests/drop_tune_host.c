@@ -6,9 +6,11 @@
 #define API
 #endif
 static FrostModulation ring;
-static float jumps[16], scores[16];
+static float jumps[16];
+static float scores[16];
 static FrostDropTune dt;
-static unsigned splices, max_d;
+static unsigned splices;
+static unsigned max_d;
 API void dt_init(void)
 {
     dt.ring = &ring;

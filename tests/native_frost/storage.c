@@ -58,7 +58,10 @@ static void snap(const char *name)
     picture(name);
 }
 /* the factory reset's bar: its filled pixels, which only grow */
-static unsigned bar, bar_steps, bar_back, bar_half;
+static unsigned bar;
+static unsigned bar_steps;
+static unsigned bar_back;
+static unsigned bar_half;
 static void bar_watch(void)
 {
     unsigned i;
@@ -88,7 +91,9 @@ static void restart(void)
         fp_end(1);
     }
     memcpy(keep, host_files, sizeof keep);
-    fp_dead = fp_cut = fp_pieces = 0;
+    fp_pieces = 0;
+    fp_cut = 0;
+    fp_dead = 0;
     ge_init();
     host_load_budget = 211000u;
     memcpy(host_files, keep, sizeof keep);
@@ -142,7 +147,10 @@ static void old_record(uint8_t *r, const char *name)
         r[21 + i] = (uint8_t)(8 - i);
         r[32 + 44 * i] = FROST_EMPTY;
     }
-    r[428] = r[429] = r[430] = r[431] = 255;
+    r[431] = 255;
+    r[430] = 255;
+    r[429] = 255;
+    r[428] = 255;
     r[30] = 3;
 }
 static float raw_float(unsigned s, unsigned p)
@@ -520,7 +528,8 @@ int main(int c, char **v)
         }
         fw_flash_save(4);
         settle();
-        for (k = i = 0; i < 8; ++i) {
+        k = 0;
+        for (i = 0; i < 8; ++i) {
             k += record(i) == r[i];
         }
         check("a save replaces its own place only",
@@ -652,7 +661,8 @@ int main(int c, char **v)
                 store_job.step = 0;
                 files_writing = 0;
                 files_busy = FROST_FILES_SECTORS;
-                fp_dead = fp_cut = 0;
+                fp_cut = 0;
+                fp_dead = 0;
                 store_job_failed = 0;
                 ++files_epoch; /* power is back */
                 for (i = 0; i < 60; ++i) {
@@ -676,7 +686,8 @@ int main(int c, char **v)
                 while (store_job.step) {
                     store_job_tick();
                 }
-                for (i = 0, b0 = 0; i < 33; ++i) {
+                b0 = 0;
+                for (i = 0; i < 33; ++i) {
                     uint32_t x = files_header(i);
                     b0 += x && files_word(x + 8) == FROST_PST_FIRM && files_name_is(x, "psx-0");
                 }
@@ -732,7 +743,8 @@ int main(int c, char **v)
                 store_job.step = 0;
                 files_writing = 0;
                 files_busy = FROST_FILES_SECTORS;
-                fp_dead = fp_cut = 0;
+                fp_cut = 0;
+                fp_dead = 0;
                 ++files_epoch;
                 d = globals_record();
                 if (!d || (FROST_FILE_AT(d)[8] != 40 && FROST_FILE_AT(d)[8] != 20) ||
@@ -796,7 +808,8 @@ int main(int c, char **v)
         check("  has the IR off too", ge_type(5) == FROST_IR && !ge_enabled(5) && !ge_enabled(3));
         check("a full chain", fw_flash_load(1));
         settle();
-        for (k = i = 0; i < 9; ++i) {
+        k = 0;
+        for (i = 0; i < 9; ++i) {
             k += ge_type(i) == FROST_IR || ge_type(i) == FROST_EMPTY;
         }
         check("  keeps the cab in the NAM",
@@ -834,7 +847,10 @@ int main(int c, char **v)
                 r[32 + 36 * k] = FROST_EMPTY;
             }
             floats(r + 32, FROST_TS, 1, 3, ts);
-            r[356] = r[357] = r[358] = r[359] = 255;
+            r[359] = 255;
+            r[358] = 255;
+            r[357] = 255;
+            r[356] = 255;
             frost_wire_put32(r + 360, store_crc_ram(r, 360));
         }
         old_file("psn-0", 7, FROST_PST_FIRM, 11 * 364);
@@ -848,7 +864,8 @@ int main(int c, char **v)
         for (i = 0; i < 11; ++i) {
             was[i] = record(i);
         }
-        for (k = i = 0; i < 60; ++i) {
+        k = 0;
+        for (i = 0; i < 60; ++i) {
             k += (record(i) != 0) != (i < 11);
         }
         check("presets of Frost 0.2 are converted at the start",
@@ -872,7 +889,8 @@ int main(int c, char **v)
             for (n = 0; store_upgrade_at < FROST_PST_FILES && n < 3000; ++n) {
                 run(1);
             }
-            for (k = i = 0; i < 60; ++i) {
+            k = 0;
+            for (i = 0; i < 60; ++i) {
                 k += record(i) != (i < 11 ? was[i] : 0u);
             }
             wrong += k || files_find(FROST_PST_FIRM, "psn-0");
@@ -938,9 +956,12 @@ int main(int c, char **v)
     for (i = 20; i < 26u; ++i) {
         host_files[i * 4096u] = 0; /* six more sectors in use */
     }
-    fp_silent = fp_silent_most = 0;
+    fp_silent_most = 0;
+    fp_silent = 0;
     fp_erases = 0;
-    bar = bar_steps = bar_back = 0;
+    bar_back = 0;
+    bar_steps = 0;
+    bar = 0;
     for (i = 0; i < 0xdc000u; i += 0x8000u) {
         host_captures[i] = 0;
     }

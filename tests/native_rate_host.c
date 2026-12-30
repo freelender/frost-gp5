@@ -15,7 +15,8 @@ static FrostChain chain;
 static FrostDelay ring;
 static FrostModulation mods[FROST_MOD_WORKSPACES];
 static FrostReverbWorkspace reverb;
-static float in[2 * RATE + 64], out[2 * RATE + 64];
+static float in[2 * RATE + 64];
+static float out[2 * RATE + 64];
 API unsigned rate_effects(void)
 {
     return FROST_EFFECTS;
@@ -64,14 +65,12 @@ API int rate_levels(unsigned type, unsigned setting, float *db)
     if (setting) {
         for (k = 0; k < e->parameter_count; ++k) {
             const FrostParameter *q = &e->parameters[k];
-            float v =
-                q->minimum + (((k ^ setting) & 1u) ? 0.85f : 0.3f) * (q->maximum - q->minimum);
-            frost_chain_set(&chain,
-                            0,
-                            k,
-                            q->maximum - q->minimum < 20.0f && q->maximum == (float)(int)q->maximum
-                                ? (float)(int)(v + 0.5f)
-                                : v);
+            float share = ((k ^ setting) & 1u) ? 0.85f : 0.3f;
+            float v = q->minimum + share * (q->maximum - q->minimum);
+            if (q->maximum - q->minimum < 20.0f && q->maximum == (float)(int)q->maximum) {
+                v = (float)(int)(v + 0.5f); /* a choice or a step: whole values */
+            }
+            frost_chain_set(&chain, 0, k, v);
         }
     }
     for (i = 0; i < 2 * RATE; i += 64) {

@@ -78,7 +78,8 @@ API int edit_smoothing_matches(unsigned type, unsigned seed)
         }
         for (i = 0; i < n; ++i) {
             rng = rng * 1664525u + 1013904223u;
-            a[i] = z[i] = .15f * (float)((int)(rng >> 16) - 32768) / 32768.0f;
+            z[i] = .15f * (float)((int)(rng >> 16) - 32768) / 32768.0f;
+            a[i] = z[i];
         }
         if (type == FROST_NAM) {
             frost_nam_ramped(s, d, a, n);

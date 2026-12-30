@@ -6,7 +6,8 @@
 #include "kernel/a2r_blob.h"
 #include "flash_range.h"
 
-static uint32_t payload[FROST_CAPTURE_BYTES / 4], copy[FROST_CAPTURE_BYTES / 4];
+static uint32_t payload[FROST_CAPTURE_BYTES / 4];
+static uint32_t copy[FROST_CAPTURE_BYTES / 4];
 
 static uint32_t bank(unsigned kind, unsigned slot, unsigned second)
 {
@@ -58,9 +59,15 @@ static void check_files(void)
         put(FROST_STORE_CAB, slot, slot & 1u, slot, FROST_CAB_BYTES, 100 + slot);
     }
     frost_store_scan();
-    unsigned at = 0, count = 0;
-    for (unsigned next; (next = frost_store_next(FROST_STORE_CAPTURE, at, 1)) != at; at = next) {
+    unsigned at = 0;
+    unsigned count = 0;
+    for (;;) {
+        unsigned next = frost_store_next(FROST_STORE_CAPTURE, at, 1);
+        if (next == at) {
+            break;
+        }
         ++count;
+        at = next;
     }
     assert(count == FROST_CAPTURE_SLOTS && at == FROST_CAPTURE_SLOTS);
     for (unsigned slot = 1; slot <= FROST_CAPTURE_SLOTS; ++slot) {
@@ -133,14 +140,16 @@ static int save(const frost_settings_t *settings)
     if (!frost_settings_save(settings)) {
         return 0;
     }
-    while ((state = frost_settings_tidy()) > 0) {
-    }
+    do {
+        state = frost_settings_tidy();
+    } while (state > 0);
     return !state;
 }
 
 static void check_settings(void)
 {
-    frost_settings_t now = {0}, last = {3, 0, 0, 0, {0}, 0};
+    frost_settings_t now = {0};
+    frost_settings_t last = {3, 0, 0, 0, {0}, 0};
     assert(!frost_settings_load(&now)); /* leftover data is not a saved choice */
     test_flash_erases = 0;
     for (unsigned i = 0; i < 1000; ++i) {
@@ -151,11 +160,13 @@ static void check_settings(void)
     assert(test_flash_erases <= 17);
     /* With the main loop running, no save erases: the other sector is cleared before. Power fails
      * now and then, and a save can come in the middle of clearing. */
-    unsigned waited = 0, restarts = 0;
+    unsigned waited = 0;
+    unsigned restarts = 0;
     test_flash_erases = 0;
     for (unsigned i = 0; i < 5000; ++i) {
         last = choices(i + 3);
-        unsigned before = test_flash_erases, passes = i % 5000 < 2500 ? 12 : i * 7 % 9;
+        unsigned before = test_flash_erases;
+        unsigned passes = i % 5000 < 2500 ? 12 : i * 7 % 9;
         assert(frost_settings_save(&last));
         if (i % 13 == 0) { /* another change while this one is being written */
             assert(frost_settings_save(&last));
@@ -167,7 +178,8 @@ static void check_settings(void)
         if (i >= 2500 &&
             i % 11 == 0) { /* the pedal starts again, perhaps with a half-erased sector */
             frost_settings_t older = choices(i + 2);
-            test_flash_erasing = test_flash_writing = 0;
+            test_flash_writing = 0;
+            test_flash_erasing = 0;
             ++restarts;
             assert(frost_settings_load(&now) &&
                    (same(&now, &last) || (passes < 7 && same(&now, &older))));
@@ -182,12 +194,14 @@ static void check_settings(void)
     /* Power fails after every possible step of a save, through two full sectors. */
     unsigned cuts = 0;
     for (unsigned i = 0; i < 300; ++i) {
-        frost_settings_t next = choices(i + 5), found;
+        frost_settings_t next = choices(i + 5);
+        frost_settings_t found;
         for (test_flash_power = 0;;) {
             long step = test_flash_power;
             int done = save(&next);
             test_flash_power = -1;
-            test_flash_erasing = test_flash_writing = 0;
+            test_flash_writing = 0;
+            test_flash_erasing = 0;
             assert(frost_settings_load(&found) && (same(&found, &last) || same(&found, &next)));
             if (done) {
                 assert(same(&found, &next));

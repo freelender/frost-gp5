@@ -17,7 +17,9 @@ const unsigned *frost_ring_owner;
 
 enum { STOCK_RATE = 44100, NATIVE_RATE = 48000, SECONDS = 3, LENGTH = SECONDS * NATIVE_RATE };
 
-static float input[LENGTH], stock[LENGTH], native[LENGTH];
+static float input[LENGTH];
+static float stock[LENGTH];
+static float native[LENGTH];
 static FrostDelay stock_ring;
 static FrostReverb16 stock_tank;
 static frost_effects_t fx;
@@ -28,7 +30,8 @@ static void burst(unsigned rate)
 {
     memset(input, 0, sizeof(input));
     for (unsigned i = 0; i < rate * 6 / 100; ++i) {
-        double t = (double)i / rate, sum = 0;
+        double t = (double)i / rate;
+        double sum = 0;
         for (unsigned n = 0; n < 80; ++n) {
             sum += sin(2 * M_PI * 200 * pow(30.0, n / 79.0) * t + 2.4 * n * n);
         }
@@ -84,9 +87,11 @@ static void run_native(unsigned reverb,
 
 static double difference_db(void)
 {
-    double error = 0, energy = 0;
+    double error = 0;
+    double energy = 0;
     for (unsigned i = 0; i < LENGTH; ++i) {
-        double wet = (double)stock[i] - input[i], delta = (double)native[i] - stock[i];
+        double wet = (double)stock[i] - input[i];
+        double delta = (double)native[i] - stock[i];
         error += delta * delta;
         energy += wet * wet;
     }
@@ -96,7 +101,8 @@ static double difference_db(void)
 static double window_db(const float *signal, unsigned rate, double from, double to)
 {
     double sum = 0;
-    unsigned a = (unsigned)(from * rate), b = (unsigned)(to * rate);
+    unsigned a = (unsigned)(from * rate);
+    unsigned b = (unsigned)(to * rate);
     for (unsigned i = a; i < b; ++i) {
         sum += (double)signal[i] * signal[i];
     }
@@ -120,8 +126,11 @@ int main(void)
     frost_post_reverb_voice_t std = {
         {503, 577, 647, 683}, {73, 107}, 0, 0, 0, {0}, 0.0001088035f, 6.0f, 5.0f, 1.0f};
     frost_post_reverb_voice_t wet = frost_post_reverb_voice;
-    float full[8] = {-1.0f}, half[8] = {-1.0f};
-    double stock_drop, native_drop, difference;
+    float full[8] = {-1.0f};
+    float half[8] = {-1.0f};
+    double stock_drop;
+    double native_drop;
+    double difference;
 
     /* With the stock tables the restructured kernels are the stock kernels. */
     std.send = frost_reverb_half_coeff(180.0f);
@@ -188,13 +197,18 @@ int main(void)
      * decays to zero output samples. */
     memset(&post, 0, sizeof(post));
     uint32_t random = 1;
-    float peak = 0, last = 1;
+    float peak = 0;
+    float last = 1;
     for (unsigned block = 0; block < 30000; ++block) {
         for (unsigned i = 0; i < 64; ++i) {
             random = random * 1664525u + 1013904223u;
-            post.audio[i] = block >= 3000  ? 0.0f
-                            : block < 1500 ? ((block * 64 + i) / 73 & 1 ? 1.0f : -1.0f)
-                                           : (random >> 31 ? 1.0f : -1.0f);
+            if (block >= 3000) {
+                post.audio[i] = 0.0f;
+            } else if (block < 1500) {
+                post.audio[i] = (block * 64 + i) / 73 & 1 ? 1.0f : -1.0f;
+            } else {
+                post.audio[i] = random >> 31 ? 1.0f : -1.0f;
+            }
         }
         frost_post_delay_block(&post, &frost_post_delay_voice, 1.0f, 0.0f);
         frost_post_reverb_block(&post, &frost_post_reverb_voice, 1.0f, 0.0f);
@@ -223,7 +237,8 @@ int main(void)
         }
         int32_t before[64];
         memcpy(before, samples, sizeof(before));
-        frost_effects_back(&fx, samples, on ? FROST_NATIVE_ECHO | FROST_NATIVE_REVERB : 0);
+        uint32_t enabled = on ? FROST_NATIVE_ECHO | FROST_NATIVE_REVERB : 0;
+        frost_effects_back(&fx, samples, enabled);
         if (block >= 404 && block < 600) {
             assert(!memcmp(before, samples, sizeof(before)));
         }

@@ -54,18 +54,23 @@ static void through(frost_effects_t *chain, int32_t *samples, uint32_t mask)
 
 static void check_orders(void)
 {
-    static frost_effects_t chain, one[FROST_FX], fresh;
-    int32_t samples[FROST_POST_FRAMES], expected[FROST_POST_FRAMES];
+    static frost_effects_t chain;
+    static frost_effects_t one[FROST_FX];
+    static frost_effects_t fresh;
+    int32_t samples[FROST_POST_FRAMES];
+    int32_t expected[FROST_POST_FRAMES];
     uint32_t random = 7;
     double worst = -200;
     for (unsigned round = 0; round < 40; ++round) {
         uint32_t order = random_order(&random);
-        double error = 0, energy = 0;
+        double error = 0;
+        double energy = 0;
         assert(frost_order_valid(order));
         memset(&chain, 0, sizeof(chain));
         memset(one, 0, sizeof(one));
         frost_effects_start(&chain);
-        chain.order = chain.wanted.order = order;
+        chain.wanted.order = order;
+        chain.order = order;
         for (unsigned i = 0; i < FROST_FX; ++i) {
             frost_effects_start(&one[i]);
         }
@@ -100,28 +105,35 @@ static void check_orders(void)
 
     /* A new order while a tone plays: down to silence, then exactly what a fresh start in that
      * order gives. */
-    float steady = 0, jump = 0, last = 0;
+    float steady = 0;
+    float jump = 0;
+    float last = 0;
     memset(&chain, 0, sizeof(chain));
     frost_effects_start(&chain);
     for (unsigned change = 0; change < 60; ++change) {
         uint32_t order = change % 3 == 2 ? chain.order : random_order(&random);
-        unsigned silent = 0, moved = order != chain.order;
+        unsigned silent = 0;
+        unsigned moved = order != chain.order;
         chain.wanted.order = order;
         memset(&fresh, 0, sizeof(fresh));
         frost_effects_start(&fresh);
-        fresh.order = fresh.wanted.order = order;
+        fresh.wanted.order = order;
+        fresh.order = order;
         fresh.route = FROST_ROUTE_SWITCH + 1; /* fades in like the other */
         for (unsigned block = 0; block < 300; ++block) {
             if (change % 5 == 4 && block == 3) { /* asked for another during the fade */
-                chain.wanted.order = order = fresh.order = fresh.wanted.order =
-                    random_order(&random);
+                order = random_order(&random);
+                fresh.wanted.order = order;
+                fresh.order = order;
+                chain.wanted.order = order;
             }
             hum(samples, block, 1.5e8);
             memcpy(expected, samples, sizeof(expected));
             through(&chain, samples, FROST_NATIVE_ALL);
             unsigned quiet = 1;
             for (unsigned i = 0; i < FROST_POST_FRAMES; ++i) {
-                float sample = (float)samples[i] / 2147483648.0f, step = fabsf(sample - last);
+                float sample = (float)samples[i] / 2147483648.0f;
+                float step = fabsf(sample - last);
                 last = sample;
                 quiet &= !samples[i];
                 if (block > 60) {
@@ -155,13 +167,16 @@ static void check_orders(void)
     assert(jump < 1.3f * steady);
 }
 
-static float input[LENGTH], stock[LENGTH], native[LENGTH];
+static float input[LENGTH];
+static float stock[LENGTH];
+static float native[LENGTH];
 static frost_effects_t fx;
 
 /* The defaults in Frost's own units (engine/metadata.h, engine/library.h). */
-static const float scream[5] = {50.0f, 50.0f, 50.0f, 0.0f, 0.0f},
-                   chorus[4] = {0.8f, 0.5f, 0.3f, 0.0f}, wah[9] = {50, 25, 250, 0, 0, 3, 1, 100, 0},
-                   squash[3] = {50, 50, 0};
+static const float scream[5] = {50.0f, 50.0f, 50.0f, 0.0f, 0.0f};
+static const float chorus[4] = {0.8f, 0.5f, 0.3f, 0.0f};
+static const float wah[9] = {50, 25, 250, 0, 0, 3, 1, 100, 0};
+static const float squash[3] = {50, 50, 0};
 static float eq[3] = {0.79432823f, 1.41253754f, 1.25892541f};
 
 static double retuned(double coefficient)
@@ -173,7 +188,10 @@ static void run_stock(unsigned effect)
 {
     static FrostModulation ring;
     FrostDrive drive;
-    float envelope = 0, gain = 0, low = 0, high = 0;
+    float envelope = 0;
+    float gain = 0;
+    float low = 0;
+    float high = 0;
     uint32_t open = 0;
     frost_drive_reset(&drive);
     memset(&ring, 0, sizeof(ring));
@@ -232,7 +250,8 @@ static void run_native(unsigned effect, const voices_t *v)
 
 static double difference_db(unsigned length)
 {
-    double error = 0, energy = 0;
+    double error = 0;
+    double energy = 0;
     for (unsigned i = 0; i < length; ++i) {
         double delta = (double)native[i] - stock[i];
         error += delta * delta;
@@ -251,9 +270,12 @@ static void tone(unsigned rate, double hz, double level)
 /* Level of one frequency over the last second, from a Hann window. */
 static double level_db(const float *signal, unsigned rate, double hz)
 {
-    double re = 0, im = 0, total = 0;
+    double re = 0;
+    double im = 0;
+    double total = 0;
     for (unsigned i = 0; i < rate; ++i) {
-        double w = 0.5 - 0.5 * cos(2 * M_PI * i / rate), x = signal[LENGTH - rate + i];
+        double w = 0.5 - 0.5 * cos(2 * M_PI * i / rate);
+        double x = signal[LENGTH - rate + i];
         re += w * x * cos(2 * M_PI * hz * i / rate);
         im += w * x * sin(2 * M_PI * hz * i / rate);
         total += w;
@@ -281,8 +303,8 @@ static double settles_ms(const float *signal, unsigned rate, unsigned from, floa
 static void phrase(unsigned rate)
 {
     for (unsigned i = 0; i < LENGTH; ++i) {
-        double t = (double)i / rate,
-               pluck = exp(-4 * fmod(t, 0.4)) * (1 - exp(-400 * fmod(t, 0.4)));
+        double t = (double)i / rate;
+        double pluck = exp(-4 * fmod(t, 0.4)) * (1 - exp(-400 * fmod(t, 0.4)));
         input[i] =
             (float)(0.4 * pluck * (0.6 * sin(691 * t) + 0.3 * sin(1382 * t) + 0.1 * sin(6912 * t)));
     }
@@ -327,7 +349,8 @@ int main(void)
     }
 
     /* The 48 kHz tables follow from the stock ones. */
-    const float *from = &same.gate.attack, *to = &retune.gate.attack;
+    const float *from = &same.gate.attack;
+    const float *to = &retune.gate.attack;
     for (unsigned i = 0; i < 4; ++i) {
         assert(fabs(to[i] - retuned(from[i])) < 1e-7);
     }
@@ -351,10 +374,12 @@ int main(void)
     /* Wah and compressor: steady tones of every level and pitch, then the shape in time after a
      * pluck. */
     for (unsigned effect = WAH; effect <= COMP; ++effect) {
-        double tones = 0, shape = 0;
+        double tones = 0;
+        double shape = 0;
         for (double level = 0.001; level < 1; level *= 5) {
             for (double hz = 100; hz < 5000; hz *= 1.7) {
-                double a, b;
+                double a;
+                double b;
                 tone(STOCK_RATE, floor(hz), level);
                 run_stock(effect);
                 a = level_db(stock, STOCK_RATE, floor(hz));
@@ -373,7 +398,8 @@ int main(void)
             for (unsigned n = 0; n < 30; ++n) {
                 double sum = 0;
                 for (unsigned i = n * rate / 20; i < (n + 1) * rate / 20; ++i) {
-                    sum += (at_48 ? native[i] : stock[i]) * (double)(at_48 ? native[i] : stock[i]);
+                    double value = at_48 ? native[i] : stock[i];
+                    sum += value * value;
                 }
                 part[at_48][n] = 10 * log10(sum / rate * 20 + 1e-12);
             }
@@ -407,7 +433,8 @@ int main(void)
     most = 0;
     for (double level = 0.003; level < 1; level *= 3) {
         for (double hz = 110; hz < 1000; hz *= 2) {
-            double a[8], b[8];
+            double a[8];
+            double b[8];
             tone(STOCK_RATE, hz, level);
             run_stock(DRIVE);
             for (unsigned n = 1; n < 8; n += 2) {
@@ -429,16 +456,20 @@ int main(void)
     assert(most < 0.5);
 
     /* Gate: opens and closes after the same time; hum under the threshold stays out. */
-    double opens[2], closes[2];
+    double opens[2];
+    double closes[2];
     for (unsigned at_48 = 0; at_48 < 2; ++at_48) {
         unsigned rate = at_48 ? NATIVE_RATE : STOCK_RATE;
         for (unsigned i = 0; i < LENGTH; ++i) {
-            input[i] = (i < rate / 2 ? 0.05f : 0.00005f) * (i & 1 ? 1.0f : -1.0f);
+            float amplitude = i < rate / 2 ? 0.05f : 0.00005f;
+            float sign = i & 1 ? 1.0f : -1.0f;
+            input[i] = amplitude * sign;
         }
         run_stock(GATE);
         run_native(GATE, &retune);
         const float *out = at_48 ? native : stock;
-        unsigned length = rate / 2, open = 0;
+        unsigned length = rate / 2;
+        unsigned open = 0;
         while (open < length && fabsf(out[open]) < 0.9f * 0.05f) {
             ++open;
         }
@@ -459,13 +490,15 @@ int main(void)
     for (double at = 0.05; at < 1.8; at += 0.1) {
         double echo[2];
         for (unsigned at_48 = 0; at_48 < 2; ++at_48) {
-            unsigned rate = at_48 ? NATIVE_RATE : STOCK_RATE, start = (unsigned)(at * rate);
+            unsigned rate = at_48 ? NATIVE_RATE : STOCK_RATE;
+            unsigned start = (unsigned)(at * rate);
             memset(input, 0, sizeof(input));
             input[start] = 1;
             run_stock(CHORUS);
             run_native(CHORUS, &retune);
             const float *out = at_48 ? native : stock;
-            double sum = 0, moment = 0;
+            double sum = 0;
+            double moment = 0;
             assert(fabsf(out[start] - 0.7f) < 1e-6f);
             for (unsigned i = start + 1; i < LENGTH; ++i) {
                 sum += out[i];
@@ -505,7 +538,8 @@ int main(void)
     }
 
     /* Everything on: extreme input stays finite, a stop is exact, a restart holds no old sound. */
-    int32_t samples[FROST_POST_FRAMES], before[FROST_POST_FRAMES];
+    int32_t samples[FROST_POST_FRAMES];
+    int32_t before[FROST_POST_FRAMES];
     const uint32_t front =
         FROST_NATIVE_GATE | FROST_NATIVE_WAH | FROST_NATIVE_COMP | FROST_NATIVE_DRIVE;
     uint32_t random = 1;
@@ -516,7 +550,10 @@ int main(void)
         uint32_t mask = block < 1500 || block >= 2500 ? FROST_NATIVE_ALL : FROST_NATIVE_BOTH;
         for (unsigned i = 0; i < FROST_POST_FRAMES; ++i) {
             random = random * 1664525u + 1013904223u;
-            samples[i] = block >= 2000 ? 0 : random >> 31 ? INT32_MAX : INT32_MIN;
+            samples[i] = 0;
+            if (block < 2000) {
+                samples[i] = random >> 31 ? INT32_MAX : INT32_MIN;
+            }
         }
         memcpy(before, samples, sizeof(before));
         const int32_t *heard = frost_effects_front(&fx, samples, mask);
@@ -549,19 +586,23 @@ int main(void)
     /* Each switch alone on a steady tone: no step larger than the effect itself makes. */
     float worst = 0;
     for (unsigned bit = FROST_NATIVE_GATE; bit <= FROST_NATIVE_COMP; bit <<= 1) {
-        float last = 0, steady = 0, jump = 0;
+        float last = 0;
+        float steady = 0;
+        float jump = 0;
         memset(&fx, 0, sizeof(fx));
         frost_effects_start(&fx);
         for (unsigned block = 0; block < 1200; ++block) {
             unsigned on = block / 150 & 1;
+            unsigned enabled = on ? bit : 0;
             for (unsigned i = 0; i < FROST_POST_FRAMES; ++i) {
                 samples[i] = (int32_t)(2e8 * sin(2 * M_PI * 220 * (block * 64 + i) / NATIVE_RATE));
             }
-            const int32_t *heard = frost_effects_front(&fx, samples, on ? bit & front : 0);
+            const int32_t *heard = frost_effects_front(&fx, samples, enabled & front);
             memmove(samples, heard, sizeof(samples));
-            frost_effects_back(&fx, samples, on ? bit & ~front : 0);
+            frost_effects_back(&fx, samples, enabled & ~front);
             for (unsigned i = 0; i < FROST_POST_FRAMES; ++i) {
-                float sample = (float)samples[i] / 2147483648.0f, step = fabsf(sample - last);
+                float sample = (float)samples[i] / 2147483648.0f;
+                float step = fabsf(sample - last);
                 last = sample;
                 if (block % 150 >= 40) {
                     steady = fmaxf(steady, step);

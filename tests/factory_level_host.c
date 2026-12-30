@@ -16,7 +16,9 @@ static FrostModulation mod[FROST_MOD_WORKSPACES];
 static FrostReverbWorkspace reverb;
 API int factory_setup(const uint8_t *record, const float *ir, unsigned taps)
 {
-    unsigned types[9], i, j;
+    unsigned types[9];
+    unsigned i;
+    unsigned j;
     frost_chain_init(&chain);
     frost_chain_bind_delay(&chain, &delay);
     frost_chain_bind_modulation(&chain, mod);
@@ -55,7 +57,8 @@ API int factory_setup(const uint8_t *record, const float *ir, unsigned taps)
 }
 API unsigned factory_render(const float *input, float *output, unsigned count)
 {
-    unsigned i, n;
+    unsigned i;
+    unsigned n;
     for (i = 0; i < count; i += 64) {
         n = count - i < 64 ? count - i : 64;
         if (!frost_chain_process_guarded(&chain, input + i, output + i, n, 0)) {
@@ -69,7 +72,9 @@ API unsigned factory_render(const float *input, float *output, unsigned count)
 API double factory_energy(const float *x, unsigned n)
 {
     unsigned i;
-    double lo = 0, hi = 0, energy = 0;
+    double lo = 0;
+    double hi = 0;
+    double energy = 0;
     const double a = 1.0 - exp(-6.283185307179586 * 80.0 / 48000.0);
     const double b = 1.0 - exp(-6.283185307179586 * 8000.0 / 48000.0);
     for (i = 0; i < n; ++i) {

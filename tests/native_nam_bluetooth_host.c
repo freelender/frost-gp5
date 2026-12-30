@@ -22,15 +22,24 @@ static _Alignas(4) uint8_t memory[0x1000];
 static volatile uint32_t registers[64];
 struct ble_state ble;
 static struct {
-    uint8_t rxi, got_rx, ever_rx;
+    uint8_t rxi;
+    uint8_t got_rx;
+    uint8_t ever_rx;
 } cn;
 static struct {
     uint32_t slot;
     uint8_t pending;
 } ev;
-static uint32_t req_wait_us, clock_now, arrives_at, timer, gave_wait;
-static uint8_t late[34], *late_at;
-static unsigned started, heard, armed;
+static uint32_t req_wait_us;
+static uint32_t clock_now;
+static uint32_t arrives_at;
+static uint32_t timer;
+static uint32_t gave_wait;
+static uint8_t late[34];
+static uint8_t *late_at;
+static unsigned started;
+static unsigned heard;
+static unsigned armed;
 
 static uint32_t __nds32__mfsr(int which)
 {
@@ -101,12 +110,14 @@ static void l2cap(const uint8_t *p, unsigned n)
 }
 #include "ble_receive.h"
 
-static unsigned next, longest;
+static unsigned next;
+static unsigned longest;
 /* header < 0: the radio left the header as it was. */
 static void
 packet(int header, unsigned status, const uint8_t *payload, unsigned length, unsigned delay_us)
 {
-    unsigned at = RXD(next), buffer = RXBUF(next);
+    unsigned at = RXD(next);
+    unsigned buffer = RXBUF(next);
     next = (next + 1) % RXN;
     EM16(at + 8) = (uint16_t)buffer;
     EM16(at + 2) = (uint16_t)status;
@@ -161,7 +172,8 @@ static void advertise(void)
 int main(void)
 {
     enum { REQUEST = 34 << 8 | 5, SCAN = 12 << 8 | 3 };
-    uint8_t request[34] = {0}, scan[12] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12};
+    uint8_t request[34] = {0};
+    uint8_t scan[12] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12};
     request[12] = 0x71;
     request[22] = 24;
 

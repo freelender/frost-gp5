@@ -49,9 +49,11 @@ gp5_flash_program(uint32_t address, const uint32_t *source, unsigned bytes)
 
 /* An erase or a write in the background: the erased sector holds nonsense, the write is half done,
  * until the last of a few pieces. */
-__attribute__((weak)) uint32_t test_flash_erasing, test_flash_writing;
+__attribute__((weak)) uint32_t test_flash_erasing;
+__attribute__((weak)) uint32_t test_flash_writing;
 __attribute__((weak)) const uint32_t *test_flash_source;
-__attribute__((weak)) unsigned test_flash_left, test_flash_pieces;
+__attribute__((weak)) unsigned test_flash_left;
+__attribute__((weak)) unsigned test_flash_pieces;
 
 __attribute__((weak)) int gp5_flash_erase_begin(uint32_t address, uint32_t budget_us)
 {
@@ -87,8 +89,11 @@ __attribute__((weak)) int gp5_flash_program_begin(uint32_t address,
 __attribute__((weak)) int gp5_flash_service(uint32_t budget_us)
 {
     (void)budget_us;
-    if ((test_flash_erasing || test_flash_writing) && --test_flash_pieces) {
-        return 1;
+    if (test_flash_erasing || test_flash_writing) {
+        --test_flash_pieces;
+        if (test_flash_pieces) {
+            return 1;
+        }
     }
     if (test_flash_erasing) {
         gp5_flash_erase(test_flash_erasing);
@@ -96,7 +101,8 @@ __attribute__((weak)) int gp5_flash_service(uint32_t budget_us)
     if (test_flash_writing) {
         gp5_flash_program(test_flash_writing, test_flash_source, test_flash_left);
     }
-    test_flash_erasing = test_flash_writing = 0;
+    test_flash_writing = 0;
+    test_flash_erasing = 0;
     return 0;
 }
 #endif

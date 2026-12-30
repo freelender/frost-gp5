@@ -357,7 +357,8 @@ int main(int c, char **v)
         unsigned n = 0;
         unsigned t[FROST_SLOT_COUNT];
         for (i = 0; i < FROST_SLOT_COUNT; ++i) {
-            n += ge_type(i) != FROST_EMPTY, t[i] = ge_type(i);
+            n += ge_type(i) != FROST_EMPTY;
+            t[i] = ge_type(i);
         }
         printf("   chain NAM GATE ENVWAH COMP DRIVE TIMMY CHORUS DELAY REVERB: %u blocks, estimate "
                "%u of 211000\n",
@@ -409,7 +410,8 @@ int main(int c, char **v)
         ch.started = 1;
         ty[1] = FROST_NAM;
         r2 = (unsigned)frost_chain_request_route_large(&ch, ty, o, FROST_SLOT_COUNT);
-        ty[1] = ty[2] = FROST_IR;
+        ty[2] = FROST_IR;
+        ty[1] = FROST_IR;
         r2 |= (unsigned)frost_chain_request_route_large(&ch, ty, o, FROST_SLOT_COUNT);
         ty[2] = FROST_EMPTY;
         r1 &= (unsigned)frost_chain_request_route_large(&ch, ty, o, FROST_SLOT_COUNT);

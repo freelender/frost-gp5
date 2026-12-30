@@ -60,11 +60,16 @@ static unsigned gb16(const uint8_t *p)
 static frost_l2cap L;
 static frost_sdp S;
 static frost_avdtp A;
-static int av_events[256][2], av_event_count;
+static int av_events[256][2];
+static int av_event_count;
 typedef struct {
-    uint16_t seq, len, lost;
+    uint16_t seq;
+    uint16_t len;
+    uint16_t lost;
     uint32_t ts;
-    uint8_t index, count, flags;
+    uint8_t index;
+    uint8_t count;
+    uint8_t flags;
     uint8_t first;
 } frame_seen;
 static frame_seen frames[512];
@@ -104,19 +109,24 @@ static int av_saw(int ev, int v)
     return 0;
 }
 static uint32_t now_ms;
-static unsigned not_now_percent, frag_size = 17;
-static int events[256][2], event_count;
+static unsigned not_now_percent;
+static unsigned frag_size = 17;
+static int events[256][2];
+static int event_count;
 
 /* What the pedal sent, as PDUs the phone has recombined */
 typedef struct {
-    unsigned cid, len;
+    unsigned cid;
+    unsigned len;
     uint8_t b[1100];
 } pdu;
 static pdu inbox[64];
 static unsigned inbox_count;
 static uint8_t phone_rx[70000];
-static unsigned phone_rx_have, phone_rx_on;
-static unsigned frags_sent, frags_refused;
+static unsigned phone_rx_have;
+static unsigned phone_rx_on;
+static unsigned frags_sent;
+static unsigned frags_refused;
 
 static void phone_got_pdu(void)
 {
@@ -188,8 +198,12 @@ static int count_ev(int ev)
 
 /* A test service on PSM 0x1001 that records what reaches it, and one on 0x1003 that needs
  * an encrypted link. */
-static int t_open, t_closed, t_accept_no, t_data_count;
-static unsigned t_last_len, t_peer_mtu;
+static int t_open;
+static int t_closed;
+static int t_accept_no;
+static int t_data_count;
+static unsigned t_last_len;
+static unsigned t_peer_mtu;
 static uint8_t t_last[700];
 static int t_accept(void *ctx, uint8_t ch)
 {
@@ -258,7 +272,10 @@ static void pedal_init(void)
     event_count = 0;
     phone_rx_have = 0;
     phone_rx_on = 0;
-    t_open = t_closed = t_accept_no = t_data_count = 0;
+    t_data_count = 0;
+    t_accept_no = 0;
+    t_closed = 0;
+    t_open = 0;
 }
 
 static void run(unsigned polls)
@@ -281,7 +298,8 @@ static void settle(void)
         frost_l2cap_poll(&L, now_ms);
         frost_avdtp_poll(&A, now_ms);
         quiet = (frost_l2cap_idle(&L) && before == inbox_count) ? quiet + 1 : 0;
-        if (++guard >= 200000) {
+        ++guard;
+        if (guard >= 200000) {
             unsigned i;
             printf("stuck: pdu_state=%u want=%u sig_off=%u rx %u/%u tx %u/%u free=%u inbox=%u "
                    "notnow=%u\n",
@@ -315,7 +333,8 @@ static void advance(uint32_t ms)
 }
 
 /* The phone sends one PDU in fragments of random size (1..max_frag), polling between some. */
-static unsigned max_frag = 27, fuzz_frags;
+static unsigned max_frag = 27;
+static unsigned fuzz_frags;
 static void acl(int start, const uint8_t *p, unsigned n)
 {
     fuzz_frags++;
@@ -1138,7 +1157,14 @@ static void sc_fuzz(unsigned seed, int mid)
                 b[i] = (uint8_t)rnd();
             }
             if (kind < 4 && n >= 4) { /* a well-framed PDU with random content */
-                unsigned cid = rnd() % 3 == 0 ? 1u : (rnd() % 2 ? 0x40u + rnd() % 5 : rnd() % 0x80);
+                unsigned cid = 1u;
+                if (rnd() % 3 != 0) {
+                    if (rnd() % 2) {
+                        cid = 0x40u + rnd() % 5;
+                    } else {
+                        cid = rnd() % 0x80;
+                    }
+                }
                 if (cid == 1 && n >= 8) {
                     b[0] = (uint8_t)(rnd() % 0x1C);
                     p16(b + 2, n - 4 - rnd() % 3);
@@ -1648,7 +1674,8 @@ static void sc_sdp_fuzz(unsigned seed)
 }
 
 /* ================================================================ AVDTP and A2DP */
-static unsigned av_dcid, media_dcid;
+static unsigned av_dcid;
+static unsigned media_dcid;
 static unsigned av_label;
 #define AV_SCID 0x0060u
 #define MEDIA_SCID 0x0061u
@@ -1822,8 +1849,11 @@ static void sc_a2dp_sbc(void)
 {
     /* A2DP Table 4.7: frame lengths and bit rates of the recommended settings */
     static const struct {
-        uint8_t info0, h1_freq_mode, bitpool;
-        unsigned len, kbps;
+        uint8_t info0;
+        uint8_t h1_freq_mode;
+        uint8_t bitpool;
+        unsigned len;
+        unsigned kbps;
     } t[8] = {{0x28, 0x80 | 0x00, 19, 46, 127},
               {0x18, 0xC0 | 0x00, 18, 44, 132},
               {0x21, 0x80 | 0x0C, 35, 83, 229},
@@ -1862,7 +1892,11 @@ static void sc_a2dp_sbc(void)
     /* configuration checks, field by field (A2DP Table 5.5) */
     {
         static const struct {
-            uint8_t i0, i1, mn, mx, err;
+            uint8_t i0;
+            uint8_t i1;
+            uint8_t mn;
+            uint8_t mx;
+            uint8_t err;
         } c[] = {
             {0x11, 0x15, 2, 53, 0},       {0x21, 0x15, 2, 53, 0},    {0x31, 0x15, 2, 53, 0xC3},
             {0x01, 0x15, 2, 53, 0xC3},    {0x81, 0x15, 2, 53, 0xC4}, {0x41, 0x15, 2, 53, 0xC4},

@@ -44,7 +44,9 @@ static void restart(void)
         fp_end(1);
     }
     memcpy(keep, host_files, sizeof keep);
-    fp_dead = fp_cut = fp_pieces = 0;
+    fp_pieces = 0;
+    fp_cut = 0;
+    fp_dead = 0;
     globals_next = 0;
     ge_init();
     host_load_budget = 211000u;
@@ -166,7 +168,8 @@ int main(int c, char **v)
     settle();
     check("  stays renamed", originals() == 19u && stored() == 20u);
     /* a power cut at every piece of the setup: the next start finishes it */
-    for (i = 1, k = 0; i <= n; ++i) {
+    k = 0;
+    for (i = 1; i <= n; ++i) {
         ge_init();
         host_load_budget = 211000u;
         fp_left = 0;
@@ -254,7 +257,8 @@ int main(int c, char **v)
         files_host_written = 0;
         n = stored();
         settle();
-        for (k = i = 0; i < sizeof full / 4096u; ++i) {
+        k = 0;
+        for (i = 0; i < sizeof full / 4096u; ++i) {
             k += full[i * 4096] == 0x47 && !strncmp((char *)full + i * 4096 + 24, "ps", 2) &&
                  memcmp(full + i * 4096, host_files + i * 4096, 4096);
         }

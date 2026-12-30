@@ -12,7 +12,10 @@ void frost_store_scan(void)
 uint32_t frost_store_crc(unsigned k, unsigned s)
 {
     (void)k;
-    return s == 1 ? ts_cap[2] : s == 2 ? 0x77777 : 0;
+    if (s == 1) {
+        return ts_cap[2];
+    }
+    return s == 2 ? 0x77777 : 0;
 }
 const char *frost_store_name(unsigned k, unsigned s)
 {

@@ -5,11 +5,13 @@ static FrostDelay ne_delay;
 static FrostModulation ne_mod; /* DOUBLER: the modulation ring */
 API void ne_reset(unsigned type)
 {
-    frost_instance_init_workspace(&ne_instance,
-                                  type,
-                                  frost_type_is_delay(type)        ? (void *)&ne_delay
-                                  : frost_type_is_modulation(type) ? (void *)&ne_mod
-                                                                   : 0);
+    void *workspace = 0;
+    if (frost_type_is_delay(type)) {
+        workspace = (void *)&ne_delay;
+    } else if (frost_type_is_modulation(type)) {
+        workspace = (void *)&ne_mod;
+    }
+    frost_instance_init_workspace(&ne_instance, type, workspace);
 }
 /* beta.14 stereo: output mode / fold rule, and a render that returns left and
  * right (mid +/- side) in 64-sample blocks like the pedal. */
@@ -80,7 +82,8 @@ API void ne_render_stereo(const float *x, float *l, float *r, unsigned n)
         frost_side_begin();
         for (k = 0; k < m; ++k) {
             float y = d->sample(&ne_instance.state, x[i + k], ne_instance.current);
-            l[i + k] = r[i + k] = y;
+            r[i + k] = y;
+            l[i + k] = y;
         }
         if (frost_side_used) {
             for (k = 0; k < m; ++k) {

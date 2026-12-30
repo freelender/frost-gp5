@@ -15,8 +15,10 @@ typedef struct {
     FrostModulation m[FROST_MOD_WORKSPACES];
     FrostReverb r;
 } Rig;
-static Rig a, b;
-static unsigned amp_state_a, amp_state_b;
+static Rig a;
+static Rig b;
+static unsigned amp_state_a;
+static unsigned amp_state_b;
 static float amp_fn(void *st, float x)
 {
     unsigned *k = (unsigned *)st;
@@ -40,7 +42,8 @@ API void sm_init(void)
     memset(&b, 0, sizeof b);
     rig_init(&a);
     rig_init(&b);
-    amp_state_a = amp_state_b = 0;
+    amp_state_b = 0;
+    amp_state_a = 0;
 }
 API unsigned sm_route(const unsigned *types, const unsigned *order, unsigned pre)
 {

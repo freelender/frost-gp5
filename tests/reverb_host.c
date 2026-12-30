@@ -79,17 +79,33 @@ API int rv_policy(unsigned c, unsigned slot, unsigned p)
 API int rv_meta(unsigned p, unsigned field)
 {
     const FrostControlParameter *d = &frost_control_find(FROST_REVERB)->p[p];
-    return field == 0 ? d->minimum : field == 1 ? d->maximum : field == 2 ? d->initial : d->scale;
+    if (field == 0) {
+        return d->minimum;
+    }
+    if (field == 1) {
+        return d->maximum;
+    }
+    if (field == 2) {
+        return d->initial;
+    }
+    return d->scale;
 }
 API float rv_bound(unsigned p, unsigned field)
 {
     const FrostParameter *d = &frost_effect_find(FROST_REVERB)->parameters[p];
-    return field == 0 ? d->minimum : field == 1 ? d->maximum : d->initial;
+    if (field == 0) {
+        return d->minimum;
+    }
+    if (field == 1) {
+        return d->maximum;
+    }
+    return d->initial;
 }
 
 /* 26a: frost_reverb_block (warm-up and steady paths) must equal
  * frost_reverb_sample bit for bit. Returns -1, or the first mismatching index. */
-static FrostReverb rv_a, rv_b;
+static FrostReverb rv_a;
+static FrostReverb rv_b;
 API int rv_block_matches_sample(unsigned total, unsigned seed)
 {
     unsigned i = 0;

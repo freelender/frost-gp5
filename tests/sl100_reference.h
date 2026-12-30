@@ -4,10 +4,15 @@
 static float sl100_reference_sample(FrostSl100 *s, float x, const float *p)
 {
     unsigned mode = (unsigned)(p[0] + .5f);
-    unsigned ch = mode < 2u ? 0u : mode < 4u ? 1u : 2u;
+    unsigned ch = 2u;
     unsigned bright = mode == 1u || mode == 3u;
     unsigned sub;
     unsigned j;
+    if (mode < 2u) {
+        ch = 0u;
+    } else if (mode < 4u) {
+        ch = 1u;
+    }
     const Sl100Voice *v = &sl100_voice[ch];
     float gain = p[1] * .01f;
     float b = p[2] * .01f;
@@ -72,7 +77,8 @@ static float sl100_reference_sample(FrostSl100 *s, float x, const float *p)
     s->prev = x;
     y = .5f * wet;
     a = frost_absf(y);
-    s->env += (a - s->env) * frost_time_ms(a > s->env ? 20.0f : 180.0f);
+    float env_ms = a > s->env ? 20.0f : 180.0f;
+    s->env += (a - s->env) * frost_time_ms(env_ms);
     y = frost_hp(&s->dc, y, SL_DC);
     return y * v->trim * master * frost_level(p[7]);
 }

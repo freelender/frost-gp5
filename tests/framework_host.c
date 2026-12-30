@@ -7,7 +7,9 @@
 #endif
 static FrostChain chains[2];
 static struct {
-    unsigned calls, resets, mode;
+    unsigned calls;
+    unsigned resets;
+    unsigned mode;
     float previous;
 } amps[2];
 static float test_amp_sample(void *context, float input)
@@ -16,7 +18,13 @@ static float test_amp_sample(void *context, float input)
     float result = input;
     ++amps[c].calls;
     if (amps[c].mode == 1) {
-        result = input > .15f ? .15f : input < -.15f ? -.15f : input;
+        if (input > .15f) {
+            result = .15f;
+        } else if (input < -.15f) {
+            result = -.15f;
+        } else {
+            result = input;
+        }
     }
     if (amps[c].mode == 2) {
         union {
@@ -45,7 +53,9 @@ static unsigned amp_context[2] = {0, 1};
 API void fx_init(unsigned c)
 {
     frost_chain_init(&chains[c]);
-    amps[c].calls = amps[c].resets = amps[c].mode = 0;
+    amps[c].mode = 0;
+    amps[c].resets = 0;
+    amps[c].calls = 0;
     amps[c].previous = 0.0f;
 }
 API int fx_configure(unsigned c, const unsigned *types, unsigned n)
@@ -114,19 +124,29 @@ API int fx_same_slot(unsigned a, unsigned b, unsigned slot)
     const FrostInstance *x = &chains[a].slots[slot];
     const FrostInstance *y = &chains[b].slots[slot];
     const FrostEffect *d = frost_effect_find(x->type);
-    return x->type == y->type && x->wet == y->wet && x->wet_target == y->wet_target &&
-           x->bypass_policy == y->bypass_policy && x->suspended == y->suspended &&
-           memcmp(x->current, y->current, sizeof(x->current)) == 0 &&
-           memcmp(x->target, y->target, sizeof(x->target)) == 0 &&
-           (!d ||
-            (x->type == FROST_REVERB
-                 ? memcmp(x->state.reverb, y->state.reverb, sizeof(FrostReverb)) == 0
-             : frost_type_is_modulation(x->type)
-                 ? memcmp(x->state.modulation, y->state.modulation, sizeof(FrostModulation)) == 0
-             : x->type == FROST_DELAY
-                 ? memcmp(x->state.delay, y->state.delay, sizeof(FrostDelay)) == 0
-             : x->type == FROST_IR ? memcmp(x->state.ir, y->state.ir, sizeof(FrostIR)) == 0
-                                   : memcmp(&x->state, &y->state, d->state_bytes) == 0));
+    int same_controls = x->type == y->type && x->wet == y->wet && x->wet_target == y->wet_target &&
+                        x->bypass_policy == y->bypass_policy && x->suspended == y->suspended &&
+                        memcmp(x->current, y->current, sizeof(x->current)) == 0 &&
+                        memcmp(x->target, y->target, sizeof(x->target)) == 0;
+    if (!same_controls) {
+        return 0;
+    }
+    if (!d) {
+        return 1;
+    }
+    if (x->type == FROST_REVERB) {
+        return memcmp(x->state.reverb, y->state.reverb, sizeof(FrostReverb)) == 0;
+    }
+    if (frost_type_is_modulation(x->type)) {
+        return memcmp(x->state.modulation, y->state.modulation, sizeof(FrostModulation)) == 0;
+    }
+    if (x->type == FROST_DELAY) {
+        return memcmp(x->state.delay, y->state.delay, sizeof(FrostDelay)) == 0;
+    }
+    if (x->type == FROST_IR) {
+        return memcmp(x->state.ir, y->state.ir, sizeof(FrostIR)) == 0;
+    }
+    return memcmp(&x->state, &y->state, d->state_bytes) == 0;
 }
 API float fx_eq_low(unsigned c, unsigned slot)
 {

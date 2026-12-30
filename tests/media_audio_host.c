@@ -92,7 +92,8 @@ static void two_passes(const int32_t *left,
             frost_line_latch(&line_output, FROST_LINE_INVALID);
         }
         if (line_output.flags) {
-            l = r = 0.0f;
+            r = 0.0f;
+            l = 0.0f;
         }
         record[i] = frost_media_record(l, r);
         l = l * g + frost_media_play(play, 0);
@@ -154,10 +155,22 @@ API int media_same_as_two_passes(unsigned seed, unsigned blocks)
         if (RND() % 8u == 0) {
             s->usb_direct_off = RND() & 1u;
         }
-        k = kind == 0 ? 16.0f : kind < 3 ? 1.5f : kind < 5 ? .3f : 1e-3f;
+        if (kind == 0) {
+            k = 16.0f;
+        } else if (kind < 3) {
+            k = 1.5f;
+        } else if (kind < 5) {
+            k = .3f;
+        } else {
+            k = 1e-3f;
+        }
         for (i = 0; i < 64; ++i) {
             const float l = k * FRAC();
-            left[i] = frost_output_pack(RND() % 50u ? l : RND() % 2u ? 1.0f : -1.0f);
+            float left_sample = l;
+            if (!(RND() % 50u)) {
+                left_sample = RND() % 2u ? 1.0f : -1.0f;
+            }
+            left[i] = frost_output_pack(left_sample);
             right[i] = RND() % 4u && (kind & 1u) ? frost_output_pack(k * FRAC()) : left[i];
             FROST_MEDIA_PLAY[i] = seed & 1u && kind != 4u ? RND() * 2654435761u : 0;
         }
@@ -184,8 +197,11 @@ API int media_same_as_two_passes(unsigned seed, unsigned blocks)
             if (!(l2.flags & FROST_LINE_LEVEL) && memcmp(rec, FROST_MEDIA_RECORD, sizeof rec)) {
                 return (int)n;
             }
-            if (l2.gain != line_output.gain ||
-                (line.flags ? !line_output.flags : l2.flags != line_output.flags)) {
+            int flags_differ = l2.flags != line_output.flags;
+            if (line.flags) {
+                flags_differ = !line_output.flags;
+            }
+            if (l2.gain != line_output.gain || flags_differ) {
                 return (int)n; /* once latched it looks at no more samples */
             }
             if (l2.flags) {
@@ -212,7 +228,8 @@ API int media_right(unsigned i)
 API void media_dma_sentinel(void)
 {
     for (unsigned i = 0; i < FROST_NAM_BUFFER / 4u; ++i) {
-        frost_nam_tx(0)[i] = frost_nam_tx(1)[i] = 0xdeadbeefu;
+        frost_nam_tx(1)[i] = 0xdeadbeefu;
+        frost_nam_tx(0)[i] = 0xdeadbeefu;
     }
 }
 API unsigned media_dma_untouched(void)

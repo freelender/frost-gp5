@@ -53,8 +53,10 @@ API float ps_read_after(const float *x, unsigned n, float d)
 }
 /* One splicer at an arbitrary ratio over x; records the head distance range,
  * the number of splices and the number of pick attacks detected. */
-static float dmin_seen, dmax_seen;
-static unsigned splices, onsets;
+static float dmin_seen;
+static float dmax_seen;
+static unsigned splices;
+static unsigned onsets;
 API void ps_run(const float *x,
                 float *y,
                 unsigned n,
@@ -85,7 +87,8 @@ API void ps_run(const float *x,
     frost_ps_splicer_reset(&head, start);
     dmin_seen = 1e9f;
     dmax_seen = 0.0f;
-    splices = onsets = 0;
+    onsets = 0;
+    splices = 0;
     for (i = 0; i < n; ++i) {
         unsigned f = head.fade;
         onsets += t_ps_input(&in, h, x[i], ratio > 1.0f, 1100u);

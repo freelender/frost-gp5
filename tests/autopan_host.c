@@ -11,7 +11,10 @@
 #endif
 static float ap_side_buf[FROST_SIDE_BLOCK];
 float *frost_side = ap_side_buf;
-unsigned frost_side_pos, frost_side_used, frost_stereo_output, frost_side_route_ok = 1u;
+unsigned frost_side_pos;
+unsigned frost_side_used;
+unsigned frost_stereo_output;
+unsigned frost_side_route_ok = 1u;
 static FrostAutopan ap_state;
 API void ap_reset(void)
 {

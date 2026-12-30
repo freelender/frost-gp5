@@ -1,8 +1,13 @@
 /* The silent route commit (engine/chain.c): in a block of its own, and with a commit hook whose
  * work is spread over several blocks, like the firmware's overlay copy. Records the deferral and
  * every step's budget. */
-static unsigned rc_steps_set, rc_steps_left, rc_defer, rc_hook_calls, rc_hook_deferred,
-    rc_step_calls, rc_step_budget[16];
+static unsigned rc_steps_set;
+static unsigned rc_steps_left;
+static unsigned rc_defer;
+static unsigned rc_hook_calls;
+static unsigned rc_hook_deferred;
+static unsigned rc_step_calls;
+static unsigned rc_step_budget[16];
 static unsigned rc_hook_step(unsigned budget)
 {
     if (rc_step_calls < 16u) {
@@ -42,7 +47,11 @@ API int rc_init(unsigned steps)
     frost_chain_init(&frost_chain);
     frost_chain_commit_alone = 1;
     rc_steps_set = steps;
-    rc_steps_left = rc_defer = rc_hook_calls = rc_hook_deferred = rc_step_calls = 0;
+    rc_step_calls = 0;
+    rc_hook_deferred = 0;
+    rc_hook_calls = 0;
+    rc_defer = 0;
+    rc_steps_left = 0;
     return frost_chain_configure(&frost_chain, types, FROST_SLOT_COUNT) &&
            frost_chain_enable(&frost_chain, 0, 1);
 }
@@ -53,7 +62,12 @@ API int rc_route(unsigned first, unsigned second)
     unsigned i;
     for (i = 0; i < FROST_SLOT_COUNT; ++i) {
         order[i] = i;
-        types[i] = i == 0u ? first : i == 1u ? second : FROST_EMPTY;
+        types[i] = FROST_EMPTY;
+        if (i == 0u) {
+            types[i] = first;
+        } else if (i == 1u) {
+            types[i] = second;
+        }
     }
     return frost_chain_request_route(&frost_chain, types, order, 0);
 }
@@ -72,10 +86,20 @@ API unsigned rc_type(unsigned i)
 API unsigned rc_stat(unsigned i) /* 0 hook calls, 1 deferred hook calls, 2 step calls, 3 defer now,
                                     4+k step k budget */
 {
-    return i == 0         ? rc_hook_calls
-           : i == 1       ? rc_hook_deferred
-           : i == 2       ? rc_step_calls
-           : i == 3       ? rc_defer
-           : i - 4u < 16u ? rc_step_budget[i - 4u]
-                          : 0u;
+    if (i == 0) {
+        return rc_hook_calls;
+    }
+    if (i == 1) {
+        return rc_hook_deferred;
+    }
+    if (i == 2) {
+        return rc_step_calls;
+    }
+    if (i == 3) {
+        return rc_defer;
+    }
+    if (i - 4u < 16u) {
+        return rc_step_budget[i - 4u];
+    }
+    return 0u;
 }

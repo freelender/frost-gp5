@@ -111,11 +111,17 @@ static union {
     float voice[32];
     float pad[64];
 } st; /* pad: room for any 160-byte slot state */
-float bench_x[64], bench_y[64], bench_p[12];
+float bench_x[64];
+float bench_y[64];
+float bench_p[12];
 uint32_t bench_rng = 1u;
 unsigned bench_t;
-float *frost_side, frost_side_buf[64];
-unsigned frost_side_pos, frost_side_used, frost_stereo_output, frost_side_route_ok;
+float *frost_side;
+float frost_side_buf[64];
+unsigned frost_side_pos;
+unsigned frost_side_used;
+unsigned frost_stereo_output;
+unsigned frost_side_route_ok;
 void *memset(void *d, int c, unsigned n)
 {
     unsigned char *p = d;
@@ -310,11 +316,13 @@ void bench_reset(unsigned k)
 void bench_fill(unsigned kind) /* 0: silence, 2: chord plus a pick-like burst every 0.4 s */
 {
     unsigned i;
-    for (i = 0; i < 64u; ++i, ++bench_t) {
+    for (i = 0; i < 64u; ++i) {
         float v = 0.0f;
         if (kind) {
-            float t = (float)bench_t * (1.0f / 48000.0f), a = 82.41f * t, b = 123.47f * t,
-                  c = 164.81f * t;
+            float t = (float)bench_t * (1.0f / 48000.0f);
+            float a = 82.41f * t;
+            float b = 123.47f * t;
+            float c = 164.81f * t;
             v = 0.12f * (frost_sin01(a - (float)(int)a) + 0.8f * frost_sin01(b - (float)(int)b) +
                          0.6f * frost_sin01(c - (float)(int)c));
             if (bench_t % 17640u < 200u) {
@@ -323,6 +331,7 @@ void bench_fill(unsigned kind) /* 0: silence, 2: chord plus a pick-like burst ev
             }
         }
         bench_x[i] = v;
+        ++bench_t;
     }
 }
 typedef float (*BenchSample)(void *, float, const float *);
@@ -335,7 +344,8 @@ static __attribute__((noinline)) unsigned by_sample(BenchSample volatile k, floa
 {
     unsigned n;
     for (n = 0; n < 64u; ++n) {
-        float in = bench_x[n], y = k(&st, in, bench_p);
+        float in = bench_x[n];
+        float y = k(&st, in, bench_p);
         bench_y[n] = in + wet * (y - in);
         if (!bench_valid(bench_y[n])) {
             return n;

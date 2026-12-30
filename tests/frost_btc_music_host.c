@@ -39,7 +39,13 @@ static int32_t __nds32__kmada(int32_t x, uint32_t a, uint32_t b)
 static int32_t __nds32__sclip32(int32_t x, int n)
 {
     int32_t m = (1 << n) - 1;
-    return x > m ? m : x < -m - 1 ? -m - 1 : x;
+    if (x > m) {
+        return m;
+    }
+    if (x < -m - 1) {
+        return -m - 1;
+    }
+    return x;
 }
 static unsigned gp5_irq_global_state(void)
 {
@@ -57,7 +63,8 @@ static int fake_decode(struct sbc *s, const uint8_t *b, unsigned n, unsigned *us
 #include "frost_btc_music.c"
 struct frost_btc_data frost_btc_data;
 #define LAST 12000
-static double hz, phase_step;
+static double hz;
+static double phase_step;
 static uint64_t made;
 static unsigned rate_code;
 static int fake_decode(struct sbc *c, const uint8_t *b, unsigned n, unsigned *used, uint32_t *out)
@@ -69,9 +76,10 @@ static int fake_decode(struct sbc *c, const uint8_t *b, unsigned n, unsigned *us
         *used = n;
         return SBC_BAD;
     }
-    for (i = 0; i < 128u; i++, made++) {
+    for (i = 0; i < 128u; i++) {
         s[2 * i] = (int16_t)lrint(10000 * sin(phase_step * (double)made));
         s[2 * i + 1] = (int16_t)-s[2 * i];
+        made++;
     }
     *used = 119;
     return 128;
@@ -79,9 +87,20 @@ static int fake_decode(struct sbc *c, const uint8_t *b, unsigned n, unsigned *us
 int main(int argc, char **argv)
 {
     static const unsigned rates[4] = {16000, 32000, 44100, 48000};
-    unsigned stall = argc > 3 ? (unsigned)atoi(argv[3]) : 0, block, blocks = 750u * 40u, i, n = 0,
-             hold = 0, silent = 0;
-    double due = 0, fs, *y = malloc(sizeof *y * blocks * 64u), w, best = 1e9, amp = 0, step;
+    unsigned stall = argc > 3 ? (unsigned)atoi(argv[3]) : 0;
+    unsigned block;
+    unsigned blocks = 750u * 40u;
+    unsigned i;
+    unsigned n = 0;
+    unsigned hold = 0;
+    unsigned silent = 0;
+    double due = 0;
+    double fs;
+    double *y = malloc(sizeof *y * blocks * 64u);
+    double w;
+    double best = 1e9;
+    double amp = 0;
+    double step;
     uint8_t pk[5 * 119];
     int32_t out[64];
     rate_code = (unsigned)atoi(argv[1]);
@@ -136,14 +155,27 @@ int main(int argc, char **argv)
     w = 2 * M_PI * hz / 48000;
     for (step = 0; step < 8; step++) {
         const double *z = y + n - LAST;
-        double e = 0, A[2], B
-        [2], turn;
-        int k, half;
+        double e = 0;
+        double A[2];
+        double B
+        [2];
+        double turn;
+        int k;
+        int half;
         for (half = 0; half < 3; half++) { /* 2: the whole, for the result */
-            int from = half == 1 ? LAST / 2 : 0, to = half ? LAST : LAST / 2;
-            double a = 0, b = 0, c = 0, p = 0, q = 0, D, s1, c1;
+            int from = half == 1 ? LAST / 2 : 0;
+            int to = half ? LAST : LAST / 2;
+            double a = 0;
+            double b = 0;
+            double c = 0;
+            double p = 0;
+            double q = 0;
+            double D;
+            double s1;
+            double c1;
             for (k = from; k < to; k++) {
-                double C = cos(w * k), S = sin(w * k);
+                double C = cos(w * k);
+                double S = sin(w * k);
                 a += C * C;
                 b += S * S;
                 c += C * S;

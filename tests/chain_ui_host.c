@@ -2,7 +2,9 @@
 #include "gp5_firmware.h"
 static uint32_t test_time = 1000;
 static uint16_t displayed[160 * 80];
-static unsigned blits, bad_blit, text_calls;
+static unsigned blits;
+static unsigned bad_blit;
+static unsigned text_calls;
 uint32_t gp5_ms(void)
 {
     return test_time;
@@ -38,7 +40,9 @@ API void ui_init(void)
 {
     unsigned i;
     test_time = 1000;
-    blits = bad_blit = text_calls = 0;
+    text_calls = 0;
+    bad_blit = 0;
+    blits = 0;
     for (i = 0; i < 12800; ++i) {
         displayed[i] = 0;
     }
@@ -98,7 +102,8 @@ API unsigned ui_paint(void)
 {
     unsigned i = 0;
     while (fw_draw(0, 0)) {
-        if (++i > 11) {
+        ++i;
+        if (i > 11) {
             return 99;
         }
     }

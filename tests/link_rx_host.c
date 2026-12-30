@@ -5,13 +5,15 @@ static struct {
     uint32_t after;
 } storage;
 static uint8_t last[508];
-static unsigned last_size, dispatches;
+static unsigned last_size;
+static unsigned dispatches;
 API void rx_init(void)
 {
     protocol_init();
     storage.before = 0x12345678;
     storage.after = 0xabcdef01;
-    last_size = dispatches = 0;
+    dispatches = 0;
+    last_size = 0;
 }
 API void rx_feed(const uint8_t *p, unsigned n, uint32_t now)
 {
@@ -65,8 +67,11 @@ API unsigned rx_gap(void)
 }
 API void rx_saturate(void)
 {
-    frost_link_rx.accepted = frost_link_rx.bad_crc = frost_link_rx.discarded =
-        frost_link_rx.expired = frost_link_rx.overflows = UINT32_MAX;
+    frost_link_rx.overflows = UINT32_MAX;
+    frost_link_rx.expired = UINT32_MAX;
+    frost_link_rx.discarded = UINT32_MAX;
+    frost_link_rx.bad_crc = UINT32_MAX;
+    frost_link_rx.accepted = UINT32_MAX;
 }
 API void rx_inplace(uint8_t *p, unsigned n)
 {

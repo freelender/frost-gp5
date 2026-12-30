@@ -39,7 +39,10 @@ static void str(FILE *f, const char *s)
 API int export_effects(const char *path)
 {
     FILE *f = fopen(path, "w");
-    unsigned t, p, k, c;
+    unsigned t;
+    unsigned p;
+    unsigned k;
+    unsigned c;
     if (!f) {
         return 0;
     }

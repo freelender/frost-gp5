@@ -96,7 +96,9 @@
 #undef frost_ir_sample
 #undef frost_overdrive_sample
 static FrostChain chains[2];
-static unsigned active, calls[2][FROST_EFFECTS], ir_calls[2][FROST_IR_WORKSPACES];
+static unsigned active;
+static unsigned calls[2][FROST_EFFECTS];
+static unsigned ir_calls[2][FROST_IR_WORKSPACES];
 float frost_overdrive_sample(FrostOverdrive *s, float x, const float *p)
 {
     ++calls[active][FROST_OVERDRIVE];

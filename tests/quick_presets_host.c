@@ -5,8 +5,15 @@ static unsigned qp_hook(const uint8_t *, unsigned);
 #include "ir_files_host.c"
 #include "../firmware/controller/factory_bank.h"
 static uint8_t qp_last[FROST_QUICK_MAX_BYTES];
-static unsigned qp_bytes, qp_quick, qp_status, qp_old, qp_ir, qp_hide, qp_ir_write, qp_ir_clear,
-    qp_prepare;
+static unsigned qp_bytes;
+static unsigned qp_quick;
+static unsigned qp_status;
+static unsigned qp_old;
+static unsigned qp_ir;
+static unsigned qp_hide;
+static unsigned qp_ir_write;
+static unsigned qp_ir_clear;
+static unsigned qp_prepare;
 static unsigned qp_hook(const uint8_t *p, unsigned n)
 {
     unsigned cmd = (unsigned)p[0] | (unsigned)p[1] << 8;
@@ -48,7 +55,14 @@ static unsigned qp_hook(const uint8_t *p, unsigned n)
 }
 API void qp_reset_trace(void)
 {
-    qp_bytes = qp_quick = qp_status = qp_old = qp_ir = qp_ir_write = qp_ir_clear = qp_prepare = 0;
+    qp_prepare = 0;
+    qp_ir_clear = 0;
+    qp_ir_write = 0;
+    qp_ir = 0;
+    qp_old = 0;
+    qp_status = 0;
+    qp_quick = 0;
+    qp_bytes = 0;
 }
 API unsigned qp_count(unsigned i)
 {
@@ -242,7 +256,8 @@ API unsigned qp_gate_invalid(unsigned stereo)
     float w[1];
     float s[1];
     v.u = 0x7fc00000u;
-    w[0] = s[0] = v.f;
+    s[0] = v.f;
+    w[0] = v.f;
     frost_recall_gate(w, s, 1, FROST_ROUTE_QUIET, 0, stereo);
     return !(w[0] == w[0]) && (!stereo || !(s[0] == s[0]));
 }

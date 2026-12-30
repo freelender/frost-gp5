@@ -8,8 +8,14 @@
 #include "test_model.h"
 #include "nam_kernel.h"
 static a2r_capture_t cap;
-static a2r_state_t s1, s2;
-static int32_t h1[36657], h2[36657], u[64], o1[64], o2[64], x[(14 * 239 + 64) * 3];
+static a2r_state_t s1;
+static a2r_state_t s2;
+static int32_t h1[36657];
+static int32_t h2[36657];
+static int32_t u[64];
+static int32_t o1[64];
+static int32_t o2[64];
+static int32_t x[(14 * 239 + 64) * 3];
 static uint32_t r = 1;
 static int32_t rnd(void)
 {
@@ -28,8 +34,17 @@ static unsigned differ(const int32_t *a, const int32_t *b, unsigned n)
 }
 int main(void)
 {
-    static int32_t za[192], zb[192], xa[192], xb[192], ha[192], hb[192];
-    unsigned model = 0, conv = 0, post = 0, i, b;
+    static int32_t za[192];
+    static int32_t zb[192];
+    static int32_t xa[192];
+    static int32_t xb[192];
+    static int32_t ha[192];
+    static int32_t hb[192];
+    unsigned model = 0;
+    unsigned conv = 0;
+    unsigned post = 0;
+    unsigned i;
+    unsigned b;
     if (a2r_capture_parse(&cap, frost_test_model, sizeof frost_test_model) ||
         a2r_bind_range(&s1, &cap.m, 0, 23, h1, sizeof h1) ||
         a2r_bind_range(&s2, &cap.m, 0, 23, h2, sizeof h2)) {
@@ -70,7 +85,8 @@ int main(void)
         conv += differ(za, zb, 192);
         for (i = 0; i < 192; i++) {
             za[i] = rnd() >> 5;
-            ha[i] = hb[i] = rnd() >> 4;
+            hb[i] = rnd() >> 4;
+            ha[i] = hb[i];
         }
         post32(za, L, 655, x, xa, ha);
         nam_post(za, L, 655, x, xb, hb);

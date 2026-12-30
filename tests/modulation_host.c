@@ -92,10 +92,25 @@ API unsigned mo_identity(unsigned c, unsigned slot)
 API int mo_meta(unsigned type, unsigned p, unsigned field)
 {
     const FrostControlParameter *d = &frost_control_find(type)->p[p];
-    return field == 0 ? d->minimum : field == 1 ? d->maximum : field == 2 ? d->initial : d->scale;
+    if (field == 0) {
+        return d->minimum;
+    }
+    if (field == 1) {
+        return d->maximum;
+    }
+    if (field == 2) {
+        return d->initial;
+    }
+    return d->scale;
 }
 API float mo_bound(unsigned type, unsigned p, unsigned field)
 {
     const FrostParameter *d = &frost_effect_find(type)->parameters[p];
-    return field == 0 ? d->minimum : field == 1 ? d->maximum : d->initial;
+    if (field == 0) {
+        return d->minimum;
+    }
+    if (field == 1) {
+        return d->maximum;
+    }
+    return d->initial;
 }

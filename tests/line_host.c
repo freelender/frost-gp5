@@ -1,10 +1,13 @@
 #define FROST_LINE_TEST 1
 #define FROST_AUDIO_ADC 1
 #include "slot_protocol_host.c"
-static uint32_t left_buffer[66], right_buffer[66];
+static uint32_t left_buffer[66];
+static uint32_t right_buffer[66];
 API void line_init(void)
 {
-    GP5_CYCLES_LAST = GP5_CYCLES_WORST = GP5_LATE_BLOCKS = 0;
+    GP5_LATE_BLOCKS = 0;
+    GP5_CYCLES_WORST = 0;
+    GP5_CYCLES_LAST = 0;
     protocol_init();
     {
         unsigned char *z = (unsigned char *)&frost_fault_recovery;
@@ -24,8 +27,10 @@ API unsigned line_block(int32_t input, uint32_t requested, unsigned direct)
     for (i = 0; i < 64; ++i) {
         x[i] = input;
     }
-    left_buffer[0] = right_buffer[0] = 0x12345678;
-    left_buffer[65] = right_buffer[65] = 0xabcdef01;
+    right_buffer[0] = 0x12345678;
+    left_buffer[0] = 0x12345678;
+    right_buffer[65] = 0xabcdef01;
+    left_buffer[65] = 0xabcdef01;
     if (direct) {
         for (i = 0; i < 64; ++i) {
             l[i] = frost_output_pack((float)input * (1.0f / 2147483648.0f));
@@ -46,7 +51,8 @@ API int32_t line_right_sample(unsigned i)
 {
     return i < 64 ? (int32_t)right_buffer[i + 1] : 0;
 }
-static int32_t packed_left[64], packed_right[64];
+static int32_t packed_left[64];
+static int32_t packed_right[64];
 API void line_packed(const int32_t *x)
 {
     int32_t l[64];
@@ -72,7 +78,8 @@ API void line_float_block(float sample, uint32_t requested)
     int32_t r[64];
     unsigned i;
     for (i = 0; i < 64; ++i) {
-        l[i] = r[i] = frost_output_pack(sample);
+        r[i] = frost_output_pack(sample);
+        l[i] = r[i];
     }
     fw_output_block(l, r, left_buffer + 1, right_buffer + 1, requested);
 }
@@ -82,9 +89,11 @@ API void line_bad_tail(uint32_t bits, uint32_t requested)
     int32_t r[64];
     unsigned i;
     for (i = 0; i < 64; ++i) {
-        l[i] = r[i] = frost_output_pack(.5f);
+        r[i] = frost_output_pack(.5f);
+        l[i] = r[i];
     }
-    l[63] = r[63] = (int32_t)bits;
+    r[63] = (int32_t)bits;
+    l[63] = r[63];
     fw_output_block(l, r, left_buffer + 1, right_buffer + 1, requested);
 }
 API unsigned line_equal(void)
@@ -208,7 +217,12 @@ API unsigned line_drive_ir(unsigned policy)
     {
         unsigned k;
         for (k = 0; k < FROST_SLOT_COUNT; ++k) {
-            types[k] = k == 2u ? FROST_OVERDRIVE : k == 3u ? FROST_IR : FROST_EMPTY;
+            types[k] = FROST_EMPTY;
+            if (k == 2u) {
+                types[k] = FROST_OVERDRIVE;
+            } else if (k == 3u) {
+                types[k] = FROST_IR;
+            }
         }
     }
     return frost_chain_configure(&frost_chain, types, 6) &&

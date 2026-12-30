@@ -8,7 +8,8 @@ uint32_t gp5_ms(void); /* milliseconds since gp5_tick_setup() */
 
 /* A deadline, for "has this taken too long". Layout as the vendor library's (see tick.c). */
 typedef struct {
-    uint32_t deadline, start;
+    uint32_t deadline;
+    uint32_t start;
     uint8_t expired;
 } gp5_timeout_t;
 void gp5_timeout_set(gp5_timeout_t *t, uint32_t ms);

@@ -9,7 +9,9 @@ API void input_inplace(uint8_t *p, unsigned n)
 }
 API void input_counts(uint32_t n)
 {
-    frost_input_meter.frames = frost_input_meter.rails = frost_input_meter.nonzero = n;
+    frost_input_meter.nonzero = n;
+    frost_input_meter.rails = n;
+    frost_input_meter.frames = n;
 }
 API void input_empty(void)
 {

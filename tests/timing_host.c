@@ -42,5 +42,6 @@ API void load_settle(void)
 }
 API void service_epoch(uint32_t e)
 {
-    frost_service.epoch = frost_service.slot_epoch = e;
+    frost_service.slot_epoch = e;
+    frost_service.epoch = e;
 }

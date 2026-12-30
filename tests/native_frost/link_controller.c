@@ -5,7 +5,8 @@
 #define FROST_IRL_HOST 1
 #define FROST_USB_AUDIO 1
 volatile uint8_t dsp_ctl_direct_off;
-volatile uint32_t gp5_link_t_in, gp5_link_t_out;
+volatile uint32_t gp5_link_t_in;
+volatile uint32_t gp5_link_t_out;
 static uint8_t ts_ir[2][4096]; /* two IR files: a single tap, and a cabinet */
 static uint32_t files_word(uint32_t a)
 {
@@ -75,7 +76,8 @@ void ct_init(void)
     nam_start();
     irl.cur = 0;
     irl.waiting = 0;
-    irl_tx[0][0] = irl_tx[1][0] = (int32_t)FROST_IRL_SYNC_N;
+    irl_tx[1][0] = (int32_t)FROST_IRL_SYNC_N;
+    irl_tx[0][0] = (int32_t)FROST_IRL_SYNC_N;
     ts_arm(irl_tx[0], 1060);
 }
 /* one exchange: the frame armed goes out, shifted; then the handler */
@@ -92,7 +94,8 @@ void ct_exchange(const void *from_dsp, void *to_dsp, unsigned lag, unsigned lose
 }
 void ct_service(unsigned model, unsigned cab, unsigned ir)
 {
-    nam_service(model, cab, ir ? 0x1000u * ir : 0u, ir ? 0x9999u * ir : 0u);
+    /* without an IR both are zero */
+    nam_service(model, cab, 0x1000u * ir, 0x9999u * ir);
 }
 /* the main loop's watch over a quiet wire */
 void ct_watch(void)
@@ -114,7 +117,13 @@ void ct_poll(unsigned ms)
 }
 unsigned ct_watched(unsigned i)
 {
-    return i == 0 ? irl.lost : i == 1 ? irl_host_controls : irl_host_dma_error;
+    if (i == 0) {
+        return irl.lost;
+    }
+    if (i == 1) {
+        return irl_host_controls;
+    }
+    return irl_host_dma_error;
 }
 void ct_fail(unsigned pause, unsigned dma)
 {
