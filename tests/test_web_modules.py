@@ -7,6 +7,10 @@ ROOT=Path(__file__).resolve().parents[1]
 
 class WebModuleTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which('node'),'Node.js needed')
+    def test_virtual_rig_skin(self):
+        subprocess.run(['node',str(ROOT/'tests/js/virtual_rig.mjs')],cwd=ROOT,check=True,capture_output=True,text=True)
+
+    @unittest.skipUnless(shutil.which('node'),'Node.js needed')
     def test_copy_saved_preset_effects(self):
         subprocess.run(['node',str(ROOT/'tests/js/preset_effect_copy.mjs')],cwd=ROOT,check=True,capture_output=True,text=True)
 

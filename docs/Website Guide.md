@@ -107,7 +107,11 @@ shortcuts appear below the active editor. In demo mode, use **Firmware** in
 the navigation to reach the installer.
 
 The **Skin** picker beside it changes the look of the Editor's drawn gear and
-panels: **Frost** (the default), **Flat Lite** or **Flat Noir**. Browsers
+panels: **Frost** (the default), **Virtual Rig**, **Flat Lite** or **Flat Noir**.
+Virtual Rig keeps the Frost workbench, with illustrated stompboxes, amp heads,
+cabinet and virtual cables. Select a block to use its real parameter controls.
+All drawings are model-inspired illustrations of the internal DSP chain, not
+physical wiring instructions or manufacturer-endorsed equipment. Browsers
 that previously selected Vintage or Noir now use Frost. It only changes the
 website, never the pedal.
 

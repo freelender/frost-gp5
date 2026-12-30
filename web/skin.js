@@ -4,7 +4,7 @@
 // "posterdark" is the same poster on a near-black sheet with cream ink (data-palette="poster" data-tone="dark").
 // The menu names the two poster skins Flat Lite and Flat Noir; the Color skins left the menu on 2026-12-06 (their users get
 // the Flat skin of the same light), their styles stay under the Flat ones.
-const SKINS = ['frost', 'poster', 'posterdark'];
+const SKINS = ['frost', 'virtual-rig', 'poster', 'posterdark'];
 const KEY = 'frost.skin';
 const OLD = { vintage: 'frost', noir: 'frost', studio: 'poster', real: 'poster', color: 'poster', colordark: 'posterdark' };   // migrate removed skins to their supported replacement
 const apply = skin => {
@@ -12,7 +12,10 @@ const apply = skin => {
   if (color) d.gear = 'color'; else delete d.gear;   // before data-skin: what watches the skin reads both
   if (skin === 'posterdark') d.tone = 'dark'; else delete d.tone;
   if (skin === 'colordark') d.palette = 'dark'; else if (poster) d.palette = 'poster'; else delete d.palette;
-  d.skin = color ? 'color' : skin;
+  // Virtual Rig is a visual variant of the Frost workbench, not a Flat skin:
+  // preserve connection, startup, navigation, phone sections and commands.
+  if (skin === 'virtual-rig') d.appearance = 'virtual-rig'; else delete d.appearance;
+  d.skin = color ? 'color' : 'frost';
 };
 
 export function startSkins() {

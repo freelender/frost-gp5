@@ -183,6 +183,7 @@ export default {
     "Save under another slot or name": "Guarda en otro slot o con otro nombre",
     "Edit tools": "Herramientas de edición",
     "Save as": "Guardar como",
+    "Skin · Virtual Rig": "Skin · Virtual Rig",
     "Skin · Flat Lite": "Skin · Flat Lite",
     "Skin · Flat Noir": "Skin · Flat Noir",
     "Nothing is sent to a pedal or stored: presets live in this page until you reload it.": "No se envía nada a un pedal ni se guarda: los presets quedan en esta página hasta que la recargues.",
