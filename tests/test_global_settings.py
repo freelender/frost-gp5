@@ -44,7 +44,7 @@ class GlobalSettingsTests(unittest.TestCase):
             for pos in range(c.ge_settings_count()):
                 settings_nav.turn_to(c,pos);rows[top].append(c.ge_settings_row())
         N=settings_nav
-        self.assertEqual(rows[0][:4]+rows[0][5:],[N.IN_GAIN,N.OUT_LEVEL,N.OUT_MODE,N.CAB]+([N.DIRECT_MONITOR] if hasattr(c,"ge_monitor_now") else [])+[N.INSTRUMENT,N.BACK])
+        self.assertEqual(rows[0][:5]+rows[0][6:],[N.IN_GAIN,N.OUT_LEVEL,N.OUT_MODE,N.BYPASS,N.CAB]+([N.DIRECT_MONITOR] if hasattr(c,"ge_monitor_now") else [])+[N.INSTRUMENT,N.BACK])
         self.assertEqual(rows[1],[N.HOME,N.CHAIN,N.LIST,N.LOOP,N.BRIGHT,N.BACK])
         self.assertEqual(rows[2],[N.FOOTSWITCH,N.HOLD,N.LED_ON,N.LED_OFF,N.BACK])   # the footswitch settings, out of DISPLAY
         self.assertEqual(rows[3],[N.TAP_TEMPO,N.TAP_NOTE,N.TAP_TARGET,N.TEMPO_LIGHT,N.BACK])
@@ -54,10 +54,10 @@ class GlobalSettingsTests(unittest.TestCase):
         settings_nav.turn_to(c,4);c.ge_press();self.assertEqual((c.ge_settings_menu(),c.ge_settings_pos()),(0,3))   # on TAP TEMPO
         settings_nav.turn_to(c,2);c.ge_press();self.assertEqual(c.ge_settings_menu(),6)
         settings_nav.turn_to(c,4);c.ge_press();self.assertEqual((c.ge_settings_menu(),c.ge_settings_pos()),(0,2))   # on FOOTSWITCH
-        settings_nav.top(c);settings_nav.turn_to(c,0);c.ge_press();settings_nav.turn_to(c,4);c.ge_press()
+        settings_nav.top(c);settings_nav.turn_to(c,0);c.ge_press();settings_nav.turn_to(c,5);c.ge_press()
         self.assertEqual(c.ge_settings_menu(),4)
         self.assertEqual([(settings_nav.turn_to(c,p),c.ge_settings_row())[1] for p in range(4)],[N.EQ_BASS,N.EQ_MIDDLE,N.EQ_TREBLE,N.BACK])
-        c.ge_press();self.assertEqual((c.ge_settings_menu(),c.ge_settings_pos()),(1,4))   # BACK -> AUDIO, on GLOBAL EQ
+        c.ge_press();self.assertEqual((c.ge_settings_menu(),c.ge_settings_pos()),(1,5))   # BACK -> AUDIO, on GLOBAL EQ
         c.ge_foot();self.assertEqual((c.ge_settings_menu(),c.ge_settings_pos()),(0,0))    # footswitch -> top, on AUDIO
         self.assertEqual(c.ge_view(),SETTINGS);self.assertEqual(c.ge_paint(),0)
         c.ge_foot();self.settle();self.assertEqual(c.ge_view(),CHAIN)
@@ -110,8 +110,7 @@ class GlobalSettingsTests(unittest.TestCase):
         self.open_settings();self.go_row(RESET);c.ge_press();c.ge_turn(1);c.ge_press();self.settle()
         self.assertEqual(c.ge_chain_size(),1)
     def test_stomp_home_hides_signal_chain(self):
-        """2026-12-10: HOME = STOMP drops SIGNAL CHAIN (the chain grid size) from DISPLAY and FOOTSWITCH (BLOCK / CTL,
-        2026-12-14) from the FOOTSWITCH menu (2026-12-19): both act only in CHAIN, which brings them back."""
+        """HOME = STOMP hides SIGNAL CHAIN but retains FOOTSWITCH for the new whole-pedal BYPASS mode."""
         c=self.lib;N=settings_nav
         def display(menu=N.TOP_DISPLAY):
             N.top(c);N.turn_to(c,menu);c.ge_press()
@@ -121,10 +120,10 @@ class GlobalSettingsTests(unittest.TestCase):
         self.go_row(N.HOME);c.ge_press();c.ge_turn(1);c.ge_press()
         self.assertEqual(c.ge_settings_row(),N.HOME)
         self.assertEqual(display(),[N.HOME,N.LIST,N.LOOP,N.BRIGHT,N.BACK])
-        self.assertEqual(display(N.TOP_FOOT),[N.HOLD,N.LED_ON,N.LED_OFF,N.BACK])
+        self.assertEqual(display(N.TOP_FOOT),[N.FOOTSWITCH,N.HOLD,N.LED_ON,N.LED_OFF,N.BACK])
         self.go_row(N.BRIGHT);self.assertEqual(c.ge_settings_row(),N.BRIGHT);c.ge_paint()
         self.go_row(N.LED_ON);self.assertEqual(c.ge_settings_row(),N.LED_ON);c.ge_paint()
-        self.go_row(N.HOME);c.ge_press();c.ge_turn(1);c.ge_press()
+        self.go_row(N.HOME);c.ge_press();c.ge_turn(-1);c.ge_press()
         self.assertEqual(display()[:2],[N.HOME,N.CHAIN]);self.assertEqual(display(N.TOP_FOOT)[0],N.FOOTSWITCH);self.leave()
     def test_long_press_opens_settings_short_press_still_edits(self):
         c=self.lib;c.ge_press();self.assertEqual(c.ge_view(),PARAMS)

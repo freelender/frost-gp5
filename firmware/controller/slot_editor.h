@@ -72,7 +72,7 @@ typedef FrostControlParameter Parameter;
 enum { CHAIN, PARAMETERS, VALUE, PRESETS, PRESET_CONFIRM, VIEW_RETIRED_5, VIEW_RETIRED_6 /* IR SOURCE picker, removed; numbers kept */, TYPE_CATEGORY, TYPE_MODEL,
        SETTINGS, SETTINGS_VALUE, SETTINGS_CONFIRM, PRESET_HOME, STOMP, TUNER, SETLIST_HOME,
        NAM_LIST, IR_LIST /* the NAM model and CAB IR pickers, lists like PRESETS */,
-       PRESET_NAME /* PRESETS -> NAME: the name editor */ };
+       PRESET_NAME /* PRESETS -> NAME: the name editor */, PEDALBOARD, BOARD_CTL_LIST };
 static FrostEditor editor;
 static FrostPresetClient preset_client;
 static FrostCaptureClient capture_client;
@@ -90,7 +90,7 @@ static unsigned foot_down,foot_long,foot_pending,tuner_ref_dirty,tuner_ref_unloc
 static uint32_t foot_down_ms;
 static unsigned tuner_home;                      /* the home view to return to */
 /* Stage 2b: global settings menu, home screens, long press (docs/User%20Guide.md). */
-enum { SET_IN_GAIN, SET_OUT_LEVEL, SET_OUT_MODE, SET_CAB, SET_BRIGHT, SET_HOME, SET_HOLD, SET_VERSION, SET_RESET, SET_FACTORY, SET_EQ_BASS, SET_EQ_MIDDLE, SET_EQ_TREBLE, SET_TAP_NOTE, SET_TEMPO_LIGHT, SET_TAP_TEMPO, SET_TAP_TARGET, SET_BACK, SET_FOOTSWITCH, SET_FIRMWARE, SET_DIRECT_MONITOR, SET_BLUETOOTH, SET_LED_ON, SET_LED_OFF, SET_CHAIN, SET_LIST, SET_USB_REC, SET_INSTRUMENT, SET_LOOP, SET_ROWS };
+enum { SET_IN_GAIN, SET_OUT_LEVEL, SET_OUT_MODE, SET_CAB, SET_BRIGHT, SET_HOME, SET_HOLD, SET_VERSION, SET_RESET, SET_FACTORY, SET_EQ_BASS, SET_EQ_MIDDLE, SET_EQ_TREBLE, SET_TAP_NOTE, SET_TEMPO_LIGHT, SET_TAP_TEMPO, SET_TAP_TARGET, SET_BACK, SET_FOOTSWITCH, SET_FIRMWARE, SET_DIRECT_MONITOR, SET_BLUETOOTH, SET_LED_ON, SET_LED_OFF, SET_CHAIN, SET_LIST, SET_USB_REC, SET_INSTRUMENT, SET_LOOP, SET_BYPASS_TYPE, SET_ROWS };
 #define FROST_LONG_PRESS_MS 700u
 #define FROST_HOME_RETURN_MS 15000u
 /* FOOTSWITCH -> LED ON / LED OFF (global_settings.h FROST_LED_*): names on screen and colours (0..32 per channel).
@@ -109,9 +109,9 @@ enum { SE_AUDIO=32, SE_DISPLAY, SE_SYSTEM, SE_EQ, SE_TAP, SE_FOOT };
 static const uint8_t settings_menus[SM_MENUS][9]={
     {SE_AUDIO,SE_DISPLAY,SE_FOOT,SE_TAP,SE_SYSTEM,SET_BACK,255,255,255},
 #ifdef FROST_USB_AUDIO
-    {SET_IN_GAIN,SET_OUT_LEVEL,SET_OUT_MODE,SET_CAB,SE_EQ,SET_DIRECT_MONITOR,SET_INSTRUMENT,SET_BACK,255},
+    {SET_IN_GAIN,SET_OUT_LEVEL,SET_OUT_MODE,SET_BYPASS_TYPE,SET_CAB,SE_EQ,SET_DIRECT_MONITOR,SET_INSTRUMENT,SET_BACK},
 #else
-    {SET_IN_GAIN,SET_OUT_LEVEL,SET_OUT_MODE,SET_CAB,SE_EQ,SET_INSTRUMENT,SET_BACK,255,255},
+    {SET_IN_GAIN,SET_OUT_LEVEL,SET_OUT_MODE,SET_BYPASS_TYPE,SET_CAB,SE_EQ,SET_INSTRUMENT,SET_BACK,255},
 #endif
     {SET_HOME,SET_CHAIN,SET_LIST,SET_LOOP,SET_BRIGHT,SET_BACK,255,255,255},
 #ifdef FROST_USB_AUDIO
@@ -148,14 +148,16 @@ static unsigned editor_transport_status;
 static unsigned midi_volume=127;
 static void midi_init(void);
 static void midi_boot(void);
-static unsigned home_view(void){return globals.home==HOME_STOMP?STOMP:CHAIN;}
+static unsigned board_mode,board_tuner_inhibit,board_group,board_ctl_pos;
+enum { FOOT_BOARD_PENDING=FOOT_MODES, FOOT_BOARD_GROUP_PENDING };
+static unsigned home_view(void){return globals.home==HOME_PEDALBOARD?PEDALBOARD:globals.home==HOME_STOMP?STOMP:CHAIN;}
 /* The LIST screen (DISPLAY -> LIST), a stop before block 1 in CHAIN and STOMP: the preset or the setlist, full screen;
  * list_base is the home it was reached from (PARA goes back to its blocks). */
-static unsigned list_view(void){return globals.list_mode==LIST_SETLIST?SETLIST_HOME:PRESET_HOME;}
+static unsigned list_view(void){return globals.home!=HOME_PEDALBOARD && globals.list_mode==LIST_SETLIST?SETLIST_HOME:PRESET_HOME;}
 static unsigned list_base;
 /* The screen at start: the home, or the setlist card when LIST is SETLIST (so its first song loads). */
-static unsigned start_view(void){list_base=home_view();return globals.list_mode==LIST_SETLIST?SETLIST_HOME:list_base;}
-static int is_home_view(unsigned v){return v==CHAIN || v==PRESET_HOME || v==STOMP || v==SETLIST_HOME;}
+static unsigned start_view(void){list_base=home_view();return globals.home!=HOME_PEDALBOARD && globals.list_mode==LIST_SETLIST?SETLIST_HOME:list_base;}
+static int is_home_view(unsigned v){return v==CHAIN || v==PRESET_HOME || v==STOMP || v==SETLIST_HOME || v==PEDALBOARD;}
 static unsigned preset_choice,preset_action;
 /* PRESETS -> NAME (2026-12-20): the name so far on top, the characters on a wheel below. PARA turns the wheel, a press
  * adds the character under the ring. After the characters: AUTO (the automatic name, "PRESET NN"), OK (save the name)
@@ -316,9 +318,49 @@ static unsigned old_left_out,old_was_fcm;   /* popup 5: what a preset of regular
 static uint32_t popup_until;
 static unsigned refusal_code(void)
 {return editor.error==4 || preset_client.error==2?1u:editor.error==5 || preset_client.error==3?2u:0u;}
+/* Whole-pedal bypass status, shared by screen and LED.  Do not label a
+ * requested or stale analog route as TRUE.  The DSP reply reports its applied
+ * GPIO state, not independent electrical feedback.  Until the request is
+ * acknowledged use a neutral checking state instead of an incorrect colour. */
+enum { BYPASS_NONE, BYPASS_CHECKING, BYPASS_DIGITAL, BYPASS_TRUE };
+/* Presentation-only settling window: an eligible TRUE request reaches the
+ * DSP's digital bypass flag before the independently acknowledged analog
+ * switch. Never flash green for this normal intermediate state. A confirmed
+ * digital fallback may still be displayed if analog does not settle. */
+#define BYPASS_UI_SETTLE_MS 750u
+static unsigned bypass_ui_key;
+static uint32_t bypass_ui_since;
+static unsigned bypass_ui_intent(uint32_t now)
+{
+    unsigned key=bypass_requested() && view!=TUNER?
+        (globals.analog_bypass && !globals.out_mode && !globals.usb_rec?2u:1u):0u;
+    if(key!=bypass_ui_key){bypass_ui_key=key;bypass_ui_since=now;}
+    return key;
+}
+static unsigned bypass_status(uint32_t now)
+{
+    unsigned intent=bypass_ui_intent(now);
+    if(!intent)return BYPASS_NONE;
+    if(global_ana_led(&global_client,now)){bypass_ui_since=now;return BYPASS_TRUE;}
+    if(!global_client.known || !(global_client.dsp_mode&FROST_GLOBAL_BYPASS))
+        return BYPASS_CHECKING;
+    /* Only a legacy status ACK establishes that this DSP lacks the extension.
+     * A timeout/stale reply cannot establish the physical route, so remains CHECKING. */
+    if(global_client.ana_unsupported)return BYPASS_DIGITAL;
+    if(global_client.ana_known && global_client.ana_pref==globals.analog_bypass &&
+       !global_client.ana_applied &&
+       (!globals.analog_bypass || (uint32_t)(now-global_client.ana_time)<FROST_ANALOG_STALE_MS)){
+        if(intent==2u && (uint32_t)(now-bypass_ui_since)<BYPASS_UI_SETTLE_MS)
+            return BYPASS_CHECKING;
+        return BYPASS_DIGITAL;
+    }
+    return BYPASS_CHECKING;
+}
 static void popup_tick(uint32_t now)
 {
     unsigned code=refusal_code();
+    {static unsigned bypass_drawn;unsigned shown=bypass_status(now);
+     if(shown!=bypass_drawn){bypass_drawn=shown;++generation;}}
     if(!code && editor.error==6)code=3u;
     if(editor.refusals!=popup_seen && code){popup_kind=code;popup_until=now+FROST_POPUP_MS;++generation;}
     popup_seen=editor.refusals;
@@ -515,22 +557,23 @@ static void settings_value(unsigned row,char out[24])
     case SET_EQ_BASS:case SET_EQ_MIDDLE:case SET_EQ_TREBLE:{int db=globals.eq_db[row-SET_EQ_BASS];*q++=db<0?'-':'+';q=number(q,(unsigned)(db<0?-db:db));*q++=' ';*q++='D';*q++='B';*q=0;break;}
     case SET_OUT_LEVEL:q=number(q,globals.out_level);*q++='%';*q=0;break;
     case SET_OUT_MODE:{const char *t=globals.out_mode==2u?"BALANCED":globals.out_mode?"STEREO":"MONO";while(*t)*q++=*t++;*q=0;break;}
+    case SET_BYPASS_TYPE:{const char *t=globals.analog_bypass?"TRUE":"DIGITAL";while(*t)*q++=*t++;*q=0;break;}
     case SET_CAB:{const char *t=globals.cab_override?"ON":"OFF";while(*t)*q++=*t++;*q=0;break;}
     case SET_DIRECT_MONITOR:{const char *t=direct_monitor_now()?"ON":"OFF";while(*t)*q++=*t++;*q=0;break;}
     case SET_USB_REC:{const char *t=globals.usb_rec?"WET+DRY":"STEREO";while(*t)*q++=*t++;*q=0;break;}
     case SET_INSTRUMENT:{const char *t=globals.bass_input?"BASS":"GTR";while(*t)*q++=*t++;*q=0;break;}
     case SET_BLUETOOTH:{const char *t=globals.bluetooth?"ON":"OFF";while(*t)*q++=*t++;*q=0;break;}
     case SET_BRIGHT:q=number(q,globals.brightness);*q++='%';*q=0;break;
-    case SET_HOME:{const char *t=globals.home==HOME_STOMP?"STOMP":"CHAIN";while(*t)*q++=*t++;*q=0;break;}
+    case SET_HOME:{const char *t=globals.home==HOME_PEDALBOARD?"PEDALBOARD":globals.home==HOME_STOMP?"STOMP":"CHAIN";while(*t)*q++=*t++;*q=0;break;}
     case SET_LIST:{const char *t=globals.list_mode==LIST_SETLIST?"SETLIST":"PRESETS";while(*t)*q++=*t++;*q=0;break;}
     case SET_LOOP:{const char *t=globals.set_loop==LOOP_SETLIST?"SETLIST":"SONG";while(*t)*q++=*t++;*q=0;break;}
-    case SET_HOLD:{const char *t=globals.foot_hold==HOLD_SONG?"SONG":globals.foot_hold?"BACK":"TUNER";while(*t)*q++=*t++;*q=0;break;}
+    case SET_HOLD:{const char *t=globals.home==HOME_PEDALBOARD || globals.footswitch_ctl==FOOT_BYPASS?"TUNER":globals.foot_hold==HOLD_SONG?"SONG":globals.foot_hold?"BACK":"TUNER";while(*t)*q++=*t++;*q=0;break;}
     case SET_FIRMWARE:{const char *t="FROST";while(*t)*q++=*t++;*q=0;break;}
     case SET_VERSION:{const char *t=FROST_FIRMWARE_TEXT;while(*t)*q++=*t++;*q=0;break;}
     case SET_TAP_NOTE:{const char *t=tap_note_now()==1u?"DOTTED 1/8":tap_note_now()==2u?"1/8":"1/4";while(*t)*q++=*t++;*q=0;break;}
     case SET_TEMPO_LIGHT:{const char *t=globals.tempo_light?"ON":"OFF";while(*t)*q++=*t++;*q=0;break;}
     case SET_TAP_TEMPO:{const char *t=tap_tempo_on()?"ON":"OFF";while(*t)*q++=*t++;*q=0;break;}
-    case SET_FOOTSWITCH:{const char *t=globals.footswitch_ctl==FOOT_AB?"A/B":globals.footswitch_ctl==FOOT_CTL?"CTL":"SELECTED";while(*t)*q++=*t++;*q=0;break;}
+    case SET_FOOTSWITCH:{const char *t=globals.home==HOME_PEDALBOARD?"SELECTED":globals.footswitch_ctl==FOOT_BYPASS?"BYPASS":globals.home==HOME_STOMP?"SELECTED":globals.footswitch_ctl==FOOT_AB?"A/B":globals.footswitch_ctl==FOOT_CTL?"CTL":"SELECTED";while(*t)*q++=*t++;*q=0;break;}
     case SET_TAP_TARGET:{const char *t=tap_target_now()?"GLOBAL":"SELECTED";while(*t)*q++=*t++;*q=0;break;}
     case SET_LED_ON:{const char *t=led_on_names[globals.led_on];while(*t)*q++=*t++;*q=0;break;}
     case SET_LED_OFF:{const char *t=led_off_names[globals.led_off];while(*t)*q++=*t++;*q=0;break;}
@@ -541,7 +584,7 @@ static void settings_value(unsigned row,char out[24])
 /* Row i of a menu as shown: SIGNAL CHAIN (the chain grid size) and FOOTSWITCH (BLOCK / CTL) act only in the
  * CHAIN home, so both are hidden while HOME is STOMP (2026-12-10, 2026-12-14). */
 static unsigned settings_at(unsigned menu,unsigned i)
-{unsigned k;for(k=0;k<9u && settings_menus[menu][k]!=255u;++k){if((settings_menus[menu][k]==SET_CHAIN || settings_menus[menu][k]==SET_FOOTSWITCH) && globals.home==HOME_STOMP)continue;if(!i--)return settings_menus[menu][k];}return 255u;}
+{unsigned k;for(k=0;k<9u && settings_menus[menu][k]!=255u;++k){if(settings_menus[menu][k]==SET_CHAIN && globals.home!=HOME_CHAIN)continue;if(!i--)return settings_menus[menu][k];}return 255u;}
 static unsigned settings_count(unsigned menu)
 {unsigned n=0;while(settings_at(menu,n)!=255u)++n;return n;}
 static unsigned settings_entry(void){return settings_at(settings_menu,settings_pos);}
@@ -573,8 +616,8 @@ static void list_row(unsigned n,const char *s,uint16_t color,unsigned selected_r
 static unsigned same(const char *a,const char *b){while(*a && *a==*b){++a;++b;}return *a==*b;}
 static const char *short_value(const char *v)
 {
-    static const char *const from[]={"SELECTED","GLOBAL","DOTTED 1/8","PREV PART","DIM RED","DIM BLUE","DIM WHITE","DIM EFFECT"};
-    static const char *const to[]={"BLOCK","ALL","1/8 DOT","PREV","RED","BLUE","WHITE","EFFECT"};
+    static const char *const from[]={"SELECTED","GLOBAL","DOTTED 1/8","PREV PART","DIM RED","DIM BLUE","DIM WHITE","DIM EFFECT","PEDALBOARD"};
+    static const char *const to[]={"BLOCK","ALL","1/8 DOT","PREV","RED","BLUE","WHITE","EFFECT","BOARD"};
     unsigned i;for(i=0;i<sizeof from/sizeof from[0];++i)if(same(v,from[i]))return to[i];return v;
 }
 static void setting_line(unsigned n,const char *label,const char *value,unsigned selected_row,unsigned focus,unsigned arrow)
@@ -669,14 +712,14 @@ static uint16_t part_color(const char *name,unsigned index)
 }
 static void render_stage2b(const char *message)
 {
-    static const char *const labels[SET_ROWS]={"INPUT GAIN","OUTPUT LEVEL","OUTPUT MODE","CAB OVERRIDE","BRIGHTNESS","HOME SCREEN","FOOTSWITCH HOLD","VERSION","RESET SETTINGS","FACTORY RESET","GLOBAL BASS","GLOBAL MIDDLE","GLOBAL TREBLE","TAP NOTE","TEMPO LIGHT","TAP TEMPO","TAP TARGET","BACK","FOOTSWITCH","FIRMWARE","DIRECT MONITORING","BLUETOOTH","LED ON","LED OFF","SIGNAL CHAIN","LIST","USB RECORDING","INSTRUMENT","SETLIST LOOP"};
+    static const char *const labels[SET_ROWS]={"INPUT GAIN","OUTPUT LEVEL","OUTPUT MODE","CAB OVERRIDE","BRIGHTNESS","HOME SCREEN","FOOTSWITCH HOLD","VERSION","RESET SETTINGS","FACTORY RESET","GLOBAL BASS","GLOBAL MIDDLE","GLOBAL TREBLE","TAP NOTE","TEMPO LIGHT","TAP TEMPO","TAP TARGET","BACK","FOOTSWITCH","FIRMWARE","DIRECT MONITORING","BLUETOOTH","LED ON","LED OFF","SIGNAL CHAIN","LIST","USB RECORDING","INSTRUMENT","SETLIST LOOP","BYPASS TYPE"};
     static const char *const menus[]={"AUDIO","DISPLAY","SYSTEM","GLOBAL EQ","TAP TEMPO","FOOTSWITCH"};
     static const char *const titles[SM_MENUS]={"GLOBAL SETTINGS","AUDIO","DISPLAY","SYSTEM","AUDIO / GLOBAL EQ","TAP TEMPO","FOOTSWITCH"};
     unsigned i;char value[24];
     if(view==SETTINGS || view==SETTINGS_VALUE){
         /* three big rows, no hint line; the labels short for the screen (the settings are unchanged) */
         static const char *const shorts[SET_ROWS]={"INPUT","OUTPUT","MODE","CAB OVR","BRIGHT","HOME","HOLD","VER","RESET","FACTORY",
-            "BASS","MIDDLE","TREBLE","NOTE","TEMPO LED","TAP TEMPO","TARGET","BACK","FOOTSW","FW","MONITOR","BLUETOOTH","LED ON","LED OFF","CHAIN","LIST","REC","INSTR","LOOP"};
+            "BASS","MIDDLE","TREBLE","NOTE","TEMPO LED","TAP TEMPO","TARGET","BACK","FOOTSW","FW","MONITOR","BLUETOOTH","LED ON","LED OFF","CHAIN","LIST","REC","INSTR","LOOP","BYPASS"};
         unsigned count=settings_count(settings_menu),first=settings_pos>=3?settings_pos-2:0;
         (void)labels;
         list_title(titles[settings_menu],message);
@@ -708,7 +751,13 @@ static void render_stage2b(const char *message)
         {char dsp[16];const char *d;frost_dsp_usage_text(&dsp_usage,dsp);d=dsp[0]=='D' && dsp[3]==' '?dsp+4:dsp;   /* "DSP 42%" -> "42%" */
          text_bold(156-((int)length(d)*7-1),3,d,ink);}
 #endif
-        stomp_name(4,12,152,66,name,ink);   /* 2026-12-06: the same 4 x 4 letters as STOMP */
+        if(board_mode){
+            unsigned status=bypass_status(gp5_ms());
+            const char *route=status==BYPASS_TRUE?"TRUE BYPASS":status==BYPASS_DIGITAL?"DIGITAL BYPASS":
+                status==BYPASS_CHECKING || (global_client.dsp_mode&FROST_GLOBAL_BYPASS) || global_client.ana_applied?"CHECKING":"DSP ACTIVE";
+            card_name(4,12,152,53,name,ink);
+            text_center(70,route,ink,1);
+        }else stomp_name(4,12,152,66,name,ink);   /* 2026-12-06: the same 4 x 4 letters as STOMP */
         if(message){rect(0,68,160,12,BG);text(5,71,message,LIST_ALERT);}
     }else if(view==SETLIST_HOME){
         /* LIST (2026-12-05, option 2): the song's name in a band on top in the song's colour, its part big under it
@@ -887,11 +936,131 @@ static unsigned chain_shown(void)
         if(editor.types[sl]!=FROST_EMPTY)m|=1u<<sl;else if(!empty){m|=1u<<sl;empty=1;}}
     return m;
 }
+/* Carousel uses only actual chain slots plus the normal first empty edit slot.
+ * PARA only moves the cursor. A selected effect's status is confirmed DSP
+ * state; WAIT means an enable/disable is in flight. */
+static const char *board_slot_name(unsigned s)
+{return s>=FROST_SLOT_COUNT || editor.types[s]==FROST_EMPTY?"EMPTY":screen_name(editor.types[s]);}
+static unsigned board_ctl_slot(unsigned pos)
+{
+    unsigned i;for(i=0;i<FROST_SLOT_COUNT;++i){unsigned s=editor.order[i];
+        if(editor.types[s]!=FROST_EMPTY && !pos--)return s;}
+    return FROST_SLOT_COUNT;
+}
+static unsigned board_ctl_count(void)
+{unsigned n=0,i;for(i=0;i<FROST_SLOT_COUNT;++i)if(editor.types[i]!=FROST_EMPTY)++n;return n+1u;}
+static unsigned board_ctl_targets(void)
+{
+    unsigned i,mask=0;ctl_sync();
+    for(i=0;i<FROST_SLOT_COUNT;++i)if(editor.types[i]!=FROST_EMPTY)mask|=ctl_mask&(1u<<i);
+    return mask;
+}
+/* Pedalboard mode uses the same CTL assignment for onboard and MIDI.
+ * A mixed group engages all its members; a fully engaged group disengages. */
+static void board_ctl_toggle(void)
+{
+    unsigned targets=board_ctl_targets(),mask=0,i;
+    if(!targets || !editor_editable(&editor))return;
+    for(i=0;i<FROST_SLOT_COUNT;++i)
+        if(editor.types[i]!=FROST_EMPTY && editor.desired_enabled[i])mask|=1u<<i;
+    if(editor_queue_mask(&editor,(mask&targets)==targets?mask&~targets:mask|targets)){
+        changed=1;++generation;
+    }
+}
+static void render_board_ctl(const char *message)
+{
+    unsigned count=board_ctl_count(),first,i,mask=board_ctl_targets();
+    if(board_ctl_pos>=count)board_ctl_pos=count-1u;
+    first=board_ctl_pos>=3u?board_ctl_pos-2u:0u;
+    list_title("CTL GROUP",message);
+    for(i=first;i<count && i<first+3u;++i){unsigned slot=board_ctl_slot(i);
+        list_row(i-first,slot<FROST_SLOT_COUNT?board_slot_name(slot):"BACK",INK,i==board_ctl_pos,
+                 slot<FROST_SLOT_COUNT && ((mask>>slot)&1u));}
+}
+static void render_board(void)
+{
+    unsigned items[FROST_SLOT_COUNT],n=0,at=0,active=0,i,mask=chain_shown();
+    unsigned state=bypass_status(gp5_ms());
+    const uint16_t green=COLOR(95,230,120);
+    const char *route=midi_bypass?"MANUAL BYPASS":state==BYPASS_TRUE?"TRUE BYPASS":state==BYPASS_DIGITAL?"DIGITAL BYPASS":
+        state==BYPASS_CHECKING || (global_client.dsp_mode&FROST_GLOBAL_BYPASS) || global_client.ana_applied?"CHECKING":"DSP ACTIVE";
+    uint16_t route_ink=state==BYPASS_TRUE?INK:state==BYPASS_DIGITAL?green:FOCUS;
+    for(i=0;i<FROST_SLOT_COUNT;++i){unsigned s=editor.order[i];
+        if(editor.types[s]!=FROST_EMPTY && editor.enabled[s])++active;
+        if((mask>>s)&1u){if(s==selected)at=n;items[n++]=s;}}
+    if(!n){items[n++]=selected;at=0;}
+    unsigned empty=editor.types[selected]==FROST_EMPTY;
+    unsigned on=!empty && editor.enabled[selected],pending=!empty && editor.desired_enabled[selected]!=editor.enabled[selected];
+    unsigned mixed=0,targets=0;
+    if(board_group){unsigned applied=0,desired=0;targets=board_ctl_targets();
+        for(i=0;i<FROST_SLOT_COUNT;++i)if((targets>>i)&1u){
+            if(editor.enabled[i])applied|=1u<<i;if(editor.desired_enabled[i])desired|=1u<<i;}
+        empty=!targets;pending=applied!=desired;on=targets && applied==targets;mixed=applied && !on;
+    }
+    uint16_t c=on?green:WIRE;char pos[8],count[8],*q=number(pos,board_group?1u:at+2u);
+    *q++='/';q=number(q,n+1u);*q=0;
+    q=number(count,active);*q++=' ';*q++='O';*q++='N';*q=0;
+    rect(0,0,160,80,BG);
+    text(4,3,"BOARD",FOCUS);
+    text(38,3,pos,MUTED);
+    text(156-(int)length(route)*6+1,3,route,route_ink);
+    {
+        unsigned l=!board_group && at?items[at-1u]:FROST_SLOT_COUNT;
+        unsigned r=board_group?items[0]:at+1u<n?items[at+1u]:FROST_SLOT_COUNT;
+        round_box(1,22,48,35,4,COLOR(16,25,41),WIRE);
+        round_box(111,22,48,35,4,COLOR(16,25,41),WIRE);
+        menu_word(20,34,l<FROST_SLOT_COUNT?board_slot_name(l):board_group?"LIST":"CTL",
+                  l<FROST_SLOT_COUNT && editor.enabled[l]?green:MUTED,34);
+        menu_word(140,34,r<FROST_SLOT_COUNT?board_slot_name(r):"LIST",
+                  r<FROST_SLOT_COUNT && editor.enabled[r]?green:MUTED,34);
+        if(l<FROST_SLOT_COUNT && editor.enabled[l])round_fill(5,26,4,4,1,green);
+        if(r<FROST_SLOT_COUNT && editor.enabled[r])round_fill(151,26,4,4,1,green);
+    }
+    round_box(40,14,80,51,4,COLOR(11,27,32),pending?FOCUS:c);
+    {const char *name=board_group?"CTL GROUP":board_slot_name(selected);unsigned len=length(name);
+     if(len<=5u)text_heavy_center(22,name,INK,2);
+     else if(len<=10u)text_heavy_center(25,name,INK,1);
+     else {char a[11],b[11];unsigned split=0,k,best=99;
+         for(k=1;k<len && k<10u;++k)if(name[k]==' ' && len-k-1u<=10u){
+             unsigned left=k,right=len-k-1u,diff=left>right?left-right:right-left;
+             if(diff<best){best=diff;split=k;}}
+         unsigned skip=split?1u:0u;if(!split)split=len/2u>10u?10u:len/2u;
+         for(k=0;k<split;++k)a[k]=name[k];a[k]=0;
+         for(k=0;k<10u && name[split+skip+k];++k)b[k]=name[split+skip+k];b[k]=0;
+         text_heavy_center(20,a,INK,1);text_heavy_center(30,b,INK,1);
+     }}
+    text_heavy_center(46,empty?(board_group?"SET":"ADD"):pending?"WAIT":mixed?"MIXED":on?"ON":"OFF",pending?FOCUS:mixed?FOCUS:c,2);
+    text(4,70,count,active?green:MUTED);
+    text(156-10*6+1,70,"TURN / TAP",MUTED);
+}
 static void render(void)
 {
     const FrostControlEffect *e=frost_control_find(editor.types[selected]);
     unsigned i;const char *message=editor_message();
     rect(0,0,160,80,BG);
+    /* A standing-height readable home card; menus, tuner and existing
+     * emergency/refusal/looper popups retain their ordinary controls. */
+    if(view==PEDALBOARD){render_board();return;}
+    if(view==BOARD_CTL_LIST){render_board_ctl(message);return;}
+    if(is_home_view(view) && (!board_mode || view==PRESET_HOME)){
+        unsigned bypass=bypass_status(gp5_ms());
+        if(bypass!=BYPASS_NONE){
+            uint16_t ink=bypass==BYPASS_DIGITAL?COLOR(95,230,120):INK;
+            const char *title=bypass==BYPASS_TRUE?"TRUE BYPASS":
+                              bypass==BYPASS_DIGITAL?"DIGITAL BYPASS":"CHECKING BYPASS";
+            round_box(0,0,160,80,5,BG,ink);
+            if(board_mode && view==PRESET_HOME){
+                /* Full standing-height status on the preset card, not just a tiny footer.
+                 * Keep the preset's name above the status to identify what returns on stomp. */
+                char name[17];unsigned n;current_name(name);
+                for(n=0;name[n] && n<16u;++n){unsigned c=(unsigned char)name[n];
+                    if(c>='a' && c<='z')c-=32;name[n]=(char)(c>=32 && c<=90?c:'*');}
+                name[n]=0;text_center(3,name,ink,1);
+                stomp_name(4,14,152,64,title,ink);
+            }else stomp_name(4,3,152,74,title,ink);
+            return;
+        }
+    }
     if(view>=SETTINGS && view<=SETLIST_HOME){render_stage2b(message);return;}
     if(view==CHAIN){
         /* no title bar in any size (2026-12-05): the blocks fill the screen; the preset (or the setlist) is the LIST
@@ -1059,7 +1228,7 @@ void fw_init(void)
 #ifdef FROST_LINE_TEST
     frost_line_control_init(&line_control);
 #endif
-    globals_load();globals_apply_direct_monitor();globals_apply_bluetooth();setlist_init();global_client_init(&global_client,gp5_ms());globals_apply_backlight();
+    globals_load();board_mode=globals.home==HOME_PEDALBOARD;board_auto_bypass=0;board_tuner_inhibit=0;board_group=board_ctl_pos=0;bypass_ui_key=0;bypass_ui_since=gp5_ms();globals_apply_direct_monitor();globals_apply_bluetooth();setlist_init();global_client_init(&global_client,gp5_ms());globals_apply_backlight();
     settings_menu=settings_pos=0;settings_row=settings_dirty=settings_confirm=para_down=para_long=last_preset_dirty=boot_load_done=0;current_preset=globals.last_preset;
     ab_preset=globals.ab_preset;ctl_mask=recall_ctl_mask=ctl_pending=0;{unsigned i;for(i=0;i<FROST_SLOT_COUNT;++i)ctl_types[i]=FROST_EMPTY;}
 #if FROST_SLOT_COUNT>6u
@@ -1129,6 +1298,10 @@ static unsigned loop_light(uint32_t now)
 unsigned fw_active(void)
 {
     unsigned on=editor.desired_enabled[selected],slot=tap_mode?tap_slot:selected,beat;uint32_t now;
+    {unsigned bypass=bypass_status(gp5_ms());
+     if(bypass==BYPASS_TRUE)return GP5_LED(2,2,2);
+     if(bypass==BYPASS_DIGITAL)return GP5_LED(0,2,0);
+     if(bypass==BYPASS_CHECKING)return GP5_LED(0,0,0);}
     if(loop_state){now=gp5_ms();if((uint32_t)(now-loop_state_ms)<FROST_LOOP_KEEP_MS)return loop_light(now);loop_state=0;}
     if(globals.footswitch_ctl==FOOT_AB && view==CHAIN && !tap_mode)   /* A/B: LED ON on the lower preset of the pair (A), LED OFF on B or with no pair yet */
         return led_colour(ab_preset<FROST_PRESETS && current_preset<ab_preset);
@@ -1323,6 +1496,32 @@ static void last_preset_service(uint32_t now)
  * is switched on), so it does not halve the rate of the volume updates during a swell. */
 #define FROST_EXPRESSION_REST_MS 60u
 static unsigned expr_want=255u,expr_awaiting,vol_sent=127u,vol_sending;static uint32_t expr_next_ms;
+/* Both hardware and MIDI use exactly one volatile global bypass request. */
+static void global_bypass_request(unsigned on,uint32_t now)
+{midi_bypass=!!on;global_client.next_check=now;(void)bypass_ui_intent(now);++generation;}
+/* Auto bypass tracks acknowledged chain state, never the browsing cursor.
+ * Hold the previous route through in-flight changes. Before entering analog
+ * we require the preference acknowledgement; after tuner, require a confirmed
+ * bypass release so the unchanged DSP's safety lockout can clear. */
+static void board_auto_service(uint32_t now)
+{
+    unsigned want=board_auto_bypass,i;
+    if(!board_mode)want=0;
+    else if(view==TUNER || tuner_client.dsp_active){board_tuner_inhibit=1;want=0;}
+    else if(board_tuner_inhibit){
+        want=0;
+        if(global_client.known && !(global_client.dsp_mode&FROST_GLOBAL_BYPASS) && !midi_bypass)
+            board_tuner_inhibit=0;
+    }else if(!boot_load_done || !editor_editable(&editor) || editor_pending(&editor) ||
+             preset_client.state || capture_client.state || ir_file_client.state || ir_file_client.recover || recall_pending || set_pending)
+        return;
+    else if(!global_client.ana_failed && (!global_client.ana_known || global_client.ana_pref!=globals.analog_bypass))want=0;
+    else {
+        want=1;
+        for(i=0;i<FROST_SLOT_COUNT;++i)if(editor.types[i]!=FROST_EMPTY && editor.enabled[i]){want=0;break;}
+    }
+    if(want!=board_auto_bypass){board_auto_bypass=want;global_client.next_check=now;(void)bypass_ui_intent(now);++generation;}
+}
 #include "midi_control.h"
 /* Setlist selection only commits after the preset/asset clients settle. */
 static int setlist_start(unsigned order,unsigned part)
@@ -1384,7 +1583,7 @@ __attribute__((unused)) static int fw_preset_start(unsigned profile)
 }
 unsigned fw_editor_request(uint8_t *p)
 {
-    midi_service();
+    midi_service();board_auto_service(gp5_ms());
     unsigned old=preset_client.state,saving=capture_client.state;
     unsigned n;
     fw_recall_finish();
@@ -1396,7 +1595,7 @@ unsigned fw_editor_request(uint8_t *p)
     /* The expression pedal next: a WAH sweep or volume swell must follow the foot (one light
      * command). A changed global bypass goes first (global_client_due). */
     if(!saving && !old && !global_client.state && !tuner_client.awaiting &&
-       midi_bypass==((global_client.dsp_mode&FROST_GLOBAL_BYPASS)!=0) && (int32_t)(gp5_ms()-expr_next_ms)>=0){
+       bypass_requested()==((global_client.dsp_mode&FROST_GLOBAL_BYPASS)!=0) && !global_ana_due(&global_client,gp5_ms()) && (int32_t)(gp5_ms()-expr_next_ms)>=0){
         unsigned kind=0,v=midi_input_volume();   /* the volume first: it is the pedal's job while no WAH is on */
         if(v!=vol_sent){kind=2;vol_sending=v;}
         else if((v=expr_want)!=255u && (midi_wah_exp(1) || (int32_t)(gp5_ms()-midi_expression_ms)>=(int32_t)FROST_EXPRESSION_REST_MS)){kind=1;expr_want=255u;}
@@ -1570,7 +1769,11 @@ int fw_editor_reply(const uint8_t *p,unsigned n)
         expr_awaiting=0;return ok;
     }
     if(tuner_client.awaiting){result=tuner_client_reply(&tuner_client,p,n,globals.tuner_ref);if(result || view==TUNER)++generation;return result;}
-    if(global_client.awaiting){result=global_client_reply(&global_client,p,n,gp5_ms());++generation;return result;}
+    if(global_client.awaiting){
+        if(global_client.saved[0]==0x54u && editor_transport_status==0x14u && !global_client.ana_supported)
+            global_client.ana_unsupported=1u;
+        result=global_client_reply(&global_client,p,n,gp5_ms());++generation;return result;
+    }
     if(preset_client.state==PRESET_QUICK_PROBE && editor_transport_status==0x14u){
         /* An explicit old-firmware ACK means this endpoint is unsupported.
          * A timeout alone must not disable fast recall for this whole boot. */
@@ -1600,6 +1803,7 @@ static void foot_back(void)
     case PRESET_CONFIRM:view=PRESETS;break;
     case PRESET_NAME:view=PRESET_CONFIRM;name_notice=0;break;   /* nothing saved */
     case NAM_LIST:case IR_LIST:view=PARAMETERS;break;
+    case BOARD_CTL_LIST:view=PEDALBOARD;break;
     default:view=home_view();break;                        /* PARAMETERS */
     }
 }
@@ -1613,6 +1817,16 @@ static void foot_press(uint32_t now)
     last_input_ms=now;
     if(view==TUNER){view=tuner_home;tuner_client.want=0;if(tuner_ref_dirty && globals_save(now))tuner_ref_dirty=0;++generation;return;}
     if(!is_home_view(view)){foot_back();++generation;return;}
+    /* Dedicated whole-pedal mode wins over home-specific actions and tap tempo.
+     * Commit only on a debounced short release; a long hold never changes bypass. */
+    if(view==PEDALBOARD){
+        foot_held=0;foot_down=1;foot_long=0;foot_down_ms=now;foot_pending=1u+selected;
+        ctl_pending=board_group?FOOT_BOARD_GROUP_PENDING:FOOT_BOARD_PENDING;tap_pending=0;tap_mode=0;return;
+    }
+    if((globals.footswitch_ctl==FOOT_BYPASS && !board_mode) || (board_mode && view==PRESET_HOME)){
+        foot_held=0;foot_down=1;foot_long=0;foot_down_ms=now;foot_pending=0;
+        ctl_pending=FOOT_BYPASS;tap_pending=0;tap_mode=0;return;
+    }
     if(tap_mode && tap_slot!=selected){tap_mode=0;++generation;}   /* selection changed */
     if(view==SETLIST_HOME){foot_down=1;foot_long=0;foot_down_ms=now;foot_pending=0;return;}
     mode=foot_mode();foot_held=0;held=mode && mode!=3u;   /* LATCH toggles HOLD on release, whatever the press's length (foot_hold_tick) */
@@ -1667,9 +1881,10 @@ static void foot_hold_tick(uint32_t now)
     /* FOOT=LATCH on FREEZE or a momentary effect: the footswitch belongs to its HOLD, so a long press is a
      * press like any other (HOLD toggles on release) and never opens the tuner or steps back: the tuner
      * mutes the pedal, and a player keeps the switch down in time with the music (2026-12-16). */
-    if(foot_pending && foot_latch(foot_pending-1u))return;
+    if(ctl_pending!=FOOT_BOARD_PENDING && ctl_pending!=FOOT_BOARD_GROUP_PENDING && foot_pending && foot_latch(foot_pending-1u))return;
     foot_long=1;foot_pending=0;
-    if(globals.foot_hold==HOLD_BACK)foot_hold_back();
+    if(ctl_pending==FOOT_BYPASS || ctl_pending==FOOT_BOARD_PENDING || ctl_pending==FOOT_BOARD_GROUP_PENDING || board_mode){tuner_home=view;view=TUNER;tuner_client.want=1;tuner_client.have=0;tuner_ref_unlocked=0;}
+    else if(globals.foot_hold==HOLD_BACK)foot_hold_back();
     else if(globals.foot_hold==HOLD_SONG && set_count && foot_on_setlist()){if(!setlist_start_pick())setlist_step(1,1);}
     else {tuner_home=view;view=TUNER;tuner_client.want=1;tuner_client.have=0;tuner_ref_unlocked=0;}++generation;
 }
@@ -1681,6 +1896,24 @@ static void foot_release(void)
     if(foot_down){
         foot_hold_tick(gp5_ms());
         foot_down=0;
+        if(ctl_pending==FOOT_BOARD_GROUP_PENDING){
+            ctl_pending=0;foot_pending=0;
+            if(!foot_long && view==PEDALBOARD)board_ctl_toggle();
+            foot_long=0;return;
+        }
+        if(ctl_pending==FOOT_BOARD_PENDING){
+            slot=foot_pending?foot_pending-1u:FROST_SLOT_COUNT;foot_pending=0;ctl_pending=0;
+            if(!foot_long && view==PEDALBOARD && slot<FROST_SLOT_COUNT && editor_editable(&editor) &&
+               editor_queue_enable(&editor,slot,!editor.desired_enabled[slot])){changed=1;++generation;}
+            foot_long=0;return;
+        }
+        if(ctl_pending==FOOT_BYPASS){
+            ctl_pending=0;
+            if(!foot_long && is_home_view(view) &&
+               ((!board_mode && globals.footswitch_ctl==FOOT_BYPASS) || (board_mode && view==PRESET_HOME)))
+                global_bypass_request(!midi_bypass,gp5_ms());
+            foot_long=0;return;
+        }
         if(ctl_pending==FOOT_AB){ctl_pending=0;if(!foot_long && view==CHAIN && midi_go(ab_target()))++generation;foot_long=0;return;}
         if(ctl_pending){unsigned i,mask=0,targets=0;ctl_pending=0;
             if(!foot_long && (view==CHAIN || view==STOMP) && editor_editable(&editor)){ctl_sync();
@@ -1743,6 +1976,7 @@ static void settings_up(void)
 }
 static void settings_leave(void)
 {
+    board_mode=globals.home==HOME_PEDALBOARD;board_group=0;
     if(settings_dirty || last_preset_dirty){if(current_preset>=FROST_PRESETS || store_preset(current_preset))globals.last_preset=current_preset;if(globals_save(gp5_ms()))settings_dirty=last_preset_dirty=0;}
     view=home_view();
 }
@@ -1792,20 +2026,27 @@ static void settings_turn(int d)
     case SET_IN_GAIN:{int v=globals.in_gain_db+d;globals.in_gain_db=v<-20?-20:v>20?20:v;break;}
     case SET_OUT_LEVEL:{int v=(int)globals.out_level+d;globals.out_level=(unsigned)(v<0?0:v>100?100:v);break;}
     case SET_OUT_MODE:globals.out_mode=(unsigned)(((int)globals.out_mode+d%3+3)%3);break;
+    case SET_BYPASS_TYPE:if(d%2){globals.analog_bypass=!globals.analog_bypass;global_client.ana_failed=0;global_client.ana_next=gp5_ms();}break;
     case SET_CAB:globals.cab_override=(unsigned)(((int)globals.cab_override+d%2+2)%2);break;
     case SET_DIRECT_MONITOR:globals.direct_monitor=(unsigned)(((int)direct_monitor_now()+d%2+2)%2);globals_apply_direct_monitor();break;
     case SET_USB_REC:if(d%2)globals.usb_rec=!globals.usb_rec;break;
     case SET_INSTRUMENT:if(d%2)globals.bass_input=!globals.bass_input;break;   /* sent with the output flags (global_output_flags) */
     case SET_BLUETOOTH:globals.bluetooth=(unsigned)(((int)globals.bluetooth+d%2+2)%2);globals_apply_bluetooth();break;
     case SET_BRIGHT:{int v=(int)globals.brightness+10*d;globals.brightness=(unsigned)(v<0?0:v>100?100:v);globals_apply_backlight();break;}
-    case SET_HOME:if(d%2)globals.home=globals.home==HOME_STOMP?HOME_CHAIN:HOME_STOMP;break;   /* CHAIN / STOMP */
+    case SET_HOME:{const unsigned homes[3]={HOME_CHAIN,HOME_STOMP,HOME_PEDALBOARD};
+        int at=globals.home==HOME_PEDALBOARD?2:globals.home==HOME_STOMP?1:0;
+        globals.home=homes[(at+d%3+3)%3];break;}
     case SET_LIST:if(d%2)globals.list_mode=globals.list_mode==LIST_SETLIST?LIST_PRESETS:LIST_SETLIST;break;
     case SET_LOOP:if(d%2)globals.set_loop=globals.set_loop==LOOP_SETLIST?LOOP_SONG:LOOP_SETLIST;break;
-    case SET_HOLD:globals.foot_hold=(unsigned)(((int)globals.foot_hold+d%(int)HOLDS+(int)HOLDS)%(int)HOLDS);break;
+    case SET_HOLD:if(globals.home!=HOME_PEDALBOARD && globals.footswitch_ctl!=FOOT_BYPASS)globals.foot_hold=(unsigned)(((int)globals.foot_hold+d%(int)HOLDS+(int)HOLDS)%(int)HOLDS);break;
     case SET_TAP_NOTE:globals.tap_note=(unsigned)(((int)tap_note_now()+d%3+3)%3);midi_tap_note=255u;break;
     case SET_TEMPO_LIGHT:globals.tempo_light=(unsigned)(((int)globals.tempo_light+d%2+2)%2);break;
     case SET_TAP_TEMPO:globals.tap_tempo=(unsigned)(((int)tap_tempo_on()+d%2+2)%2);midi_tap_tempo=255u;if(!globals.tap_tempo)tap_mode=0;break;
-    case SET_FOOTSWITCH:globals.footswitch_ctl=(unsigned)(((int)globals.footswitch_ctl+d%3+3)%3);tap_mode=0;break;
+    case SET_FOOTSWITCH:
+        if(globals.home==HOME_PEDALBOARD)break;
+        if(globals.home==HOME_STOMP){if(d%2)globals.footswitch_ctl=globals.footswitch_ctl==FOOT_BYPASS?FOOT_BLOCK:FOOT_BYPASS;}
+        else globals.footswitch_ctl=(unsigned)(((int)globals.footswitch_ctl+d%(int)FOOT_MODES+(int)FOOT_MODES)%(int)FOOT_MODES);
+        tap_mode=0;break;
     case SET_TAP_TARGET:globals.tap_target=(unsigned)(((int)tap_target_now()+d%2+2)%2);midi_tap_target=255u;break;
     case SET_LED_ON:globals.led_on=(unsigned)(((int)globals.led_on+d%FROST_LED_ON_CHOICES+FROST_LED_ON_CHOICES)%FROST_LED_ON_CHOICES);break;
     case SET_LED_OFF:globals.led_off=(unsigned)(((int)globals.led_off+d%FROST_LED_OFF_CHOICES+FROST_LED_OFF_CHOICES)%FROST_LED_OFF_CHOICES);break;
@@ -1818,6 +2059,15 @@ static void settings_turn(int d)
  * past the last block (or back from block 1) shows the LIST screen; turning on from it, the blocks of its home. */
 static void home_turn(int detents)
 {
+    if(view==PEDALBOARD || (view==PRESET_HOME && list_base==PEDALBOARD)){
+        unsigned items[FROST_SLOT_COUNT],count=0,at=0,i,mask=chain_shown();
+        for(i=0;i<FROST_SLOT_COUNT;++i){unsigned sl=editor.order[i];if((mask>>sl)&1u){if(sl==selected)at=count;items[count++]=sl;}}
+        int total=(int)count+2,pos=view==PRESET_HOME?0:board_group?1:(int)at+2;
+        pos=(pos+detents%total+total)%total;
+        if(!pos){view=PRESET_HOME;list_base=PEDALBOARD;board_group=0;}
+        else {view=PEDALBOARD;board_group=pos==1;if(pos>1 && count)selected=items[pos-2];}
+        return;
+    }
     int n=(int)FROST_SLOT_COUNT+1,list=view==PRESET_HOME || view==SETLIST_HOME,pos=list?0:(int)editor_position(selected)+1;
     unsigned only=view==CHAIN || (list && list_base==CHAIN)?chain_only():0u;
     if(!only)only=chain_shown();   /* the hidden empty slots are skipped */
@@ -1825,7 +2075,7 @@ static void home_turn(int detents)
           while(k--){do pos=(pos+step+n)%n;while(pos && !((only>>editor.order[pos-1])&1u));}}
     chain_head=0;
     if(!pos){if(!list){list_base=view;view=list_view();}}
-    else {if(list)view=list_base==STOMP?STOMP:CHAIN;selected=editor.order[pos-1];}
+    else {if(list)view=list_base==PEDALBOARD?PEDALBOARD:list_base==STOMP?STOMP:CHAIN;selected=editor.order[pos-1];}
 }
 void fw_para_release(void)
 {
@@ -1836,7 +2086,8 @@ void fw_para_release(void)
     else if(view==SETLIST_HOME){if(!setlist_start_pick())home_turn(1);}        /* the picked song, else the chain from block 1 */
     else if((view==CHAIN || view==STOMP) && chain_head){   /* the title bar / STOMP's preset screen: the preset list */
         chain_head=0;presets_from_home=1;view=PRESETS;preset_choice=current_preset<FROST_PRESETS?current_preset:0u;}
-    else {view=PARAMETERS;parameter=0;param_head=1;}    /* chain and stomp: the block menu, on the effect (a press picks another) */
+    else if(view==PEDALBOARD && board_group){view=BOARD_CTL_LIST;board_ctl_pos=0;ctl_sync();}
+    else {view=PARAMETERS;parameter=0;param_head=1;}    /* chain, stomp, board: block menu */
     ++generation;
 }
 /* PRESETS -> NAME: the editor opens with the stored name (uppercase, characters the list cannot show as '*'); an
@@ -1902,6 +2153,10 @@ void fw_para_push(void)
     if(view==TUNER){tuner_ref_unlocked=!tuner_ref_unlocked;++generation;return;}
     if(is_home_view(view)){para_down=1;para_long=0;para_down_ms=now;return;}   /* decided on release / after the hold time */
     if(view==SETTINGS || view==SETTINGS_VALUE || view==SETTINGS_CONFIRM){settings_press();++generation;return;}
+    if(view==BOARD_CTL_LIST){unsigned slot=board_ctl_slot(board_ctl_pos);
+        if(slot>=FROST_SLOT_COUNT)view=PEDALBOARD;
+        else if(editor_editable(&editor)){ctl_sync();ctl_mask^=1u<<slot;changed=1;}
+        ++generation;return;}
     if(view==CHAIN){view=PARAMETERS;parameter=0;param_head=1;}
     else if(view==PRESETS){
         if(preset_choice==FROST_PRESETS){view=presets_from_home?home_view():PARAMETERS;presets_from_home=0;}
@@ -1997,8 +2252,10 @@ void fw_para_turn(int detents)
      * reach the value under it, which the DSP refused again, so the screen kept coming back). */
     if(popup_kind){popup_kind=0;++generation;return;}
     if(view==SETTINGS || view==SETTINGS_VALUE || view==SETTINGS_CONFIRM){settings_turn(detents);++generation;return;}
+    if(view==BOARD_CTL_LIST){int n=(int)board_ctl_count();
+        board_ctl_pos=(unsigned)(((int)board_ctl_pos+detents%n+n)%n);++generation;return;}
     if(view==TUNER){int r;if(!tuner_ref_unlocked)return;r=detents>20?450:detents< -20?425:(int)globals.tuner_ref+detents;globals.tuner_ref=(unsigned)(r<425?425:r>450?450:r);tuner_ref_dirty=1;tuner_client_update(&tuner_client,globals.tuner_ref);++generation;return;}
-    if(view==CHAIN || view==STOMP || view==PRESET_HOME || view==SETLIST_HOME){
+    if(is_home_view(view)){
         if(view==SETLIST_HOME && set_count)setlist_pick(detents);   /* the songs; a press goes to the blocks */
         else home_turn(detents);
         ++generation;return;

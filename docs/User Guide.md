@@ -1490,3 +1490,43 @@ the [Effects list](Effects%20list.md).
 
 More detail: [Website Guide](Website%20Guide.md) ·
 [Installation Guide](Installation%20Guide.MD).
+
+### Pedalboard home and global bypass
+
+Choose **GLOBAL SETTINGS → DISPLAY → HOME → BOARD** to use the carousel.
+PARA turns browse the existing effect chain; pressing PARA opens the selected
+effect's normal editor. Tap the footswitch to toggle the selected effect
+and leave other effects in their current states. Hold to open the tuner.
+The bottom count shows the number of enabled effects. On the preset-name
+card, tap for whole-pedal bypass, press PARA for the preset list, or hold
+the footswitch to tune.
+
+The **CTL GROUP** card shares the preset's existing CTL assignments. Press
+PARA on that card, turn to an effect and press to toggle its assignment
+star; BACK or the footswitch returns to the carousel. This does not change
+effect enable states. Tap the group: if all assigned effects are on, all
+turn off in one request; otherwise all turn on, including a mixed group.
+Unassigned effects stay unchanged. Save the preset to retain assignments.
+In this home, the Chocolate Plus CTL gesture uses exactly the same group
+rule. The older CTL footswitch mode keeps its original per-effect inversion.
+
+In BOARD, whole-pedal bypass is requested automatically when the DSP has
+confirmed every nonempty block is disabled. Any enabled effect, including
+amp/IR/EQ, keeps the DSP active. A manual whole-pedal bypass request
+(MIDI CC 0 or the preset card's tap) overrides the automatic rule;
+releasing it returns to automatic behavior. Browse steps do not load a
+preset or change the signal. The dedicated **FOOTSWITCH → FOOTSW → BYPASS**
+mode in CHAIN/STOMP also taps for whole-pedal bypass and holds for tuner.
+
+**AUDIO → BYPASS → DIGITAL / TRUE** chooses the route. TRUE requires the
+matched experimental GP-5 DSP described in [Build Firmware](Build%20Firmware.md#experimental-gp-5-analog-bypass).
+Regular/unsupported DSP builds fall back to digital. True analog bypass
+is mono-only and is available only when the DSP confirms the route; it
+bypasses the device's volume, global EQ and effect tails. Use downstream
+amp volume and start low, especially if a model is acting as the preamp.
+Dim white indicates confirmed true bypass; dim green indicates digital
+bypass. A neutral CHECKING state during switching avoids misleading colour
+flashes. The preset card uses a full-screen status when bypass is requested.
+Tuner, incompatible output, fault and stale-link safety return to the
+processed route; follow the mode-specific release/re-request procedure
+if needed. A confirmed DSP route command is not electrical feedback.

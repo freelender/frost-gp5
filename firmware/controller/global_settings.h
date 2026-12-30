@@ -11,6 +11,7 @@
 #include "bt_keys.h"
 #endif
 #include "firmware/protocol/global_wire.h"
+#include "firmware/protocol/analog_wire.h"
 #include "firmware/version.h"
 #ifdef FROST_USB_AUDIO
 #include "usb_audio.h"
@@ -21,7 +22,7 @@
 #define FROST_GLB_BYTES 64u
 /* HOME: CHAIN or STOMP (2026-12-05). PRESET and SETLIST are kept only to read older records: they are now the LIST
  * screen (globals.list_mode), a stop before block 1 in both homes. */
-enum { HOME_CHAIN, HOME_PRESET, HOME_STOMP, HOME_SETLIST, HOMES };
+enum { HOME_CHAIN, HOME_PRESET, HOME_STOMP, HOME_SETLIST, HOME_PEDALBOARD, HOMES };
 enum { LIST_PRESETS, LIST_SETLIST, LISTS };
 enum { LOOP_SONG, LOOP_SETLIST, LOOPS };          /* DISPLAY -> LOOP: after a song's last part, its first part or the next song */
 enum { HOLD_TUNER, HOLD_BACK, HOLD_SONG, HOLDS };
@@ -29,7 +30,7 @@ enum { HOLD_TUNER, HOLD_BACK, HOLD_SONG, HOLDS };
 /* Setlists share the unused tail of glb-0. No extra storage sector. */
 static uint32_t globals_record(void)
 {uint32_t d=store_group(FROST_GLB_FIRM,"glb-0",FROST_GLOBAL_GROUP_BYTES);return d?d:store_group(FROST_GLB_FIRM,"glb-0",FROST_GLB_BYTES);}
-enum { FOOT_BLOCK, FOOT_CTL, FOOT_AB };   /* FOOTSWITCH -> FOOTSW: what a tap does on the CHAIN home */
+enum { FOOT_BLOCK, FOOT_CTL, FOOT_AB, FOOT_BYPASS, FOOT_MODES };   /* FOOTSWITCH -> FOOTSW: what a tap does on the CHAIN home */
 typedef struct {
     int eq_db[3];                    /* output BASS/MIDDLE/TREBLE, -12..12 dB */
     int in_gain_db;                  /* -20..+20 */
@@ -57,26 +58,28 @@ typedef struct {
     unsigned list_mode;              /* DISPLAY -> LIST: LIST_PRESETS (default) or LIST_SETLIST, the screen before block 1 */
     unsigned ab_preset;              /* FOOTSWITCH = A/B: the other preset of the pair, as last written, 255 = none */
     unsigned bass_input;             /* AUDIO -> INSTRUMENT: the INSTR a newly added effect starts with, 0 GTR (default), 1 BASS (slot_editor.h arm_new_effect) */
+    unsigned analog_bypass; /* 0 DSP (default), 1 TRUE, mono only */
 } FrostGlobals;
 /* FOOTSWITCH -> LED ON / LED OFF choices (slot_editor.h led_colour). EFFECT follows the selected effect's category colour. */
 enum { FROST_LED_ON_MINT, FROST_LED_ON_GREEN, FROST_LED_ON_BLUE, FROST_LED_ON_ICE, FROST_LED_ON_PURPLE, FROST_LED_ON_PINK, FROST_LED_ON_RED, FROST_LED_ON_ORANGE, FROST_LED_ON_YELLOW, FROST_LED_ON_WHITE, FROST_LED_ON_EFFECT, FROST_LED_ON_CHOICES };
 enum { FROST_LED_OFF_DIM_RED, FROST_LED_OFF_DARK, FROST_LED_OFF_DIM_BLUE, FROST_LED_OFF_DIM_WHITE, FROST_LED_OFF_DIM_EFFECT, FROST_LED_OFF_CHOICES };
 static FrostGlobals globals;
 /* Performance controls are volatile: MIDI never saves global preferences. */
-static unsigned midi_bypass;
+static unsigned midi_bypass,board_auto_bypass;
+static unsigned bypass_requested(void){return midi_bypass || board_auto_bypass;}
 /* MIDI CC 92/93/94 override the saved tap tempo settings until restart or
  * until that setting is edited in GLOBAL SETTINGS (255 = no override). */
 static unsigned midi_tap_tempo=255u,midi_tap_note=255u,midi_tap_target=255u;
 static unsigned tap_tempo_on(void){return midi_tap_tempo<=1u?midi_tap_tempo:globals.tap_tempo;}
 static unsigned tap_note_now(void){return midi_tap_note<=2u?midi_tap_note:globals.tap_note;}
 static unsigned tap_target_now(void){return midi_tap_target<=1u?midi_tap_target:globals.tap_target;}
-static unsigned global_output_flags(void){return (globals.out_mode==2u?FROST_GLOBAL_BALANCED:(globals.out_mode&1u)) | (globals.usb_rec?FROST_GLOBAL_USB_DRY:0u) | (midi_bypass?FROST_GLOBAL_BYPASS:0u);}
+static unsigned global_output_flags(void){return (globals.out_mode==2u?FROST_GLOBAL_BALANCED:(globals.out_mode&1u)) | (globals.usb_rec?FROST_GLOBAL_USB_DRY:0u) | (bypass_requested()?FROST_GLOBAL_BYPASS:0u);}
 void gp5_backlight_duty(unsigned percent);
 static void globals_defaults(FrostGlobals *g)
-{g->eq_db[0]=g->eq_db[1]=g->eq_db[2]=0;g->in_gain_db=0;g->out_level=100;g->out_mode=0;g->cab_override=0;g->brightness=100;g->home=HOME_CHAIN;g->usb_rec=0;g->last_preset=255;g->tuner_ref=440;g->foot_hold=HOLD_TUNER;g->set_loop=LOOP_SONG;g->factory_state=0;g->tap_note=0;g->tempo_light=1;g->tap_tempo=0;g->tap_target=0;g->footswitch_ctl=0;g->direct_monitor=1;g->bluetooth=1;g->led_on=FROST_LED_ON_EFFECT;g->led_off=FROST_LED_OFF_DARK;g->chain_size=1u;g->list_mode=LIST_PRESETS;g->ab_preset=255;g->bass_input=0;}
+{g->eq_db[0]=g->eq_db[1]=g->eq_db[2]=0;g->in_gain_db=0;g->out_level=100;g->out_mode=0;g->cab_override=0;g->brightness=100;g->home=HOME_CHAIN;g->usb_rec=0;g->last_preset=255;g->tuner_ref=440;g->foot_hold=HOLD_TUNER;g->set_loop=LOOP_SONG;g->factory_state=0;g->tap_note=0;g->tempo_light=1;g->tap_tempo=0;g->tap_target=0;g->footswitch_ctl=0;g->direct_monitor=1;g->bluetooth=1;g->led_on=FROST_LED_ON_EFFECT;g->led_off=FROST_LED_OFF_DARK;g->chain_size=1u;g->list_mode=LIST_PRESETS;g->ab_preset=255;g->bass_input=0;g->analog_bypass=0;}
 static int globals_valid(const FrostGlobals *g)
 {return g->eq_db[0]>=-12 && g->eq_db[0]<=12 && g->eq_db[1]>=-12 && g->eq_db[1]<=12 && g->eq_db[2]>=-12 && g->eq_db[2]<=12 && g->in_gain_db>=-20 && g->in_gain_db<=20 && g->out_level<=100 && g->out_mode<=2 && g->usb_rec<=1u && g->cab_override<=1 &&
-        g->brightness<=100 && g->brightness%10u==0 && g->home<HOMES && g->foot_hold<HOLDS && g->set_loop<LOOPS && (g->last_preset<FROST_PRESETS || g->last_preset==255) && g->tuner_ref>=425u && g->tuner_ref<=450u && g->tap_note<=2u && g->tempo_light<=1u && g->tap_tempo<=1u && g->tap_target<=1u && g->footswitch_ctl<=FOOT_AB && g->direct_monitor<=1u && g->bluetooth<=1u && g->led_on<FROST_LED_ON_CHOICES && g->led_off<FROST_LED_OFF_CHOICES && g->chain_size<=2u && g->list_mode<LISTS && (g->ab_preset<FROST_PRESETS || g->ab_preset==255) && g->bass_input<=1u;}
+        g->brightness<=100 && g->brightness%10u==0 && g->home<HOMES && g->foot_hold<HOLDS && g->set_loop<LOOPS && (g->last_preset<FROST_PRESETS || g->last_preset==255) && g->tuner_ref>=425u && g->tuner_ref<=450u && g->tap_note<=2u && g->tempo_light<=1u && g->tap_tempo<=1u && g->tap_target<=1u && g->footswitch_ctl<FOOT_MODES && g->direct_monitor<=1u && g->bluetooth<=1u && g->led_on<FROST_LED_ON_CHOICES && g->led_off<FROST_LED_OFF_CHOICES && g->chain_size<=2u && g->list_mode<LISTS && (g->ab_preset<FROST_PRESETS || g->ab_preset==255) && g->bass_input<=1u;}
 /* record: 'FG' 1 0 | in_gain(i8) out_level out_mode cab brightness home last_preset 0 | ... | led_on+1 @24 led_off+1 @25 chain_size+1 @26 list_mode+1 @27 usb_rec+1 @28 A/B @29 A/B pair+1 @30 instrument+1 @31 loop+1 @32 hold=song @33 | 0... | crc32 @60 */
 static unsigned globals_instrument_kept;   /* the record holds INSTRUMENT (byte 31): an older one needs a save even when the choice is the same */
 static void globals_read(void)
@@ -88,7 +91,7 @@ static void globals_read(void)
     if(FROST_FILE_AT(d)[0]!=0x46 || FROST_FILE_AT(d)[1]!=0x47 || FROST_FILE_AT(d)[2]!=1u ||
        files_crc(d,60)!=files_word(d+60))return;
     g.in_gain_db=(int)(int8_t)FROST_FILE_AT(d)[4];g.out_level=FROST_FILE_AT(d)[5];g.out_mode=FROST_FILE_AT(d)[6];
-    g.cab_override=FROST_FILE_AT(d)[7];g.brightness=FROST_FILE_AT(d)[8];g.home=FROST_FILE_AT(d)[9];g.last_preset=FROST_FILE_AT(d)[10];
+    g.cab_override=FROST_FILE_AT(d)[7];g.brightness=FROST_FILE_AT(d)[8];g.home=FROST_FILE_AT(d)[36]==1u?HOME_PEDALBOARD:FROST_FILE_AT(d)[9];g.last_preset=FROST_FILE_AT(d)[10];
     g.tuner_ref=FROST_FILE_AT(d)[11]?400u+FROST_FILE_AT(d)[11]:440u;   /* 0 (a 31v record) = 440 */
     g.foot_hold=FROST_FILE_AT(d)[12]?FROST_FILE_AT(d)[12]-1u:0u;   /* byte 12 was SETLIST HOLD: 1 TUNER, 2 PREV PART (now BACK); 0 = tuner */
     if(FROST_FILE_AT(d)[33]==1u)g.foot_hold=HOLD_SONG;   /* its own byte: an earlier firmware reads TUNER */
@@ -99,7 +102,7 @@ static void globals_read(void)
     g.tempo_light=FROST_FILE_AT(d)[18]?FROST_FILE_AT(d)[18]-1u:1u;    /* 32t; 0 (older record) = on */
     g.tap_tempo=FROST_FILE_AT(d)[19]?FROST_FILE_AT(d)[19]-1u:0u;      /* 32u; 0 (older record) = off */
     g.tap_target=FROST_FILE_AT(d)[20]?FROST_FILE_AT(d)[20]-1u:0u;     /* 0 (older record) = selected */
-    g.footswitch_ctl=FROST_FILE_AT(d)[29]==1u?FOOT_AB:FROST_FILE_AT(d)[21];   /* A/B has its own byte: an earlier firmware reads BLOCK */
+    g.footswitch_ctl=FROST_FILE_AT(d)[35]==1u?FOOT_BYPASS:FROST_FILE_AT(d)[29]==1u?FOOT_AB:FROST_FILE_AT(d)[21];   /* A/B has its own byte: an earlier firmware reads BLOCK */
     g.direct_monitor=FROST_FILE_AT(d)[22]?FROST_FILE_AT(d)[22]-1u:1u; /* older record = on */
     g.bluetooth=FROST_FILE_AT(d)[23]?FROST_FILE_AT(d)[23]-1u:1u; /* older record = on */
     g.led_on=FROST_FILE_AT(d)[24]?FROST_FILE_AT(d)[24]-1u:FROST_LED_ON_MINT;      /* older record = mint */
@@ -108,6 +111,7 @@ static void globals_read(void)
     g.list_mode=FROST_FILE_AT(d)[27]?FROST_FILE_AT(d)[27]-1u:g.home==HOME_SETLIST?LIST_SETLIST:LIST_PRESETS;
     g.usb_rec=FROST_FILE_AT(d)[28]?FROST_FILE_AT(d)[28]-1u:0u;                    /* older record = stereo */
     g.ab_preset=FROST_FILE_AT(d)[30]?FROST_FILE_AT(d)[30]-1u:255u;                /* older record = none yet */
+    g.analog_bypass=FROST_FILE_AT(d)[34]==1u;
     g.bass_input=FROST_FILE_AT(d)[31]?FROST_FILE_AT(d)[31]-1u:0u;                 /* older record = GTR */
     if(g.home==HOME_PRESET || g.home==HOME_SETLIST){g.list_mode=g.home==HOME_SETLIST?LIST_SETLIST:LIST_PRESETS;g.home=HOME_CHAIN;}   /* older homes: the chain with that LIST */
     if(globals_valid(&g)){globals=g;globals_instrument_kept=FROST_FILE_AT(d)[31]!=0u;}
@@ -133,7 +137,7 @@ static int globals_write(uint32_t now)
     for(i=0;i<FROST_GLB_BYTES;++i)store_buf[i]=0;
     store_buf[0]=0x46;store_buf[1]=0x47;store_buf[2]=1;
     store_buf[4]=(uint8_t)(int8_t)globals.in_gain_db;store_buf[5]=(uint8_t)globals.out_level;store_buf[6]=(uint8_t)globals.out_mode;
-    store_buf[7]=(uint8_t)globals.cab_override;store_buf[8]=(uint8_t)globals.brightness;store_buf[9]=(uint8_t)globals.home;
+    store_buf[7]=(uint8_t)globals.cab_override;store_buf[8]=(uint8_t)globals.brightness;store_buf[9]=(uint8_t)(globals.home==HOME_PEDALBOARD?HOME_CHAIN:globals.home);
     store_buf[10]=(uint8_t)globals.last_preset;store_buf[11]=(uint8_t)(globals.tuner_ref-400u);
     store_buf[12]=globals.foot_hold==HOLD_BACK?2u:1u;store_buf[33]=globals.foot_hold==HOLD_SONG;store_buf[32]=(uint8_t)(globals.set_loop+1u);
     store_buf[13]=(uint8_t)globals.factory_state;
@@ -146,6 +150,9 @@ static int globals_write(uint32_t now)
     store_buf[30]=globals.ab_preset<FROST_PRESETS?(uint8_t)(globals.ab_preset+1u):0u;
     store_buf[31]=(uint8_t)(globals.bass_input+1u);
     store_buf[28]=(uint8_t)(globals_kept_rec+1u);
+    store_buf[34]=(uint8_t)(globals.analog_bypass!=0u);
+    store_buf[35]=(uint8_t)(globals.footswitch_ctl==FOOT_BYPASS);
+    store_buf[36]=(uint8_t)(globals.home==HOME_PEDALBOARD); /* old firmware sees SELECTED */
     frost_wire_put32(store_buf+60,store_crc_ram(store_buf,60));
     {uint32_t d=globals_record();for(i=0;d && i<FROST_GLB_BYTES && FROST_FILE_AT(d)[i]==store_buf[i];++i){}if(d && i==FROST_GLB_BYTES)return 1;}   /* nothing new */
     store_group_name(name,'g','l','b',0);
@@ -229,39 +236,67 @@ typedef struct {
     unsigned eq_known;int dsp_eq[3];
     int dsp_gain_ddb;unsigned dsp_cab,dsp_mode;
     uint32_t next_check;uint8_t saved[FROST_GLOBAL_REQUEST_BYTES];
+    unsigned ana_known,ana_pref,ana_applied,ana_failed,ana_attempted,ana_supported,ana_unsupported;
+    uint32_t ana_time,ana_next;
 } FrostGlobalClient;
 static void global_client_init(FrostGlobalClient *c,uint32_t now)
-{c->eq_known=0;c->dsp_eq[0]=c->dsp_eq[1]=c->dsp_eq[2]=0;c->state=c->awaiting=c->known=c->retries=0;c->dsp_gain_ddb=0;c->dsp_cab=c->dsp_mode=0;c->next_check=now;}
+{c->eq_known=0;c->dsp_eq[0]=c->dsp_eq[1]=c->dsp_eq[2]=0;c->state=c->awaiting=c->known=c->retries=0;c->dsp_gain_ddb=0;c->dsp_cab=c->dsp_mode=0;c->next_check=now;c->ana_known=c->ana_pref=c->ana_applied=c->ana_failed=c->ana_attempted=c->ana_supported=c->ana_unsupported=0;c->ana_time=c->ana_next=now;}
 static int global_client_base_wanted(const FrostGlobalClient *c)
 {return !c->known || c->dsp_gain_ddb!=globals.in_gain_db*10 || c->dsp_cab!=globals.cab_override || c->dsp_mode!=global_output_flags();}
 static int global_client_wanted(const FrostGlobalClient *c)
 {return global_client_base_wanted(c) || !c->eq_known || c->dsp_eq[0]!=globals.eq_db[0] || c->dsp_eq[1]!=globals.eq_db[1] || c->dsp_eq[2]!=globals.eq_db[2];}
+/* Best-effort side protocol: unsupported older DSP never prevents editing.
+ * A stale status never lights the analog indicator. Poll only when necessary. */
+static int global_ana_due(const FrostGlobalClient *c,uint32_t now)
+{
+    if((int32_t)(now-c->ana_next)<0)return 0;
+    if(c->ana_failed && c->ana_attempted==globals.analog_bypass)return 0;
+    return !c->ana_known || c->ana_pref!=globals.analog_bypass ||
+           (globals.analog_bypass && bypass_requested()) || c->ana_applied;
+}
+static void global_ana_failed(FrostGlobalClient *c,uint32_t now)
+{
+    c->ana_known=c->ana_applied=0;c->ana_failed=1;c->ana_next=now+1000u;
+    c->state=GLB_IDLE;c->awaiting=0;
+}
+static unsigned global_ana_led(const FrostGlobalClient *c,uint32_t now)
+{
+    return globals.analog_bypass && bypass_requested() && !globals.out_mode &&
+      !globals.usb_rec && c->ana_known && c->ana_pref==1u && c->ana_applied==1u &&
+      (uint32_t)(now-c->ana_time)<FROST_ANALOG_STALE_MS;
+}
 static int global_client_due(const FrostGlobalClient *c,const FrostEditor *e,uint32_t now)
 {
     /* Bypass must not starve behind a continuous expression stream. It may
      * precede unsent parameter edits, never an immutable in-flight retry or route. */
-    unsigned bypass_changed=midi_bypass!=((c->dsp_mode&FROST_GLOBAL_BYPASS)!=0);
-    unsigned idle=!editor_pending(e) || (bypass_changed && !e->saved_len && !e->awaiting && !e->route_state);
-    return c->state!=GLB_IDLE || (editor_editable(e) && idle && (int32_t)(now-c->next_check)>=0 && global_client_wanted(c));
+    unsigned bypass_changed=bypass_requested()!=((c->dsp_mode&FROST_GLOBAL_BYPASS)!=0);
+    unsigned idle=!editor_pending(e) || ((bypass_changed || global_ana_due(c,now)) && !e->saved_len && !e->awaiting && !e->route_state);
+    return c->state!=GLB_IDLE || (editor_editable(e) && idle && (int32_t)(now-c->next_check)>=0 && (global_client_wanted(c) || global_ana_due(c,now)));
 }
 static unsigned global_client_next(FrostGlobalClient *c,FrostEditor *e,uint8_t *p,uint32_t now)
 {
     unsigned i;uint32_t token;
     if(c->awaiting)return 0;
     if(c->state==GLB_IDLE){
-        if(!global_client_wanted(c))return 0;
+        if(!global_client_wanted(c) && !global_ana_due(c,now))return 0;
         if(!(token=editor_token(e)))return 0;
         if(global_client_base_wanted(c)){
         editor_header(c->saved,FROST_GLOBAL_COMMAND,FROST_GLOBAL_REQUEST_BYTES,token);
         frost_wire_put32(c->saved+12,FROST_GLOBAL_SET);frost_wire_put32(c->saved+16,(uint32_t)(globals.in_gain_db*10));
         frost_wire_put32(c->saved+20,globals.cab_override);frost_wire_put32(c->saved+24,global_output_flags());
-        }else{
+        }else if(global_client_wanted(c)){
             editor_header(c->saved,FROST_GLOBAL_EQ_COMMAND,FROST_GLOBAL_REQUEST_BYTES,token);
             frost_wire_put32(c->saved+12,FROST_GLOBAL_SET);
             for(i=0;i<3u;++i)frost_wire_put32(c->saved+16+4*i,(uint32_t)globals.eq_db[i]);
+        }else{
+            editor_header(c->saved,FROST_ANALOG_COMMAND,FROST_ANALOG_REQ,token);
+            frost_wire_put32(c->saved+12,1u); /* reconcile desired preference */
+            frost_wire_put32(c->saved+16,globals.analog_bypass);
+            frost_wire_put32(c->saved+20,0u);frost_wire_put32(c->saved+24,0u);
+            c->ana_attempted=globals.analog_bypass;
         }
         c->state=GLB_SENT;c->retries=0;
-    }else if(++c->retries>4u){c->state=GLB_IDLE;c->known=c->eq_known=0;c->next_check=now+1000u;return 0;}
+    }else if(++c->retries>4u){if(c->saved[0]==0x54u){global_ana_failed(c,now);return 0;}c->state=GLB_IDLE;c->known=c->eq_known=0;c->next_check=now+1000u;return 0;}
     for(i=0;i<FROST_GLOBAL_REQUEST_BYTES;++i)p[i]=c->saved[i];
     return FROST_GLOBAL_REQUEST_BYTES;
 }
@@ -269,6 +304,18 @@ static int global_client_reply(FrostGlobalClient *c,const uint8_t *p,unsigned n,
 {
     uint32_t status;
     c->awaiting=0;
+    if(c->saved[0]==0x54u){
+        if(!p || n!=FROST_ANALOG_REPLY || p[0]!=0x54u || p[1]!=0x7fu || p[2]!=n || p[3] ||
+           frost_wire_get32(p+4)!=FROST_ANALOG_VERSION ||
+           frost_wire_get32(p+8)!=frost_wire_get32(c->saved+8) ||
+           frost_wire_get32(p+12)!=FROST_SLOT_APPLIED ||
+           frost_wire_get32(p+16)>1u || frost_wire_get32(p+20)>1u || frost_wire_get32(p+24) || frost_wire_get32(p+28)){
+            global_ana_failed(c,now);return 0;
+        }
+        c->ana_pref=frost_wire_get32(p+16);c->ana_applied=frost_wire_get32(p+20);
+        c->ana_known=1;c->ana_supported=1;c->ana_unsupported=0;c->ana_failed=0;c->ana_time=now;c->ana_next=now+FROST_ANALOG_POLL_MS;
+        c->state=GLB_IDLE;return 1;
+    }
     if(!p || n!=FROST_GLOBAL_REPLY_BYTES || p[0]!=c->saved[0] || p[1]!=0x7f || p[2]!=n || p[3] ||
        frost_wire_get32(p+4)!=1u || frost_wire_get32(p+8)!=frost_wire_get32(c->saved+8))return 0;   /* resend */
     status=frost_wire_get32(p+12);c->state=GLB_IDLE;

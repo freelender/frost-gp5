@@ -70,6 +70,7 @@ void led_set_effect(uint32_t on){(void)on;}
 #define FROST_SLOT_EDITOR 1
 #include "../firmware/controller/firmware.c"
 static unsigned drop_count,drop_mode,wire_calls,mutations,poison,busy_reads;
+static unsigned ana_mock_support=1,ana_mock_applied,ana_mock_pref;
 static unsigned dsp_link_raw(const uint8_t *p,unsigned n,uint8_t *out,unsigned max,unsigned wait,uint8_t *status)
 {
     unsigned i,cmd=(unsigned)p[0]|((unsigned)p[1]<<8),mutation=cmd==FROST_ROUTE_WRITE_COMMAND ||
@@ -83,7 +84,19 @@ static unsigned dsp_link_raw(const uint8_t *p,unsigned n,uint8_t *out,unsigned m
     if(FROST_HOST_REQUEST_HOOK(p,n)){*status=0x14;return 0;}
 #endif
     if(affected && drop_count && drop_mode==3){--drop_count;*status=0;return 0;}
-    response_bytes=0;fw_command(cmd,p,n);
+    response_bytes=0;
+    if(cmd==FROST_ANALOG_COMMAND && ana_mock_support!=1u){
+        *status=ana_mock_support==0u?0x14u:0u;return 0; /* legacy ACK versus lost reply */
+    }
+    if(cmd==FROST_ANALOG_COMMAND && ana_mock_support==1u){
+        ana_mock_pref=frost_wire_get32(p+16);
+        editor_header(response,FROST_ANALOG_COMMAND,FROST_ANALOG_REPLY,frost_wire_get32(p+8));
+        frost_wire_put32(response+12,FROST_SLOT_APPLIED);
+        frost_wire_put32(response+16,ana_mock_pref);
+        frost_wire_put32(response+20,ana_mock_applied && ana_mock_pref);
+        frost_wire_put32(response+24,0u);frost_wire_put32(response+28,0u);
+        response_bytes=FROST_ANALOG_REPLY;
+    }else fw_command(cmd,p,n);
     if(poison && !mutation){
         if(poison==1 && cmd==FROST_ROUTE_STATUS_COMMAND){response[39]=response[38];poison=0;}
         else if(poison==2 && cmd==FROST_SLOT_COMMAND){response[32]^=1;poison=0;}
@@ -111,7 +124,7 @@ API void ge_init(void){unsigned k;++files_epoch;files_host_written=0;files_host_
  for(k=0;k<sizeof host_store_names;++k)((char *)host_store_names)[k]=0;
 #endif
 #endif
- host_rx_resets=host_flash_ops=host_flash_cut=host_flash_cut_bytes=0;now=1000;bad_blit=drop_count=drop_mode=wire_calls=mutations=poison=0;fx_next=fx_startup_acked=0;dsp_init();fw_init();fw_dsp_ready();}
+ host_rx_resets=host_flash_ops=host_flash_cut=host_flash_cut_bytes=0;now=1000;ana_mock_support=1;ana_mock_applied=ana_mock_pref=0;bad_blit=drop_count=drop_mode=wire_calls=mutations=poison=0;fx_next=fx_startup_acked=0;dsp_init();fw_init();fw_dsp_ready();}
 API void ge_tick(void){unsigned dsp_ctl_step=DSP_CTL_DONE;
 #include "../firmware/controller/slot_transport.inc"
 }
@@ -440,3 +453,27 @@ API const char *ge_chain_tag(unsigned slot)
     FrostChainShow v;v.types=editor.types;v.enabled=editor.desired_enabled;v.order=editor.order;v.count=FROST_SLOT_COUNT;
     v.selected=selected;v.head=0;v.preset=0;v.dsp=0;v.only=0;return chain_slot_tag(&v,slot);
 }
+
+API unsigned ge_ana_pref(void){return globals.analog_bypass;}
+API unsigned ge_ana_ack(void){return global_client.ana_pref;}
+API const char *ge_ana_label(void){static char buf[24];settings_value(SET_BYPASS_TYPE,buf);return buf;}
+API void ge_ana_mock(unsigned support,unsigned applied){ana_mock_support=support;ana_mock_applied=applied;}
+API unsigned ge_ana_indicator(void){return global_ana_led(&global_client,now);}
+API unsigned ge_ana_failed(void){return global_client.ana_failed;}
+
+/* Real render and LED path, with DSP reply vs. bypass request separated. */
+API unsigned ge_bypass_status(void){return bypass_status(now);}
+API void ge_bypass_output(unsigned mode,unsigned rec){globals.out_mode=mode;globals.usb_rec=rec;global_client.next_check=now;}
+API void ge_bypass_home(unsigned v){view=v;++generation;}
+API unsigned ge_bypass_color(unsigned digital){return digital?COLOR(95,230,120):INK;}
+
+API const char *ge_footswitch_label(void){static char text[24];settings_value(SET_FOOTSWITCH,text);return text;}
+API const char *ge_hold_label(void){static char text[24];settings_value(SET_HOLD,text);return text;}
+API unsigned ge_bypass_glb_byte(unsigned offset){uint32_t d=globals_record();return d && offset<64u?FROST_FILE_AT(d)[offset]:256u;}
+
+API unsigned ge_board_mode(void){return board_mode;}
+API unsigned ge_board_auto(void){return board_auto_bypass;}
+API unsigned ge_board_effective(void){return bypass_requested();}
+API const char *ge_home_label(void){static char s[24];settings_value(SET_HOME,s);return s;}
+API unsigned ge_board_group(void){return board_group;}
+API unsigned ge_board_ctl_pos(void){return board_ctl_pos;}

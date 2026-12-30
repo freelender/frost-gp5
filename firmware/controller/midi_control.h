@@ -199,6 +199,7 @@ static unsigned fsw_waits(unsigned kind,unsigned a){return kind==5u || (kind!=2u
 /* kind 5: the CTL group of the preset playing now (foot_release in slot_editor.h does the same for the GP-5's own footswitch). */
 static void fsw_ctl(void)
 {
+    if(board_mode){board_ctl_toggle();return;}
     unsigned i,mask=0,targets=0;
     ctl_sync();
     for(i=0;i<FROST_SLOT_COUNT;++i)if(editor.types[i]!=FROST_EMPTY){if(editor.desired_enabled[i])mask|=1u<<i;targets|=ctl_mask&(1u<<i);}
@@ -416,7 +417,7 @@ void fw_midi_event(const uint8_t *packet)
         unsigned ms=now-midi_tap_mark;if(midi_tap_mark && ms>=200u && ms<=2000u)midi_tempo_apply(ms);
         midi_tap_mark=now;return;
     }
-    if(cc==0u){midi_bypass=value>=64u;global_client.next_check=now;++generation;return;}
+    if(cc==0u){global_bypass_request(value>=64u,now);return;}
     if(cc==105u && value<64u){                   /* closing the tuner works while a preset loads too */
         if(view==TUNER){view=tuner_home;tuner_client.want=0;tuner_client.next_poll=now;++generation;}return;
     }

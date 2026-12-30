@@ -625,3 +625,61 @@ transient host-test output with `tools/clean_build.py`; it preserves these bundl
 by default (`--include-releases` explicitly archives them too). Source pushes,
 host tests and emulator runs do not constitute a physical firmware qualification
 or authorize deployment.
+
+## Experimental GP-5 analog bypass
+
+This is an opt-in review experiment for **exactly** Frost 0.5.1, not a
+regular firmware release or an automatically published beta. The ordinary
+DSP build is unchanged. The audio-processor GPIO route, bounded mute/drain
+state machine, versioned 0x7F54 preference/status command and fail-closed
+lease are in `firmware/dsp/analog_experiment/`. A controller built from
+this tree can still use ordinary digital bypass with an older DSP. It
+must not claim analog if the matching extension is absent or status stale.
+
+The exact image used for the initial hardware trial preserved the validated
+original DSP function layout by linking the extension separately into the
+erased XFLASH tail and changing four bounded Thumb BL call instructions
+(the audio render, loader quiet/flash control and command dispatcher).
+A source-integrated DSP rebuild moved executable layout and **did not
+pass the strict byte-for-byte startup/layout comparison**. Consequently
+this experiment does not replace the normal linker/build path, weaken
+its audits, or make a general binary patcher. The source integration
+and broader hardware qualification are review work before normal
+release/merge. GPIO writes are based on observed GP-5 routing transactions;
+there is no independent electrical sensor for the analog route.
+
+After building a fresh external stage from this checkout using section 6,
+supply the official Frost GP-5 0.5.1 image you already have and the pinned
+Arm toolchain. The following command checks the precise official input
+hash, stage controller/protocol source and platform pins, extension machine
+code, original call instructions, erased tail, and the exact already-tried
+DSP and DSP-data section hashes. Any mismatch fails closed.
+
+```sh
+python -B tools/build_analog_experiment.py \
+  --stage "$FROST_WORK/frost-merged-48k/stage" \
+  --baseline /path/to/official/Frost_GP5_0.5.1.bin \
+  --arm-bin "$FROST_WORK/toolchains/arm/bin" \
+  --out "$FROST_WORK/Frost_GP5_0.5.1_ANALOG_EXPERIMENTAL.bin" \
+  --audit-dir "$FROST_WORK/analog-audit"
+```
+
+This tool does not flash the pedal, download firmware, change the ordinary
+release packaging, or overwrite existing output. The separate experimental
+image carries only app, DSP and DSP-data. No loader, assets or preset storage
+are included. Verify the image with the stage's gp5tool and simulated web
+flasher as described above. With Unicorn installed in an isolated Python
+environment, the optional machine-code smoke test executes the linked ARM
+extension against controlled original audio/transport stubs:
+
+```sh
+python -B tools/verify_analog_experiment.py --elf "$FROST_WORK/analog-audit/extension.elf"
+```
+
+Host and stubbed-DSP tests are not electrical measurements. The initial
+0.5.1-ANA7 private test build was reported working on one GP-5, including
+analog/digital selection and visual/footswitch/Pedalboard features.
+Subsequent source changes require independent verification. Recovery is
+not guaranteed: keep a fresh backup, a known-working official image,
+a stable USB connection and use a low amplifier volume. Never present
+this opt-in package as approved production firmware.

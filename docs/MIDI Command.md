@@ -807,3 +807,18 @@ first request may already have loaded the sound. The website does not retry it.
 If a command has no effect, check channel 1, controller custom mode, USB host
 routing, preset existence, block order and whether the pedal is busy. Stop
 other routed MIDI sources before investigating unexpected changes.
+
+### Pedalboard CTL and bypass
+
+The existing channel-16 gesture kind 5 (CTL) uses the current preset's
+CTL assignment mask. In the BOARD home it shares the onboard CTL GROUP
+action: turn every assigned effect on unless all are already enabled,
+in which case turn them all off. Other home modes keep the original
+per-effect inversion, including mixed groups. Unassigned effects stay
+unchanged.
+
+CC 0 remains an absolute whole-pedal bypass override (0 processed/auto,
+127 bypass). In BOARD, releasing the override returns to automatic
+bypass when no blocks are enabled. External controllers sending alternating
+absolute values can be out of phase with a local stomp; a repeated value
+is intentionally idempotent. Frost does not reinterpret the CC as a toggle.
