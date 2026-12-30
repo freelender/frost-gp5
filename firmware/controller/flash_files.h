@@ -14,6 +14,8 @@
 #define FROST_FILES_SECTOR 0x1000u
 #define FROST_FILES_SECTORS 33u
 #define FROST_FILES_END (FROST_FILES_BASE+FROST_FILES_SECTORS*FROST_FILES_SECTOR)
+#define FROST_CAPTURES_BASE 0x060000u           /* the stored NAM files (nam_storage.h) */
+#define FROST_CAPTURES_END 0x13c000u
 #define FROST_FILE_MAGIC 0x46355047u            /* "GP5F" */
 #define FROST_FILE_HEADER 64u
 /* 1 = single amp-NN files (31s); 2 = packed group files + presets (stage 2,
@@ -82,7 +84,7 @@ static uint32_t files_host_write_ms;static unsigned files_host_written;
 /* Flash the computer may read and write: n bytes from a inside one run. */
 /* Also the stored captures (nam_storage.h). */
 #define FROST_HOST_FLASH(a,n) (((a)>=FROST_FILES_BASE && (a)<FROST_FILES_END && (n)<=FROST_FILES_END-(a)) || \
-                               ((a)>=0x060000u && (a)<0x13c000u && (n)<=0x13c000u-(a)))
+                               ((a)>=FROST_CAPTURES_BASE && (a)<FROST_CAPTURES_END && (n)<=FROST_CAPTURES_END-(a)))
 void frost_store_scan(void);
 #ifdef FROST_BT_OWN
 /* The Bluetooth keys (bt_keys.h) are never read out: any sector whose data begins like theirs, also one a power cut left

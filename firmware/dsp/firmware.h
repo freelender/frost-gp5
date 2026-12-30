@@ -777,22 +777,21 @@ FROST_HOT FROST_CORE __attribute__((noinline)) FROST_AUDIO_RAM static void fw_pr
         if(frost_side_used)FROST_FAR(frost_output_side)();
 #if defined(__arm__) && defined(GP5_FIRMWARE)
         /* Keeps fw_process at its 0x538 bytes (later LARGE code must not move); jumped over. */
-        __asm__ volatile("b 1f\n\t.rept 43\n\tnop\n\t.endr\n1:");   /* 87 before the expression volume ramp call (+88 B) */
+        __asm__ volatile("b 1f\n\t.rept 39\n\tnop\n\t.endr\n1:");   /* 87 before the expression volume ramp call (+88 B), 43 before side_used */
 #endif
     }
 #ifdef FROST_IR_LINK
     frost_irl_block_end();
 #endif
     if(recall)frost_recall_gate(wet,side,GP5_BLOCK,phase,position,frost_side_used);
+#ifdef FROST_LINE_TEST
+    const unsigned side_used=frost_side_used;
+#endif
     for(i=0;i<GP5_BLOCK;++i){
 #ifdef FROST_LINE_TEST
-        float l,r;
-        if(frost_side_used){l=wet[i]+frost_side[i];r=wet[i]-frost_side[i];}
-        else if(frost_global_mode&FROST_GLOBAL_BALANCED){l=wet[i];r=-wet[i];}
-        else l=r=wet[i];
-        if(!(l>=-16.0f && l<=16.0f && r>=-16.0f && r<=16.0f))
-            frost_line_process_invalid_sample(&line_output,i,wet[i],frost_side_used?frost_side[i]:0.0f,l,r,frost_side_used);
-        left[i]=frost_output_pack(l);right[i]=frost_output_pack(r);
+        if(side_used){left[i]=frost_output_pack(wet[i]+side[i]);right[i]=frost_output_pack(wet[i]-side[i]);}
+        else if(frost_global_mode&FROST_GLOBAL_BALANCED){left[i]=frost_output_pack(wet[i]);right[i]=frost_output_pack(-wet[i]);}
+        else left[i]=right[i]=frost_output_pack(wet[i]);
 #else
         (void)frost_output_sample(&frost_output_meter,wet[i]);
         left[i]=right[i]=0;
@@ -949,28 +948,22 @@ static int fw_command(uint32_t cmd,const uint8_t *p,uint32_t n)
         gp5_reply(reply,sizeof reply);return 1;
     }
     if(cmd==FROST_LINE_COMMAND){
-        uint8_t reply[92];uint32_t v[22]={1,0,FROST_SLOT_BAD_FRAME};unsigned bytes=48,version=0;
+        uint8_t reply[48];uint32_t v[11]={1,0,FROST_SLOT_BAD_FRAME};
         if(p && n>=12)v[1]=frost_wire_get32(p+8);
         if(p && n==12 && p[0]==0x3b && p[1]==0x7f && p[2]==12 && !p[3]){
-            version=frost_wire_get32(p+4);
-            v[2]=(version<1u || version>3u)?FROST_SLOT_BAD_VERSION:!v[1]?FROST_SLOT_BAD_REQUEST_ID:FROST_SLOT_APPLIED;
+            v[2]=frost_wire_get32(p+4)!=1?FROST_SLOT_BAD_VERSION:!v[1]?FROST_SLOT_BAD_REQUEST_ID:FROST_SLOT_APPLIED;
         }
         if(v[2]==FROST_SLOT_APPLIED){
-            v[0]=version;bytes=version==3u?92u:version==2u?64u:48u;
 #ifdef FROST_LINE_TEST
             v[3]=1;v[4]=FROST_LINE_CAP_Q16;v[5]=line_output.gain;v[6]=line_output.flags;v[8]=line_output.requested;
             v[10]=line_output.flags || !line_output.gain;
-            if(version==2u){v[11]=line_output.invalid_stage;v[12]=line_output.invalid_index;v[13]=line_output.invalid_left;v[14]=line_output.invalid_right;}
-            if(version==3u){v[11]=line_output.invalid_stage;v[12]=line_output.invalid_index;v[13]=line_output.invalid_left;v[14]=line_output.invalid_right;
-                v[15]=line_output.process_invalid;v[16]=line_output.process_index;v[17]=line_output.process_wet;v[18]=line_output.process_side;
-                v[19]=line_output.process_left;v[20]=line_output.process_right;v[21]=line_output.process_side_used;}
 #else
             v[10]=1;
 #endif
             v[7]=frost_chain.faults;v[9]=FROST_AUDIO_SOURCE;
         }
-        reply[0]=0x3b;reply[1]=0x7f;reply[2]=(uint8_t)bytes;reply[3]=0;
-        for(i=0;i<bytes/4u-1u;++i)frost_wire_put32(reply+4+4*i,v[i]);gp5_reply(reply,bytes);return 1;
+        reply[0]=0x3b;reply[1]=0x7f;reply[2]=48;reply[3]=0;
+        for(i=0;i<11;++i)frost_wire_put32(reply+4+4*i,v[i]);gp5_reply(reply,sizeof(reply));return 1;
     }
     if(cmd==FROST_LINK_TX_COMMAND){
         uint8_t reply[48];frost_tx_read(&frost_link_tx,FROST_AUDIO_SOURCE,p,n,reply);
