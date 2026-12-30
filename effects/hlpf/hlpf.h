@@ -7,8 +7,16 @@
  * block; the filter state is cached in locals across the block loop. */
 #include "../highpass/highpass.h"
 #include "../lowpass/lowpass.h"
-typedef struct { FrostHighpass hp; FrostLowpass lp; } FrostHlpf;
+typedef struct {
+    FrostHighpass hp;
+    FrostLowpass lp;
+} FrostHlpf;
 void frost_hlpf_reset(FrostHlpf *s);
-float frost_hlpf_sample(FrostHlpf *s,float x,const float *p);
-void frost_hlpf_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start);   /* settled block entry */
+float frost_hlpf_sample(FrostHlpf *s, float x, const float *p);
+void frost_hlpf_block(void *state,
+                      const float *x,
+                      float *y,
+                      unsigned n,
+                      const float *p,
+                      const float *p_start); /* settled block entry */
 #endif

@@ -14,14 +14,19 @@
  * Like the original it wants single notes; chords confuse the divider.
  * No workspace, no libm in the audio path. */
 typedef struct {
-    float hp;             /* detector high-pass */
-    float z[4];           /* detector low-pass biquads */
-    float sq,ff1,ff2;     /* comparator and the two flip-flops (+1 / -1) */
-    float env;            /* envelope of the clean bass */
-    float dcx,dcy;        /* DC blocker on the octaves */
-    float t1,t2;          /* TONE low-pass */
+    float hp;           /* detector high-pass */
+    float z[4];         /* detector low-pass biquads */
+    float sq, ff1, ff2; /* comparator and the two flip-flops (+1 / -1) */
+    float env;          /* envelope of the clean bass */
+    float dcx, dcy;     /* DC blocker on the octaves */
+    float t1, t2;       /* TONE low-pass */
 } FrostSubOct;
 void frost_suboct_reset(FrostSubOct *s);
-float frost_suboct_sample(FrostSubOct *s,float x,const float *p);
-void frost_suboct_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start);   /* settled block entry */
+float frost_suboct_sample(FrostSubOct *s, float x, const float *p);
+void frost_suboct_block(void *state,
+                        const float *x,
+                        float *y,
+                        unsigned n,
+                        const float *p,
+                        const float *p_start); /* settled block entry */
 #endif

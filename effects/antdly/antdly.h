@@ -17,19 +17,26 @@
  *  - Stale words in the tail (another effect's, or the tuner's) are never read: reads beyond the
  *    fill count give zero, so no clearing pass and no dry-only start.
  *  - REPEAT 0..100 = 0..0.6 a pass (0 = the classic single slap), TONE 0..100 = two one-poles at
- *    1.5..8 kHz in the loop (a tape-style darker repeat at 0), LEVEL 0..100 (echo level, dry at unity).
+ *    1.5..8 kHz in the loop (a tape-style darker repeat at 0), LEVEL 0..100 (echo level, dry at
+ * unity).
  *  - Without a ring (no delay workspace bound, e.g. the controller-delay experiment) it passes dry.
  * Parameters (library human units): TIME ms, LEVEL, REPEAT, TONE.
  * No sine, no divide, no out-of-line call per sample. */
 #include "../delay/delay.h"
 #include "../../engine/metadata.h"
 /* FROST_ANTDLY_OFF (engine/metadata.h): 18,432 = SHIMMER's SH_WORDS */
-#define FROST_ANTDLY_WORDS (FROST_DELAY_WORDS-FROST_ANTDLY_OFF)    /* 3,656 */
-#define FROST_ANTDLY_MAX_MS 150.0f                               /* the same words hold less time at 48 kHz */
+#define FROST_ANTDLY_WORDS (FROST_DELAY_WORDS - FROST_ANTDLY_OFF) /* 3,656 */
+#define FROST_ANTDLY_MAX_MS 150.0f /* the same words hold less time at 48 kHz */
 #define FROST_ANTDLY_MAX_H 3601u
-typedef char FrostAntDelayFits[(FROST_ANTDLY_MAX_H+2u<=FROST_ANTDLY_WORDS)?1:-1];
-typedef struct { FrostDelay *ring; FrostDelayRate rate; float distance,lp[2]; unsigned pos,valid; } FrostAntDelay;
+typedef char FrostAntDelayFits[(FROST_ANTDLY_MAX_H + 2u <= FROST_ANTDLY_WORDS) ? 1 : -1];
+typedef struct {
+    FrostDelay *ring;
+    FrostDelayRate rate;
+    float distance, lp[2];
+    unsigned pos, valid;
+} FrostAntDelay;
 void frost_antdly_reset(FrostAntDelay *s);
-float frost_antdly_sample(FrostAntDelay *s,float x,const float *p);
-void frost_antdly_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start);
+float frost_antdly_sample(FrostAntDelay *s, float x, const float *p);
+void frost_antdly_block(
+    void *state, const float *x, float *y, unsigned n, const float *p, const float *p_start);
 #endif

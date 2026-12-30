@@ -10,8 +10,15 @@
  * MODE does not click. With DEPTH 0 the output is the input, bit for bit.
  * It has its own overlay module (until 2026-12-17 it shared one with EXCITER); the attack is
  * 1.5 ms and the release 35 ms. No workspace, no libm in the audio path. */
-typedef struct {float z0,z1,env;} FrostDeess;   /* z0 detector low-pass, z1 split low-pass, env band envelope */
+typedef struct {
+    float z0, z1, env;
+} FrostDeess; /* z0 detector low-pass, z1 split low-pass, env band envelope */
 void frost_deess_reset(FrostDeess *s);
-float frost_deess_sample(FrostDeess *s,float x,const float *p);
-void frost_deess_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start);   /* settled block entry */
+float frost_deess_sample(FrostDeess *s, float x, const float *p);
+void frost_deess_block(void *state,
+                       const float *x,
+                       float *y,
+                       unsigned n,
+                       const float *p,
+                       const float *p_start); /* settled block entry */
 #endif

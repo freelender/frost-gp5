@@ -20,9 +20,10 @@ typedef struct {
     int xf_active;
     int hold_prev;
     int pending_xf_out;
-    int armed;               /* HOLD has been seen off since the reset */
+    int armed; /* HOLD has been seen off since the reset */
 } FrostRicochet;
 void frost_ricochet_reset(FrostRicochet *s);
 float frost_ricochet_sample(FrostRicochet *s, float x, const float *p);
-void frost_ricochet_block(void *state, const float *x, float *y, unsigned n, const float *p, const float *p_start);
+void frost_ricochet_block(
+    void *state, const float *x, float *y, unsigned n, const float *p, const float *p_start);
 #endif

@@ -17,17 +17,22 @@
  * moves; a band at 50 is skipped. No workspace, no libm in the audio path. */
 #include "../common/frost_dsp.h"
 typedef struct {
-    float hp;             /* dry subsonic high-pass */
-    float pre;            /* pre-emphasis low-pass (the shelved lows) */
-    float aa;             /* ADAA1 previous clipper input */
-    float post;           /* low restore after the clipper */
-    float dcx,dcy;        /* DC blocker */
-    float lp1,lp2;        /* soft high cut */
-    float z[6];           /* EQ biquads: BASS, MID, TREBLE */
-    float c[15];          /* their coefficients b0 b1 b2 a1 a2 */
-    FrostKnobCache eq;    /* BASS, MID, TREBLE that c[] was computed for */
+    float hp;          /* dry subsonic high-pass */
+    float pre;         /* pre-emphasis low-pass (the shelved lows) */
+    float aa;          /* ADAA1 previous clipper input */
+    float post;        /* low restore after the clipper */
+    float dcx, dcy;    /* DC blocker */
+    float lp1, lp2;    /* soft high cut */
+    float z[6];        /* EQ biquads: BASS, MID, TREBLE */
+    float c[15];       /* their coefficients b0 b1 b2 a1 a2 */
+    FrostKnobCache eq; /* BASS, MID, TREBLE that c[] was computed for */
 } FrostBassAmp;
 void frost_bassamp_reset(FrostBassAmp *s);
-float frost_bassamp_sample(FrostBassAmp *s,float x,const float *p);
-void frost_bassamp_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start);   /* settled block entry */
+float frost_bassamp_sample(FrostBassAmp *s, float x, const float *p);
+void frost_bassamp_block(void *state,
+                         const float *x,
+                         float *y,
+                         unsigned n,
+                         const float *p,
+                         const float *p_start); /* settled block entry */
 #endif

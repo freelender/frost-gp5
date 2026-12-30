@@ -29,18 +29,23 @@
  * Parameters (library human units): TIME, REGEN, FREQ, RESO, PITCH, MIX 0..100.
  * No libm, no divide in the sample loop. Filter states under 1e-20 are zeroed each step. */
 #include "../delay/delay.h"
-#define FROST_PITCHDLY_WORDS 16384u              /* ring words used (power of two) */
-typedef char FrostPitchdlyRingFits[(FROST_PITCHDLY_WORDS<=FROST_DELAY_WORDS)?1:-1];
+#define FROST_PITCHDLY_WORDS 16384u /* ring words used (power of two) */
+typedef char FrostPitchdlyRingFits[(FROST_PITCHDLY_WORDS <= FROST_DELAY_WORDS) ? 1 : -1];
 typedef struct {
-    FrostDelay *ring;      /* the delay workspace (first member: engine/effect.c sets it like TAPE's) */
-    unsigned clear;        /* samples of the reset clear done (1,024 = ready) */
-    float head;            /* write head, ring words (moves down) */
-    float prev;            /* last sample written (the interpolation's start) */
-    float regen;           /* sin of the last taps' sum */
-    float phase;           /* the taps' sweep, 0..1 */
-    float rz[2],oz[2];     /* feedback and output band-pass states */
+    FrostDelay *ring; /* the delay workspace (first member: engine/effect.c sets it like TAPE's) */
+    unsigned clear;   /* samples of the reset clear done (1,024 = ready) */
+    float head;       /* write head, ring words (moves down) */
+    float prev;       /* last sample written (the interpolation's start) */
+    float regen;      /* sin of the last taps' sum */
+    float phase;      /* the taps' sweep, 0..1 */
+    float rz[2], oz[2]; /* feedback and output band-pass states */
 } FrostPitchdly;
 void frost_pitchdly_reset(FrostPitchdly *s);
-float frost_pitchdly_sample(FrostPitchdly *s,float x,const float *p);
-void frost_pitchdly_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start);   /* settled block entry */
+float frost_pitchdly_sample(FrostPitchdly *s, float x, const float *p);
+void frost_pitchdly_block(void *state,
+                          const float *x,
+                          float *y,
+                          unsigned n,
+                          const float *p,
+                          const float *p_start); /* settled block entry */
 #endif

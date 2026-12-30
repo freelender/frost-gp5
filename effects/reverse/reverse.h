@@ -24,22 +24,32 @@
  * Parameters (library human units): TIME 100..700 ms, SHAPE, MIX, TONE 0..100, QUALITY STD/HQ.
  * No libm, no divide in the sample loop. */
 #include "../delay/delay.h"
-#define FROST_REVERSE_WORDS 16384u               /* ring words used (power of two) */
-#define FROST_REVERSE_TAPS 16u                   /* HQ; STD uses 12 */
-typedef char FrostReverseRingFits[(FROST_REVERSE_WORDS<=FROST_DELAY_WORDS)?1:-1];
+#define FROST_REVERSE_WORDS 16384u /* ring words used (power of two) */
+#define FROST_REVERSE_TAPS 16u     /* HQ; STD uses 12 */
+typedef char FrostReverseRingFits[(FROST_REVERSE_WORDS <= FROST_DELAY_WORDS) ? 1 : -1];
 typedef struct {
-    FrostDelay *ring;      /* the delay workspace (first member: engine/effect.c sets it like TAPE's) */
-    unsigned n;            /* the ring's pointer (one step per core sample) */
-    unsigned clear;        /* samples of the reset clear done (1,024 = ready) */
-    unsigned hq;           /* QUALITY the ring was cleared for */
-    unsigned ph;           /* STD: which half of the pair */
-    float time;            /* TIME in core samples, gliding (0 = not set yet) */
-    float lp;              /* TONE's state */
-    float za[2],uh,ol,zi;  /* STD: input anti-alias, first half of the pair, last output, image pole */
+    FrostDelay *ring; /* the delay workspace (first member: engine/effect.c sets it like TAPE's) */
+    unsigned n;       /* the ring's pointer (one step per core sample) */
+    unsigned clear;   /* samples of the reset clear done (1,024 = ready) */
+    unsigned hq;      /* QUALITY the ring was cleared for */
+    unsigned ph;      /* STD: which half of the pair */
+    float time;       /* TIME in core samples, gliding (0 = not set yet) */
+    float lp;         /* TONE's state */
+    float za[2], uh, ol,
+        zi; /* STD: input anti-alias, first half of the pair, last output, image pole */
 } FrostReverse;
 void frost_reverse_reset(FrostReverse *s);
-float frost_reverse_sample(FrostReverse *s,float x,const float *p);
-void frost_reverse_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start);   /* settled block entry */
-float frost_reverse_ring_sample(FrostReverse *s,float x,const float *p);   /* the pedal's kernel beside a tail delay (delay.h FROST_RING_PARTS) */
-void frost_reverse_ring_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start);
+float frost_reverse_sample(FrostReverse *s, float x, const float *p);
+void frost_reverse_block(void *state,
+                         const float *x,
+                         float *y,
+                         unsigned n,
+                         const float *p,
+                         const float *p_start); /* settled block entry */
+float frost_reverse_ring_sample(
+    FrostReverse *s,
+    float x,
+    const float *p); /* the pedal's kernel beside a tail delay (delay.h FROST_RING_PARTS) */
+void frost_reverse_ring_block(
+    void *state, const float *x, float *y, unsigned n, const float *p, const float *p_start);
 #endif

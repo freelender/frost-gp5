@@ -25,24 +25,34 @@
  * No libm, no divide or out-of-line call in the sample loop. Filter states under 1e-20 are
  * zeroed every 64 tank steps (on the tank pointer, so the block and sample entries agree). */
 #include "../delay/delay.h"
-#define FROST_DUCKVERB_WORDS 4096u               /* ring words used (power of two) */
-typedef char FrostDuckverbRingFits[(FROST_DUCKVERB_WORDS<=FROST_DELAY_WORDS)?1:-1];
+#define FROST_DUCKVERB_WORDS 4096u /* ring words used (power of two) */
+typedef char FrostDuckverbRingFits[(FROST_DUCKVERB_WORDS <= FROST_DELAY_WORDS) ? 1 : -1];
 typedef struct {
-    FrostDelay *ring;      /* the delay workspace (first member: engine/effect.c sets it like TAPE's) */
-    unsigned n;            /* tank pointer (half-rate steps) */
-    unsigned clear;        /* samples of the reset clear done (512 = ready) */
-    float lfo,dir;         /* the taps' LFO: phase and direction */
-    float hp[2];           /* input high-pass */
-    float lp[4];           /* per line: TONE damping */
-    float env;             /* the dry input's peak follower */
-    FrostDelayRate rate;   /* 2026-12-20 (option 2): its resampler while it plays from the reverb's memory (ring 0) */
+    FrostDelay *ring; /* the delay workspace (first member: engine/effect.c sets it like TAPE's) */
+    unsigned n;       /* tank pointer (half-rate steps) */
+    unsigned clear;   /* samples of the reset clear done (512 = ready) */
+    float lfo, dir;   /* the taps' LFO: phase and direction */
+    float hp[2];      /* input high-pass */
+    float lp[4];      /* per line: TONE damping */
+    float env;        /* the dry input's peak follower */
+    FrostDelayRate rate; /* 2026-12-20 (option 2): its resampler while it plays from the reverb's
+                            memory (ring 0) */
 } FrostDuckverb;
 void frost_duckverb_reset(FrostDuckverb *s);
-float frost_duckverb_sample(FrostDuckverb *s,float x,const float *p);
-void frost_duckverb_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start);   /* settled block entry */
-float frost_duckverb_ring_sample(FrostDuckverb *s,float x,const float *p);   /* the pedal's kernel in the reverb's memory (delay.h FROST_RING_PARTS) */
-void frost_duckverb_ring_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start);
-/* 2026-12-20 (option 2): the reverb workspace's words while the chain plays a DUCKVERB there (its ring pointer is then
- * 0), else 0. Set by engine/chain.h frost_ring_bind. */
+float frost_duckverb_sample(FrostDuckverb *s, float x, const float *p);
+void frost_duckverb_block(void *state,
+                          const float *x,
+                          float *y,
+                          unsigned n,
+                          const float *p,
+                          const float *p_start); /* settled block entry */
+float frost_duckverb_ring_sample(
+    FrostDuckverb *s,
+    float x,
+    const float *p); /* the pedal's kernel in the reverb's memory (delay.h FROST_RING_PARTS) */
+void frost_duckverb_ring_block(
+    void *state, const float *x, float *y, unsigned n, const float *p, const float *p_start);
+/* 2026-12-20 (option 2): the reverb workspace's words while the chain plays a DUCKVERB there (its
+ * ring pointer is then 0), else 0. Set by engine/chain.h frost_ring_bind. */
 extern int16_t *frost_duckverb_rev;
 #endif

@@ -12,9 +12,10 @@ typedef struct {
     float hp_z, lp_z;
     float aa;
     float env;
-    int armed;   /* HOLD has been seen off since the reset */
+    int armed; /* HOLD has been seen off since the reset */
 } FrostHavoc;
 void frost_havoc_reset(FrostHavoc *s);
 float frost_havoc_sample(FrostHavoc *s, float x, const float *p);
-void frost_havoc_block(void *state, const float *x, float *y, unsigned n, const float *p, const float *p_start);
+void frost_havoc_block(
+    void *state, const float *x, float *y, unsigned n, const float *p, const float *p_start);
 #endif

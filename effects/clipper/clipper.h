@@ -14,14 +14,20 @@
  * +12 dB). A DC blocker removes TANH's offset. About 8 floats of state, no
  * workspace, no libm in the audio path. */
 typedef struct {
-    float hp;             /* input high-pass (HEAVY tightens the low end) */
-    float aa[2],aa2[2];   /* ADAA1 state, first and second stage (hard clip: previous input and its F) */
-    float tone;           /* TONE low-pass state */
-    float dcx,dcy;        /* DC blocker */
-    float type;           /* the last TYPE, to reset the clipper memories on a change */
-    FrostBassSplit bass;   /* INSTR = BASS: effects/common/frost_bass.h */
+    float hp; /* input high-pass (HEAVY tightens the low end) */
+    float aa[2],
+        aa2[2];     /* ADAA1 state, first and second stage (hard clip: previous input and its F) */
+    float tone;     /* TONE low-pass state */
+    float dcx, dcy; /* DC blocker */
+    float type;     /* the last TYPE, to reset the clipper memories on a change */
+    FrostBassSplit bass; /* INSTR = BASS: effects/common/frost_bass.h */
 } FrostClipper;
 void frost_clipper_reset(FrostClipper *s);
-float frost_clipper_sample(FrostClipper *s,float x,const float *p);
-void frost_clipper_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start);   /* settled block entry */
+float frost_clipper_sample(FrostClipper *s, float x, const float *p);
+void frost_clipper_block(void *state,
+                         const float *x,
+                         float *y,
+                         unsigned n,
+                         const float *p,
+                         const float *p_start); /* settled block entry */
 #endif

@@ -27,30 +27,37 @@
  *    is cleared in pieces over the first 1,024 samples (23 ms, no wet meanwhile).
  * MIX is a full crossfade: 0 dry, 100 all wet. TAIL is handled by the engine (engine/effect.c).
  * QUALITY STD (default) trims the tank (lofi.c, C1..C4) for less DSP; HQ is the full tank.
- * Parameters (library human units): DECAY, WEAR, TONE, MIX, SIZE 0..100, TAIL OFF/ON, QUALITY STD/HQ.
- * No libm, no divide in the sample loop. Filter states under 1e-20 are zeroed once a block. */
+ * Parameters (library human units): DECAY, WEAR, TONE, MIX, SIZE 0..100, TAIL OFF/ON, QUALITY
+ * STD/HQ. No libm, no divide in the sample loop. Filter states under 1e-20 are zeroed once a block.
+ */
 #include "../delay/delay.h"
-#define FROST_LOFI_WORDS 8192u                   /* ring words used (power of two) */
-typedef char FrostLofiRingFits[(FROST_LOFI_WORDS<=FROST_DELAY_WORDS)?1:-1];
+#define FROST_LOFI_WORDS 8192u /* ring words used (power of two) */
+typedef char FrostLofiRingFits[(FROST_LOFI_WORDS <= FROST_DELAY_WORDS) ? 1 : -1];
 typedef struct {
-    FrostDelay *ring;      /* the delay workspace (first member: engine/effect.c sets it like TAPE's) */
-    unsigned n;            /* tank pointer (quarter-rate steps) */
-    unsigned clear;        /* samples of the reset clear done (1,024 = ready) */
-    unsigned ph;           /* which half of the pair */
-    unsigned rng;          /* xorshift: the wow's random walk and the hiss */
-    float lfo[4];          /* wow and flutter: phase and direction each */
-    float walk;            /* the wow's random walk (low-passed noise) */
-    float lp[4],hp[4];     /* per line: damping low-pass, low cut */
-    float za[2];           /* input anti-alias (half rate) */
-    float to[2];           /* output TONE (mid, side) */
-    float uh;              /* first half of the pair */
-    float ol,sl;           /* last tank outputs (mid, side) for the interpolation */
-    float zi[2];           /* image poles (mid, side) */
-    float sp;              /* last half-rate side sample (full-rate interpolation) */
-    float env,hz;          /* wet level follower, hiss low-pass */
-    float mw,mf,dmw,dmf;   /* wow and flutter now, and their ramps (QUALITY STD: LFOs every 16 steps) */
+    FrostDelay *ring; /* the delay workspace (first member: engine/effect.c sets it like TAPE's) */
+    unsigned n;       /* tank pointer (quarter-rate steps) */
+    unsigned clear;   /* samples of the reset clear done (1,024 = ready) */
+    unsigned ph;      /* which half of the pair */
+    unsigned rng;     /* xorshift: the wow's random walk and the hiss */
+    float lfo[4];     /* wow and flutter: phase and direction each */
+    float walk;       /* the wow's random walk (low-passed noise) */
+    float lp[4], hp[4]; /* per line: damping low-pass, low cut */
+    float za[2];        /* input anti-alias (half rate) */
+    float to[2];        /* output TONE (mid, side) */
+    float uh;           /* first half of the pair */
+    float ol, sl;       /* last tank outputs (mid, side) for the interpolation */
+    float zi[2];        /* image poles (mid, side) */
+    float sp;           /* last half-rate side sample (full-rate interpolation) */
+    float env, hz;      /* wet level follower, hiss low-pass */
+    float mw, mf, dmw,
+        dmf; /* wow and flutter now, and their ramps (QUALITY STD: LFOs every 16 steps) */
 } FrostLofi;
 void frost_lofi_reset(FrostLofi *s);
-float frost_lofi_sample(FrostLofi *s,float x,const float *p);
-void frost_lofi_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start);   /* settled block entry */
+float frost_lofi_sample(FrostLofi *s, float x, const float *p);
+void frost_lofi_block(void *state,
+                      const float *x,
+                      float *y,
+                      unsigned n,
+                      const float *p,
+                      const float *p_start); /* settled block entry */
 #endif

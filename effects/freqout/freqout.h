@@ -20,11 +20,10 @@
  *    (about 300 ms).
  *  - a cubic soft clip (no divide; the harmonic is under 3.6 kHz, so its
  *    third harmonic stays under Nyquist: no aliasing, no ADAA needed),
- *    ceiling 0.5 x GAIN; with DRY ON also at most 0.98 - 2 x the input envelope, so guitar plus harmonic stays
- *    under full scale on hot pickups (it swells in as the note decays).
- * NAT LOW: 2ND on low notes (under 150 Hz), else 3RD when played hard, else
- * 1ST. NAT HI: 2ND while the swell starts, then 3RD, then 5TH on notes under
- * 320 Hz as it keeps sustaining.
+ *    ceiling 0.5 x GAIN; with DRY ON also at most 0.98 - 2 x the input envelope, so guitar plus
+ * harmonic stays under full scale on hot pickups (it swells in as the note decays). NAT LOW: 2ND on
+ * low notes (under 150 Hz), else 3RD when played hard, else 1ST. NAT HI: 2ND while the swell
+ * starts, then 3RD, then 5TH on notes under 320 Hz as it keeps sustaining.
  *
  * p: GAIN 0..100 (65; level and drive of the harmonic, 0 = the input bit for
  * bit), ONSET 0..100 (40; 40 ms .. 1.8 s, 40 is about 450 ms), TYPE 0..6 (2:
@@ -34,20 +33,25 @@
  * 64 samples (by a counter in the state, so block == sample). */
 #include <stdint.h>
 typedef struct {
-    float lp1,lp2,hp1;        /* detector band-pass */
-    int32_t since_zc;         /* samples since the last positive crossing */
-    int32_t last_period;      /* the period before (samples) */
-    int32_t prev_pos;         /* detector above the hysteresis */
-    float f0;                 /* smoothed fundamental, Hz */
-    float harm;               /* current multiplier */
-    float osc_phase,osc_inc;  /* harmonic sine, cycles */
-    float svf_f,svf_bp,svf_lp;/* resonant band-pass at the harmonic */
-    float env_fast,env_slow;  /* note and pick detectors */
-    float onset;              /* swell ramp 0..1 */
-    float sus;                /* sustain envelope 0..1 */
-    uint32_t count;           /* samples, for the flush every 64 */
+    float lp1, lp2, hp1;         /* detector band-pass */
+    int32_t since_zc;            /* samples since the last positive crossing */
+    int32_t last_period;         /* the period before (samples) */
+    int32_t prev_pos;            /* detector above the hysteresis */
+    float f0;                    /* smoothed fundamental, Hz */
+    float harm;                  /* current multiplier */
+    float osc_phase, osc_inc;    /* harmonic sine, cycles */
+    float svf_f, svf_bp, svf_lp; /* resonant band-pass at the harmonic */
+    float env_fast, env_slow;    /* note and pick detectors */
+    float onset;                 /* swell ramp 0..1 */
+    float sus;                   /* sustain envelope 0..1 */
+    uint32_t count;              /* samples, for the flush every 64 */
 } FrostFreqout;
 void frost_freqout_reset(FrostFreqout *s);
-float frost_freqout_sample(FrostFreqout *s,float x,const float *p);
-void frost_freqout_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start);   /* settled block entry */
+float frost_freqout_sample(FrostFreqout *s, float x, const float *p);
+void frost_freqout_block(void *state,
+                         const float *x,
+                         float *y,
+                         unsigned n,
+                         const float *p,
+                         const float *p_start); /* settled block entry */
 #endif

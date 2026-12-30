@@ -10,19 +10,19 @@
  * of in every slot. Generic reverb uses z[0..5] for wet-send and bass damping. */
 #define FROST_REVERB_MODEL_LINES 12u
 typedef struct {
-    unsigned position[FROST_REVERB_MODEL_LINES],valid[FROST_REVERB_MODEL_LINES],mode,index;
+    unsigned position[FROST_REVERB_MODEL_LINES], valid[FROST_REVERB_MODEL_LINES], mode, index;
     float z[32];
 } FrostReverbModelState;
 typedef struct {
     float samples[FROST_REVERB_SAMPLES];
-    unsigned position[FROST_REVERB_LINES],valid[FROST_REVERB_LINES];
+    unsigned position[FROST_REVERB_LINES], valid[FROST_REVERB_LINES];
     float damped[FROST_REVERB_COMBS];
     FrostReverbModelState model;
 } FrostReverb;
 extern const unsigned frost_reverb_lengths[FROST_REVERB_LINES];
 void frost_reverb_reset(FrostReverb *s);
 /* Valid smoothed parameters: normalized decay[0,.95], damp[0,1], mix[0,1]. */
-float frost_reverb_sample(FrostReverb *s,float input,const float *parameters);
+float frost_reverb_sample(FrostReverb *s, float input, const float *parameters);
 /* Block form: out[k] equals frost_reverb_sample(s,in[k],p[k]) for k=0..n-1 in
  * order, bit for bit (same per-sample arithmetic and operation order), but each
  * line runs over the whole block: combs in parallel accumulate into wet[], then
@@ -33,5 +33,6 @@ float frost_reverb_sample(FrostReverb *s,float input,const float *parameters);
 /* p: [decay, damp, mix, quality] per sample (quality stepped; block form
  * reads it from the first sample only). Block/sample equivalence is within
  * each quality. */
-void frost_reverb_block(FrostReverb *s,const float *in,float *out,unsigned n,const float (*p)[4]);
+void frost_reverb_block(
+    FrostReverb *s, const float *in, float *out, unsigned n, const float (*p)[4]);
 #endif
