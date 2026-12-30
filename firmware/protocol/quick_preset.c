@@ -32,8 +32,9 @@ static inline FROST_CTL_INLINE unsigned quick_preset_status(FrostPresetTransfer 
     frost_wire_put32(reply + 12, status);
     frost_wire_put32(reply + 16, s->revision);
     frost_wire_put32(reply + 20, chain->transition);
-    frost_wire_put32(reply + 24,
-                     s->last_write[1] > t->last_request[1] ? s->last_write[1] : t->last_request[1]);
+    uint32_t newest_token =
+        s->last_write[1] > t->last_request[1] ? s->last_write[1] : t->last_request[1];
+    frost_wire_put32(reply + 24, newest_token);
     frost_wire_put32(reply + 28, FROST_QUICK_CAPS);
     return status;
 }
@@ -125,10 +126,16 @@ FROST_COLD static unsigned quick_preset_apply(FrostPresetTransfer *t,
             return FROST_SLOT_BAD_FRAME;
         }
     }
-    if ((chain->transition &&
-         !(chain->transition == FROST_ROUTE_QUIET && chain->recall_token == token &&
-           chain->fade_position >= 2u * FROST_SIDE_BLOCK)) ||
-        t->state == FROST_TRANSFER_RECEIVING) {
+    /* Busy during any transition except the silence already prepared for this very recall
+     * (QUIET, same token, long enough), and while an upload is in progress. */
+    if (chain->transition) {
+        int prepared = chain->transition == FROST_ROUTE_QUIET && chain->recall_token == token &&
+                       chain->fade_position >= 2u * FROST_SIDE_BLOCK;
+        if (!prepared) {
+            return FROST_SLOT_BUSY;
+        }
+    }
+    if (t->state == FROST_TRANSFER_RECEIVING) {
         return FROST_SLOT_BUSY;
     }
     revision = frost_wire_get32(q + 12);
@@ -144,18 +151,22 @@ FROST_COLD static unsigned quick_preset_apply(FrostPresetTransfer *t,
     p->version = FROST_PRESET_VERSION_COMPACT;
     p->sample_rate = 44100;
     p->pre_count = q[16];
-    p->ir_taps[0] = p->ir_taps[1] = 0;
+    p->ir_taps[1] = 0;
+    p->ir_taps[0] = 0;
     for (i = 0; i < FROST_SLOTS; ++i) {
         unsigned type = q[FROST_QUICK_SLOTS_AT + 2 * i];
         unsigned flags = q[FROST_QUICK_SLOTS_AT + 1 + 2 * i];
         const FrostEffect *d = type == FROST_EMPTY ? 0 : frost_effect_find(type);
-        {
-            unsigned b = FROST_QUICK_ORDER_BITS * i;
-            order = (unsigned)q[FROST_QUICK_ORDER_AT + b / 8u] |
-                    ((unsigned)q[FROST_QUICK_ORDER_AT + 1u + b / 8u] << 8);
-            order = (order >> (b % 8u)) & ((1u << FROST_QUICK_ORDER_BITS) - 1u);
+        /* This slot's order number, a bit field that may straddle two bytes. */
+        unsigned order_bit = FROST_QUICK_ORDER_BITS * i;
+        order = (unsigned)q[FROST_QUICK_ORDER_AT + order_bit / 8u] |
+                ((unsigned)q[FROST_QUICK_ORDER_AT + 1u + order_bit / 8u] << 8);
+        order = (order >> (order_bit % 8u)) & ((1u << FROST_QUICK_ORDER_BITS) - 1u);
+        if (type != FROST_EMPTY && !d) {
+            return FROST_SLOT_BAD_ROUTE;
         }
-        if ((type != FROST_EMPTY && !d) || flags > 3u || (type == FROST_EMPTY && flags & 1u)) {
+        /* flags: bit 0 enabled (never for an empty slot), bit 1 bypass policy */
+        if (flags > 3u || (type == FROST_EMPTY && flags & 1u)) {
             return FROST_SLOT_BAD_ROUTE;
         }
         p->types[i] = (uint8_t)type;
@@ -197,7 +208,8 @@ FROST_COLD static unsigned quick_preset_apply(FrostPresetTransfer *t,
     /* Retain only explicitly requested, existing IR slots. The controller
      * checks the selected asset and stored CRC; the revision fences that
      * decision against route mutations before this snapshot is accepted. */
-    for (i = 0, j = 0; i < FROST_SLOTS; ++i) {
+    j = 0; /* IR bank of the next IR slot */
+    for (i = 0; i < FROST_SLOTS; ++i) {
         if (q[FROST_QUICK_MASK_AT + i / 8u] & (1u << (i % 8u))) {
             const FrostIR *ir;
             if (p->types[i] != FROST_IR || chain->slots[i].type != FROST_IR) {
@@ -213,23 +225,23 @@ FROST_COLD static unsigned quick_preset_apply(FrostPresetTransfer *t,
             ++j;
         }
     }
-    {
-        unsigned quiet = chain->transition == FROST_ROUTE_QUIET;
-        unsigned status;
+    /* A prepared recall is already silent: hide that while the preset is requested, then go
+     * straight to the commit. */
+    unsigned quiet = chain->transition == FROST_ROUTE_QUIET;
+    unsigned status;
+    if (quiet) {
+        chain->transition = FROST_ROUTE_IDLE;
+    }
+    status = frost_slots_request_preset(s, chain, p, revision);
+    if (status != FROST_SLOT_ACCEPTED) {
         if (quiet) {
-            chain->transition = FROST_ROUTE_IDLE;
+            chain->transition = FROST_ROUTE_QUIET;
         }
-        status = frost_slots_request_preset(s, chain, p, revision);
-        if (status != FROST_SLOT_ACCEPTED) {
-            if (quiet) {
-                chain->transition = FROST_ROUTE_QUIET;
-            }
-            return status;
-        }
-        if (quiet) {
-            chain->fade_position = 0;
-            chain->transition = FROST_ROUTE_COMMIT;
-        }
+        return status;
+    }
+    if (quiet) {
+        chain->fade_position = 0;
+        chain->transition = FROST_ROUTE_COMMIT;
     }
     for (i = 0; i < 8; ++i) {
         s->last_write[i] = 0;
@@ -270,12 +282,15 @@ FROST_COLD void frost_quick_preset_command(FrostPresetTransfer *t,
     unsigned i;
     unsigned status = FROST_SLOT_BAD_FRAME;
     uint32_t token = n >= 12u ? frost_wire_get32(q + 8) : 0;
+    /* the little-endian command word, then the frame length */
     if (n >= 12u && (unsigned)(q[0] | q[1] << 8) == FROST_QUICK_COMMAND &&
         (unsigned)(q[2] | q[3] << 8) == n) {
         status = quick_preset_apply(t, s, chain, q, n, builtin);
     }
-    if (n >= FROST_QUICK_HEADER && status != FROST_SLOT_ACCEPTED && status != FROST_SLOT_REPLAYED &&
-        chain->transition == FROST_ROUTE_QUIET && chain->recall_token == token) {
+    int recall_refused =
+        n >= FROST_QUICK_HEADER && status != FROST_SLOT_ACCEPTED && status != FROST_SLOT_REPLAYED;
+    if (recall_refused && chain->transition == FROST_ROUTE_QUIET && chain->recall_token == token) {
+        /* end the prepared silence */
         chain->fade_position = 0;
         chain->transition = FROST_ROUTE_IN;
     }
@@ -290,7 +305,8 @@ FROST_COLD void frost_quick_preset_command(FrostPresetTransfer *t,
     frost_wire_put32(reply + 12, status);
     frost_wire_put32(reply + 16, s->revision);
     frost_wire_put32(reply + 20, chain->transition);
-    frost_wire_put32(reply + 24,
-                     s->last_write[1] > t->last_request[1] ? s->last_write[1] : t->last_request[1]);
+    uint32_t newest_token =
+        s->last_write[1] > t->last_request[1] ? s->last_write[1] : t->last_request[1];
+    frost_wire_put32(reply + 24, newest_token);
     frost_wire_put32(reply + 28, FROST_QUICK_CAPS);
 }

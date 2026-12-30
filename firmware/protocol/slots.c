@@ -24,9 +24,11 @@ frost_slots_modes(const FrostChain *chain, const unsigned *types, unsigned *mode
             modes[i] = frost_load_nam_mode(chain->slots[i].target);
             continue;
         }
-        modes[i] = k < FROST_PARAMETERS && chain->slots[i].type == types[i]
-                       ? (unsigned)(chain->slots[i].target[k] + 0.5f)
-                       : FROST_LOAD_MODE_UNKNOWN;
+        if (k < FROST_PARAMETERS && chain->slots[i].type == types[i]) {
+            modes[i] = (unsigned)(chain->slots[i].target[k] + 0.5f);
+        } else {
+            modes[i] = FROST_LOAD_MODE_UNKNOWN;
+        }
     }
 }
 /* An edit in slot of the parameter that sets its cost (SPACE MODE, NAM QUALITY,
@@ -54,9 +56,11 @@ frost_slots_mode_fits(const FrostChain *chain, unsigned slot, unsigned parameter
         p[parameter] = mode;
         m = frost_load_nam_mode(p);
     }
-    if (m >= frost_load_modes(t) ||
-        frost_load_mode_cost(t, m) <= frost_load_mode_cost(t, modes[slot])) {
+    if (m >= frost_load_modes(t)) {
         return 1;
+    }
+    if (frost_load_mode_cost(t, m) <= frost_load_mode_cost(t, modes[slot])) {
+        return 1; /* no dearer than now */
     }
     modes[slot] = m;
     return frost_load_fits_modes(types, modes);
@@ -143,9 +147,13 @@ FROST_COLD unsigned frost_slots_request_preset(FrostSlotProtocol *s,
             unsigned modes[FROST_SLOTS];
             for (i = 0; i < FROST_SLOTS; ++i) {
                 k = frost_load_mode_param(types[i]);
-                modes[i] = types[i] == FROST_NAM  ? frost_load_nam_mode(preset->parameters[i])
-                           : k < FROST_PARAMETERS ? (unsigned)(preset->parameters[i][k] + 0.5f)
-                                                  : FROST_LOAD_MODE_UNKNOWN;
+                if (types[i] == FROST_NAM) {
+                    modes[i] = frost_load_nam_mode(preset->parameters[i]);
+                } else if (k < FROST_PARAMETERS) {
+                    modes[i] = (unsigned)(preset->parameters[i][k] + 0.5f);
+                } else {
+                    modes[i] = FROST_LOAD_MODE_UNKNOWN;
+                }
             }
             if (!frost_load_fits_modes(types, modes)) {
                 return FROST_SLOT_DSP_LIMIT;
@@ -179,9 +187,15 @@ frost_slots_apply(FrostSlotProtocol *s, FrostChain *chain, const uint32_t *v)
         return FROST_SLOT_BAD_SLOT;
     }
     if (v[2] == FROST_SLOT_GET) {
-        if (v[3] || v[5] != FROST_EMPTY || v[7] ||
-            (v[0] == FROST_SLOT_VERSION ? v[6] != FROST_SLOT_UNUSED
-                                        : (v[6] % FROST_SLOT_WINDOW || v[6] >= FROST_PARAMETERS))) {
+        if (v[3] || v[5] != FROST_EMPTY || v[7]) {
+            return FROST_SLOT_BAD_FRAME;
+        }
+        /* v[6]: unused in version 1, the first parameter of the window in version 2 */
+        if (v[0] == FROST_SLOT_VERSION) {
+            if (v[6] != FROST_SLOT_UNUSED) {
+                return FROST_SLOT_BAD_FRAME;
+            }
+        } else if (v[6] % FROST_SLOT_WINDOW || v[6] >= FROST_PARAMETERS) {
             return FROST_SLOT_BAD_FRAME;
         }
         if (frost_chain_transition(chain)) {
@@ -210,8 +224,10 @@ frost_slots_apply(FrostSlotProtocol *s, FrostChain *chain, const uint32_t *v)
         return FROST_SLOT_REVISION_EXHAUSTED;
     }
     if (v[2] == FROST_SLOT_ENABLE_MASK) {
-        if (v[4] || v[5] != FROST_EMPTY || v[6] != FROST_SLOT_UNUSED ||
-            v[7] > (1u << FROST_SLOTS) - 1u) {
+        if (v[4] || v[5] != FROST_EMPTY || v[6] != FROST_SLOT_UNUSED) {
+            return FROST_SLOT_BAD_FRAME;
+        }
+        if (v[7] > (1u << FROST_SLOTS) - 1u) { /* bits beyond the last slot */
             return FROST_SLOT_BAD_FRAME;
         }
         for (i = 0; i < FROST_SLOTS; ++i) {
@@ -240,9 +256,9 @@ frost_slots_apply(FrostSlotProtocol *s, FrostChain *chain, const uint32_t *v)
                 return FROST_SLOT_BAD_PARAMETER;
             }
 #ifdef FROST_LOAD_ADMIT
-            if ((v[6] == frost_load_mode_param(slot->type) ||
-                 (slot->type == FROST_NAM && v[6] >= FROST_LOAD_NAM_FIRST)) &&
-                !frost_slots_mode_fits(chain, v[4], v[6], value.f)) {
+            int changes_cost = v[6] == frost_load_mode_param(slot->type) ||
+                               (slot->type == FROST_NAM && v[6] >= FROST_LOAD_NAM_FIRST);
+            if (changes_cost && !frost_slots_mode_fits(chain, v[4], v[6], value.f)) {
                 return FROST_SLOT_DSP_LIMIT;
             }
 #endif
@@ -306,8 +322,10 @@ void frost_route_status(FrostSlotProtocol *s,
     if (request && bytes >= 12) {
         token = frost_wire_get32(request + 8);
     }
-    if (request && bytes == FROST_ROUTE_STATUS_REQUEST_BYTES && request[0] == 0x41 &&
-        request[1] == 0x7f && request[2] == 12 && !request[3]) {
+    int is_status_frame = request && bytes == FROST_ROUTE_STATUS_REQUEST_BYTES &&
+                          request[0] == 0x41 && request[1] == 0x7f && request[2] == 12 &&
+                          !request[3];
+    if (is_status_frame) {
         if (frost_wire_get32(request + 4) != FROST_SLOT_VERSION) {
             status = FROST_SLOT_BAD_VERSION;
         } else if (!token) {
@@ -367,8 +385,10 @@ void frost_route_command(
     if (request && bytes >= 12) {
         v[1] = frost_wire_get32(request + 8);
     }
-    if (request && bytes == FROST_ROUTE_WRITE_REQUEST_BYTES && request[0] == 0x42 &&
-        request[1] == 0x7f && request[2] == FROST_ROUTE_WRITE_REQUEST_BYTES && !request[3]) {
+    int is_write_frame = request && bytes == FROST_ROUTE_WRITE_REQUEST_BYTES &&
+                         request[0] == 0x42 && request[1] == 0x7f &&
+                         request[2] == FROST_ROUTE_WRITE_REQUEST_BYTES && !request[3];
+    if (is_write_frame) {
         for (i = 0; i < FROST_ROUTE_WRITE_WORDS; ++i) {
             v[i] = frost_wire_get32(request + 4 + 4 * i);
         }
@@ -405,8 +425,9 @@ FROST_CTL_RAM void frost_slots_command(
     if (request && bytes >= 24) {
         v[4] = frost_wire_get32(request + 20);
     }
-    if (request && bytes == FROST_SLOT_REQUEST_BYTES && request[0] == 0x40 && request[1] == 0x7f &&
-        request[2] == FROST_SLOT_REQUEST_BYTES && !request[3]) {
+    int is_slot_frame = request && bytes == FROST_SLOT_REQUEST_BYTES && request[0] == 0x40 &&
+                        request[1] == 0x7f && request[2] == FROST_SLOT_REQUEST_BYTES && !request[3];
+    if (is_slot_frame) {
         for (i = 0; i < 8; ++i) {
             v[i] = frost_wire_get32(request + 4 + 4 * i);
         }
@@ -448,9 +469,12 @@ FROST_CTL_RAM void frost_slots_command(
         frost_wire_put32(reply + 28, mask);
         return;
     }
-    frost_wire_put32(reply + 24, slot ? slot->type : FROST_EMPTY);
-    frost_wire_put32(reply + 28, slot ? (uint32_t)slot->wet_target : 0);
-    frost_wire_put32(reply + 32, (d ? d->parameter_count : 0) | (base << 16));
+    uint32_t type = slot ? slot->type : FROST_EMPTY;
+    frost_wire_put32(reply + 24, type);
+    uint32_t enabled = slot ? (uint32_t)slot->wet_target : 0;
+    frost_wire_put32(reply + 28, enabled);
+    uint32_t parameter_count = d ? d->parameter_count : 0;
+    frost_wire_put32(reply + 32, parameter_count | (base << 16));
     for (i = 0; d && i < FROST_SLOT_WINDOW && base + i < d->parameter_count; ++i) {
         union {
             float f;

@@ -5,7 +5,12 @@
  * runtime slot/type identities. Keep wire IDs 0..10 stable. */
 enum { FROST_CONTROL_ENABLE, FROST_CONTROL_PARAMETER, FROST_CONTROL_IR_TAPS };
 typedef struct {
-    unsigned type, slot, parameter, row, ui_parameter, kind;
+    unsigned type;
+    unsigned slot;
+    unsigned parameter;
+    unsigned row;
+    unsigned ui_parameter;
+    unsigned kind;
     FrostControlParameter control;
 } FrostSetting;
 #define FROST_SETTING_COUNT 11u
@@ -18,8 +23,8 @@ typedef struct {
 #define FROST_DIAGNOSTIC_IR_LEVEL(X)                                                               \
     X("LEVEL", "LEVEL", "X", 0, 2000, 25, 1000, 1000, 0.0f, 2.0f, 1.0f)
 #endif
-#ifndef FROST_XRODATA /* engine/hot_code.h: dsp-data flash on the DSP; the controller has no such  \
-                         section */
+/* engine/hot_code.h: dsp-data flash on the DSP; the controller has no such section */
+#ifndef FROST_XRODATA
 #define FROST_XRODATA
 #endif
 static const FrostSetting frost_settings[FROST_SETTING_COUNT] FROST_XRODATA = {

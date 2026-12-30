@@ -30,7 +30,7 @@ FROST_DSP_RAM int frost_chain_request_route_large(FrostChain *s,
                                                   unsigned pre_count)
 {
     unsigned i;
-    unsigned irs = 0;
+    unsigned controller_blocks = 0; /* bit 0: the cab (IR), bit 1: NAM */
     unsigned delays = 0;
     unsigned mods = 0;
     unsigned reverbs = 0;
@@ -43,27 +43,46 @@ FROST_DSP_RAM int frost_chain_request_route_large(FrostChain *s,
         return 0;
     }
     for (i = 0; i < FROST_SLOTS; ++i) {
+        unsigned controller_bit = 0u;
         if (types[i] != FROST_EMPTY && !frost_effect_find(types[i])) {
             return 0;
         }
-        {
-            unsigned one = types[i] == FROST_IR ? 1u : types[i] == FROST_NAM ? 2u : 0u;
-            if (irs & one) {
+        /* The controller runs one NAM and one cab. */
+        if (types[i] == FROST_IR) {
+            controller_bit = 1u;
+        } else if (types[i] == FROST_NAM) {
+            controller_bit = 2u;
+        }
+        if (controller_blocks & controller_bit) {
+            return 0;
+        }
+        controller_blocks |= controller_bit;
+        if (frost_type_is_delay(types[i])) {
+            if (!frost_chain_delay_available(s, types[i])) {
                 return 0;
             }
-            irs |= one;
-        } /* the controller runs one NAM and one cab */
-        if (frost_type_is_delay(types[i]) &&
-            (!frost_chain_delay_available(s, types[i]) || ++delays > FROST_DELAY_WORKSPACES)) {
-            return 0;
+            ++delays;
+            if (delays > FROST_DELAY_WORKSPACES) {
+                return 0;
+            }
         }
-        if (frost_type_is_modulation(types[i]) &&
-            (!s->modulation_pool || ++mods > FROST_MOD_WORKSPACES)) {
-            return 0;
+        if (frost_type_is_modulation(types[i])) {
+            if (!s->modulation_pool) {
+                return 0;
+            }
+            ++mods;
+            if (mods > FROST_MOD_WORKSPACES) {
+                return 0;
+            }
         }
-        if (frost_type_is_reverb(types[i]) &&
-            (!s->reverb_workspace || ++reverbs > FROST_REVERB_WORKSPACES)) {
-            return 0;
+        if (frost_type_is_reverb(types[i])) {
+            if (!s->reverb_workspace) {
+                return 0;
+            }
+            ++reverbs;
+            if (reverbs > FROST_REVERB_WORKSPACES) {
+                return 0;
+            }
         }
         if (order[i] >= FROST_SLOTS || (mask & (1u << order[i]))) {
             return 0;
@@ -199,8 +218,10 @@ FROST_DSP_RAM void frost_route_command_large(
     if (request && bytes >= 12) {
         v[1] = frost_wire_get32(request + 8);
     }
-    if (request && bytes == FROST_ROUTE_WRITE_REQUEST_BYTES && request[0] == 0x42 &&
-        request[1] == 0x7f && request[2] == FROST_ROUTE_WRITE_REQUEST_BYTES && !request[3]) {
+    int is_write_frame = request && bytes == FROST_ROUTE_WRITE_REQUEST_BYTES &&
+                         request[0] == 0x42 && request[1] == 0x7f &&
+                         request[2] == FROST_ROUTE_WRITE_REQUEST_BYTES && !request[3];
+    if (is_write_frame) {
         for (i = 0; i < FROST_ROUTE_WRITE_WORDS; ++i) {
             v[i] = frost_wire_get32(request + 4 + 4 * i);
         }

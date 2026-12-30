@@ -14,7 +14,8 @@ enum {
 /* Retry receipt: eight words, or a whole route write if that is longer. */
 #define FROST_SLOT_RECEIPT_WORDS (FROST_ROUTE_WRITE_WORDS > 8u ? FROST_ROUTE_WRITE_WORDS : 8u)
 typedef struct {
-    uint32_t revision, last_write[FROST_SLOT_RECEIPT_WORDS];
+    uint32_t revision;
+    uint32_t last_write[FROST_SLOT_RECEIPT_WORDS];
     unsigned cached;
 } FrostSlotProtocol;
 void frost_slots_init(FrostSlotProtocol *s);

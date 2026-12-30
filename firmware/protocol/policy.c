@@ -77,8 +77,9 @@ FROST_LARGE_ONLY void frost_policy_command(
     if (request && bytes >= 12) {
         v[1] = frost_wire_get32(request + 8);
     }
-    if (request && bytes == 32 && request[0] == 0x45 && request[1] == 0x7f && request[2] == 32 &&
-        !request[3]) {
+    int is_policy_frame = request && bytes == 32 && request[0] == 0x45 && request[1] == 0x7f &&
+                          request[2] == 32 && !request[3];
+    if (is_policy_frame) {
         for (i = 0; i < 7; ++i) {
             v[i] = frost_wire_get32(request + 4 + 4 * i);
         }
@@ -104,10 +105,14 @@ FROST_LARGE_ONLY void frost_policy_command(
         }
         frost_wire_put32(reply + 32, chain->transition);
         frost_wire_put32(reply + 36, chain->fade_position);
-        frost_wire_put32(reply + 40,
-                         v[2] == FROST_POLICY_SET ? v[6]
-                         : v[4] < FROST_SLOTS     ? chain->slots[v[4]].bypass_policy
-                                                  : 0);
+        /* the requested policy for a write, else the slot's current one */
+        uint32_t policy = 0;
+        if (v[2] == FROST_POLICY_SET) {
+            policy = v[6];
+        } else if (v[4] < FROST_SLOTS) {
+            policy = chain->slots[v[4]].bypass_policy;
+        }
+        frost_wire_put32(reply + 40, policy);
     }
 }
 #if defined(__GNUC__) && !defined(__clang__) && defined(__arm__)

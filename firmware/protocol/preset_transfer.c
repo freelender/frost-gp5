@@ -10,7 +10,11 @@ void frost_preset_transfer_init(FrostPresetTransfer *t)
 {
     unsigned i;
     t->quick_bytes = 0;
-    t->session = t->base_revision = t->expected_crc = t->next = t->committed_revision = 0;
+    t->committed_revision = 0;
+    t->next = 0;
+    t->expected_crc = 0;
+    t->base_revision = 0;
+    t->session = 0;
     t->crc = UINT32_MAX;
     t->state = FROST_TRANSFER_EMPTY;
     t->cached = 0;
@@ -25,7 +29,8 @@ static uint32_t preset_crc_word(uint32_t crc, uint32_t word)
     for (i = 0; i < 4; ++i) {
         crc ^= (word >> (8 * i)) & 255u;
         for (j = 0; j < 8; ++j) {
-            crc = (crc >> 1) ^ ((crc & 1u) ? 0xedb88320u : 0u);
+            uint32_t polynomial = (crc & 1u) ? 0xedb88320u : 0u;
+            crc = (crc >> 1) ^ polynomial;
         }
     }
     return crc;
@@ -104,7 +109,10 @@ int frost_preset_keep_irs(FrostChain *chain)
     }
     for (b = 0; b < FROST_PRESET_IRS; ++b) {
         const FrostIR *ir = b < want ? src[b] : 0;
-        unsigned taps = ir && ir->taps && ir->taps <= FROST_IR_MAX ? ir->taps : 0;
+        unsigned taps = 0;
+        if (ir && ir->taps && ir->taps <= FROST_IR_MAX) {
+            taps = ir->taps;
+        }
         for (j = 0; j < FROST_IR_MAX; ++j) {
             p->ir_coefficients[b][j] = j < taps ? ir->coefficients[j] : 0.0f;
         }
@@ -164,7 +172,8 @@ preset_apply(FrostPresetTransfer *t, FrostSlotProtocol *s, FrostChain *chain, co
         }
         if (op == FROST_PRESET_WRITE) {
             /* Total length follows word 0 (in this request when index is 0). */
-            total = frost_preset_words(v[5] ? chain->pending_preset.version : v[6]);
+            uint32_t version = v[5] ? chain->pending_preset.version : v[6];
+            total = frost_preset_words(version);
             if (v[5] >= total) {
                 return FROST_SLOT_BAD_OFFSET;
             }
@@ -178,19 +187,26 @@ preset_apply(FrostPresetTransfer *t, FrostSlotProtocol *s, FrostChain *chain, co
                 }
             }
             for (i = 0; i < count; ++i) {
-                if (v[5] + i >= FROST_PW_TYPES && v[5] + i < FROST_PW_PARAMS && v[6 + i] > 255) {
+                uint32_t word = v[5] + i;
+                /* types, order, enabled and bypass are stored as bytes */
+                int is_byte_field = word >= FROST_PW_TYPES && word < FROST_PW_PARAMS;
+                if (is_byte_field && v[6 + i] > 255) {
                     return FROST_SLOT_BAD_VALUE;
                 }
             }
         } else {
-            if (op == FROST_PRESET_COMMIT
-                    ? v[5] != FROST_PRESET_WORDS && v[5] != FROST_PRESET_MAX_WORDS &&
-                          v[5] != FROST_PRESET_COMPACT_WORDS && v[5] != frost_preset_words(2u) &&
-                          v[5] != frost_preset_words(3u)
-                    : v[5] != 0) {
+            if (op == FROST_PRESET_COMMIT) {
+                int known_length = v[5] == FROST_PRESET_WORDS || v[5] == FROST_PRESET_MAX_WORDS ||
+                                   v[5] == FROST_PRESET_COMPACT_WORDS ||
+                                   v[5] == frost_preset_words(2u) || v[5] == frost_preset_words(3u);
+                if (!known_length) {
+                    return FROST_SLOT_BAD_OFFSET;
+                }
+            } else if (v[5] != 0) {
                 return FROST_SLOT_BAD_OFFSET;
             }
-            for (i = op == FROST_PRESET_ABORT ? 6 : 7; i < 11; ++i) {
+            unsigned first_unused = op == FROST_PRESET_ABORT ? 6 : 7;
+            for (i = first_unused; i < 11; ++i) {
                 if (v[i]) {
                     return FROST_SLOT_BAD_FRAME;
                 }
@@ -271,7 +287,8 @@ preset_apply(FrostPresetTransfer *t, FrostSlotProtocol *s, FrostChain *chain, co
         t->base_revision = v[4];
         t->expected_crc = v[6];
         t->crc = UINT32_MAX;
-        t->next = t->committed_revision = 0;
+        t->committed_revision = 0;
+        t->next = 0;
         t->state = FROST_TRANSFER_RECEIVING;
         /* A version-1 body never writes the appended words: clear them. */
         for (i = 0; i < FROST_SLOTS; ++i) {
@@ -336,8 +353,9 @@ void frost_preset_command(FrostPresetTransfer *t,
     if (request && bytes >= 12) {
         v[1] = frost_wire_get32(request + 8);
     }
-    if (request && bytes == 48 && request[0] == 0x43 && request[1] == 0x7f && request[2] == 48 &&
-        !request[3]) {
+    int is_preset_frame = request && bytes == 48 && request[0] == 0x43 && request[1] == 0x7f &&
+                          request[2] == 48 && !request[3];
+    if (is_preset_frame) {
         for (i = 0; i < 11; ++i) {
             v[i] = frost_wire_get32(request + 4 + 4 * i);
         }

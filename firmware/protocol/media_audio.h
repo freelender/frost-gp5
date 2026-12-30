@@ -6,7 +6,15 @@
  * at full scale before that volume, and excludes computer playback. */
 static inline int frost_media_s16(float x)
 {
-    return x >= 1.0f ? 32767 : x <= -1.0f ? -32768 : (int)(x * 32768.0f);
+    int sample;
+    if (x >= 1.0f) {
+        sample = 32767;
+    } else if (x <= -1.0f) {
+        sample = -32768;
+    } else {
+        sample = (int)(x * 32768.0f);
+    }
+    return sample;
 }
 static inline uint32_t frost_media_record(float left, float right)
 {
@@ -15,6 +23,7 @@ static inline uint32_t frost_media_record(float left, float right)
 }
 static inline float frost_media_play(uint32_t frame, unsigned right)
 {
-    return (float)(int16_t)(frame >> (right ? 16u : 0u)) * (1.0f / 32768.0f);
+    unsigned shift = right ? 16u : 0u;
+    return (float)(int16_t)(frame >> shift) * (1.0f / 32768.0f);
 }
 #endif

@@ -37,8 +37,8 @@ __attribute__((noinline)) static uint32_t read_version(const FrostChain *chain)
      * extended words too. The test covers every original type: the others have three values or
      * fewer and a zero fourth (effect.c sets it). */
 #if defined(__arm__) && defined(GP5_FIRMWARE)
-    __asm__ volatile(
-        "nop"); /* keeps the body at its old 46 bytes (it was 44 without the old type test) */
+    /* keeps the body at its old 46 bytes (it was 44 without the old type test) */
+    __asm__ volatile("nop");
 #endif
     for (i = 0; i < FROST_SLOTS; ++i) {
         if (chain->slots[i].type != FROST_EMPTY &&
@@ -132,7 +132,8 @@ static uint32_t read_preset_crc(const FrostChain *chain, unsigned compact)
         for (j = 0; j < 4; ++j) {
             crc ^= (word >> (8 * j)) & 255u;
             for (k = 0; k < 8; ++k) {
-                crc = (crc >> 1) ^ ((crc & 1u) ? 0xedb88320u : 0u);
+                uint32_t polynomial = (crc & 1u) ? 0xedb88320u : 0u;
+                crc = (crc >> 1) ^ polynomial;
             }
         }
     }
@@ -155,8 +156,9 @@ FROST_LARGE_ONLY void frost_preset_read_command(const FrostSlotProtocol *s,
     if (request && bytes >= 12) {
         v[1] = frost_wire_get32(request + 8);
     }
-    if (request && bytes == 24 && request[0] == 0x44 && request[1] == 0x7f && request[2] == 24 &&
-        !request[3]) {
+    int is_read_frame = request && bytes == 24 && request[0] == 0x44 && request[1] == 0x7f &&
+                        request[2] == 24 && !request[3];
+    if (is_read_frame) {
         for (i = 0; i < 5; ++i) {
             v[i] = frost_wire_get32(request + 4 + 4 * i);
         }
