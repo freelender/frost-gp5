@@ -9,10 +9,21 @@
 #define FROST_TX_BYTE_BUDGET 16u
 typedef struct {
     uint8_t data[FROST_TX_CAPACITY];
-    uint32_t head, have, frames, dropped, written, blocked, high_water, deferred;
+    uint32_t head;
+    uint32_t have;
+    uint32_t frames;
+    uint32_t dropped;
+    uint32_t written;
+    uint32_t blocked;
+    uint32_t high_water;
+    uint32_t deferred;
 #ifdef FROST_CONTROL_SCHEDULER
     /* Append only: retain the installed queue prefix and earlier BSS objects. */
-    uint32_t report_pending, prefer_report, rx_bytes_seen, last_action, control_flags;
+    uint32_t report_pending;
+    uint32_t prefer_report;
+    uint32_t rx_bytes_seen;
+    uint32_t last_action;
+    uint32_t control_flags;
 #endif
 } FrostLinkTx;
 static FrostLinkTx frost_link_tx;
@@ -24,10 +35,20 @@ static inline FROST_CTL_INLINE void frost_tx_count(uint32_t *v)
 }
 static inline void frost_tx_init(FrostLinkTx *s)
 {
-    s->head = s->have = s->frames = s->dropped = s->written = s->blocked = s->high_water =
-        s->deferred = 0;
+    s->deferred = 0;
+    s->high_water = 0;
+    s->blocked = 0;
+    s->written = 0;
+    s->dropped = 0;
+    s->frames = 0;
+    s->have = 0;
+    s->head = 0;
 #ifdef FROST_CONTROL_SCHEDULER
-    s->report_pending = s->prefer_report = s->rx_bytes_seen = s->last_action = s->control_flags = 0;
+    s->control_flags = 0;
+    s->last_action = 0;
+    s->rx_bytes_seen = 0;
+    s->prefer_report = 0;
+    s->report_pending = 0;
 #endif
 }
 static inline FROST_CTL_INLINE unsigned frost_tx_room(const FrostLinkTx *s)

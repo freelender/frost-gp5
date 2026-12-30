@@ -21,20 +21,27 @@ _Static_assert(sizeof(frost_native_cab) / sizeof(float) == FROST_NATIVE_CAB_TAPS
 
 enum { PLAYING, FADING, FADING_CAB, LOADING, LOADING_CAB };
 
-static a2r_capture_t capture, incoming;
+static a2r_capture_t capture;
+static a2r_capture_t incoming;
 static a2r_state_t last;
 static cabq_t cab;
 /* Layers A2_SPLIT.. of the fixed A2-Lite shape. */
 static int32_t history[40144];
-static volatile uint32_t enabled = FROST_NATIVE_START, valid_blocks;
+static volatile uint32_t enabled = FROST_NATIVE_START;
+static volatile uint32_t valid_blocks;
 static uint32_t last_tag;
 static unsigned received;
-static int32_t nam_mix = FROST_NATIVE_UNITY, cab_mix = FROST_NATIVE_UNITY;
-static uint32_t model_peak, cab_peak;
+static int32_t nam_mix = FROST_NATIVE_UNITY;
+static int32_t cab_mix = FROST_NATIVE_UNITY;
+static uint32_t model_peak;
+static uint32_t cab_peak;
 
 /* The main loop owns the capture and cab only in the LOADING states; the link's handler owns them
  * otherwise. */
-static volatile unsigned stage, warm, synced, sent_blocks;
+static volatile unsigned stage;
+static volatile unsigned warm;
+static volatile unsigned synced;
+static volatile unsigned sent_blocks;
 static int32_t level = FROST_NATIVE_UNITY;
 static uint32_t file[FROST_NATIVE_CAPTURE_WORDS];
 static const uint32_t *source;
@@ -46,11 +53,14 @@ static uint32_t tuning[2][1 + FROST_TUNING_WORDS];
 static volatile unsigned tuning_used;
 static unsigned want[FROST_STORE_KINDS];
 /* Contents by checksum, 0 = built in: a replaced file loads again, an emptied slot falls back. */
-static uint32_t playing[FROST_STORE_KINDS], refused[FROST_STORE_KINDS];
+static uint32_t playing[FROST_STORE_KINDS];
+static uint32_t refused[FROST_STORE_KINDS];
 
 static const int32_t *mix_block(const int32_t *dry, int32_t *wet, int32_t *mix, unsigned on)
 {
-    if (*mix == (on ? FROST_NATIVE_UNITY : 0)) {
+    int32_t current = *mix;
+    int32_t target = on ? FROST_NATIVE_UNITY : 0;
+    if (current == target) {
         return on ? wet : dry;
     }
     for (unsigned i = 0; i < A2R_BLOCK; ++i) {
@@ -68,7 +78,8 @@ static void hold(int32_t *out)
 
 static void send_piece(int32_t *out)
 {
-    uint32_t total = capture.length / 4, words = total - offset;
+    uint32_t total = capture.length / 4;
+    uint32_t words = total - offset;
     if (words > FROST_NATIVE_PIECE_WORDS) {
         words = FROST_NATIVE_PIECE_WORDS;
     }
@@ -79,19 +90,23 @@ static void send_piece(int32_t *out)
     for (uint32_t i = 0; i < words; ++i) {
         out[FROST_NATIVE_PIECE + i] = (int32_t)source[offset + i];
     }
-    offset = offset + words == total ? 0 : offset + words;
+    int wraps = offset + words == total;
+    offset = wraps ? 0 : offset + words;
     out[0] = (int32_t)FROST_NATIVE_LOAD;
 }
 
 static void process_frame(const int32_t *in, int32_t *out)
 {
-    static int32_t dry[A2R_BLOCK], model[A2R_BLOCK], wet[A2R_BLOCK];
+    static int32_t dry[A2R_BLOCK];
+    static int32_t model[A2R_BLOCK];
+    static int32_t wet[A2R_BLOCK];
     /* First, whatever else the frame holds: the computer records what the DSP played, silence
      * included. */
     frost_native_unpack_record(in, wet);
     gp5_usb_audio_record(wet, wet);
     uint32_t tag = (uint32_t)in[LW_TAG];
-    unsigned now = stage, held = (uint32_t)in[0] == FROST_NATIVE_HELD;
+    unsigned now = stage;
+    unsigned held = (uint32_t)in[0] == FROST_NATIVE_HELD;
     out[0] = 0;
     if (!held && (uint32_t)in[0] != FROST_NATIVE_SEND) {
         return;
@@ -197,9 +212,11 @@ bind_capture(const uint32_t *data, unsigned bytes, a2r_capture_t *into, a2r_stat
     }
     for (unsigned i = 0; i < FROST_NATIVE_LAYERS; ++i) {
         const a2r_layer_def_t *layer = &into->layers[i];
-        int head = layer->ez - into->m.eh, residual = layer->er - into->m.X;
-        if (layer->K != (i == 14 || i == 15 ? 15 : 6) || layer->D != dilation[i] || head < 0 ||
-            head > 30 || residual < -30 || residual > 30) {
+        int head = layer->ez - into->m.eh;
+        int residual = layer->er - into->m.X;
+        int kernel = i == 14 || i == 15 ? 15 : 6;
+        if (layer->K != kernel || layer->D != dilation[i] || head < 0 || head > 30 ||
+            residual < -30 || residual > 30) {
             return 0;
         }
     }
@@ -261,10 +278,11 @@ static int load_capture(uint32_t crc)
 {
     source = crc ? file : frost_native_model;
     offset = 0;
-    synced = sent_blocks = 0;
+    sent_blocks = 0;
+    synced = 0;
     playing[FROST_STORE_CAPTURE] = crc;
-    return bind_capture(
-        source, crc ? incoming.length : sizeof(frost_native_model), &capture, &last);
+    unsigned bytes = crc ? incoming.length : sizeof(frost_native_model);
+    return bind_capture(source, bytes, &capture, &last);
 }
 
 int frost_native_start(unsigned capture_slot, unsigned cab_slot)
@@ -272,7 +290,13 @@ int frost_native_start(unsigned capture_slot, unsigned cab_slot)
     want[FROST_STORE_CAPTURE] = capture_slot;
     want[FROST_STORE_CAB] = cab_slot;
     for (unsigned kind = 0; kind < FROST_STORE_KINDS; ++kind) {
-        if (kind == FROST_STORE_CAPTURE ? stage_capture() : stage_cab()) {
+        int good;
+        if (kind == FROST_STORE_CAPTURE) {
+            good = stage_capture();
+        } else {
+            good = stage_cab();
+        }
+        if (good) {
             playing[kind] = wanted(kind);
             continue;
         }
@@ -355,7 +379,12 @@ void frost_native_poll(void)
             continue;
         }
         staged[kind] = wanted(kind);
-        unsigned good = (unsigned)(kind == FROST_STORE_CAPTURE ? stage_capture() : stage_cab());
+        unsigned good;
+        if (kind == FROST_STORE_CAPTURE) {
+            good = (unsigned)stage_capture();
+        } else {
+            good = (unsigned)stage_cab();
+        }
         changing |= good << kind;
         refused[kind] = good ? 0 : staged[kind];
     }

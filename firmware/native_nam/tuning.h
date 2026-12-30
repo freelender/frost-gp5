@@ -8,13 +8,26 @@
  * settings. */
 typedef struct {
     float gate_threshold;
-    float drive_gain, drive_bandwidth, drive_tone, drive_level;
-    float eq_low, eq_mid, eq_high;
-    float wah_base, wah_reach, wah_release;
-    float comp_gain, comp_level;
-    float chorus_depth, chorus_turn, chorus_mix;
-    float delay_feedback, delay_level;
-    float reverb_gain[4], reverb_damp, reverb_mix;
+    float drive_gain;
+    float drive_bandwidth;
+    float drive_tone;
+    float drive_level;
+    float eq_low;
+    float eq_mid;
+    float eq_high;
+    float wah_base;
+    float wah_reach;
+    float wah_release;
+    float comp_gain;
+    float comp_level;
+    float chorus_depth;
+    float chorus_turn;
+    float chorus_mix;
+    float delay_feedback;
+    float delay_level;
+    float reverb_gain[4];
+    float reverb_damp;
+    float reverb_mix;
     uint32_t delay_length; /* half-rate samples */
     uint32_t order;        /* of the effects, see order.h */
 } frost_tuning_t;

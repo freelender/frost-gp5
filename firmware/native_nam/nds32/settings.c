@@ -19,15 +19,20 @@ const frost_setting_t frost_setting[FROST_SETTINGS] = {
 static int shown(unsigned setting, unsigned value)
 {
     const frost_setting_t *s = &frost_setting[setting];
-    return s->low + s->step * (int)(value > s->most ? s->most : value);
+    int low = s->low;
+    int step = s->step;
+    int limited = (int)(value > s->most ? s->most : value);
+    return low + step * limited;
 }
 
 void frost_setting_text(unsigned setting, unsigned value, char text[12])
 {
     const frost_setting_t *s = &frost_setting[setting];
-    int number = shown(setting, value), size = number < 0 ? -number : number;
+    int number = shown(setting, value);
+    int size = number < 0 ? -number : number;
     char digit[8];
-    unsigned digits = 0, least = s->decimals ? 3 : 1;
+    unsigned digits = 0;
+    unsigned least = s->decimals ? 3 : 1;
     while (size || digits < least) {
         digit[digits++] = (char)('0' + size % 10);
         size /= 10;
@@ -78,7 +83,8 @@ static float log2_of(float x)
     } bits = {x};
     int exponent = (int)(bits.u >> 23) - 127;
     bits.u = (bits.u & 0x007fffffu) | 0x3f800000u;
-    float r = (bits.f - 1.41421356f) / (bits.f + 1.41421356f), r2 = r * r;
+    float r = (bits.f - 1.41421356f) / (bits.f + 1.41421356f);
+    float r2 = r * r;
     return (float)exponent + 0.5f +
            2.88539008f * r * (1 + r2 * (1 / 3.0f + r2 * (1 / 5.0f + r2 / 7)));
 }
@@ -108,15 +114,17 @@ void frost_tuning_make(const uint8_t *values, frost_tuning_t *tuning)
     tuning->wah_reach = 0.15f * (float)v[FROST_SET_WAH_SENS];
     tuning->wah_release = 1 / (1 + 48 * (float)v[FROST_SET_WAH_DECAY]);
 
-    float amount = 0.01f * (float)v[FROST_SET_COMP_SENS],
-          output = 0.02f * (float)v[FROST_SET_OUTPUT];
+    float amount = 0.01f * (float)v[FROST_SET_COMP_SENS];
+    float output = 0.02f * (float)v[FROST_SET_OUTPUT];
     tuning->comp_gain = 1 + 15 * amount * amount;
     tuning->comp_level = 0.8f * output * output;
 
     /* SCREAM: the 500k DRIVE pot has a square taper. More drive also lowers the clipping
      * amplifier's bandwidth. */
-    float turn = 0.01f * (float)v[FROST_SET_DRIVE], ohms = 51e3f + 500e3f * turn * turn;
-    float hertz = 1 / (6.2831853f * ohms * 51e-12f), corner = 6.2831853f / 44100;
+    float turn = 0.01f * (float)v[FROST_SET_DRIVE];
+    float ohms = 51e3f + 500e3f * turn * turn;
+    float hertz = 1 / (6.2831853f * ohms * 51e-12f);
+    float corner = 6.2831853f / 44100;
     corner *= hertz > 16000 ? 16000 : hertz;
     tuning->drive_gain = ohms * (1 / 4.7e3f);
     tuning->drive_bandwidth = 1 - power(1 / (1 + corner), 44100 / 48000.0f);

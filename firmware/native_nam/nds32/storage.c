@@ -18,7 +18,9 @@ _Static_assert(FROST_STORE_HEADER + FROST_CAPTURE_BYTES <= FROST_STORE_CAPTURE_B
                "Storage bank size");
 
 typedef struct {
-    uint32_t address, length, crc;
+    uint32_t address;
+    uint32_t length;
+    uint32_t crc;
     char name[FROST_NAME + 1];
 } entry_t;
 
@@ -42,7 +44,8 @@ static entry_t *entry(unsigned kind, unsigned slot)
     if (kind >= FROST_STORE_KINDS || !slot || slot > slots(kind)) {
         return 0;
     }
-    return &entries[(kind == FROST_STORE_CAB ? FROST_CAPTURE_SLOTS : 0) + slot - 1];
+    unsigned first = kind == FROST_STORE_CAB ? FROST_CAPTURE_SLOTS : 0;
+    return &entries[first + slot - 1];
 }
 
 static uint32_t bank_address(unsigned kind, unsigned slot, unsigned bank)
@@ -80,7 +83,8 @@ void frost_store_scan(void)
                 file->crc = header.crc;
                 for (unsigned i = 0; i < FROST_NAME; ++i) {
                     unsigned char c = (unsigned char)header.name[i];
-                    file->name[i] = (char)(c && (c < 32 || c > 126) ? '?' : c);
+                    char shown = c && (c < 32 || c > 126) ? '?' : (char)c;
+                    file->name[i] = shown;
                 }
                 file->name[FROST_NAME] = 0;
             }
@@ -145,10 +149,14 @@ _Static_assert(ORDER_AT < RECORD_WORDS - 1 && FROST_STORED_VALUES % 4 == 0, "Rec
 /* Sector addresses, 0 = none: to be cleared, being cleared, and cleared since the start. Only a
  * sector cleared since the start is used without another erase: after a power cut, a half-erased
  * sector can look empty. */
-static uint32_t due, clearing, cleared;
+static uint32_t due;
+static uint32_t clearing;
+static uint32_t cleared;
 static uint32_t writing[RECORD_WORDS]; /* the record being written */
-static unsigned write_cell, written,
-    part; /* its place, the bytes done and those under way (0 = none) */
+/* its place, the bytes done and those under way (0 = none) */
+static unsigned write_cell;
+static unsigned written;
+static unsigned part;
 
 static uint32_t cell_address(unsigned cell)
 {
@@ -159,7 +167,12 @@ static uint32_t cell_address(unsigned cell)
 static unsigned read_record(unsigned cell, uint32_t *record)
 {
     uint32_t magic = *FROST_FLASH_AT(cell_address(cell));
-    unsigned cells = magic == RECORD_MAGIC ? 2 : magic == OLD_RECORD_MAGIC ? 1 : 0;
+    unsigned cells = 0;
+    if (magic == RECORD_MAGIC) {
+        cells = 2;
+    } else if (magic == OLD_RECORD_MAGIC) {
+        cells = 1;
+    }
     if (!cells || cell % CELLS + cells > CELLS) {
         return 0;
     }
@@ -191,8 +204,12 @@ static unsigned newest_record(uint32_t *record, unsigned *at)
 int frost_settings_load(frost_settings_t *settings)
 {
     uint32_t record[RECORD_WORDS] = {0};
-    due = clearing = cleared = part = 0;
-    unsigned at, cells = newest_record(record, &at);
+    part = 0;
+    cleared = 0;
+    clearing = 0;
+    due = 0;
+    unsigned at;
+    unsigned cells = newest_record(record, &at);
     if (!cells) {
         return 0;
     }
@@ -276,8 +293,12 @@ int frost_settings_save(const frost_settings_t *settings)
     while (part || clearing) {
         frost_settings_tidy();
     }
-    uint32_t last[RECORD_WORDS] = {0}, *record = writing;
-    unsigned at = 0, cells = newest_record(last, &at), sector = at / CELLS, next = at + cells;
+    uint32_t last[RECORD_WORDS] = {0};
+    uint32_t *record = writing;
+    unsigned at = 0;
+    unsigned cells = newest_record(last, &at);
+    unsigned sector = at / CELLS;
+    unsigned next = at + cells;
     for (unsigned word = 0; word < RECORD_WORDS; ++word) {
         record[word] = 0;
     }

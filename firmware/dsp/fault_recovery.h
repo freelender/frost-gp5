@@ -18,7 +18,11 @@
 #define FROST_FAULT_LIMIT 3u
 typedef struct {
     uint32_t at[FROST_FAULT_LIMIT - 1u]; /* sample clock of the previous faults, newest first */
-    uint32_t seen, since, events, recoveries, latched;
+    uint32_t seen;
+    uint32_t since;
+    uint32_t events;
+    uint32_t recoveries;
+    uint32_t latched;
 } FrostFaultRecovery;
 static FrostFaultRecovery frost_fault_recovery FROST_RAM_TAIL;
 /* now: sample clock (fw_process sample_number). Returns 1 when the output was
@@ -52,8 +56,9 @@ FROST_XCODE_TAIL __attribute__((noinline)) static unsigned frost_fault_recover_s
     if ((uint32_t)(now - f->since) < FROST_FAULT_QUIET) {
         return 0;
     }
-    frost_global_eq.z[0] = frost_global_eq.z[1] =
-        0.0f; /* the only history outside the chain's reset */
+    /* the only history outside the chain's reset */
+    frost_global_eq.z[1] = 0.0f;
+    frost_global_eq.z[0] = 0.0f;
     chain->faults = 0;
     line->flags &= ~(uint32_t)FROST_LINE_NUMERIC;
     f->seen = 0;

@@ -4,12 +4,18 @@
 #include <stdint.h>
 #include "firmware/protocol/output_wire.h"
 typedef struct {
-    uint32_t frames, outside_unity, pcm_rails, invalid;
+    uint32_t frames;
+    uint32_t outside_unity;
+    uint32_t pcm_rails;
+    uint32_t invalid;
     float peak;
 } FrostOutputMeter;
 static void frost_output_init(FrostOutputMeter *m)
 {
-    m->frames = m->outside_unity = m->pcm_rails = m->invalid = 0;
+    m->invalid = 0;
+    m->pcm_rails = 0;
+    m->outside_unity = 0;
+    m->frames = 0;
     m->peak = 0.0f;
 }
 static void frost_output_count(uint32_t *n)

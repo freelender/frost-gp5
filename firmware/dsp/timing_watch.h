@@ -3,27 +3,48 @@
 #include "firmware/protocol/timing_wire.h"
 #include "engine/hot_code.h"
 typedef struct {
-    uint32_t ordinal, total, input, process, output, gap, pending, service_id, service_cycles,
-        iteration_cycles;
+    uint32_t ordinal;
+    uint32_t total;
+    uint32_t input;
+    uint32_t process;
+    uint32_t output;
+    uint32_t gap;
+    uint32_t pending;
+    uint32_t service_id;
+    uint32_t service_cycles;
+    uint32_t iteration_cycles;
 } FrostTimingRecord;
 typedef struct {
     FrostTimingRecord records[FROST_TIMING_RECORDS];
-    uint32_t blocks, last_end;
+    uint32_t blocks;
+    uint32_t last_end;
 } FrostTimingTrace;
 static FrostTimingTrace frost_timing;
 /* Rolling per-window load (256 blocks, ~0.37 s): correlates processing cost with
  * dispatched commands. Fixed storage, updated outside the audio kernel. */
 typedef struct {
-    uint32_t seq, blocks, process_sum, process_max, total_max, commands, late, command_cycles;
-    uint32_t profiled, fallback, slot_mask, slot_max[FROST_SLOT_COUNT];
+    uint32_t seq;
+    uint32_t blocks;
+    uint32_t process_sum;
+    uint32_t process_max;
+    uint32_t total_max;
+    uint32_t commands;
+    uint32_t late;
+    uint32_t command_cycles;
+    uint32_t profiled;
+    uint32_t fallback;
+    uint32_t slot_mask;
+    uint32_t slot_max[FROST_SLOT_COUNT];
     /* Effect IDs are wire bytes; 0xffff marks a mixed window internally.
      * Expand that sentinel to UINT32_MAX in replies. Saves 108 bytes across
      * the nine windows without reducing history or changing the wire format. */
     uint16_t slot_type[FROST_SLOT_COUNT];
 } FrostLoadWindow;
 typedef struct {
-    FrostLoadWindow ring[FROST_LOAD_WINDOWS], current;
-    uint32_t seq, skip;
+    FrostLoadWindow ring[FROST_LOAD_WINDOWS];
+    FrostLoadWindow current;
+    uint32_t seq;
+    uint32_t skip;
 } FrostLoadWatch;
 /* Preset-switch settle blanking (blocks): the route-commit overhead (slot
  * init/reset, IR coefficient copies, the overlay plan) lands in the
@@ -101,7 +122,8 @@ static inline void frost_load_init(FrostLoadWatch *l)
         l->ring[i] = zero;
     }
     l->current = zero;
-    l->seq = l->skip = 0;
+    l->skip = 0;
+    l->seq = 0;
 }
 static inline void frost_load_settle(FrostLoadWatch *l)
 {
@@ -140,14 +162,26 @@ frost_load_block(FrostLoadWatch *l, uint32_t process, uint32_t total, uint32_t p
  * word, or FROST_SERVICE_TX/REPORT/RX for queue service, the platform report
  * and receive drain/expiry. Read-only through 0x7f3c. */
 typedef struct {
-    uint32_t id, cycles, iteration, worst_id, worst_cycles, epoch, slot_epoch;
+    uint32_t id;
+    uint32_t cycles;
+    uint32_t iteration;
+    uint32_t worst_id;
+    uint32_t worst_cycles;
+    uint32_t epoch;
+    uint32_t slot_epoch;
     FrostTimingRecord latest_late;
 } FrostServiceWatch;
 static FrostServiceWatch frost_service;
 static inline void frost_service_init(FrostServiceWatch *w)
 {
     FrostTimingRecord zero = {0};
-    w->id = w->cycles = w->iteration = w->worst_id = w->worst_cycles = w->epoch = w->slot_epoch = 0;
+    w->slot_epoch = 0;
+    w->epoch = 0;
+    w->worst_cycles = 0;
+    w->worst_id = 0;
+    w->iteration = 0;
+    w->cycles = 0;
+    w->id = 0;
     w->latest_late = zero;
 }
 static inline uint32_t
@@ -212,8 +246,10 @@ static inline void frost_service_take(FrostServiceWatch *w)
 #endif
 #define FROST_SERVICE_PERIOD 255808u /* 64 samples at 48 kHz, DWT cycles (dsp_usage_wire.h) */
 #define FROST_SERVICE_PATIENCE 24u   /* blocks, ~35 ms */
-static uint32_t frost_service_wait_epoch, frost_service_waits, frost_service_deferred,
-    frost_service_forced;
+static uint32_t frost_service_wait_epoch;
+static uint32_t frost_service_waits;
+static uint32_t frost_service_deferred;
+static uint32_t frost_service_forced;
 static inline unsigned frost_service_room(uint32_t last_end, uint32_t last_total, uint32_t now)
 {
     uint32_t since = now - last_end;
@@ -242,7 +278,8 @@ FROST_COLD static inline void frost_timing_init(FrostTimingTrace *t)
     for (i = 0; i < FROST_TIMING_RECORDS; ++i) {
         t->records[i] = zero;
     }
-    t->blocks = t->last_end = 0;
+    t->last_end = 0;
+    t->blocks = 0;
     frost_service_init(&frost_service);
     frost_load_init(&frost_load);
 }
@@ -272,7 +309,9 @@ static inline void frost_timing_record(FrostTimingTrace *t,
     r.service_id = frost_service.id;
     r.service_cycles = frost_service.cycles;
     r.iteration_cycles = frost_service.iteration;
-    frost_service.id = frost_service.cycles = frost_service.iteration = 0;
+    frost_service.iteration = 0;
+    frost_service.cycles = 0;
+    frost_service.id = 0;
     ++frost_service.epoch;
     t->last_end = end;
     if (r.ordinal <= FROST_TIMING_FIRST) {
@@ -400,11 +439,14 @@ static inline void frost_service_read(const FrostTimingTrace *t,
             v[2] = FROST_SLOT_BAD_REQUEST_ID;
         } else if (index > FROST_TIMING_RECORDS) {
             v[2] = FROST_SLOT_BAD_PARAMETER;
-        } else if (!(index == FROST_TIMING_RECORDS ? w->latest_late.ordinal
-                                                   : t->records[index].ordinal)) {
-            v[2] = FROST_SLOT_INCOMPLETE;
         } else {
-            v[2] = FROST_SLOT_APPLIED;
+            const FrostTimingRecord *wanted =
+                index == FROST_TIMING_RECORDS ? &w->latest_late : &t->records[index];
+            if (!wanted->ordinal) {
+                v[2] = FROST_SLOT_INCOMPLETE;
+            } else {
+                v[2] = FROST_SLOT_APPLIED;
+            }
         }
     }
     if (v[2] == FROST_SLOT_APPLIED) {

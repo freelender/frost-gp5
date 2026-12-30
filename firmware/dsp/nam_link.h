@@ -13,31 +13,64 @@
 #define FROST_IRL_CLOCK() 0u
 #endif
 #include "firmware/native_link/pack20.h"
-#define FROST_NAM_WORDS                                                                            \
-    264u /* 6 + 40 packed, 32 mono recording words at 206; reply: sound, playback at 200 */
+/* 6 + 40 packed, 32 mono recording words at 206; reply: sound, playback at 200 */
+#define FROST_NAM_WORDS 264u
 #define FROST_NAM_RECORD 206u
 #define FROST_NAM_PLAY 200u
 #define FROST_NAM_BYTES (4u + FROST_NAM_WORDS * 4u + FROST_IRL_PAD)
 #define FROST_NAM_BUFFER 1128u
 #define FROST_NAM_SEND 0x334E5246u
 #define FROST_NAM_CAB 0x374E5246u /* no NAM in the chain: only the input, for the cabinet */
-#define FROST_NAM_DRY                                                                              \
-    0x394E5246u /* the NAM is off: its input, for the model's history and an IR block's cabinet */
+/* the NAM is off: its input, for the model's history and an IR block's cabinet */
+#define FROST_NAM_DRY 0x394E5246u
 #define FROST_NAM_RETURN 0x344E5246u
-#define FROST_NAM_IDLE                                                                             \
-    0x384E5246u /* a valid reply without sound: nothing to play, loading or warming up */
+/* a valid reply without sound: nothing to play, loading or warming up */
+#define FROST_NAM_IDLE 0x384E5246u
 #define FROST_NAM_LAG 4u
 typedef struct {
     float *hold;
     float usb_direct_gain;
     uint32_t usb_direct_off;
     float gain;
-    uint32_t block, frame_ok, started, quiet, ready, rxoff, tx, filled, magic, crc, mode;
-    uint32_t good_run, bad_run, t_begin, cyc_run, cyc_max, cyc_prev, cyc_blocks, sync_seen,
-        magic_ok, last_lag, last_tag;
-    uint32_t pause, bad_seq, resyncs, frames_ok, frames_bad, busy, ctl_cycles, switches, kick_min,
-        kick_skips, kick_near, version[2];
-    uint32_t loads, refused, sound, cab, nam;
+    uint32_t block;
+    uint32_t frame_ok;
+    uint32_t started;
+    uint32_t quiet;
+    uint32_t ready;
+    uint32_t rxoff;
+    uint32_t tx;
+    uint32_t filled;
+    uint32_t magic;
+    uint32_t crc;
+    uint32_t mode;
+    uint32_t good_run;
+    uint32_t bad_run;
+    uint32_t t_begin;
+    uint32_t cyc_run;
+    uint32_t cyc_max;
+    uint32_t cyc_prev;
+    uint32_t cyc_blocks;
+    uint32_t sync_seen;
+    uint32_t magic_ok;
+    uint32_t last_lag;
+    uint32_t last_tag;
+    uint32_t pause;
+    uint32_t bad_seq;
+    uint32_t resyncs;
+    uint32_t frames_ok;
+    uint32_t frames_bad;
+    uint32_t busy;
+    uint32_t ctl_cycles;
+    uint32_t switches;
+    uint32_t kick_min;
+    uint32_t kick_skips;
+    uint32_t kick_near;
+    uint32_t version[2];
+    uint32_t loads;
+    uint32_t refused;
+    uint32_t sound;
+    uint32_t cab;
+    uint32_t nam;
 } FrostIrlState;
 #define FROST_MEDIA_RECORD ((uint32_t *)0x1001FE00u)
 #define FROST_MEDIA_PLAY ((uint32_t *)0x1001FF00u)
@@ -72,7 +105,8 @@ void frost_nam_spi_init(void)
     for (a = 0; a < FROST_NAM_BUFFER / 4u; ++a) {
         frost_nam_tx1[a] = 0;
     }
-    frost_nam_tx(0)[0] = frost_nam_tx(1)[0] = FROST_IRL_SYNC_D;
+    frost_nam_tx(1)[0] = FROST_IRL_SYNC_D;
+    frost_nam_tx(0)[0] = FROST_IRL_SYNC_D;
     REG(FROST_IRL_DMA0 + 0x108u) = FROST_IRL_SPI1;
     REG(FROST_IRL_DMA0 + 0x10Cu) = FROST_NAM_RX;
     REG(FROST_IRL_DMA0 + 0x100u) = 0x800200C0u;
@@ -127,7 +161,8 @@ FROST_AUDIO_RAM void frost_nam_check(void)
     FrostIrlState *s = FROST_IRL;
     const uint8_t *r = (const uint8_t *)FROST_NAM_RX;
     unsigned o;
-    s->frame_ok = s->sound = 0;
+    s->sound = 0;
+    s->frame_ok = 0;
     s->magic = 0;
     if (!s->started) {
         return;
@@ -231,7 +266,8 @@ unsigned frost_nam_stream(const float *x, float *y, unsigned on);
 FROST_AUDIO_RAM FROST_NOINLINE unsigned frost_nam_stream(const float *x, float *y, unsigned on)
 {
     FrostIrlState *s = FROST_IRL;
-    frost_nam_send(s, x, on ? FROST_NAM_SEND : FROST_NAM_DRY);
+    uint32_t magic = on ? FROST_NAM_SEND : FROST_NAM_DRY;
+    frost_nam_send(s, x, magic);
     frost_nam_out(s, y, s->sound);
     s->nam = s->block;
     return s->cab;
@@ -264,7 +300,8 @@ void frost_irl_init(void)
         s->hold[i] = 0.0f;
     }
     for (i = 0; i < 64u; ++i) {
-        FROST_MEDIA_RECORD[i] = FROST_MEDIA_PLAY[i] = 0;
+        FROST_MEDIA_PLAY[i] = 0;
+        FROST_MEDIA_RECORD[i] = 0;
     }
     s->usb_direct_gain = 1.0f;
     s->ready = 1u;
@@ -322,7 +359,8 @@ FROST_AUDIO_RAM void frost_irl_block_end(void)
     if (c > s->cyc_max) {
         s->cyc_max = c;
     }
-    if (++s->cyc_blocks >= 750u) {
+    ++s->cyc_blocks;
+    if (s->cyc_blocks >= 750u) {
         s->cyc_prev = s->cyc_max;
         s->cyc_max = 0;
         s->cyc_blocks = 0;
@@ -338,17 +376,24 @@ FROST_AUDIO_RAM void frost_irl_block_end(void)
         }
         ++s->bad_run;
         s->good_run = 0;
-        if (s->started && !s->pause && !s->magic && ++s->bad_seq >= FROST_IRL_RESYNC_BAD) {
-            s->pause = FROST_IRL_RESYNC_PAUSE;
-            s->bad_seq = 0;
-            ++s->resyncs;
-            frost_nam_spi_quiet();
+        if (s->started && !s->pause && !s->magic) {
+            ++s->bad_seq;
+            if (s->bad_seq >= FROST_IRL_RESYNC_BAD) {
+                s->pause = FROST_IRL_RESYNC_PAUSE;
+                s->bad_seq = 0;
+                ++s->resyncs;
+                frost_nam_spi_quiet();
+            }
         }
     }
-    if (s->pause && !--s->pause) {
-        frost_nam_spi_init();
-        s->started = s->frame_ok = 0;
-        s->bad_seq = 0;
+    if (s->pause) {
+        --s->pause;
+        if (!s->pause) {
+            frost_nam_spi_init();
+            s->frame_ok = 0;
+            s->started = 0;
+            s->bad_seq = 0;
+        }
     }
 }
 void frost_irl_flash_control(uint32_t op);
@@ -360,7 +405,10 @@ void frost_irl_flash_control(uint32_t op)
         frost_nam_spi_quiet();
     } else if (op == FROST_IRL_FLASH_RESUME && s->quiet == 2u) {
         frost_nam_spi_init();
-        s->started = s->frame_ok = s->bad_seq = s->pause = 0;
+        s->pause = 0;
+        s->bad_seq = 0;
+        s->frame_ok = 0;
+        s->started = 0;
         s->good_run = 0;
         ++s->resyncs;
         s->quiet = 0;

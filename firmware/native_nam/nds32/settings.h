@@ -31,9 +31,14 @@ enum {
 };
 
 typedef struct {
-    const char *name, *unit;
-    int16_t low, step; /* shown value of 0, and per count; hundredths when decimals is 2 */
-    uint8_t most, initial, decimals;
+    const char *name;
+    const char *unit;
+    /* shown value of 0, and per count; hundredths when decimals is 2 */
+    int16_t low;
+    int16_t step;
+    uint8_t most;
+    uint8_t initial;
+    uint8_t decimals;
 } frost_setting_t;
 
 extern const frost_setting_t frost_setting[FROST_SETTINGS];

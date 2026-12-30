@@ -19,8 +19,8 @@ frost_ovl_plan_init(void)
         dst->size = (uint16_t)(((uintptr_t)src->end - start + 7u) & ~7u);
         dst->entry = (uint16_t)((uintptr_t)src->entry - start);
         if (i < FROST_OVL_RING_FIRST) {
-            frost_ovl_plan_cache.index[dst->type] =
-                (uint8_t)(i + 1u); /* a ring part is not its type's own module */
+            /* a ring part is not its type's own module */
+            frost_ovl_plan_cache.index[dst->type] = (uint8_t)(i + 1u);
         }
     }
     /* Clean amp heads share DELUXE's module, and lead amp heads share JCM800's. */
@@ -111,7 +111,9 @@ static inline __attribute__((always_inline)) unsigned frost_ovl_span(unsigned m)
 FROST_XCODE_TAIL FROST_NOINLINE FROST_COLD static unsigned frost_ovl_split(const uint16_t *size,
                                                                            unsigned n)
 {
-    unsigned i, total = 0, sum = 0;
+    unsigned i;
+    unsigned total = 0;
+    unsigned sum = 0;
     for (i = 0; i < n; ++i) {
         total += size[i];
     }
@@ -120,7 +122,8 @@ FROST_XCODE_TAIL FROST_NOINLINE FROST_COLD static unsigned frost_ovl_split(const
     }
     if (total <= FROST_OVL_POOL + FROST_OVL_POOL2) {
         for (i = 1; i < (1u << n); ++i) {
-            unsigned g = i ^ (i >> 1), bit = (unsigned)__builtin_ctz(i);
+            unsigned g = i ^ (i >> 1);
+            unsigned bit = (unsigned)__builtin_ctz(i);
             if ((g >> bit) & 1u) {
                 sum += size[bit];
             } else {
@@ -139,15 +142,20 @@ frost_ring_check(const unsigned *types); /* below, after everything else in dsp-
 __attribute__((used)) FROST_XCODE_TAIL FROST_NOINLINE FROST_COLD int
 frost_ovl_fits_split(const unsigned *types)
 {
-    unsigned i, n = 0, ring = frost_ring_check(types);
+    unsigned i;
+    unsigned n = 0;
+    unsigned ring = frost_ring_check(types);
     FrostOvlSet seen = {{0}};
     uint16_t size[FROST_SLOTS];
-    ring =
-        ring ? ring - 1u : 0u; /* 2026-12-24: the ring's layout, out of line (frost_ring_check) */
+    /* 2026-12-24: the ring's layout, out of line (frost_ring_check) */
+    ring = ring ? ring - 1u : 0u;
     for (i = 0; i < FROST_SLOTS; ++i) {
-        unsigned t = types[i], m = t < FROST_EFFECTS
-                                       ? frost_ovl_module_of(t, ring)
-                                       : 0u; /* 2026-12-20: a ring part where the layout runs one */
+        unsigned t = types[i];
+        unsigned m = 0u;
+        if (t < FROST_EFFECTS) {
+            /* 2026-12-20: a ring part where the layout runs one */
+            m = frost_ovl_module_of(t, ring);
+        }
         if (!m || FROST_OVL_HAS(seen, m - 1u)) {
             continue;
         }
@@ -165,7 +173,8 @@ frost_ovl_fits_split(const unsigned *types)
 __attribute__((used)) FROST_XCODE_TAIL_APPEND FROST_NOINLINE FROST_COLD unsigned
 frost_ring_check(const unsigned *types)
 {
-    unsigned i, st = 0;
+    unsigned i;
+    unsigned st = 0;
     for (i = 0; i < FROST_SLOTS; ++i) {
         st = frost_ring_step(st, types[i]); /* 2026-12-20: and the tail delays' pairing */
     }
@@ -223,8 +232,10 @@ FROST_XCODE_AFTER_RODATA FROST_NOINLINE FROST_COLD void frost_ovl_map_route_bloc
 }
 FROST_XCODE_AFTER_RODATA FROST_NOINLINE FROST_COLD int frost_ovl_begin_plan(const FrostOvlSet *want)
 {
-    unsigned i, type = FROST_EMPTY;
-    uint64_t low = ~(want->w[0] | (uint64_t)want->w[1] << 32), changed = frost_ovl_loaded_inv ^ low;
+    unsigned i;
+    unsigned type = FROST_EMPTY;
+    uint64_t low = ~(want->w[0] | (uint64_t)want->w[1] << 32);
+    uint64_t changed = frost_ovl_loaded_inv ^ low;
     uint32_t other = 0;
     for (i = 2; i < FROST_OVL_MASK_WORDS; ++i) {
         uint32_t inv = ~want->w[i];
@@ -252,7 +263,10 @@ FROST_XCODE_AFTER_RODATA FROST_NOINLINE FROST_COLD int frost_ovl_begin_plan(cons
 FROST_XCODE_TAIL FROST_NOINLINE FROST_COLD void frost_ovl_plan_load(const void *chain)
 {
     const FrostChain *c = (const FrostChain *)chain;
-    unsigned i, m, top = 0, tail_slots = 0;
+    unsigned i;
+    unsigned m;
+    unsigned top = 0;
+    unsigned tail_slots = 0;
     FrostOvlSet want = {{0}};
     /* The silent commit block leaves the plan to the next one (frost_route_commit_step). */
     if (frost_ovl_defer == FROST_OVL_DEFER_PLAN) {
@@ -267,16 +281,17 @@ FROST_XCODE_TAIL FROST_NOINLINE FROST_COLD void frost_ovl_plan_load(const void *
             tail_slots |= 1u << i; /* 2026-12-24: ANT DELAY and HAVOC too (engine/chain.h) */
         }
     }
-    frost_ring_bind_tails(
-        (FrostChain *)chain,
-        tail_slots); /* 2026-12-20: tail delays and a moved DUCKVERB (engine/chain.h) */
+    /* 2026-12-20: tail delays and a moved DUCKVERB (engine/chain.h) */
+    frost_ring_bind_tails((FrostChain *)chain, tail_slots);
     for (i = 0; i < FROST_SLOTS; ++i) {
-        unsigned t = c->slots[i].type, index;
-        if (t < FROST_EFFECTS &&
-            (index = frost_ovl_module_of(
-                 t, (frost_ring_owner != 0) | (frost_duckverb_rev != 0) << 1)) !=
-                0u) { /* as bound: ring parts */
-            FROST_OVL_ADD(want, index - 1u);
+        unsigned t = c->slots[i].type;
+        if (t < FROST_EFFECTS) {
+            /* as bound: ring parts */
+            unsigned index =
+                frost_ovl_module_of(t, (frost_ring_owner != 0) | (frost_duckverb_rev != 0) << 1);
+            if (index != 0u) {
+                FROST_OVL_ADD(want, index - 1u);
+            }
         }
     }
     if (!frost_ovl_begin_plan(&want)) {
@@ -299,8 +314,13 @@ FROST_XCODE_TAIL FROST_NOINLINE FROST_COLD void frost_ovl_plan_load(const void *
     {
         /* Intervals of the wanted modules in the pool (at most one per slot). Each
          * new module goes to the lowest free candidate: a pool's start or a module end. */
-        FrostOvlSet used, fresh = {{0}};
-        unsigned lo[FROST_SLOTS], hi[FROST_SLOTS], k = 0, kept, full = 0;
+        FrostOvlSet used;
+        FrostOvlSet fresh = {{0}};
+        unsigned lo[FROST_SLOTS];
+        unsigned hi[FROST_SLOTS];
+        unsigned k = 0;
+        unsigned kept;
+        unsigned full = 0;
         for (i = 0; i < FROST_OVL_MASK_WORDS; ++i) {
             used.w[i] = frost_ovl_plan_cache.placed.w[i] & want.w[i];
         }
@@ -313,16 +333,28 @@ FROST_XCODE_TAIL FROST_NOINLINE FROST_COLD void frost_ovl_plan_load(const void *
         kept = k;
         FROST_OVL_EACH(m, want.w[w_] & ~used.w[w_])
         { /* the body only adds the module at hand to `used` */
-            unsigned size, best = FROST_OVL_POOL + FROST_OVL_POOL2, j, q;
+            unsigned size;
+            unsigned best = FROST_OVL_POOL + FROST_OVL_POOL2;
+            unsigned j;
+            unsigned q;
             if (full) {
                 break;
             }
             size = frost_ovl_span(m);
             for (q = 0; q <= k + 1u; ++q) {
-                unsigned at = q < k ? hi[q] : q == k ? 0u : FROST_OVL_POOL, clear = 1;
-                if (at >= best || size > (at < FROST_OVL_POOL ? FROST_OVL_POOL
-                                                              : FROST_OVL_POOL + FROST_OVL_POOL2) -
-                                             at) {
+                unsigned at = FROST_OVL_POOL;
+                unsigned clear = 1;
+                unsigned end; /* of the pool `at` is in */
+                if (q < k) {
+                    at = hi[q];
+                } else if (q == k) {
+                    at = 0u;
+                }
+                if (at >= best) {
+                    continue;
+                }
+                end = at < FROST_OVL_POOL ? FROST_OVL_POOL : FROST_OVL_POOL + FROST_OVL_POOL2;
+                if (size > end - at) {
                     continue;
                 }
                 for (j = 0; j < k; ++j) {
@@ -349,12 +381,15 @@ FROST_XCODE_TAIL FROST_NOINLINE FROST_COLD void frost_ovl_plan_load(const void *
         if (full) { /* packed fallback: rewrites the pools */
             frost_ovl_plan_cache.block_map_bit = 0;
             uint16_t size[FROST_SLOTS];
-            unsigned n = 0, second, next[2] = {0u, FROST_OVL_POOL};
+            unsigned n = 0;
+            unsigned second;
+            unsigned next[2] = {0u, FROST_OVL_POOL};
             FROST_OVL_EACH(m, want.w[w_])
             size[n++] = (uint16_t)frost_ovl_span(m); /* at most one per slot */
             second = frost_ovl_split(size, n);
             for (i = 0; i < FROST_OVL_MASK_WORDS; ++i) {
-                used.w[i] = fresh.w[i] = 0;
+                fresh.w[i] = 0;
+                used.w[i] = 0;
             }
             n = 0;
             FROST_OVL_EACH(m, want.w[w_])
@@ -382,7 +417,9 @@ FROST_XCODE_TAIL FROST_NOINLINE FROST_COLD void frost_ovl_plan_load(const void *
             }
             FROST_OVL_EACH(m, stale.w[w_])
             {
-                unsigned b, e, j;
+                unsigned b;
+                unsigned e;
+                unsigned j;
                 b = frost_ovl_plan_cache.at[m];
                 e = b + frost_ovl_span(m);
                 for (j = kept; j < k; ++j) {

@@ -14,7 +14,11 @@ FROST_XCODE FROST_COLD void frost_ir_file_command(const uint8_t *p, unsigned n, 
     reply[1] = 0x7f;
     reply[2] = 32;
     frost_wire_put32(reply + 4, 1);
-    frost_wire_put32(reply + 8, n >= 12 ? frost_wire_get32(p + 8) : 0);
+    uint32_t token = 0;
+    if (n >= 12) {
+        token = frost_wire_get32(p + 8);
+    }
+    frost_wire_put32(reply + 8, token);
     frost_wire_put32(reply + 12, FROST_SLOT_BAD_OPERATION);
     frost_wire_put32(reply + 16, FROST_IR_IDLE);
 }

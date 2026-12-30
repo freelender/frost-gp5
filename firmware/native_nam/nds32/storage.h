@@ -40,15 +40,23 @@ enum { FROST_STORE_CAPTURE, FROST_STORE_CAB, FROST_STORE_KINDS };
 #define FROST_STORE_MAGIC 0x31464E46u /* "FNF1" */
 
 typedef struct {
-    uint32_t magic, sequence, what; /* what: kind | slot (from 1) << 8 | version << 16 */
-    uint32_t length, crc;           /* the data after the header */
+    uint32_t magic;
+    uint32_t sequence;
+    uint32_t what; /* what: kind | slot (from 1) << 8 | version << 16 */
+    /* the data after the header */
+    uint32_t length;
+    uint32_t crc;
     char name[32];
-    uint32_t zero[2], check; /* CRC-32 of the 60 bytes before it */
+    uint32_t zero[2];
+    uint32_t check; /* CRC-32 of the 60 bytes before it */
 } frost_store_header_t;
 
 typedef struct {
-    uint32_t mask, capture, cab; /* stages on; file slots, 0 = built in */
-    uint32_t count;              /* effect settings known to the firmware that saved this */
+    /* stages on; file slots, 0 = built in */
+    uint32_t mask;
+    uint32_t capture;
+    uint32_t cab;
+    uint32_t count; /* effect settings known to the firmware that saved this */
     uint8_t value[FROST_STORED_VALUES];
     uint32_t order; /* of the effects (order.h), 0 = saved before they could move */
 } frost_settings_t;

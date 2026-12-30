@@ -12,12 +12,19 @@
 #endif
 /* Measures the platform mono argument, not the individual ADC/DMA lanes. */
 typedef struct {
-    uint32_t frames, peak, rails, nonzero;
-    int32_t minimum, maximum;
+    uint32_t frames;
+    uint32_t peak;
+    uint32_t rails;
+    uint32_t nonzero;
+    int32_t minimum;
+    int32_t maximum;
 } FrostInputMeter;
 static void frost_input_init(FrostInputMeter *m)
 {
-    m->frames = m->peak = m->rails = m->nonzero = 0;
+    m->nonzero = 0;
+    m->rails = 0;
+    m->peak = 0;
+    m->frames = 0;
     m->minimum = 2147483647;
     m->maximum = (-2147483647 - 1);
 }

@@ -12,7 +12,13 @@
 #endif
 #define FROST_PROFILE_SLOT(slot, type, begin, end) frost_slot_load_note(slot, type, begin, end)
 #define FROST_PROFILE_BLOCK(is_fallback)                                                           \
-    ((is_fallback) ? ++frost_load.current.fallback : ++frost_load.current.profiled)
+    do {                                                                                           \
+        if (is_fallback) {                                                                         \
+            ++frost_load.current.fallback;                                                         \
+        } else {                                                                                   \
+            ++frost_load.current.profiled;                                                         \
+        }                                                                                          \
+    } while (0)
 #define FROST_LIBRARY_KERNELS_LATE 1
 #ifdef FROST_OVERLAYS
 void frost_ovl_load(const void *chain);
@@ -41,11 +47,10 @@ extern unsigned frost_ovl_defer;
 #define FROST_OVL_DEFER_PLAN 2u
 #define FROST_OVL_DEFER_MAP 3u
 #define FROST_ROUTE_COMMIT_DEFER(on) (frost_ovl_defer = (on) ? FROST_OVL_DEFER_PLAN : 0u)
-#define FROST_ROUTE_COMMIT_STEP(budget)                                                            \
-    frost_ovl_copy_step(budget) /* hands a pending plan or map to frost_route_commit_step */
-#define FROST_ROUTE_ADMIT(types)                                                                   \
-    frost_ovl_fits(types) /* 32h: refuse chains the pool cannot hold                               \
-                           */
+/* hands a pending plan or map to frost_route_commit_step */
+#define FROST_ROUTE_COMMIT_STEP(budget) frost_ovl_copy_step(budget)
+/* 32h: refuse chains the pool cannot hold */
+#define FROST_ROUTE_ADMIT(types) frost_ovl_fits(types)
 /* Route writes admit through the LARGE helper directly (route_large.c); the
  * pinned flash entry stays for the preset path and the flash originals. */
 __attribute__((pure)) int frost_ovl_fits_cached(const unsigned *types);
@@ -114,7 +119,10 @@ FROST_GAP_OR(__attribute__((section(".frost_quick_cold"), noinline)))
 #endif
 FROST_COLD int frost_quick_builtin(FrostPreset *p)
 {
-    unsigned i, j, b = 0, taps = FROST_TEST_IR_STORED;
+    unsigned i;
+    unsigned j;
+    unsigned b = 0;
+    unsigned taps = FROST_TEST_IR_STORED;
 #ifndef FROST_IR_LINK
     if (taps > 128u) {
         taps = 128u;
@@ -217,15 +225,17 @@ static FrostSlotProtocol slot_protocol;
  * old place, so the delay, reverb and chain state keep their addresses. */
 #if defined(FROST_OVERLAYS) && defined(FROST_LARGE_CODE) && defined(__arm__) &&                    \
     defined(GP5_FIRMWARE)
-static FrostPresetTransfer preset_transfer
-    FROST_RAM_TAIL_APPEND; /* LARGE tail, zeroed at start-up */
+/* LARGE tail, zeroed at start-up */
+static FrostPresetTransfer preset_transfer FROST_RAM_TAIL_APPEND;
 #else
 static FrostPresetTransfer preset_transfer GP5_LARGE;
 #endif
 #else
 static FrostPresetTransfer preset_transfer;
 #endif
-static uint32_t rejected, commands, sample_number;
+static uint32_t rejected;
+static uint32_t commands;
+static uint32_t sample_number;
 #if defined(FROST_IR_FFT_SPLIT_SPECTRUM) && !(defined(FROST_IR_LINK) && defined(GP5_LARGE))
 #ifdef GP5_LARGE
 static float frost_ir_fft_spectrum[FROST_IR_FFT_PARTS][FROST_IR_FFT_SIZE] GP5_LARGE;
@@ -244,18 +254,18 @@ static float frost_ir_fft_spectrum[FROST_IR_FFT_PARTS][FROST_IR_FFT_SIZE];
  * (frost_ovl_fits, the loader's own size arithmetic; FROST_SLOT_CHAIN_FULL
  * otherwise). Before the first load every entry is NULL and overlay types
  * pass their input; a module that still does not fit counts an overflow. */
-#define FROST_OVL_POOL                                                                             \
-    10496u /* NAM STANDARD antiderivative anti-aliasing and the fused NAM cascades: +448 (>= the   \
-              NAM overlay's growth) so every chain that fit still fits; 10496 = 0xA4<<6 is a Thumb \
-              immediate like 10048, so the compare keeps its size and LARGE code does not move.    \
-              The array is 32 bytes longer (unused): with preset_transfer moved to the LARGE tail, \
-              every LARGE object after the pool keeps its earlier address; a shift of +576 or      \
-              +1024 there made route adds late on the pedal (2026-12-07). half-rate SPACE wrapper  \
-              in LARGE: -64 (2026-12-01). nine slots: +2256 from the 750 ms delay ring (was 7856). \
-              32l: was 8960; 256 bytes to frost_ovl_kernel; beta.10: 768 to the tail code (LARGE); \
-              drives2: 16 and BASS-era: 64 to frost_ovl_kernel (room for 16 more effects) */
-static uint32_t frost_ovl_pool[(FROST_OVL_POOL + 32u) /
-                               4u] FROST_LARGE_WORKSPACE; /* + 32 unused: see FROST_OVL_POOL */
+/* NAM STANDARD antiderivative anti-aliasing and the fused NAM cascades: +448 (>= the
+ * NAM overlay's growth) so every chain that fit still fits; 10496 = 0xA4<<6 is a Thumb
+ * immediate like 10048, so the compare keeps its size and LARGE code does not move.
+ * The array is 32 bytes longer (unused): with preset_transfer moved to the LARGE tail,
+ * every LARGE object after the pool keeps its earlier address; a shift of +576 or
+ * +1024 there made route adds late on the pedal (2026-12-07). half-rate SPACE wrapper
+ * in LARGE: -64 (2026-12-01). nine slots: +2256 from the 750 ms delay ring (was 7856).
+ * 32l: was 8960; 256 bytes to frost_ovl_kernel; beta.10: 768 to the tail code (LARGE);
+ * drives2: 16 and BASS-era: 64 to frost_ovl_kernel (room for 16 more effects) */
+#define FROST_OVL_POOL 10496u
+/* + 32 unused: see FROST_OVL_POOL */
+static uint32_t frost_ovl_pool[(FROST_OVL_POOL + 32u) / 4u] FROST_LARGE_WORKSPACE;
 /* 2026-12-12: a second pool in the free end of LARGE, so no existing object moves. Pool offsets run
  * on from the first pool (FROST_OVL_POOL = the start of the second); a module never crosses from
  * one into the other. The first pool fills first: a chain that fitted it loads as before. */
@@ -378,15 +388,18 @@ static inline __attribute__((always_inline)) uint8_t *frost_ovl_at(unsigned offs
     M(shimmer_ring, FROST_SHIMMER, frost_shimmer_ring_sample)                                      \
     M(reverse_ring, FROST_REVERSE, frost_reverse_ring_sample)
 typedef char frost_side_block_matches[(GP5_BLOCK == FROST_SIDE_BLOCK) ? 1 : -1];
-#define FROST_OVL_EXTERN(id, type, fn) extern char __ovl_##id##_start[], __ovl_##id##_end[];
+#define FROST_OVL_EXTERN(id, type, fn)                                                             \
+    extern char __ovl_##id##_start[];                                                              \
+    extern char __ovl_##id##_end[];
 FROST_OVL_MODULES(FROST_OVL_EXTERN)
 FROST_OVL_RING_MODULES(FROST_OVL_EXTERN)
 #define FROST_OVL_ONE(id, type, fn) +1u
-#define FROST_OVL_RING_FIRST                                                                       \
-    (0u FROST_OVL_MODULES(FROST_OVL_ONE)) /* the row of the first ring part */
+/* the row of the first ring part */
+#define FROST_OVL_RING_FIRST (0u FROST_OVL_MODULES(FROST_OVL_ONE))
 typedef struct {
     unsigned type;
-    const char *start, *end;
+    const char *start;
+    const char *end;
     const void *entry;
 } FrostOvlModule;
 #define FROST_OVL_ROW(id, type, fn) {type, __ovl_##id##_start, __ovl_##id##_end, (const void *)fn},
@@ -416,20 +429,24 @@ typedef struct {
     uint16_t start8; /* address / 8 */
     uint16_t size;   /* bytes, rounded up to 8 (the room it takes in a pool) */
     uint16_t entry;  /* the sample entry from the module's start, Thumb bit included */
-    uint8_t type, unused;
+    uint8_t type;
+    uint8_t unused;
 } FrostOvlRow;
 typedef struct {
     uint8_t index[FROST_EFFECT_CAPACITY];
     FrostOvlRow modules[FROST_MODULE_CAPACITY]; /* index first: the admission loop reads it with the
                                                    shortest load */
     uint16_t first; /* the first module the copy writes (at most FROST_OVL_MODULE_COUNT) */
-    uint8_t block_map_type,
-        block_map_bit; /* a single TREM or DIGI change: its type and 1 + its module's bit in word 0
-                        * (0: none). 2026-12-21: the two bytes of what was an unsigned `first`,
-                        * since the meters took the last unused words */
-    FrostOvlSet placed, copy_mask; /* modules intact in the pool; modules the current copy writes */
-    uint32_t loaded_inv_high[FROST_OVL_MASK_WORDS -
-                             2u];       /* frost_ovl_loaded_inv goes on here: VARS does not grow */
+    /* a single TREM or DIGI change: its type and 1 + its module's bit in word 0
+     * (0: none). 2026-12-21: the two bytes of what was an unsigned `first`,
+     * since the meters took the last unused words */
+    uint8_t block_map_type;
+    uint8_t block_map_bit;
+    /* modules intact in the pool; modules the current copy writes */
+    FrostOvlSet placed;
+    FrostOvlSet copy_mask;
+    /* frost_ovl_loaded_inv goes on here: VARS does not grow */
+    uint32_t loaded_inv_high[FROST_OVL_MASK_WORDS - 2u];
     uint16_t at[FROST_MODULE_CAPACITY]; /* pool offset of each placed module */
     FrostMeterHeld meter; /* the level meters' held peaks (frost_meter_held). Was uint32_t
                            * unused[2], which keeps preset_transfer and all after it,
@@ -441,8 +458,8 @@ typedef struct {
  * object in LARGE. */
 typedef char FrostOvlPlanCacheSize[(sizeof(FrostOvlPlanCache) == 1252u) ? 1 : -1];
 extern FrostOvlPlanCache frost_ovl_plan_cache;
-#define frost_meter_held                                                                           \
-    (frost_ovl_plan_cache.meter) /* the level meters' held peaks: see FrostMeterHeld */
+/* the level meters' held peaks: see FrostMeterHeld */
+#define frost_meter_held (frost_ovl_plan_cache.meter)
 /* The module of type t (1-based, 0: none) in a chain whose ring layout is `layout`
  * (engine/metadata.h frost_ring_layout): bit 0, a tail delay shares the ring with an owner, and the
  * pair's types run their ring parts where they have one (FROST_OVL_RING_MODULES); bit 1, a DUCKVERB
@@ -450,8 +467,15 @@ extern FrostOvlPlanCache frost_ovl_plan_cache;
 static inline __attribute__((always_inline)) unsigned frost_ovl_module_of(unsigned t,
                                                                           unsigned layout)
 {
-    unsigned i, m = frost_ovl_plan_cache.index[t];
-    if (t == FROST_DUCKVERB ? (layout & 2u) : (layout & 1u) && frost_type_is_delay(t)) {
+    unsigned i;
+    unsigned m = frost_ovl_plan_cache.index[t];
+    unsigned ring_part;
+    if (t == FROST_DUCKVERB) {
+        ring_part = layout & 2u;
+    } else {
+        ring_part = (layout & 1u) && frost_type_is_delay(t);
+    }
+    if (ring_part) {
         for (i = FROST_OVL_RING_FIRST; i < FROST_OVL_MODULE_COUNT; ++i) {
             if (frost_ovl_plan_cache.modules[i].type == t) {
                 m = i + 1u;
@@ -469,7 +493,8 @@ static inline __attribute__((always_inline)) unsigned frost_ovl_ring_layout(cons
 void frost_ovl_plan_load(const void *chain);
 void frost_ovl_plan_init(void);
 void frost_ovl_plan_copy_start(void);
-uint32_t frost_ovl_overflows, frost_ovl_loaded_bytes;
+uint32_t frost_ovl_overflows;
+uint32_t frost_ovl_loaded_bytes;
 uint64_t frost_ovl_loaded_inv; /* inverted set of the loaded modules: 0..63; the rest in
                                   frost_ovl_plan_cache.loaded_inv_high */
 /* All seven amp-head types share one relocatable kernel. Local state carries
@@ -495,10 +520,12 @@ int frost_ovl_fits_split(
     const unsigned *types); /* overlay_plan.h: over the first pool, do two pools hold it? */
 FROST_LARGE_ONLY FROST_NOINLINE int frost_ovl_fits_cached(const unsigned *types)
 {
-    unsigned i, need = 0;
+    unsigned i;
+    unsigned need = 0;
     uint32_t seen[FROST_OVL_MASK_WORDS] = {1u}; /* index 0, a resident type, needs no room */
     for (i = 0; i < FROST_SLOTS; ++i) {
-        unsigned t = types[i], m;
+        unsigned t = types[i];
+        unsigned m;
         uint32_t bit;
         if (t >= FROST_EFFECTS) {
             continue;
@@ -660,7 +687,8 @@ FROST_GAP_OR() FROST_COLD int frost_ovl_fits(const unsigned *types)
     B(FROST_PINGPONG, frost_pingpong_ring_sample, frost_pingpong_ring_block) /* the ring parts' */
 typedef struct {
     unsigned type;
-    const void *sample, *block;
+    const void *sample;
+    const void *block;
 } FrostOvlBlockRow;
 #define FROST_OVL_BLOCK_ROW(type, sample, block) {type, (const void *)sample, (const void *)block},
 static const FrostOvlBlockRow frost_ovl_block_rows[] FROST_XDATA = {
@@ -687,9 +715,17 @@ FROST_XCODE void frost_ovl_map_blocks(void)
     for (i = 0; i < sizeof frost_ovl_ring_block_rows / sizeof frost_ovl_ring_block_rows[0]; ++i) {
         const FrostOvlBlockRow *r = &frost_ovl_ring_block_rows[i];
         FrostOvlKernel k = frost_ovl_kernel[r->type];
-        if (k && (r->type == FROST_DUCKVERB ? frost_duckverb_rev != 0 : frost_ring_owner != 0)) {
-            frost_ovl_block[r->type] =
-                (FrostBlockFn)((uintptr_t)k + ((uintptr_t)r->block - (uintptr_t)r->sample));
+        if (k) {
+            unsigned ring_part;
+            if (r->type == FROST_DUCKVERB) {
+                ring_part = frost_duckverb_rev != 0;
+            } else {
+                ring_part = frost_ring_owner != 0;
+            }
+            if (ring_part) {
+                frost_ovl_block[r->type] =
+                    (FrostBlockFn)((uintptr_t)k + ((uintptr_t)r->block - (uintptr_t)r->sample));
+            }
         }
     }
     frost_ts_block_kernel = frost_ovl_block[FROST_TS];
@@ -699,7 +735,9 @@ FROST_XCODE void frost_ovl_map_blocks(void)
  * the pool offsets and every kernel pointer; only the bytes are copied here).
  * Zeroed at start-up, after every existing LARGE object, so nothing moves. */
 typedef struct {
-    uint32_t active, module, offset;
+    uint32_t active;
+    uint32_t module;
+    uint32_t offset;
     uint8_t *pos;
 } FrostOvlCopy;
 /* active: 0 idle, 1 copying; while a silent commit defers it, 2 the plan and
@@ -708,8 +746,8 @@ typedef struct {
 #define FROST_OVL_PLAN_PENDING 2u
 #define FROST_OVL_MAP_PENDING 3u
 static FrostOvlCopy frost_ovl_copy FROST_RAM_TAIL;
-unsigned frost_ovl_defer
-    FROST_RAM_TAIL; /* FROST_OVL_DEFER_*: what frost_ovl_load leaves to the steps */
+/* FROST_OVL_DEFER_*: what frost_ovl_load leaves to the steps */
+unsigned frost_ovl_defer FROST_RAM_TAIL;
 /* Copies at most `budget` bytes (rounded down to words) of the planned modules,
  * in the loader's order and with its offsets and overflow rule. Returns 1 while
  * bytes remain; budget 0 only reports. Word copies: the old single memcpy read
@@ -745,8 +783,8 @@ FROST_XCODE_TAIL FROST_COLD __attribute__((noinline)) unsigned frost_ovl_copy_st
             c->offset = 0;
             continue;
         }
-        c->pos =
-            frost_ovl_at(frost_ovl_plan_cache.at[c->module]); /* the planner placed it: it fits */
+        /* the planner placed it: it fits */
+        c->pos = frost_ovl_at(frost_ovl_plan_cache.at[c->module]);
         {
             const uint8_t *src = (const uint8_t *)o->start + c->offset;
             uint8_t *dst = c->pos + c->offset;
@@ -770,10 +808,12 @@ FROST_XCODE_TAIL FROST_COLD __attribute__((noinline)) unsigned frost_ovl_copy_st
                                      : "r4", "r5", "r6", "r7", "cc", "memory");
                 }
 #endif
-                for (; src != stop; src += 4u, dst += 4u) {
+                while (src != stop) {
                     uint32_t w;
                     __builtin_memcpy(&w, src, 4u);
                     __builtin_memcpy(dst, &w, 4u);
+                    src += 4u;
+                    dst += 4u;
                 }
             }
             c->offset += 4u * words;
@@ -854,7 +894,11 @@ FROST_HOT static unsigned frost_line_ir_ok(const FrostInstance *slot)
 #else
     {
         const FrostIRFFT *f = frost_ir_fft_of(ir);
-        return ir->taps <= (f && f->parts ? FROST_IR_FFT_PARTS * FROST_IR_FFT_BLOCK : 128u);
+        unsigned longest = 128u;
+        if (f && f->parts) {
+            longest = FROST_IR_FFT_PARTS * FROST_IR_FFT_BLOCK;
+        }
+        return ir->taps <= longest;
     }
 #endif
 }
@@ -872,16 +916,21 @@ FROST_HOT static unsigned frost_line_route_ok(void)
 static const unsigned frost_bench_mute = 1;
 #endif
 /* Stage 2b global input gain (linear; the audio path glides to the target). */
-static float frost_in_gain = 1.0f, frost_in_gain_target = 1.0f;
+static float frost_in_gain = 1.0f;
+static float frost_in_gain_target = 1.0f;
 /* Expression pedal input volume (expression_wire.h kind 2): pedal position 0..1 (target,
  * written by the command), the ramp toward it, its step per block and the blocks since
  * the target last changed. Set in fw_init (LARGE is zeroed at start-up). */
 typedef struct {
-    float target, last, ramp, step, blocks;
+    float target;
+    float last;
+    float ramp;
+    float step;
+    float blocks;
 } FrostExprVolume;
 #ifdef GP5_LARGE
-static FrostExprVolume frost_expr_volume __attribute__((
-    section(".frost_ram_last.expr"))); /* after frost_ovl_pool2: no LARGE address moves */
+/* after frost_ovl_pool2: no LARGE address moves */
+static FrostExprVolume frost_expr_volume __attribute__((section(".frost_ram_last.expr")));
 #else
 static FrostExprVolume frost_expr_volume;
 #endif
@@ -900,8 +949,8 @@ FROST_NOINLINE float frost_expr_volume_gain(void)
     float t = v->target;
     float r;
     if (t != v->last) {
-        v->step =
-            (t - v->ramp) / (v->blocks < FROST_EXPR_RAMP_MIN ? FROST_EXPR_RAMP_MIN : v->blocks);
+        float blocks = v->blocks < FROST_EXPR_RAMP_MIN ? FROST_EXPR_RAMP_MIN : v->blocks;
+        v->step = (t - v->ramp) / blocks;
         v->last = t;
         v->blocks = 0.0f;
     }
@@ -973,7 +1022,11 @@ frost_output_blend(const float *dry, float *wet, unsigned phase, unsigned positi
                 frost_side[i] *= b;
             }
             if (wide) {
-                frost_side[i] = (side ? frost_side[i] : 0.0f) + w * (a - e);
+                float sides = 0.0f;
+                if (side) {
+                    sides = frost_side[i];
+                }
+                frost_side[i] = sides + w * (a - e);
             }
         }
         if (wide) {
@@ -1042,10 +1095,13 @@ FROST_COLD static void fw_init(void)
 {
     frost_bypass_mix = 0.0f;
     frost_global_eq_init();
-    frost_expr_volume.target = frost_expr_volume.last = frost_expr_volume.ramp = 1.0f;
+    frost_expr_volume.ramp = 1.0f;
+    frost_expr_volume.last = 1.0f;
+    frost_expr_volume.target = 1.0f;
     frost_expr_volume.step = 0.0f;
     frost_expr_volume.blocks = FROST_EXPR_RAMP_MAX;
-    frost_in_gain = frost_in_gain_target = 1.0f;
+    frost_in_gain_target = 1.0f;
+    frost_in_gain = 1.0f;
     frost_global_gain_ddb = 0;
     frost_global_mode = 0;
     frost_stereo_output = 0;
@@ -1088,14 +1144,15 @@ FROST_COLD static void fw_init(void)
     frost_meter_held.input = 0u;
     frost_meter_held.output = 0.0f;
     frost_chain_init(&frost_chain);
-    rejected = commands = sample_number = 0;
+    sample_number = 0;
+    commands = 0;
+    rejected = 0;
 #if !(defined(FROST_IR_LINK) && defined(GP5_LARGE))
 #ifdef FROST_IR_FFT_SPLIT_SPECTRUM
     frost_ir_fft_workspace.spectrum = frost_ir_fft_spectrum;
 #endif
-    (void)frost_ir_bind_fft(
-        &frost_chain.ir_pool[0],
-        &frost_ir_fft_workspace); /* = frost_chain_bind_ir_fft(...,1) before start */
+    /* = frost_chain_bind_ir_fft(...,1) before start */
+    (void)frost_ir_bind_fft(&frost_chain.ir_pool[0], &frost_ir_fft_workspace);
 #endif
     (void)frost_chain_bind_delay(&frost_chain, &frost_delay_workspace);
     (void)frost_chain_bind_modulation(&frost_chain, frost_modulation_pool);
@@ -1153,7 +1210,10 @@ fw_process(const int32_t *in, int32_t *left, int32_t *right)
     unsigned position = frost_chain.fade_position;
     frost_side = side; /* beta.14: this block's stereo side signal (engine/stereo.h) */
     /* The tuner (output muted anyway) hears the full input, so it works with the pedal at heel. */
-    target = frost_in_gain_target * (FROST_TUNER_ACTIVE ? 1.0f : target);
+    if (FROST_TUNER_ACTIVE) {
+        target = 1.0f;
+    }
+    target = frost_in_gain_target * target;
     /* Glide toward the target, ramped across the block (an expression volume sweep must not step).
      */
     if (g != target) {
@@ -1230,9 +1290,8 @@ fw_process(const int32_t *in, int32_t *left, int32_t *right)
         }
 #if defined(__arm__) && defined(GP5_FIRMWARE)
         /* Keeps fw_process at its 0x538 bytes (later LARGE code must not move); jumped over. */
-        __asm__ volatile(
-            "b 1f\n\t.rept 39\n\tnop\n\t.endr\n1:"); /* 87 before the expression volume ramp call
-                                                        (+88 B), 43 before side_used */
+        /* 87 before the expression volume ramp call (+88 B), 43 before side_used */
+        __asm__ volatile("b 1f\n\t.rept 39\n\tnop\n\t.endr\n1:");
 #endif
     }
 #ifdef FROST_IR_LINK
@@ -1253,11 +1312,14 @@ fw_process(const int32_t *in, int32_t *left, int32_t *right)
             left[i] = frost_output_pack(wet[i]);
             right[i] = frost_output_pack(-wet[i]);
         } else {
-            left[i] = right[i] = frost_output_pack(wet[i]);
+            int32_t packed = frost_output_pack(wet[i]);
+            right[i] = packed;
+            left[i] = packed;
         }
 #else
         (void)frost_output_sample(&frost_output_meter, wet[i]);
-        left[i] = right[i] = 0;
+        right[i] = 0;
+        left[i] = 0;
 #endif
     }
 #ifdef FROST_LINE_TEST
@@ -1269,7 +1331,8 @@ fw_process(const int32_t *in, int32_t *left, int32_t *right)
      * Ordinary finite clipping remains recoverable; numeric faults do not. */
     if (line_output.flags) {
         for (i = 0; i < GP5_BLOCK; ++i) {
-            left[i] = right[i] = 0;
+            right[i] = 0;
+            left[i] = 0;
         }
     }
 #endif
@@ -1336,10 +1399,11 @@ FROST_CTL_RAM static void frost_slot_command_ram(const uint8_t *p, uint32_t n)
     uint32_t status;
     unsigned bytes = FROST_SLOT_REPLY_BYTES;
     if ((n == 12u || n == 16u) && p[0] == 0x4d && p[1] == 0x7f) {
-        status =
-            n == 16u
-                ? quick_preset_prepare(&preset_transfer, &slot_protocol, &frost_chain, p, reply)
-                : quick_preset_status(&preset_transfer, &slot_protocol, &frost_chain, p, reply);
+        if (n == 16u) {
+            status = quick_preset_prepare(&preset_transfer, &slot_protocol, &frost_chain, p, reply);
+        } else {
+            status = quick_preset_status(&preset_transfer, &slot_protocol, &frost_chain, p, reply);
+        }
         bytes = FROST_QUICK_REPLY_BYTES;
         if (status != FROST_SLOT_APPLIED && status != FROST_SLOT_REPLAYED &&
             status != FROST_SLOT_ACCEPTED) {
@@ -1401,13 +1465,14 @@ FROST_XCODE_TAIL_APPEND FROST_NOINLINE void frost_tuner_ring_back(void)
     }
     frost_delay_reset(&frost_delay_workspace);
     for (i = 0; i < FROST_SLOTS; ++i) {
-        frost_instance_reset_history(
-            &frost_chain.slots[i]); /* delay blocks first need theirs: the ring is new */
+        /* delay blocks first need theirs: the ring is new */
+        frost_instance_reset_history(&frost_chain.slots[i]);
     }
     frost_in_gain = frost_in_gain_target * r * r; /* = fw_process's target without the tuner */
 #ifdef FROST_LINE_TEST
-    line_output.gain = 0u; /* safety net: the master output ramps back up from silence over ~370 ms
-                              (frost_line_render) */
+    /* safety net: the master output ramps back up from silence over ~370 ms
+     * (frost_line_render) */
+    line_output.gain = 0u;
 #endif
 }
 /* The input (0x7f36) and output (0x7f35) meters. Version 1 reads the peak since boot, as before.
@@ -1725,7 +1790,9 @@ static int fw_command(uint32_t cmd, const uint8_t *p, uint32_t n)
         return 1;
     }
     if (cmd == 0x7f33 && n == 4) {
-        GP5_CYCLES_LAST = GP5_CYCLES_WORST = GP5_LATE_BLOCKS = 0;
+        GP5_LATE_BLOCKS = 0;
+        GP5_CYCLES_WORST = 0;
+        GP5_CYCLES_LAST = 0;
         gp5_ack();
         return 1;
     }
@@ -1734,7 +1801,10 @@ static int fw_command(uint32_t cmd, const uint8_t *p, uint32_t n)
         /* 31e/31f: read-only, bounded FNV-1a of memory-mapped DSP flash.
          * Little-endian reply words: [cmd|16<<16][token][status][fnv]. In range
          * iff 1<=len<=CHUNK and LOW<=a and a+len<=HIGH (unsigned wrap rejects a<LOW). */
-        uint32_t r[4], a = gp5_get32(p + 8), len = gp5_get32(p + 12), h = 0x811c9dc5u;
+        uint32_t r[4];
+        uint32_t a = gp5_get32(p + 8);
+        uint32_t len = gp5_get32(p + 12);
+        uint32_t h = 0x811c9dc5u;
         r[0] = FROST_FLASH_HASH_COMMAND | 16u << 16;
         r[1] = gp5_get32(p + 4);
         r[2] = 1u;
@@ -1791,10 +1861,8 @@ static int fw_command(uint32_t cmd, const uint8_t *p, uint32_t n)
             } else {
                 frost_global_gain_ddb = (int32_t)v[3];
                 frost_global_mode = v[5];
-                frost_stereo_output =
-                    (v[5] & 1u) &&
-                    !(v[5] &
-                      FROST_GLOBAL_BALANCED); /* STEREO enables side signals; BALANCED runs mono */
+                /* STEREO enables side signals; BALANCED runs mono */
+                frost_stereo_output = (v[5] & 1u) && !(v[5] & FROST_GLOBAL_BALANCED);
                 frost_in_gain_target = frost_db_to_gain((float)frost_global_gain_ddb * 0.1f);
                 status = FROST_SLOT_APPLIED;
             }
@@ -1918,10 +1986,12 @@ static int fw_command(uint32_t cmd, const uint8_t *p, uint32_t n)
         reply[1] = 0x7f;
         reply[2] = FROST_TUNER_REPLY_BYTES;
         {
-            union {
+            union float_bits {
                 float f;
                 uint32_t u;
-            } fq, cl;
+            };
+            union float_bits fq;
+            union float_bits cl;
             uint32_t r[7];
             fq.f = FROST_TUNER_FREQ;
             cl.f = FROST_TUNER_CLARITY;
@@ -1964,7 +2034,8 @@ FROST_GAP_OR(FROST_XCODE_AFTER_RODATA)
 FROST_COLD FROST_NOINLINE void frost_quick_clear_coefficients(float *out)
 {
     _Static_assert(FROST_IR_MAX % 8u == 0u, "quick recall coefficient bank size");
-    unsigned groups = FROST_IR_MAX / 8u, zero = 0;
+    unsigned groups = FROST_IR_MAX / 8u;
+    unsigned zero = 0;
     __asm__ volatile("vmov s0, %2\n\t"
                      "vmov s1, %2\n\t"
                      "vmov s2, %2\n\t"

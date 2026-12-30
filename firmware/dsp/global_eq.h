@@ -11,7 +11,8 @@
 #define FROST_GLOBAL_EQ_CODE
 #endif
 typedef struct {
-    float delta[3], z[2];
+    float delta[3];
+    float z[2];
     int8_t db[3];
     uint8_t active;
 } FrostGlobalEq;
@@ -23,7 +24,8 @@ FROST_GLOBAL_EQ_CODE void frost_global_eq_init(void)
         frost_global_eq.delta[j] = 0.0f;
         frost_global_eq.db[j] = 0;
     }
-    frost_global_eq.z[0] = frost_global_eq.z[1] = 0.0f;
+    frost_global_eq.z[1] = 0.0f;
+    frost_global_eq.z[0] = 0.0f;
     frost_global_eq.active = 0;
 }
 /* active: 0 = flat (the RAM caller skips this flash function entirely),
@@ -61,7 +63,8 @@ FROST_GLOBAL_EQ_CODE int frost_global_eq_block(float *x, unsigned n)
         if (settled) {
             s->active = flat ? 0u : 1u;
             if (flat) {
-                s->z[0] = s->z[1] = 0.0f;
+                s->z[1] = 0.0f;
+                s->z[0] = 0.0f;
                 return 1;
             }
         }
@@ -107,7 +110,8 @@ FROST_GLOBAL_EQ_CODE void frost_global_eq_side(float *x, unsigned n)
     float gain[3];
     unsigned i;
     if (!s->active) {
-        frost_global_eq_side_z[0] = frost_global_eq_side_z[1] = 0.0f;
+        frost_global_eq_side_z[1] = 0.0f;
+        frost_global_eq_side_z[0] = 0.0f;
         return;
     }
     gain[0] = 1.0f + s->delta[0];

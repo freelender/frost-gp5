@@ -8,8 +8,17 @@
 /* Inter-drain idle threshold: nominal50ms at192MHz, not a calibrated clock. */
 #define FROST_RX_GAP_CYCLES 9600000u
 typedef struct {
-    uint32_t have, progress, crc, ready, last_cycle;
-    uint32_t accepted, bad_crc, discarded, expired, overflows, high_water;
+    uint32_t have;
+    uint32_t progress;
+    uint32_t crc;
+    uint32_t ready;
+    uint32_t last_cycle;
+    uint32_t accepted;
+    uint32_t bad_crc;
+    uint32_t discarded;
+    uint32_t expired;
+    uint32_t overflows;
+    uint32_t high_water;
 } FrostLinkRx;
 static inline void frost_rx_add(uint32_t *v, uint32_t n)
 {
@@ -17,15 +26,26 @@ static inline void frost_rx_add(uint32_t *v, uint32_t n)
 }
 static inline void frost_rx_init(FrostLinkRx *s)
 {
-    s->have = s->progress = s->crc = s->ready = s->last_cycle = 0;
-    s->accepted = s->bad_crc = s->discarded = s->expired = s->overflows = s->high_water = 0;
+    s->last_cycle = 0;
+    s->ready = 0;
+    s->crc = 0;
+    s->progress = 0;
+    s->have = 0;
+    s->high_water = 0;
+    s->overflows = 0;
+    s->expired = 0;
+    s->discarded = 0;
+    s->bad_crc = 0;
+    s->accepted = 0;
 }
 static inline void frost_rx_expire(FrostLinkRx *s, uint32_t now)
 {
     if (s->have && !s->ready && (uint32_t)(now - s->last_cycle) >= FROST_RX_GAP_CYCLES) {
         frost_rx_add(&s->discarded, s->have);
         frost_rx_add(&s->expired, 1);
-        s->have = s->progress = s->crc = 0;
+        s->crc = 0;
+        s->progress = 0;
+        s->have = 0;
     }
 }
 /* Within a FIFO drain, expire once before appending bytes with the same time. */
@@ -34,7 +54,10 @@ static inline void frost_rx_append(FrostLinkRx *s, uint8_t *buf, uint8_t byte, u
     if (s->have == FROST_RX_CAPACITY) {
         frost_rx_add(&s->discarded, s->have);
         frost_rx_add(&s->overflows, 1);
-        s->have = s->progress = s->crc = s->ready = 0;
+        s->ready = 0;
+        s->crc = 0;
+        s->progress = 0;
+        s->have = 0;
     }
     buf[s->have++] = byte;
     s->last_cycle = now;
@@ -66,7 +89,8 @@ static inline unsigned frost_rx_next(FrostLinkRx *s, uint8_t *buf)
         if (len < 6 || len > FROST_RX_CAPACITY || buf[pos + 3] != 1) {
             ++pos;
             frost_rx_add(&s->discarded, 1);
-            s->progress = s->crc = 0;
+            s->crc = 0;
+            s->progress = 0;
             continue;
         }
         if (s->have - pos < len) {
@@ -87,7 +111,8 @@ static inline unsigned frost_rx_next(FrostLinkRx *s, uint8_t *buf)
         frost_rx_add(&s->bad_crc, 1);
         ++pos;
         frost_rx_add(&s->discarded, 1);
-        s->progress = s->crc = 0;
+        s->crc = 0;
+        s->progress = 0;
     }
     if (pos) {
         for (i = pos; i < s->have; ++i) {
@@ -108,7 +133,9 @@ static inline void frost_rx_consume(FrostLinkRx *s, uint8_t *buf)
         buf[i - n] = buf[i];
     }
     s->have -= n;
-    s->ready = s->progress = s->crc = 0;
+    s->crc = 0;
+    s->progress = 0;
+    s->ready = 0;
     frost_rx_add(&s->accepted, 1);
 }
 static inline void

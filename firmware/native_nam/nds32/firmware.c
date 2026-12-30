@@ -13,9 +13,12 @@
  * file, the effects a page of settings. */
 enum { SLOTS = 10, SLOT_NAM = 4, SLOT_CAB = 5, ROW = 5, LINES = 4 };
 static const struct {
-    const char *name, *title;
+    const char *name;
+    const char *title;
     uint16_t stage;
-    uint8_t file, first, count;
+    uint8_t file;
+    uint8_t first;
+    uint8_t count;
 } slots[SLOTS] = {
     {"NG", "NOISE GATE", FROST_NATIVE_GATE, FROST_STORE_KINDS, FROST_SET_THRESHOLD, 1},
     {"WAH", "AUTO WAH", FROST_NATIVE_WAH, FROST_STORE_KINDS, FROST_SET_WAH_SENS, 3},
@@ -30,17 +33,30 @@ static const struct {
 };
 
 static uint16_t screen[GP5_SCREEN_W * GP5_SCREEN_H];
-static unsigned selected = SLOT_NAM, page, row, editing, enabled = FROST_NATIVE_START,
-                render_needed = 1;
-static unsigned band, boot_complete, ready, link_active;
-static uint32_t boot_until, last_block, last_live;
+static unsigned selected = SLOT_NAM;
+static unsigned page;
+static unsigned row;
+static unsigned editing;
+static unsigned enabled = FROST_NATIVE_START;
+static unsigned render_needed = 1;
+static unsigned band;
+static unsigned boot_complete;
+static unsigned ready;
+static unsigned link_active;
+static uint32_t boot_until;
+static uint32_t last_block;
+static uint32_t last_live;
 static unsigned choice[FROST_STORE_KINDS]; /* file slots of NAM and CAB, 0 = built in */
-static unsigned select_pending, save_pending, shown_state;
-static uint32_t select_at, save_at;
+static unsigned select_pending;
+static unsigned save_pending;
+static unsigned shown_state;
+static uint32_t select_at;
+static uint32_t save_at;
 static uint8_t value[FROST_STORED_VALUES]; /* effect settings, see settings.h */
 static uint32_t last_turn;
-static uint8_t chain[SLOTS],
-    preview[SLOTS]; /* block at each place; preview: while a block is being moved */
+/* block at each place; preview: while a block is being moved */
+static uint8_t chain[SLOTS];
+static uint8_t preview[SLOTS];
 static frost_settings_t stored = {.mask = FROST_NATIVE_START}; /* what the next start would use */
 
 enum { SELECT_MS = 250, SAVE_MS = 2000, FAST_MS = 50, FAST_STEPS = 5 };
@@ -60,7 +76,8 @@ _Static_assert(VALUE_PLACES + SLOTS <= VALUE_SETTINGS, "Places reach the setting
 
 /* The patched flash driver's longest hold of the interrupts (tools/build_native_nam.py) and its
  * suspended slices. */
-extern volatile uint32_t gp5_flash_hold_worst, gp5_flash_windows;
+extern volatile uint32_t gp5_flash_hold_worst;
+extern volatile uint32_t gp5_flash_windows;
 
 static unsigned place_of(const uint8_t *list, unsigned block)
 {
@@ -76,7 +93,9 @@ static unsigned place_of(const uint8_t *list, unsigned block)
 static int move_block(uint8_t *list, unsigned block, unsigned place)
 {
     uint8_t rest[SLOTS];
-    unsigned pair = block == SLOT_NAM || block == SLOT_CAB, count = 0, next = 0;
+    unsigned pair = block == SLOT_NAM || block == SLOT_CAB;
+    unsigned count = 0;
+    unsigned next = 0;
     if (block == SLOT_CAB) {
         if (!place) {
             return 0;
@@ -116,7 +135,9 @@ static uint32_t order_word(void)
         if (block == SLOT_NAM) {
             order |= at << 24;
         } else if (block != SLOT_CAB) {
-            order |= (block < SLOT_NAM ? block : block - 2) << 3 * at++;
+            unsigned effect = block < SLOT_NAM ? block : block - 2;
+            order |= effect << 3 * at;
+            ++at;
         }
     }
     return order;
@@ -212,12 +233,18 @@ static void set_setting(unsigned setting, unsigned wanted)
 static void turn_setting(unsigned setting, int detents)
 {
     uint32_t now = gp5_ms();
-    int next = value[setting] + detents * (now - last_turn < FAST_MS ? FAST_STEPS : 1);
+    int steps = now - last_turn < FAST_MS ? FAST_STEPS : 1;
+    int next = value[setting] + detents * steps;
     last_turn = now;
-    set_setting(setting,
-                next < 0                             ? 0u
-                : next > frost_setting[setting].most ? frost_setting[setting].most
-                                                     : (unsigned)next);
+    unsigned clamped;
+    if (next < 0) {
+        clamped = 0u;
+    } else if (next > frost_setting[setting].most) {
+        clamped = frost_setting[setting].most;
+    } else {
+        clamped = (unsigned)next;
+    }
+    set_setting(setting, clamped);
 }
 
 /* On an effect's page: its settings, POSITION, BACK. */
@@ -250,7 +277,12 @@ void fw_para_turn(int detents)
         changed(1);
     } else {
         int place = (int)place_of(chain, selected) + detents;
-        selected = chain[place < 0 ? 0 : place >= SLOTS ? SLOTS - 1 : place];
+        if (place < 0) {
+            place = 0;
+        } else if (place >= SLOTS) {
+            place = SLOTS - 1;
+        }
+        selected = chain[place];
     }
     render_needed = 1;
 }
@@ -283,7 +315,8 @@ void fw_para_click(void)
 /* From anywhere back to the chain. A move that was not confirmed is dropped. */
 void fw_para_hold(void)
 {
-    page = editing = 0;
+    editing = 0;
+    page = 0;
     render_needed = 1;
 }
 
@@ -301,18 +334,24 @@ void fw_midi(const uint8_t *message, unsigned length)
     if (length != 3 || message[0] != 0xB0) {
         return;
     }
-    unsigned number = message[1], amount = message[2] & 127u;
+    unsigned number = message[1];
+    unsigned amount = message[2] & 127u;
     if (number >= 1 && number <= 9) {
-        unsigned bit = slots[number - 1].stage,
-                 wanted = amount >= 64 ? enabled | bit : enabled & ~bit;
+        unsigned bit = slots[number - 1].stage;
+        unsigned wanted = amount >= 64 ? enabled | bit : enabled & ~bit;
         if (wanted != enabled) {
             enabled = wanted;
             changed(0);
         }
     } else if (number >= 10 && number <= 99 && number % 10 < slots[number / 10 - 1].count) {
-        unsigned setting = slots[number / 10 - 1].first + number % 10,
-                 most = frost_setting[setting].most;
-        unsigned wanted = most > 127 ? (most * amount + 63) / 127 : amount > most ? most : amount;
+        unsigned setting = slots[number / 10 - 1].first + number % 10;
+        unsigned most = frost_setting[setting].most;
+        unsigned wanted = amount;
+        if (most > 127) {
+            wanted = (most * amount + 63) / 127;
+        } else if (amount > most) {
+            wanted = most;
+        }
         if (wanted != value[setting]) {
             set_setting(setting, wanted);
         }
@@ -392,7 +431,8 @@ int fw_param_set(uint32_t id, uint32_t wanted)
         return 1;
     }
     if (id >= VALUE_PLACES && id < VALUE_PLACES + SLOTS) { /* the block that goes to this place */
-        if (!move_block(chain, wanted < SLOTS ? wanted : SLOTS, id - VALUE_PLACES)) {
+        unsigned block = wanted < SLOTS ? wanted : SLOTS;
+        if (!move_block(chain, block, id - VALUE_PLACES)) {
             return 0;
         }
         if (moving()) {
@@ -419,7 +459,8 @@ int fw_param_set(uint32_t id, uint32_t wanted)
 
 void fw_tick(void)
 {
-    uint32_t blocks = frost_native_blocks(), now = gp5_ms();
+    uint32_t blocks = frost_native_blocks();
+    uint32_t now = gp5_ms();
     if (select_pending && (int32_t)(now - select_at) >= 0) {
         select_pending = 0;
         frost_native_select(choice[FROST_STORE_CAPTURE], choice[FROST_STORE_CAB]);
@@ -448,7 +489,8 @@ void fw_tick(void)
                         settings.cab == stored.cab && settings.order == stored.order;
         for (unsigned i = 0; i < FROST_SETTINGS; ++i) {
             settings.value[i] = value[i];
-            same &= value[i] == (i < stored.count ? stored.value[i] : frost_setting[i].initial);
+            int saved = i < stored.count ? stored.value[i] : frost_setting[i].initial;
+            same &= value[i] == saved;
         }
         save_pending = 0;
         if (!same && frost_settings_save(&settings)) {
@@ -525,13 +567,15 @@ static void render_page(uint32_t ink, uint32_t blue)
 {
     const char *state = enabled & slots[selected].stage ? "ON" : "OFF";
     label(5, 1, slots[selected].title, ink);
-    label_right(GP5_SCREEN_W - 5, 1, state, enabled & slots[selected].stage ? blue : 0x7F93B0);
+    uint32_t state_color = enabled & slots[selected].stage ? blue : 0x7F93B0;
+    label_right(GP5_SCREEN_W - 5, 1, state, state_color);
     unsigned top = row < LINES ? 0 : row - LINES + 1;
     for (unsigned line = top; line <= slots[selected].count + 1u && line < top + LINES; ++line) {
         int y = 17 + 16 * (int)(line - top);
         unsigned at = line == row;
         if (at) {
-            fill(0, y, GP5_SCREEN_W, 15, gp5_color(editing ? blue : 0x4F719E));
+            uint32_t frame_color = editing ? blue : 0x4F719E;
+            fill(0, y, GP5_SCREEN_W, 15, gp5_color(frame_color));
             fill(1, y + 1, GP5_SCREEN_W - 2, 13, gp5_color(0x0C244C));
         }
         if (line > slots[selected].count) {
@@ -547,13 +591,15 @@ static void render_page(uint32_t ink, uint32_t blue)
         }
         frost_setting_text(slots[selected].first + line, value[slots[selected].first + line], text);
         label(5, y, frost_setting[slots[selected].first + line].name, ink);
-        label_right(GP5_SCREEN_W - 5, y, text, at && editing ? blue : ink);
+        uint32_t value_color = at && editing ? blue : ink;
+        label_right(GP5_SCREEN_W - 5, y, text, value_color);
     }
 }
 
 static void render(void)
 {
-    const uint32_t ink = 0xE7F1FF, blue = 0x289CFF;
+    const uint32_t ink = 0xE7F1FF;
+    const uint32_t blue = 0x289CFF;
     fill(0, 0, GP5_SCREEN_W, GP5_SCREEN_H, gp5_color(0x060C18));
     if (page && !moving()) {
         render_page(ink, blue);
@@ -563,26 +609,41 @@ static void render(void)
     label(111, 2, "48 kHz", blue);
     for (unsigned place = 0; place < SLOTS; ++place) {
         /* A block that is on has a bar under its name; one that is off is dim. */
-        unsigned slot = (moving() ? preview : chain)[place], on = enabled & slots[slot].stage;
-        int x = 1 + 32 * (int)(place % ROW), y = 18 + 21 * (int)(place / ROW);
-        fill(x, y, 30, 19, gp5_color(slot == selected ? blue : 0x4F719E));
-        fill(x + 1, y + 1, 28, 17, gp5_color(slot == selected ? 0x0C244C : 0x060C18));
+        const uint8_t *list = moving() ? preview : chain;
+        unsigned slot = list[place];
+        unsigned on = enabled & slots[slot].stage;
+        int x = 1 + 32 * (int)(place % ROW);
+        int y = 18 + 21 * (int)(place / ROW);
+        uint32_t frame_color = slot == selected ? blue : 0x4F719E;
+        uint32_t back_color = slot == selected ? 0x0C244C : 0x060C18;
+        uint32_t name_color = on ? ink : 0x7F93B0;
+        fill(x, y, 30, 19, gp5_color(frame_color));
+        fill(x + 1, y + 1, 28, 17, gp5_color(back_color));
         label(x + (30 - gp5_text_width(&gp5_font_sans_12, slots[slot].name)) / 2,
               y + 1,
               slots[slot].name,
-              on ? ink : 0x7F93B0);
+              name_color);
         if (on) {
             fill(x + 4, y + 15, 22, 2, gp5_color(blue));
         }
     }
-    unsigned bit = slots[selected].stage, kind = slots[selected].file,
-             file = kind < FROST_STORE_KINDS;
-    const char *status = !ready                                      ? "MODEL ERROR"
-                         : !link_active                              ? "WAITING FOR DSP"
-                         : file && (shown_state >> 1 & (1u << kind)) ? "FILE REFUSED"
-                         : file && editing && !(enabled & bit)       ? "OFF"
-                         : file                                      ? 0
-                                                                     : slots[selected].title;
+    unsigned bit = slots[selected].stage;
+    unsigned kind = slots[selected].file;
+    unsigned file = kind < FROST_STORE_KINDS;
+    const char *status;
+    if (!ready) {
+        status = "MODEL ERROR";
+    } else if (!link_active) {
+        status = "WAITING FOR DSP";
+    } else if (file && (shown_state >> 1 & (1u << kind))) {
+        status = "FILE REFUSED";
+    } else if (file && editing && !(enabled & bit)) {
+        status = "OFF";
+    } else if (file) {
+        status = 0;
+    } else {
+        status = slots[selected].title;
+    }
     if (editing) {
         fill(0, 61, GP5_SCREEN_W, 1, gp5_color(blue));
     }
@@ -594,12 +655,14 @@ static void render(void)
         return;
     }
     if (!status) {
-        file_label(5, 64, kind, editing ? blue : ink);
+        uint32_t name_color = editing ? blue : ink;
+        file_label(5, 64, kind, name_color);
         return;
     }
     label(5, 64, status, ink);
     if (status == slots[selected].title) {
-        label_right(GP5_SCREEN_W - 5, 64, enabled & bit ? "ON" : "OFF", ink);
+        const char *state = enabled & bit ? "ON" : "OFF";
+        label_right(GP5_SCREEN_W - 5, 64, state, ink);
     }
 }
 

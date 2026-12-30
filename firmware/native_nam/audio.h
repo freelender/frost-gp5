@@ -92,14 +92,17 @@ static inline int32_t frost_native_mix(int32_t dry, int32_t wet, int32_t gain)
 static inline int32_t frost_native_bypass_step(int32_t gain, unsigned enabled)
 {
     /* 256 samples between dry and wet, with both stages' histories kept live. */
-    return enabled ? (gain < FROST_NATIVE_UNITY ? gain + 256 : gain)
-                   : (gain > 0 ? gain - 256 : gain);
+    if (enabled) {
+        return gain < FROST_NATIVE_UNITY ? gain + 256 : gain;
+    }
+    return gain > 0 ? gain - 256 : gain;
 }
 
 static inline void frost_native_send(
     a2r_state_t *first, const int32_t *input, uint32_t tag, uint32_t model_crc, int32_t *wire)
 {
-    static int32_t residual[A2R_BLOCK * A2R_C], partial[A2R_BLOCK];
+    static int32_t residual[A2R_BLOCK * A2R_C];
+    static int32_t partial[A2R_BLOCK];
     a2r_run(first, input, 0, residual, partial, 0);
     unsigned su = frost_native_shift20(input, 1);
     unsigned sy = frost_native_shift20(partial, 1);
@@ -123,7 +126,8 @@ static inline void frost_native_send(
 static inline void
 frost_native_finish(a2r_state_t *last, const int32_t *wire, int32_t *dry, int32_t *model)
 {
-    static int32_t residual[A2R_BLOCK * A2R_C], partial[A2R_BLOCK];
+    static int32_t residual[A2R_BLOCK * A2R_C];
+    static int32_t partial[A2R_BLOCK];
     unsigned shifts = (uint32_t)wire[LW_SHIFTS];
     frost_native_unpack20(wire + FROST_NATIVE_INPUT, shifts & 15u, 1, dry);
     frost_native_unpack20(wire + FROST_NATIVE_PARTIAL, (shifts >> 16) & 15u, 1, partial);
@@ -145,10 +149,11 @@ static inline int frost_native_valid_shifts(uint32_t shifts)
     if (shifts >> 20) {
         return 0;
     }
-    for (unsigned group = 0; group < 5; ++group, shifts >>= 4) {
+    for (unsigned group = 0; group < 5; ++group) {
         if ((shifts & 15u) > 12u) {
             return 0;
         }
+        shifts >>= 4;
     }
     return 1;
 }

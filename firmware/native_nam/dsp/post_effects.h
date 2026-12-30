@@ -45,13 +45,23 @@ enum {
 
 typedef struct {
     unsigned length; /* echo time in half-rate samples, at least one block */
-    float tone, feedback, level;
+    float tone;
+    float feedback;
+    float level;
 } frost_post_delay_voice_t;
 
 typedef struct {
-    unsigned line[4], diffuser[2]; /* half-rate samples */
-    float send, damp, bass, gain[4];
-    float lfo_step, centre, depth, mix;
+    /* half-rate samples */
+    unsigned line[4];
+    unsigned diffuser[2];
+    float send;
+    float damp;
+    float bass;
+    float gain[4];
+    float lfo_step;
+    float centre;
+    float depth;
+    float mix;
 } frost_post_reverb_voice_t;
 
 /* DIGI defaults: E.LEVEL 50, F.BACK 30, TIME 320 ms. The loop low-pass pole is the stock
@@ -83,28 +93,42 @@ static const frost_post_reverb_voice_t frost_post_reverb_voice = {
 
 typedef struct {
     int16_t ring[FROST_DELAY_LONGEST];
-    unsigned position, length; /* length: the echo time now playing, 0 = none yet */
-    float tone[2], previous, history[3];
+    unsigned position;
+    unsigned length; /* length: the echo time now playing, 0 = none yet */
+    float tone[2];
+    float previous;
+    float history[3];
 } frost_post_delay_t;
 
 typedef struct {
     float ring[FROST_POST_TANK_WORDS];
-    unsigned position[6], falling;
-    float send[2], damped[4], bass[4], phase, previous, history[3];
+    unsigned position[6];
+    unsigned falling;
+    float send[2];
+    float damped[4];
+    float bass[4];
+    float phase;
+    float previous;
+    float history[3];
 } frost_post_reverb_t;
 
 /* steps: 0 silent, FROST_POST_FADE_BLOCKS fully on. cleared: words of the state zeroed since it
  * last ran. */
 typedef struct {
-    unsigned steps, cleared;
+    unsigned steps;
+    unsigned cleared;
 } frost_post_gate_t;
 
 typedef struct {
     float audio[FROST_POST_FRAMES];
-    float feed[FROST_POST_HALF], taps[FROST_POST_HALF][4];
-    frost_post_gate_t delay_gate, reverb_gate;
-    uint32_t delay_cycles, reverb_cycles,
-        total_cycles; /* worst block since the last read; total: all after the cab */
+    float feed[FROST_POST_HALF];
+    float taps[FROST_POST_HALF][4];
+    frost_post_gate_t delay_gate;
+    frost_post_gate_t reverb_gate;
+    /* worst block since the last read; total: all after the cab */
+    uint32_t delay_cycles;
+    uint32_t reverb_cycles;
+    uint32_t total_cycles;
     frost_post_delay_t delay;
     frost_post_reverb_t reverb;
 } frost_post_t;
@@ -129,7 +153,13 @@ FROST_POST_INLINE int16_t frost_post_ring_store(float sample)
     return (int16_t)result;
 #else
     sample *= FROST_POST_RING_SCALE;
-    return (int16_t)(sample >= 32767.0f ? 32767 : sample <= -32768.0f ? -32768 : (int32_t)sample);
+    if (sample >= 32767.0f) {
+        return 32767;
+    }
+    if (sample <= -32768.0f) {
+        return -32768;
+    }
+    return (int16_t)(int32_t)sample;
 #endif
 }
 
@@ -163,8 +193,12 @@ FROST_POST_INLINE void frost_post_delay_run(const frost_post_delay_voice_t *v,
 {
     int16_t *ring = s->ring;
     unsigned position = s->position;
-    float tone0 = s->tone[0], tone1 = s->tone[1], previous = s->previous;
-    float h0 = s->history[0], h1 = s->history[1], h2 = s->history[2];
+    float tone0 = s->tone[0];
+    float tone1 = s->tone[1];
+    float previous = s->previous;
+    float h0 = s->history[0];
+    float h1 = s->history[1];
+    float h2 = s->history[2];
     float gain = level;
     const float rise = 2.0f * step;
     level *= v->level;
@@ -177,13 +211,15 @@ FROST_POST_INLINE void frost_post_delay_run(const frost_post_delay_voice_t *v,
         }
     }
     s->length = v->length;
-    for (unsigned k = 0; k < FROST_POST_HALF; ++k, audio += 2, gain += rise) {
-        float even = audio[0], odd = audio[1];
+    for (unsigned k = 0; k < FROST_POST_HALF; ++k) {
+        float even = audio[0];
+        float odd = audio[1];
         float input = gain * (0.25f * previous + 0.5f * even + 0.25f * odd);
         float echo = frost_lp(&tone1, frost_lp(&tone0, taps[k], v->tone), v->tone);
         previous = odd;
         ring[position] = frost_post_ring_store(input + v->feedback * echo);
-        if (++position == FROST_DELAY_LONGEST) {
+        ++position;
+        if (position == FROST_DELAY_LONGEST) {
             position = 0;
         }
         level += step;
@@ -193,6 +229,8 @@ FROST_POST_INLINE void frost_post_delay_run(const frost_post_delay_voice_t *v,
         h2 = h1;
         h1 = h0;
         h0 = echo;
+        audio += 2;
+        gain += rise;
     }
     s->position = position;
     s->tone[0] = frost_post_settle(tone0);
@@ -206,14 +244,16 @@ FROST_POST_INLINE void frost_post_delay_run(const frost_post_delay_voice_t *v,
 FROST_POST_INLINE void
 frost_post_diffuse(float *line, unsigned length, unsigned *position, float gain, float *signal)
 {
-    unsigned at = *position, left = FROST_POST_HALF;
+    unsigned at = *position;
+    unsigned left = FROST_POST_HALF;
     while (left) {
         unsigned run = length - at < left ? length - at : left;
         float *slot = line + at;
         left -= run;
         at = at + run == length ? 0 : at + run;
         do {
-            float input = *signal, output = *slot - gain * input;
+            float input = *signal;
+            float output = *slot - gain * input;
             *slot++ = input + gain * output;
             *signal++ = output;
         } while (--run);
@@ -257,7 +297,8 @@ FROST_POST_INLINE void frost_post_read_moving(const float *line,
     float fraction = delay - (float)whole;
     for (unsigned k = 0; k < count;) {
         int index = (int)(position + k) - whole;
-        float end, older;
+        float end;
+        float older;
         unsigned run = count - k;
         if (index < 0) {
             index += (int)length;
@@ -267,13 +308,15 @@ FROST_POST_INLINE void frost_post_read_moving(const float *line,
         }
         end = fraction + slope * (float)run;
         if (end >= 1.0f || end < 0.0f) {
-            unsigned cross = 1u + (unsigned)(((end < 0.0f ? 0.0f : 1.0f) - fraction) / slope);
+            float edge = end < 0.0f ? 0.0f : 1.0f;
+            unsigned cross = 1u + (unsigned)((edge - fraction) / slope);
             if (cross < run) {
                 run = cross;
             }
         }
         k += run;
-        older = line[index ? index - 1 : (int)length - 1];
+        int before = index ? index - 1 : (int)length - 1;
+        older = line[before];
         const float *slot = line + index;
         do {
             float newer = *slot++;
@@ -306,21 +349,28 @@ FROST_POST_INLINE void frost_post_reverb_run(const frost_post_reverb_voice_t *v,
                                              float level,
                                              float step)
 {
-    float *const line0 = ring, *const line1 = line0 + v->line[0], *const line2 = line1 + v->line[1];
-    float *const line3 = line2 + v->line[2], *const diffuser0 = line3 + v->line[3];
+    float *const line0 = ring;
+    float *const line1 = line0 + v->line[0];
+    float *const line2 = line1 + v->line[1];
+    float *const line3 = line2 + v->line[2];
+    float *const diffuser0 = line3 + v->line[3];
     float *const diffuser1 = diffuser0 + v->diffuser[0];
     float *const lines[4] = {line0, line1, line2, line3};
 
     { /* Decimate by two, then the two-pole 180 Hz high-pass of the stock wet send. */
-        float previous = s->previous, gain = level, send[2] = {s->send[0], s->send[1]};
+        float previous = s->previous;
+        float gain = level;
+        float send[2] = {s->send[0], s->send[1]};
         const float rise = 2.0f * step;
         FROST_POST_UNROLL
-        for (unsigned k = 0; k < FROST_POST_HALF; ++k, gain += rise) {
-            float even = audio[2 * k], odd = audio[2 * k + 1];
+        for (unsigned k = 0; k < FROST_POST_HALF; ++k) {
+            float even = audio[2 * k];
+            float odd = audio[2 * k + 1];
             /* The stock 0.25 feed-in is included here. */
             float input = gain * (0.0625f * previous + 0.125f * even + 0.0625f * odd);
             previous = odd;
             feed[k] = frost_reverb_send_a(send, input, v->send);
+            gain += rise;
         }
         s->previous = previous;
         s->send[0] = frost_post_settle(send[0]);
@@ -330,8 +380,10 @@ FROST_POST_INLINE void frost_post_reverb_run(const frost_post_reverb_voice_t *v,
     frost_post_diffuse(diffuser1, v->diffuser[1], &s->position[5], -0.6f, feed);
 
     { /* The LFO moves 0.02 sample per block. Follow it with one straight segment a block. */
-        float from = frost_post_shape(s->phase) * v->depth, to;
-        float phase = s->phase + (s->falling ? -v->lfo_step : v->lfo_step) * (float)FROST_POST_HALF;
+        float from = frost_post_shape(s->phase) * v->depth;
+        float to;
+        float rate = s->falling ? -v->lfo_step : v->lfo_step;
+        float phase = s->phase + rate * (float)FROST_POST_HALF;
         if (phase > 1.0f) {
             phase = 2.0f - phase;
             s->falling = 1u;
@@ -362,11 +414,14 @@ FROST_POST_INLINE void frost_post_reverb_run(const frost_post_reverb_voice_t *v,
     frost_post_read(line3, v->line[3], s->position[3], taps[0] + 3);
 
     for (unsigned i = 0; i < 4; ++i) {
-        float damped = s->damped[i], bass = s->bass[i], *tap = taps[0] + i;
+        float damped = s->damped[i];
+        float bass = s->bass[i];
+        float *tap = taps[0] + i;
         const float cut = 1.0f - v->gain[i];
         FROST_POST_UNROLL
-        for (unsigned k = 0; k < FROST_POST_HALF; ++k, tap += 4) {
+        for (unsigned k = 0; k < FROST_POST_HALF; ++k) {
             *tap = frost_reverb_bass_a(&bass, frost_lp(&damped, *tap, v->damp), cut, v->bass);
+            tap += 4;
         }
         s->damped[i] = frost_post_settle(damped);
         s->bass[i] = frost_post_settle(bass);
@@ -374,25 +429,40 @@ FROST_POST_INLINE void frost_post_reverb_run(const frost_post_reverb_voice_t *v,
 
     /* Mix the lines through the stock 4x4 Hadamard matrix, its 0.5 included in the gains. Store
      * them and leave four times the wet signal in feed. */
-    const float gain0 = 0.5f * v->gain[0], gain1 = 0.5f * v->gain[1];
-    const float gain2 = 0.5f * v->gain[2], gain3 = 0.5f * v->gain[3];
+    const float gain0 = 0.5f * v->gain[0];
+    const float gain1 = 0.5f * v->gain[1];
+    const float gain2 = 0.5f * v->gain[2];
+    const float gain3 = 0.5f * v->gain[3];
     for (unsigned k = 0; k < FROST_POST_HALF;) {
         unsigned run = FROST_POST_HALF - k;
-        float *slot0 = lines[0] + s->position[0], *slot1 = lines[1] + s->position[1];
-        float *slot2 = lines[2] + s->position[2], *slot3 = lines[3] + s->position[3];
+        float *slot0 = lines[0] + s->position[0];
+        float *slot1 = lines[1] + s->position[1];
+        float *slot2 = lines[2] + s->position[2];
+        float *slot3 = lines[3] + s->position[3];
         for (unsigned i = 0; i < 4; ++i) {
             if (v->line[i] - s->position[i] < run) {
                 run = v->line[i] - s->position[i];
             }
         }
         for (unsigned i = 0; i < 4; ++i) {
-            s->position[i] = s->position[i] + run == v->line[i] ? 0 : s->position[i] + run;
+            unsigned next = s->position[i] + run;
+            s->position[i] = next == v->line[i] ? 0 : next;
         }
         for (unsigned end = k + run; k < end; ++k) {
             const float *tap = taps[k];
-            float tap0 = tap[0], tap1 = tap[1], tap2 = tap[2], tap3 = tap[3], in = feed[k];
-            float f0 = gain0 * tap0, f1 = gain1 * tap1, f2 = gain2 * tap2, f3 = gain3 * tap3;
-            float a = f0 + f1, b = f0 - f1, c = f2 + f3, d = f2 - f3;
+            float tap0 = tap[0];
+            float tap1 = tap[1];
+            float tap2 = tap[2];
+            float tap3 = tap[3];
+            float in = feed[k];
+            float f0 = gain0 * tap0;
+            float f1 = gain1 * tap1;
+            float f2 = gain2 * tap2;
+            float f3 = gain3 * tap3;
+            float a = f0 + f1;
+            float b = f0 - f1;
+            float c = f2 + f3;
+            float d = f2 - f3;
             feed[k] = tap0 - tap1 + tap2 - tap3;
             *slot0++ = in + (a + c);
             *slot1++ = in + (b + d);
@@ -402,11 +472,15 @@ FROST_POST_INLINE void frost_post_reverb_run(const frost_post_reverb_voice_t *v,
     }
 
     { /* Back to 48 kHz with the stock half-band midpoint. */
-        float h0 = s->history[0], h1 = s->history[1], h2 = s->history[2];
+        float h0 = s->history[0];
+        float h1 = s->history[1];
+        float h2 = s->history[2];
         level *= v->mix;
         step *= v->mix;
-        for (unsigned k = 0; k < FROST_POST_HALF; ++k, audio += 2) {
-            float wet = feed[k], even = audio[0], odd = audio[1];
+        for (unsigned k = 0; k < FROST_POST_HALF; ++k) {
+            float wet = feed[k];
+            float even = audio[0];
+            float odd = audio[1];
             level += step;
             audio[0] = even + level * (0.25f * h1 - even);
             level += step;
@@ -414,6 +488,7 @@ FROST_POST_INLINE void frost_post_reverb_run(const frost_post_reverb_voice_t *v,
             h2 = h1;
             h1 = h0;
             h0 = wet;
+            audio += 2;
         }
         s->history[0] = h0;
         s->history[1] = h1;
@@ -444,7 +519,8 @@ FROST_POST_CODE static void frost_post_reverb_block(frost_post_t *post,
 FROST_POST_INLINE int frost_post_gate(
     frost_post_gate_t *gate, unsigned on, void *state, unsigned bytes, float *level, float *step)
 {
-    unsigned words = bytes / 4, next;
+    unsigned words = bytes / 4;
+    unsigned next;
     if (!gate->steps && (!on || gate->cleared < words)) {
         frost_post_word_t *word = (frost_post_word_t *)state + gate->cleared;
         unsigned count = words - gate->cleared;
@@ -457,8 +533,13 @@ FROST_POST_INLINE int frost_post_gate(
         }
         return 0;
     }
-    next = on ? (gate->steps < FROST_POST_FADE_BLOCKS ? gate->steps + 1 : gate->steps)
-              : gate->steps - 1;
+    if (!on) {
+        next = gate->steps - 1;
+    } else if (gate->steps < FROST_POST_FADE_BLOCKS) {
+        next = gate->steps + 1;
+    } else {
+        next = gate->steps;
+    }
     *level = (float)gate->steps * (1.0f / FROST_POST_FADE_BLOCKS);
     *step =
         ((float)next - (float)gate->steps) * (1.0f / (FROST_POST_FADE_BLOCKS * FROST_POST_FRAMES));

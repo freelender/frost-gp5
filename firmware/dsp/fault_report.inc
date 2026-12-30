@@ -12,7 +12,8 @@ __attribute__((noreturn, used, noinline)) void frost_fault_report(const uint32_t
 {
     uint32_t w[5];
     uint8_t r[28];
-    unsigned i, b;
+    unsigned i;
+    unsigned b;
     uint8_t crc;
     ST[3] = 0xDEAD0000u | (REG(0xE000ED04u) & 0x1FFu);
     /* Only dereference a plausible, aligned exception frame inside SRAM. */

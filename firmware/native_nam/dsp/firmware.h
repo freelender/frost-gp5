@@ -13,8 +13,16 @@ _Static_assert(GP5_LINK_TOTAL == FROST_NATIVE_LINK && GP5_USB_PLAY_AT == FROST_N
 static a2r_capture_t capture GP5_LARGE;
 static a2r_state_t first GP5_LARGE;
 static int32_t history[6144] GP5_LARGE;
-static uint32_t tag, missing, ready;
-static uint32_t bad_header, bad_model, bad_tag, good, reply_age, model_peak, cab_peak;
+static uint32_t tag;
+static uint32_t missing;
+static uint32_t ready;
+static uint32_t bad_header;
+static uint32_t bad_model;
+static uint32_t bad_tag;
+static uint32_t good;
+static uint32_t reply_age;
+static uint32_t model_peak;
+static uint32_t cab_peak;
 static int32_t fade;
 /* Behind every other buffer, so the NAM history and the platform's own buffers stay where they were
  * measured. */
@@ -22,8 +30,14 @@ static struct {
     uint32_t mask; /* stages switched on, from the last valid return */
     frost_effects_t effects;
     uint32_t file[FROST_NATIVE_CAPTURE_WORDS]; /* a capture arriving from the controller */
-    uint32_t next, crc; /* words received so far, and the checksum they belong to */
-    uint32_t loads, pieces, held, refused, load_cycles;
+    /* words received so far, and the checksum they belong to */
+    uint32_t next;
+    uint32_t crc;
+    uint32_t loads;
+    uint32_t pieces;
+    uint32_t held;
+    uint32_t refused;
+    uint32_t load_cycles;
     uint32_t parsed; /* a checked capture waits for its model */
 } post GP5_LARGE_LAST;
 
@@ -70,8 +84,11 @@ static __attribute__((noinline)) void frost_native_install(void)
  * a lost piece only costs another round. The block that stores a piece does not run the model. */
 static __attribute__((noinline)) int frost_native_receive(const int32_t *frame)
 {
-    uint32_t offset = (uint32_t)frame[1], words = (uint32_t)frame[2], total = (uint32_t)frame[3];
-    uint32_t crc = (uint32_t)frame[4], start = GP5_CYCLE_COUNT();
+    uint32_t offset = (uint32_t)frame[1];
+    uint32_t words = (uint32_t)frame[2];
+    uint32_t total = (uint32_t)frame[3];
+    uint32_t crc = (uint32_t)frame[4];
+    uint32_t start = GP5_CYCLE_COUNT();
     if (!words || (ready && crc == capture.crc)) {
         return 0;
     }
@@ -119,7 +136,8 @@ GP5_CODE_RAM static void
 frost_native_output(int32_t *left, int32_t *right)
 {
     const int32_t *returned = gp5_link_in();
-    int valid = 0, waiting = (uint32_t)returned[0] == FROST_NATIVE_LOAD;
+    int valid = 0;
+    int waiting = (uint32_t)returned[0] == FROST_NATIVE_LOAD;
     if (waiting) {
         ++post.held;
     } else if ((uint32_t)returned[0] != FROST_NATIVE_RETURN) {
@@ -211,7 +229,9 @@ static int fw_command(uint32_t cmd, const uint8_t *payload, uint32_t n)
         for (unsigned i = 0; i < sizeof(report); ++i) {
             answer[4 + i] = (uint8_t)(report[i / 4] >> (8 * (i % 4)));
         }
-        p->delay_cycles = p->reverb_cycles = p->total_cycles = 0;
+        p->total_cycles = 0;
+        p->reverb_cycles = 0;
+        p->delay_cycles = 0;
         gp5_reply(answer, sizeof(answer));
         return 1;
     }

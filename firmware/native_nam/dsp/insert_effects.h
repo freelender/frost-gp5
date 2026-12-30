@@ -14,29 +14,55 @@
 enum { FROST_CHORUS_WORDS = 1280 }; /* 25 ms, the stock maximum, needs 1,201 */
 
 typedef struct {
-    float threshold, attack, release, open, close;
+    float threshold;
+    float attack;
+    float release;
+    float open;
+    float close;
 } frost_gate_voice_t;
 
 typedef struct {
-    float attack, release;
-    float base, reach; /* hertz at rest; share of the sweep per unit of envelope */
+    float attack;
+    float release;
+    /* hertz at rest; share of the sweep per unit of envelope */
+    float base;
+    float reach;
 } frost_wah_voice_t;
 
 typedef struct {
-    float gain, attack, release, treble_cut, level;
+    float gain;
+    float attack;
+    float release;
+    float treble_cut;
+    float level;
 } frost_comp_voice_t;
 
 typedef struct {
-    float gain, bass_cut, bandwidth, tone_split, treble_cut, block_dc, tone, level;
+    float gain;
+    float bass_cut;
+    float bandwidth;
+    float tone_split;
+    float treble_cut;
+    float block_dc;
+    float tone;
+    float level;
 } frost_drive_voice_t;
 
 typedef struct {
-    float low_split, high_split, low, mid, high;
+    float low_split;
+    float high_split;
+    float low;
+    float mid;
+    float high;
 } frost_eq_voice_t;
 
 typedef struct {
-    float centre, depth; /* samples */
-    float turn, mix;     /* LFO turns per block */
+    /* samples */
+    float centre;
+    float depth;
+    /* LFO turns per block */
+    float turn;
+    float mix;
 } frost_chorus_voice_t;
 
 /* Stock default: threshold 0.001 (-60 dBFS), closing at half of it. */
@@ -95,46 +121,62 @@ static const frost_chorus_voice_t frost_chorus_voice = {
 };
 
 typedef struct {
-    float envelope, gain;
+    float envelope;
+    float gain;
     uint32_t open;
 } frost_gate_state_t;
 
 typedef struct {
-    float envelope, z[2];
+    float envelope;
+    float z[2];
 } frost_wah_state_t;
 
 typedef struct {
-    float envelope, treble;
+    float envelope;
+    float treble;
 } frost_comp_state_t;
 
 typedef struct {
-    float bass, band, tone, treble, dc, clipped;
+    float bass;
+    float band;
+    float tone;
+    float treble;
+    float dc;
+    float clipped;
 } frost_drive_state_t;
 
 typedef struct {
-    float low, high;
+    float low;
+    float high;
 } frost_eq_state_t;
 
 typedef struct {
     float ring[FROST_CHORUS_WORDS];
     unsigned position;
-    float phase, delay; /* delay: where the last block ended, 0 = not started */
+    float phase;
+    float delay; /* delay: where the last block ended, 0 = not started */
 } frost_chorus_state_t;
 
 FROST_POST_INLINE void
 frost_gate_run(const frost_gate_voice_t *v, frost_gate_state_t *s, float *audio)
 {
-    float envelope = s->envelope, gain = s->gain, target = s->open ? 1.0f : 0.0f;
-    const float opens = v->threshold, closes = 0.5f * v->threshold;
+    float envelope = s->envelope;
+    float gain = s->gain;
+    float target = s->open ? 1.0f : 0.0f;
+    const float opens = v->threshold;
+    const float closes = 0.5f * v->threshold;
     for (unsigned i = 0; i < FROST_POST_FRAMES; ++i) {
-        float input = audio[i], size = frost_absf(input);
-        envelope += (size > envelope ? v->attack : v->release) * (size - envelope);
+        float input = audio[i];
+        float size = frost_absf(input);
+        float rate = size > envelope ? v->attack : v->release;
+        envelope += rate * (size - envelope);
         if (envelope > opens) {
             target = 1.0f;
         } else if (envelope < closes) {
             target = 0.0f;
         }
-        gain += (target > gain ? v->open : v->close) * (target - gain);
+        float slew = target > gain ? v->open : v->close;
+        gain += slew * (target - gain);
         audio[i] = input * gain;
     }
     s->envelope = frost_post_settle(envelope);
@@ -148,13 +190,23 @@ FROST_POST_INLINE void frost_wah_run(const frost_wah_voice_t *v, frost_wah_state
 {
     enum { STEP = 8 };
     const float damping = 0.4f;
-    float envelope = s->envelope, z0 = s->z[0], z1 = s->z[1], g = 0.0f, share = 0.0f;
+    float envelope = s->envelope;
+    float z0 = s->z[0];
+    float z1 = s->z[1];
+    float g = 0.0f;
+    float share = 0.0f;
     for (unsigned i = 0; i < FROST_POST_FRAMES; ++i) {
-        float x = audio[i], size = frost_absf(x), band;
-        envelope += (size > envelope ? v->attack : v->release) * (size - envelope);
+        float x = audio[i];
+        float size = frost_absf(x);
+        float band;
+        float rate = size > envelope ? v->attack : v->release;
+        envelope += rate * (size - envelope);
         if (i % STEP == 0) {
-            float sweep = envelope * v->reach, w, w2;
-            w = (FROST_PI / 48000.0f) * (v->base + 2200.0f * (sweep > 1.0f ? 1.0f : sweep));
+            float sweep = envelope * v->reach;
+            float w;
+            float w2;
+            float limited = sweep > 1.0f ? 1.0f : sweep;
+            w = (FROST_PI / 48000.0f) * (v->base + 2200.0f * limited);
             w2 = w * w;
             g = w * (1.0f + w2 * (0.33333333f + w2 * (0.13333333f + w2 * 0.05396825f)));
             share = 1.0f / (1.0f + g * (g + damping));
@@ -173,10 +225,13 @@ FROST_POST_INLINE void frost_wah_run(const frost_wah_voice_t *v, frost_wah_state
 FROST_POST_INLINE void
 frost_comp_run(const frost_comp_voice_t *v, frost_comp_state_t *s, float *audio)
 {
-    float envelope = s->envelope, treble = s->treble;
+    float envelope = s->envelope;
+    float treble = s->treble;
     for (unsigned i = 0; i < FROST_POST_FRAMES; ++i) {
-        float y = audio[i] * v->gain / (1.0f + 36.0f * envelope * envelope), size = frost_absf(y);
-        envelope += (size > envelope ? v->attack : v->release) * (size - envelope);
+        float y = audio[i] * v->gain / (1.0f + 36.0f * envelope * envelope);
+        float size = frost_absf(y);
+        float rate = size > envelope ? v->attack : v->release;
+        envelope += rate * (size - envelope);
         audio[i] = v->level * frost_lp(&treble, y, v->treble_cut);
     }
     s->envelope = frost_post_settle(envelope);
@@ -190,7 +245,10 @@ FROST_POST_INLINE float frost_drive_area(float x)
         float f;
         uint32_t u;
     } bits;
-    float square = x * x, exponent, ratio, ratio2;
+    float square = x * x;
+    float exponent;
+    float ratio;
+    float ratio2;
     if (square >= 9.0f) {
         return frost_absf(x) - 0.65160752f;
     }
@@ -236,7 +294,8 @@ FROST_POST_INLINE float frost_drive_clip(float *state, float x)
         return -1.0f;
     }
     if (x <= 3.0f && x >= -3.0f && previous <= 3.0f && previous >= -3.0f) {
-        float sum = x + previous, scale = 1.0f / (6.0f + x * x + previous * previous);
+        float sum = x + previous;
+        float scale = 1.0f / (6.0f + x * x + previous * previous);
         float t = (x - previous) * sum * scale;
         if (t <= 0.33333333f && t >= -0.33333333f) {
             return sum * (1.0f / 18.0f) + 2.66666667f * frost_aa_atanh_s(t * t) * sum * scale;
@@ -248,11 +307,17 @@ FROST_POST_INLINE float frost_drive_clip(float *state, float x)
 FROST_POST_INLINE void
 frost_drive_run(const frost_drive_voice_t *v, frost_drive_state_t *s, float *audio)
 {
-    float bass = s->bass, band = s->band, tone = s->tone, treble = s->treble, dc = s->dc,
-          clipped = s->clipped;
+    float bass = s->bass;
+    float band = s->band;
+    float tone = s->tone;
+    float treble = s->treble;
+    float dc = s->dc;
+    float clipped = s->clipped;
     const float gain = v->gain * (1.0f / 0.45f);
     for (unsigned i = 0; i < FROST_POST_FRAMES; ++i) {
-        float x = audio[i], y, low;
+        float x = audio[i];
+        float y;
+        float low;
         y = x + 0.45f * frost_drive_clip(
                             &clipped,
                             frost_lp(&band, frost_hp(&bass, x, v->bass_cut) * gain, v->bandwidth));
@@ -270,8 +335,10 @@ frost_drive_run(const frost_drive_voice_t *v, frost_drive_state_t *s, float *aud
 
 FROST_POST_INLINE void frost_eq_run(const frost_eq_voice_t *v, frost_eq_state_t *s, float *audio)
 {
-    float low = s->low, high = s->high;
-    const float at_low = v->low - v->mid, at_high = v->mid - v->high;
+    float low = s->low;
+    float high = s->high;
+    const float at_low = v->low - v->mid;
+    const float at_high = v->mid - v->high;
     FROST_POST_UNROLL
     for (unsigned i = 0; i < FROST_POST_FRAMES; ++i) {
         float x = audio[i];
@@ -286,7 +353,8 @@ FROST_POST_INLINE void frost_eq_run(const frost_eq_voice_t *v, frost_eq_state_t 
 /* The stock LFO: a triangle from -1 to 1 and back, eased. */
 FROST_POST_INLINE float frost_chorus_lfo(float phase)
 {
-    return frost_post_shape(phase < 0.5f ? 4.0f * phase - 1.0f : 3.0f - 4.0f * phase);
+    float triangle = phase < 0.5f ? 4.0f * phase - 1.0f : 3.0f - 4.0f * phase;
+    return frost_post_shape(triangle);
 }
 
 /* level and step fade the input and the wet part, as in the delay. The shortest delay (5 ms) is
@@ -300,13 +368,15 @@ FROST_POST_INLINE void frost_chorus_run(const frost_chorus_voice_t *v,
                                         float step)
 {
     unsigned position = s->position;
-    float from = s->delay != 0.0f ? s->delay : v->centre + v->depth * frost_chorus_lfo(s->phase),
-          to, gain = level;
+    float from = s->delay != 0.0f ? s->delay : v->centre + v->depth * frost_chorus_lfo(s->phase);
+    float to;
+    float gain = level;
     s->phase += v->turn;
     if (s->phase >= 1.0f) {
         s->phase -= 1.0f;
     }
-    s->delay = to = v->centre + v->depth * frost_chorus_lfo(s->phase);
+    to = v->centre + v->depth * frost_chorus_lfo(s->phase);
+    s->delay = to;
     frost_post_read_moving(s->ring,
                            FROST_CHORUS_WORDS,
                            position,
@@ -320,11 +390,12 @@ FROST_POST_INLINE void frost_chorus_run(const frost_chorus_voice_t *v,
     /* The ring is a whole number of blocks long, so a block never wraps. */
     float *slot = s->ring + position;
     FROST_POST_UNROLL
-    for (unsigned i = 0; i < FROST_POST_FRAMES; ++i, gain += step) {
+    for (unsigned i = 0; i < FROST_POST_FRAMES; ++i) {
         float x = audio[i];
         slot[i] = gain * x;
         level += rise;
         audio[i] = x + level * (echo[i] - x);
+        gain += step;
     }
     position += FROST_POST_FRAMES;
     s->position = position == FROST_CHORUS_WORDS ? 0 : position;

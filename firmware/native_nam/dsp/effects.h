@@ -20,7 +20,8 @@ enum {
 typedef struct {
     frost_post_t post; /* first: the delay and reverb stay where they were measured */
     frost_post_gate_t fade[FROST_INSERTS];
-    uint32_t cycles[FROST_INSERTS], front_cycles; /* worst block since the last read */
+    uint32_t cycles[FROST_INSERTS];
+    uint32_t front_cycles; /* worst block since the last read */
     int32_t input[FROST_POST_FRAMES];
     float dry[FROST_POST_FRAMES];
     frost_gate_state_t gate;
@@ -45,7 +46,9 @@ typedef struct {
     uint32_t order;   /* now playing */
     unsigned route;   /* a change of order: blocks into it, 0 = none */
     struct {          /* by number in order.h */
-        uint32_t bit, bytes, *cycles;
+        uint32_t bit;
+        uint32_t bytes;
+        uint32_t *cycles;
         frost_post_gate_t *fade;
         void *state;
     } part[FROST_FX];
@@ -81,7 +84,8 @@ static void frost_effects_start(frost_effects_t *fx)
     fx->voice.chorus = frost_chorus_voice;
     fx->voice.delay = frost_post_delay_voice;
     fx->voice.reverb = frost_post_reverb_voice;
-    fx->order = fx->wanted.order = FROST_ORDER_START;
+    fx->wanted.order = FROST_ORDER_START;
+    fx->order = FROST_ORDER_START;
 #define FROST_PART(which, mask, gate, worst, memory)                                               \
     do {                                                                                           \
         fx->part[which].bit = (mask);                                                              \
@@ -159,7 +163,8 @@ FROST_POST_CODE static void frost_effects_tune(frost_effects_t *fx, const int32_
 FROST_POST_CODE static void frost_effects_glide(frost_effects_t *fx)
 {
     const frost_tuning_t *to = &fx->wanted;
-    const float share = --fx->gliding ? 0.0625f : 1.0f;
+    --fx->gliding;
+    const float share = fx->gliding ? 0.0625f : 1.0f;
 #define FROST_GLIDE(now, target)                                                                   \
     ((now) = share == 1.0f ? (target) : (now) + share * ((target) - (now)))
     FROST_GLIDE(fx->voice.gate.threshold, to->gate_threshold);
@@ -249,7 +254,8 @@ FROST_POST_INLINE void frost_effects_insert(frost_effects_t *fx,
                                             float level,
                                             float step)
 {
-    float *audio = fx->post.audio, *dry = fx->dry;
+    float *audio = fx->post.audio;
+    float *dry = fx->dry;
     unsigned fading = level < 1.0f || step != 0.0f;
     if (fading) {
         for (unsigned i = 0; i < FROST_POST_FRAMES; ++i) {
@@ -310,7 +316,8 @@ FROST_POST_CODE static int frost_effects_pass(frost_effects_t *fx,
     int loaded = 0;
     for (; first < end; ++first) {
         unsigned which = frost_order_at(fx->order, first);
-        float level = 0.0f, step = 0.0f;
+        float level = 0.0f;
+        float step = 0.0f;
         if (!frost_post_gate(fx->part[which].fade,
                              mask & fx->part[which].bit,
                              fx->part[which].state,
@@ -329,7 +336,8 @@ FROST_POST_CODE static int frost_effects_pass(frost_effects_t *fx,
     }
     if (fx->route && fx->route <= heard + FROST_ROUTE_FADE) {
         const float share = 1.0f / (FROST_ROUTE_FADE * FROST_POST_FRAMES);
-        float level = 0.0f, step = 0.0f;
+        float level = 0.0f;
+        float step = 0.0f;
         if (fx->route <= FROST_ROUTE_FADE) {
             level = 1.0f - (float)(fx->route - 1) * (1.0f / FROST_ROUTE_FADE);
             step = -share;
@@ -362,7 +370,8 @@ FROST_POST_CODE static void frost_effects_route(frost_effects_t *fx)
     if (fx->route == FROST_ROUTE_SWITCH) {
         fx->order = fx->wanted.order;
         for (unsigned i = 0; i < FROST_FX; ++i) {
-            fx->part[i].fade->steps = fx->part[i].fade->cleared = 0;
+            fx->part[i].fade->cleared = 0;
+            fx->part[i].fade->steps = 0;
         }
     }
     fx->route = fx->route == FROST_ROUTE_END ? 0 : fx->route + 1;

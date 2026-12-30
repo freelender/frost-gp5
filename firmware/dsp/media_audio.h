@@ -163,7 +163,8 @@ frost_media_output(const int32_t *left,
     /* A bad sample cuts the entire block, including any samples preceding it. */
     if (line_output.flags) {
         for (i = 0; i < GP5_BLOCK; ++i) {
-            out_left[i] = out_right[i] = 0;
+            out_right[i] = 0;
+            out_left[i] = 0;
         }
         return;
     }

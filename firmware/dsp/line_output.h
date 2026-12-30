@@ -4,8 +4,8 @@
 #include "output.h"
 /* opened: a nonzero capped target was ever accepted this boot (never clears
  * before initialization). late_base: late count absorbed while never opened. */
-#define FROST_LINE_LATE_BURST                                                                      \
-    128u /* late blocks within one window that latch (~19%: chronic overload) */
+/* late blocks within one window that latch (~19%: chronic overload) */
+#define FROST_LINE_LATE_BURST 128u
 #define FROST_LINE_LATE_WINDOW 750u /* blocks, ~1 s at 44.1 kHz/64 */
 /* Blocks after a route fade whose lates are absorbed (~70 ms). Route fades use
  * the per-sample chain path, which on the pedal can take ~1.8M cycles per block
@@ -16,14 +16,37 @@
 /* recovering: length of the current run of consecutive late blocks (0 = on time). */
 #define FROST_LINE_RECOVERY_LIMIT 750u /* a catch-up run longer than ~1 s is chronic overload */
 typedef struct {
-    uint32_t gain, flags, requested, opened, late_base, late_recent, late_window, late_tolerated,
-        fade_grace, late_in_fades, shed_blocks, recovering, late_quiet, late_releases;
+    uint32_t gain;
+    uint32_t flags;
+    uint32_t requested;
+    uint32_t opened;
+    uint32_t late_base;
+    uint32_t late_recent;
+    uint32_t late_window;
+    uint32_t late_tolerated;
+    uint32_t fade_grace;
+    uint32_t late_in_fades;
+    uint32_t shed_blocks;
+    uint32_t recovering;
+    uint32_t late_quiet;
+    uint32_t late_releases;
 } FrostLineOutput;
 static inline void frost_line_output_init(FrostLineOutput *s)
 {
-    s->gain = s->flags = s->requested = s->opened = s->late_base = s->late_recent = s->late_window =
-        s->late_tolerated = s->fade_grace = s->late_in_fades = s->shed_blocks = s->recovering =
-            s->late_quiet = s->late_releases = 0;
+    s->late_releases = 0;
+    s->late_quiet = 0;
+    s->recovering = 0;
+    s->shed_blocks = 0;
+    s->late_in_fades = 0;
+    s->fade_grace = 0;
+    s->late_tolerated = 0;
+    s->late_window = 0;
+    s->late_recent = 0;
+    s->late_base = 0;
+    s->opened = 0;
+    s->requested = 0;
+    s->flags = 0;
+    s->gain = 0;
 }
 static inline void frost_line_latch(FrostLineOutput *s, unsigned flags)
 {
@@ -65,11 +88,17 @@ static inline unsigned frost_line_late(FrostLineOutput *s, uint32_t late, unsign
         if (late != s->late_base) {
             s->late_base = late;
             s->late_quiet = 0;
-        } else if (++s->late_quiet >= FROST_LINE_LATE_RELEASE) {
-            s->flags = 0;
-            s->late_recent = s->late_window = s->recovering = s->late_quiet = 0;
-            ++s->late_releases;
-            s->fade_grace = FROST_LINE_FADE_GRACE;
+        } else {
+            ++s->late_quiet;
+            if (s->late_quiet >= FROST_LINE_LATE_RELEASE) {
+                s->flags = 0;
+                s->late_quiet = 0;
+                s->recovering = 0;
+                s->late_window = 0;
+                s->late_recent = 0;
+                ++s->late_releases;
+                s->fade_grace = FROST_LINE_FADE_GRACE;
+            }
         }
         return 0;
     }
@@ -104,7 +133,8 @@ static inline unsigned frost_line_late(FrostLineOutput *s, uint32_t late, unsign
         if (!s->recovering) {
             s->late_recent += d;
         }
-        if (++s->recovering > FROST_LINE_RECOVERY_LIMIT) {
+        ++s->recovering;
+        if (s->recovering > FROST_LINE_RECOVERY_LIMIT) {
             frost_line_latch(s, FROST_LINE_LATE);
             return 0;
         }
@@ -115,7 +145,8 @@ static inline unsigned frost_line_late(FrostLineOutput *s, uint32_t late, unsign
         frost_line_latch(s, FROST_LINE_LATE);
         return 0;
     }
-    if (++s->late_window >= FROST_LINE_LATE_WINDOW) {
+    ++s->late_window;
+    if (s->late_window >= FROST_LINE_LATE_WINDOW) {
         s->late_window = 0;
         s->late_recent = 0;
     }
@@ -150,7 +181,8 @@ static inline void frost_line_render(FrostLineOutput *s,
     }
     for (i = 0; i < count; ++i) {
         if (s->flags) {
-            out_left[i] = out_right[i] = 0;
+            out_right[i] = 0;
+            out_left[i] = 0;
             continue;
         }
         float l = frost_output_unpack(left[i]);
@@ -166,7 +198,8 @@ static inline void frost_line_render(FrostLineOutput *s,
             frost_output_count(&meter->frames);
             frost_output_count(&meter->invalid);
             frost_line_latch(s, FROST_LINE_INVALID);
-            out_left[i] = out_right[i] = 0;
+            out_right[i] = 0;
+            out_left[i] = 0;
             continue;
         }
         out_left[i] = (uint32_t)frost_output_sample(meter, l * gain);
@@ -176,7 +209,8 @@ static inline void frost_line_render(FrostLineOutput *s,
     /* A bad sample cuts the entire block, including any samples preceding it. */
     if (s->flags) {
         for (i = 0; i < count; ++i) {
-            out_left[i] = out_right[i] = 0;
+            out_right[i] = 0;
+            out_left[i] = 0;
         }
     }
 }
