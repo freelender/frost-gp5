@@ -20,7 +20,8 @@ API void slot_profile_block(unsigned fallback)
  * inside the block (here: the last fade-in sample) still takes the fallback. */
 API void slot_guarded(unsigned transition)
 {
-    float x[64] = {0}, y[64];
+    float x[64] = {0};
+    float y[64];
     if (transition) {
         frost_chain.transition = FROST_ROUTE_IN;
         frost_chain.fade_position = FROST_ROUTE_FADE - 1u;

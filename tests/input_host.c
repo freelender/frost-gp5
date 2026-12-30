@@ -13,7 +13,8 @@ API void input_counts(uint32_t n)
 }
 API void input_empty(void)
 {
-    unsigned types[FROST_SLOT_COUNT], i;
+    unsigned types[FROST_SLOT_COUNT];
+    unsigned i;
     for (i = 0; i < FROST_SLOT_COUNT; ++i) {
         types[i] = 255;
     }
@@ -21,8 +22,11 @@ API void input_empty(void)
 }
 API unsigned input_audio(const int32_t *p, unsigned blocks)
 {
-    int32_t left[64], right[64];
-    unsigned i, b, before = reply_count;
+    int32_t left[64];
+    int32_t right[64];
+    unsigned i;
+    unsigned b;
+    unsigned before = reply_count;
     for (b = 0; b < blocks; ++b) {
         fw_process(p, left, right);
         for (i = 0; i < 64; ++i) {

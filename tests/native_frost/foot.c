@@ -24,7 +24,8 @@ static void run(unsigned n)
 }
 static void settle(void)
 {
-    unsigned i, k = 0;
+    unsigned i;
+    unsigned k = 0;
     for (i = 0; i < 3000 && k < 4; ++i) {
         run(1);
         k = ge_ready() && !save_running() && !store_job.step ? k + 1 : 0;
@@ -82,7 +83,8 @@ static void type(unsigned s, unsigned t)
 }
 static unsigned mask(void)
 {
-    unsigned i, m = 0;
+    unsigned i;
+    unsigned m = 0;
     for (i = 0; i < 9; ++i) {
         m |= ge_actual_enabled(i) << i;
     }
@@ -107,8 +109,14 @@ static float note(double f, double cents)
 {
     static uint32_t mem[(FROST_TUNER_BYTES + 3) / 4];
     static FrostTuner t;
-    double hz = f * pow(2, cents / 1200), worst = 0;
-    unsigned i, j, k, seq = 0, got = 0, all = 0;
+    double hz = f * pow(2, cents / 1200);
+    double worst = 0;
+    unsigned i;
+    unsigned j;
+    unsigned k;
+    unsigned seq = 0;
+    unsigned got = 0;
+    unsigned all = 0;
     memset(&t, 0, sizeof t);
     if (!frost_tuner_start(&t, mem, sizeof mem)) {
         return 999;
@@ -116,7 +124,8 @@ static float note(double f, double cents)
     for (k = 0; k < 1200; ++k) {
         float b[64];
         for (j = 0; j < 64; ++j) {
-            double s = (k * 64 + j) / 48000.0, y = 0;
+            double s = (k * 64 + j) / 48000.0;
+            double y = 0;
             for (i = 1; i <= 8; ++i) {
                 y += sin(2 * M_PI * hz * i * s + i) / i * exp(-s * (.5 + .3 * i));
             }
@@ -296,7 +305,8 @@ int main(int c, char **v)
         globals.tap_tempo = 1;
         ge_select(2);
         for (ms = 300; ms <= 1000; ms += 100) {
-            int most = frost_control_find(FROST_DELAY)->p[0].maximum, k;
+            int most = frost_control_find(FROST_DELAY)->p[0].maximum;
+            int k;
             char t[90];
             for (i = 0; i < 5; ++i) {
                 ge_foot_edge(1, ms - 40);
@@ -390,7 +400,10 @@ int main(int c, char **v)
         check("  under its automatic name", store_preset(24) && ge_current_preset() == 24);
         { /* every picture from a stored place onto empty ones and back: never UNSAVED or the edited
              star on the way */
-            unsigned k, j, unsaved = 0, star = 0;
+            unsigned k;
+            unsigned j;
+            unsigned unsaved = 0;
+            unsigned star = 0;
             char n[17];
             (void)midi_load(20);
             settle();

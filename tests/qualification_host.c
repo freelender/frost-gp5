@@ -36,7 +36,8 @@ API int qa_setup(unsigned c, const unsigned *types, unsigned count, unsigned pol
 }
 static void qa_control(unsigned c, unsigned frame)
 {
-    unsigned event = frame / 1024u, slot = event % 5u;
+    unsigned event = frame / 1024u;
+    unsigned slot = event % 5u;
     const FrostEffect *d = frost_effect_find(chains[c].slots[slot].type);
     if (d && !chains[c].transition) {
         unsigned p = (event / 5u) % d->parameter_count;
@@ -47,7 +48,9 @@ static void qa_control(unsigned c, unsigned frame)
                               (event & 2u) ? d->parameters[p].maximum : d->parameters[p].minimum);
     }
     if (frame == 16384u) {
-        unsigned i, types[FROST_SLOT_COUNT], order[FROST_SLOT_COUNT];
+        unsigned i;
+        unsigned types[FROST_SLOT_COUNT];
+        unsigned order[FROST_SLOT_COUNT];
         for (i = 0; i < FROST_SLOT_COUNT; ++i) {
             types[i] = chains[c].slots[i].type;
             order[i] = FROST_SLOT_COUNT - 1u - i;
@@ -57,8 +60,10 @@ static void qa_control(unsigned c, unsigned frame)
 }
 API int qa_run(unsigned c, unsigned frames, unsigned chunk, unsigned controls, float *capture)
 {
-    unsigned position = 0, i;
-    float x[257], y[257];
+    unsigned position = 0;
+    unsigned i;
+    float x[257];
+    float y[257];
     if (!chunk || chunk > 257) {
         return 0;
     }

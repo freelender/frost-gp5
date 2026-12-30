@@ -17,7 +17,9 @@ API void line_init(void)
 }
 API unsigned line_block(int32_t input, uint32_t requested, unsigned direct)
 {
-    int32_t x[64], l[64], r[64];
+    int32_t x[64];
+    int32_t l[64];
+    int32_t r[64];
     unsigned i;
     for (i = 0; i < 64; ++i) {
         x[i] = input;
@@ -47,7 +49,8 @@ API int32_t line_right_sample(unsigned i)
 static int32_t packed_left[64], packed_right[64];
 API void line_packed(const int32_t *x)
 {
-    int32_t l[64], r[64];
+    int32_t l[64];
+    int32_t r[64];
     unsigned i;
     fw_process(x, l, r);
     for (i = 0; i < 64; ++i) {
@@ -65,7 +68,8 @@ API int32_t line_packed_right(unsigned i)
 }
 API void line_float_block(float sample, uint32_t requested)
 {
-    int32_t l[64], r[64];
+    int32_t l[64];
+    int32_t r[64];
     unsigned i;
     for (i = 0; i < 64; ++i) {
         l[i] = r[i] = frost_output_pack(sample);
@@ -74,7 +78,8 @@ API void line_float_block(float sample, uint32_t requested)
 }
 API void line_bad_tail(uint32_t bits, uint32_t requested)
 {
-    int32_t l[64], r[64];
+    int32_t l[64];
+    int32_t r[64];
     unsigned i;
     for (i = 0; i < 64; ++i) {
         l[i] = r[i] = frost_output_pack(.5f);
@@ -144,7 +149,10 @@ API unsigned line_ir_taps(unsigned taps)
 }
 API unsigned line_route(unsigned variant)
 {
-    unsigned types[FROST_SLOTS], order[FROST_SLOTS], pre = 3, k;
+    unsigned types[FROST_SLOTS];
+    unsigned order[FROST_SLOTS];
+    unsigned pre = 3;
+    unsigned k;
     for (k = 0; k < FROST_SLOTS; ++k) {
         types[k] = FROST_EMPTY;
         order[k] = k;

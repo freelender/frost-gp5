@@ -111,7 +111,8 @@ API unsigned fx_parameters(unsigned type)
 }
 API int fx_same_slot(unsigned a, unsigned b, unsigned slot)
 {
-    const FrostInstance *x = &chains[a].slots[slot], *y = &chains[b].slots[slot];
+    const FrostInstance *x = &chains[a].slots[slot];
+    const FrostInstance *y = &chains[b].slots[slot];
     const FrostEffect *d = frost_effect_find(x->type);
     return x->type == y->type && x->wet == y->wet && x->wet_target == y->wet_target &&
            x->bypass_policy == y->bypass_policy && x->suspended == y->suspended &&

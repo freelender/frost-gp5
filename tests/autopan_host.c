@@ -25,7 +25,8 @@ API void ap_stereo(unsigned output, unsigned route_ok)
 /* The settled block entry in chunks (chunk <= FROST_SIDE_BLOCK); l = mid + side, r = mid - side. */
 API void ap_block(const float *x, float *l, float *r, unsigned n, const float *p, unsigned chunk)
 {
-    unsigned i, k;
+    unsigned i;
+    unsigned k;
     if (!chunk || chunk > FROST_SIDE_BLOCK) {
         return;
     }

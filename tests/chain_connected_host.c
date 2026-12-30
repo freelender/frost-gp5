@@ -37,7 +37,8 @@ void gp5_text(unsigned row, const char *s)
 static uint16_t connected_pixels[160 * 80];
 void gp5_blit(unsigned x, unsigned y, unsigned w, unsigned h, const uint16_t *p)
 {
-    unsigned r, c;
+    unsigned r;
+    unsigned c;
     for (r = 0; r < h; ++r) {
         for (c = 0; c < w; ++c) {
             if (x + c < 160 && y + r < 80) {
@@ -105,11 +106,15 @@ API int connected_set(uint32_t id, uint32_t value)
 }
 API unsigned connected_drain(void)
 {
-    uint32_t id, v;
+    uint32_t id;
+    uint32_t v;
     unsigned n = 0;
     while (fw_take(&id, &v)) {
-        uint8_t p[24], r[32], status;
-        unsigned bytes = fw_sync_setting_request(id, v, p), received;
+        uint8_t p[24];
+        uint8_t r[32];
+        uint8_t status;
+        unsigned bytes = fw_sync_setting_request(id, v, p);
+        unsigned received;
         if (!bytes) {
             fw_retry(id);
             break;
@@ -216,8 +221,11 @@ API unsigned connected_metric(unsigned id)
 }
 API int connected_muted(void)
 {
-    int32_t x[64], l[64], r[64];
-    unsigned i, b;
+    int32_t x[64];
+    int32_t l[64];
+    int32_t r[64];
+    unsigned i;
+    unsigned b;
     for (i = 0; i < 64; ++i) {
         x[i] = 2147483647;
     }
@@ -271,7 +279,9 @@ API unsigned connected_confirmed(void)
 }
 API void connected_audio(unsigned blocks)
 {
-    int32_t x[64] = {0}, l[64], r[64];
+    int32_t x[64] = {0};
+    int32_t l[64];
+    int32_t r[64];
     while (blocks--) {
         fw_process(x, l, r);
     }
@@ -311,7 +321,8 @@ API unsigned connected_ui_value(unsigned id)
 static uint8_t prepared[24];
 API unsigned connected_prepare(void)
 {
-    uint32_t id, v;
+    uint32_t id;
+    uint32_t v;
     if (!fw_take(&id, &v)) {
         return 0;
     }
@@ -324,7 +335,8 @@ API void connected_deliver(void)
 }
 API void connected_deliver_lost(unsigned mode)
 {
-    uint8_t r[32], status;
+    uint8_t r[32];
+    uint8_t status;
     unsigned n;
     link_mode = mode;
     n = dsp_link_raw(prepared, sizeof(prepared), r, sizeof(r), 100, &status);

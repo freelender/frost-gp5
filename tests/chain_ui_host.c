@@ -15,7 +15,8 @@ void gp5_text(unsigned line, const char *s)
 }
 void gp5_blit(unsigned x, unsigned y, unsigned w, unsigned h, const uint16_t *p)
 {
-    unsigned row, col;
+    unsigned row;
+    unsigned col;
     if (x + w > 160 || y + h > 80 || !w || !h) {
         bad_blit = 1;
         return;
@@ -117,7 +118,8 @@ API unsigned ui_bad(void)
 }
 API unsigned ui_safe(void)
 {
-    uint32_t id = 0, v = 0;
+    uint32_t id = 0;
+    uint32_t v = 0;
     fw_knob(255);
     fw_dsp_ready();
     return fw_level() == 0 && fw_setting_count() == 0 && fw_take(&id, &v) == 0;

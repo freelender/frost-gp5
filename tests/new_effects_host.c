@@ -48,7 +48,9 @@ API void ne_head_clip_pair(float *x, float bias)
 /* x = {previous input, u, v}: the lead ADAA pair (cb as in the head's block setup). */
 API void ne_head_adaa_pair(float *x, float bias)
 {
-    float a = 0.0f, b = 0.0f, l = 0.0f;
+    float a = 0.0f;
+    float b = 0.0f;
+    float l = 0.0f;
     frost_head_adaa2(&a, &b, &l, bias, 0.0f);
     frost_head_adaa2(x + 1, x + 2, x, bias, a);
 }
@@ -71,7 +73,8 @@ API void ne_stereo(unsigned output, unsigned route_ok)
 API void ne_render_stereo(const float *x, float *l, float *r, unsigned n)
 {
     const FrostEffect *d = frost_effect_find(ne_instance.type);
-    unsigned i, k;
+    unsigned i;
+    unsigned k;
     for (i = 0; i < n; i += FROST_SIDE_BLOCK) {
         unsigned m = n - i < FROST_SIDE_BLOCK ? n - i : FROST_SIDE_BLOCK;
         frost_side_begin();
@@ -158,7 +161,8 @@ API void ne_render_dualecho_block(const float *x, float *y, unsigned n)
 /* the same with the side: left and right = mid +/- side. */
 API void ne_render_dualecho_block_stereo(const float *x, float *l, float *r, unsigned n)
 {
-    unsigned i, k;
+    unsigned i;
+    unsigned k;
     for (i = 0; i < n; i += 64u) {
         unsigned m = n - i < 64u ? n - i : 64u;
         frost_side_begin();
@@ -173,7 +177,8 @@ API void ne_render_dualecho_block_stereo(const float *x, float *l, float *r, uns
 /* and in any chunk size up to 64 (block against sample, bit for bit). */
 API void ne_render_dualecho_chunked(const float *x, float *l, float *r, unsigned n, unsigned chunk)
 {
-    unsigned i, k;
+    unsigned i;
+    unsigned k;
     if (!chunk || chunk > FROST_SIDE_BLOCK) {
         return;
     }
@@ -228,7 +233,8 @@ API void ne_render_doubler_block(const float *x, float *y, unsigned n)
  * settled block entry in any chunk size up to 64, left and right = mid +/- side. */
 API void ne_render_octavia_chunked(const float *x, float *l, float *r, unsigned n, unsigned chunk)
 {
-    unsigned i, k;
+    unsigned i;
+    unsigned k;
     if (!chunk || chunk > FROST_SIDE_BLOCK) {
         return;
     }
@@ -245,7 +251,8 @@ API void ne_render_octavia_chunked(const float *x, float *l, float *r, unsigned 
 }
 API void ne_render_slicer_chunked(const float *x, float *l, float *r, unsigned n, unsigned chunk)
 {
-    unsigned i, k;
+    unsigned i;
+    unsigned k;
     if (!chunk || chunk > FROST_SIDE_BLOCK) {
         return;
     }
@@ -262,7 +269,8 @@ API void ne_render_slicer_chunked(const float *x, float *l, float *r, unsigned n
 }
 API void ne_render_opto_chunked(const float *x, float *l, float *r, unsigned n, unsigned chunk)
 {
-    unsigned i, k;
+    unsigned i;
+    unsigned k;
     if (!chunk || chunk > FROST_SIDE_BLOCK) {
         return;
     }
@@ -279,7 +287,8 @@ API void ne_render_opto_chunked(const float *x, float *l, float *r, unsigned n, 
 }
 API void ne_render_bassamp_chunked(const float *x, float *l, float *r, unsigned n, unsigned chunk)
 {
-    unsigned i, k;
+    unsigned i;
+    unsigned k;
     if (!chunk || chunk > FROST_SIDE_BLOCK) {
         return;
     }
@@ -296,7 +305,8 @@ API void ne_render_bassamp_chunked(const float *x, float *l, float *r, unsigned 
 }
 API void ne_render_suboct_chunked(const float *x, float *l, float *r, unsigned n, unsigned chunk)
 {
-    unsigned i, k;
+    unsigned i;
+    unsigned k;
     if (!chunk || chunk > FROST_SIDE_BLOCK) {
         return;
     }
@@ -313,7 +323,8 @@ API void ne_render_suboct_chunked(const float *x, float *l, float *r, unsigned n
 }
 API void ne_render_basswah_chunked(const float *x, float *l, float *r, unsigned n, unsigned chunk)
 {
-    unsigned i, k;
+    unsigned i;
+    unsigned k;
     if (!chunk || chunk > FROST_SIDE_BLOCK) {
         return;
     }
@@ -330,7 +341,8 @@ API void ne_render_basswah_chunked(const float *x, float *l, float *r, unsigned 
 }
 API void ne_render_timmy_chunked(const float *x, float *l, float *r, unsigned n, unsigned chunk)
 {
-    unsigned i, k;
+    unsigned i;
+    unsigned k;
     if (!chunk || chunk > FROST_SIDE_BLOCK) {
         return;
     }
@@ -347,7 +359,8 @@ API void ne_render_timmy_chunked(const float *x, float *l, float *r, unsigned n,
 }
 API void ne_render_deess_chunked(const float *x, float *l, float *r, unsigned n, unsigned chunk)
 {
-    unsigned i, k;
+    unsigned i;
+    unsigned k;
     if (!chunk || chunk > FROST_SIDE_BLOCK) {
         return;
     }
@@ -364,7 +377,8 @@ API void ne_render_deess_chunked(const float *x, float *l, float *r, unsigned n,
 }
 API void ne_render_exciter_chunked(const float *x, float *l, float *r, unsigned n, unsigned chunk)
 {
-    unsigned i, k;
+    unsigned i;
+    unsigned k;
     if (!chunk || chunk > FROST_SIDE_BLOCK) {
         return;
     }
@@ -381,7 +395,8 @@ API void ne_render_exciter_chunked(const float *x, float *l, float *r, unsigned 
 }
 API void ne_render_stutter_chunked(const float *x, float *l, float *r, unsigned n, unsigned chunk)
 {
-    unsigned i, k;
+    unsigned i;
+    unsigned k;
     if (!chunk || chunk > FROST_SIDE_BLOCK) {
         return;
     }
@@ -398,7 +413,8 @@ API void ne_render_stutter_chunked(const float *x, float *l, float *r, unsigned 
 }
 API void ne_render_tapestop_chunked(const float *x, float *l, float *r, unsigned n, unsigned chunk)
 {
-    unsigned i, k;
+    unsigned i;
+    unsigned k;
     if (!chunk || chunk > FROST_SIDE_BLOCK) {
         return;
     }
@@ -415,7 +431,8 @@ API void ne_render_tapestop_chunked(const float *x, float *l, float *r, unsigned
 }
 API void ne_render_glitch_chunked(const float *x, float *l, float *r, unsigned n, unsigned chunk)
 {
-    unsigned i, k;
+    unsigned i;
+    unsigned k;
     if (!chunk || chunk > FROST_SIDE_BLOCK) {
         return;
     }
@@ -432,7 +449,8 @@ API void ne_render_glitch_chunked(const float *x, float *l, float *r, unsigned n
 }
 API void ne_render_ricochet_chunked(const float *x, float *l, float *r, unsigned n, unsigned chunk)
 {
-    unsigned i, k;
+    unsigned i;
+    unsigned k;
     if (!chunk || chunk > FROST_SIDE_BLOCK) {
         return;
     }
@@ -449,7 +467,8 @@ API void ne_render_ricochet_chunked(const float *x, float *l, float *r, unsigned
 }
 API void ne_render_filtramp_chunked(const float *x, float *l, float *r, unsigned n, unsigned chunk)
 {
-    unsigned i, k;
+    unsigned i;
+    unsigned k;
     if (!chunk || chunk > FROST_SIDE_BLOCK) {
         return;
     }
@@ -466,7 +485,8 @@ API void ne_render_filtramp_chunked(const float *x, float *l, float *r, unsigned
 }
 API void ne_render_havoc_chunked(const float *x, float *l, float *r, unsigned n, unsigned chunk)
 {
-    unsigned i, k;
+    unsigned i;
+    unsigned k;
     if (!chunk || chunk > FROST_SIDE_BLOCK) {
         return;
     }
@@ -483,7 +503,8 @@ API void ne_render_havoc_chunked(const float *x, float *l, float *r, unsigned n,
 }
 API void ne_render_formant_chunked(const float *x, float *l, float *r, unsigned n, unsigned chunk)
 {
-    unsigned i, k;
+    unsigned i;
+    unsigned k;
     if (!chunk || chunk > FROST_SIDE_BLOCK) {
         return;
     }
@@ -500,7 +521,8 @@ API void ne_render_formant_chunked(const float *x, float *l, float *r, unsigned 
 }
 API void ne_render_steps_chunked(const float *x, float *l, float *r, unsigned n, unsigned chunk)
 {
-    unsigned i, k;
+    unsigned i;
+    unsigned k;
     if (!chunk || chunk > FROST_SIDE_BLOCK) {
         return;
     }
@@ -517,7 +539,8 @@ API void ne_render_steps_chunked(const float *x, float *l, float *r, unsigned n,
 }
 API void ne_render_synth_chunked(const float *x, float *l, float *r, unsigned n, unsigned chunk)
 {
-    unsigned i, k;
+    unsigned i;
+    unsigned k;
     if (!chunk || chunk > FROST_SIDE_BLOCK) {
         return;
     }
@@ -534,7 +557,8 @@ API void ne_render_synth_chunked(const float *x, float *l, float *r, unsigned n,
 }
 API void ne_render_whammy_chunked(const float *x, float *l, float *r, unsigned n, unsigned chunk)
 {
-    unsigned i, k;
+    unsigned i;
+    unsigned k;
     if (!chunk || chunk > FROST_SIDE_BLOCK) {
         return;
     }
@@ -551,7 +575,8 @@ API void ne_render_whammy_chunked(const float *x, float *l, float *r, unsigned n
 }
 API void ne_render_grain_chunked(const float *x, float *l, float *r, unsigned n, unsigned chunk)
 {
-    unsigned i, k;
+    unsigned i;
+    unsigned k;
     if (!chunk || chunk > FROST_SIDE_BLOCK) {
         return;
     }
@@ -568,7 +593,8 @@ API void ne_render_grain_chunked(const float *x, float *l, float *r, unsigned n,
 }
 API void ne_render_pad_chunked(const float *x, float *l, float *r, unsigned n, unsigned chunk)
 {
-    unsigned i, k;
+    unsigned i;
+    unsigned k;
     if (!chunk || chunk > FROST_SIDE_BLOCK) {
         return;
     }
@@ -585,7 +611,8 @@ API void ne_render_pad_chunked(const float *x, float *l, float *r, unsigned n, u
 }
 API void ne_render_harmny_chunked(const float *x, float *l, float *r, unsigned n, unsigned chunk)
 {
-    unsigned i, k;
+    unsigned i;
+    unsigned k;
     if (!chunk || chunk > FROST_SIDE_BLOCK) {
         return;
     }
@@ -602,7 +629,8 @@ API void ne_render_harmny_chunked(const float *x, float *l, float *r, unsigned n
 }
 API void ne_render_basseq_chunked(const float *x, float *l, float *r, unsigned n, unsigned chunk)
 {
-    unsigned i, k;
+    unsigned i;
+    unsigned k;
     if (!chunk || chunk > FROST_SIDE_BLOCK) {
         return;
     }

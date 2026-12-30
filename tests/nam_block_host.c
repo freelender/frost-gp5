@@ -39,7 +39,8 @@ API int nb_set(unsigned p, float v)
 /* Whole blocks in place: samples before the first one the chain would refuse. */
 API unsigned nb_run(float *x, unsigned blocks)
 {
-    unsigned b, n;
+    unsigned b;
+    unsigned n;
     for (b = 0; b < blocks; ++b) {
         n = frost_instance_process(&nb, x + 64u * b, 64u);
         if (n != 64u) {
@@ -67,7 +68,8 @@ API void nb_on(unsigned on)
 /* The NAM, and what an IR block right after it hears. */
 API unsigned nb_pair(float *x, float *ir, unsigned blocks)
 {
-    unsigned b, i;
+    unsigned b;
+    unsigned i;
     for (b = 0; b < blocks; ++b) {
         float *p = x + 64u * b;
         if (frost_instance_process(&nb, p, 64u) != 64u) {
@@ -90,7 +92,8 @@ API void nb_cut(float *x, unsigned blocks, float low, float high)
 }
 API void nb_tone(float *x, unsigned n, const float *db)
 {
-    float z[2] = {0, 0}, g[3];
+    float z[2] = {0, 0};
+    float g[3];
     unsigned i;
     for (i = 0; i < 3u; ++i) {
         g[i] = frost_db_to_gain(db[i]);

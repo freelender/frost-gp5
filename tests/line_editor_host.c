@@ -20,7 +20,8 @@ API void le_reconnect(void)
 API unsigned le_output(void)
 {
     int32_t x[64] = {0};
-    uint32_t l[64], r[64];
+    uint32_t l[64];
+    uint32_t r[64];
     fw_output_block(x, x, l, r, 0);
     return l[0] | r[0];
 }

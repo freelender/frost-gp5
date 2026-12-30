@@ -33,7 +33,8 @@ static FrostChain frost_chain;
 /* Slot 0 plays an EQ (flat); commit steps as given. */
 API int rc_init(unsigned steps)
 {
-    unsigned types[FROST_SLOT_COUNT], i;
+    unsigned types[FROST_SLOT_COUNT];
+    unsigned i;
     for (i = 0; i < FROST_SLOT_COUNT; ++i) {
         types[i] = i ? FROST_EMPTY : FROST_EQ;
     }
@@ -47,7 +48,9 @@ API int rc_init(unsigned steps)
 }
 API int rc_route(unsigned first, unsigned second)
 {
-    unsigned types[FROST_SLOT_COUNT], order[FROST_SLOT_COUNT], i;
+    unsigned types[FROST_SLOT_COUNT];
+    unsigned order[FROST_SLOT_COUNT];
+    unsigned i;
     for (i = 0; i < FROST_SLOT_COUNT; ++i) {
         order[i] = i;
         types[i] = i == 0u ? first : i == 1u ? second : FROST_EMPTY;

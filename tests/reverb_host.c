@@ -92,9 +92,13 @@ API float rv_bound(unsigned p, unsigned field)
 static FrostReverb rv_a, rv_b;
 API int rv_block_matches_sample(unsigned total, unsigned seed)
 {
-    unsigned i = 0, k, n;
+    unsigned i = 0;
+    unsigned k;
+    unsigned n;
     uint32_t r = seed * 2654435761u + 1u;
-    float in[FROST_REVERB_CHUNK], ya[FROST_REVERB_CHUNK], p[FROST_REVERB_CHUNK][4];
+    float in[FROST_REVERB_CHUNK];
+    float ya[FROST_REVERB_CHUNK];
+    float p[FROST_REVERB_CHUNK][4];
     frost_reverb_reset(&rv_a);
     frost_reverb_reset(&rv_b);
     while (i < total) {

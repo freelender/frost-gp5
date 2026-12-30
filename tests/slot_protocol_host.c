@@ -85,8 +85,11 @@ API void protocol_set_revision(unsigned value)
 }
 API unsigned protocol_callback_has_no_reply(void)
 {
-    int32_t x[64] = {0}, l[64], r[64];
-    unsigned i, before = reply_count;
+    int32_t x[64] = {0};
+    int32_t l[64];
+    int32_t r[64];
+    unsigned i;
+    unsigned before = reply_count;
     fw_process(x, l, r);
     for (i = 0; i < 64; ++i) {
         if (l[i] || r[i]) {

@@ -9,7 +9,8 @@ static unsigned qp_bytes, qp_quick, qp_status, qp_old, qp_ir, qp_hide, qp_ir_wri
     qp_prepare;
 static unsigned qp_hook(const uint8_t *p, unsigned n)
 {
-    unsigned cmd = (unsigned)p[0] | (unsigned)p[1] << 8, i;
+    unsigned cmd = (unsigned)p[0] | (unsigned)p[1] << 8;
+    unsigned i;
     if (cmd == FROST_QUICK_COMMAND) {
         if (n == 16u) {
             ++qp_prepare;
@@ -80,7 +81,8 @@ API unsigned qp_fast_dispatch(const uint8_t *p, unsigned n, uint8_t *r)
 }
 API void qp_poison_pending_assets(void)
 {
-    unsigned i, j;
+    unsigned i;
+    unsigned j;
     for (i = 0; i < 2u; ++i) {
         frost_chain.pending_preset.ir_taps[i] = FROST_IR_MAX;
         for (j = 0; j < FROST_IR_MAX; ++j) {
@@ -90,7 +92,9 @@ API void qp_poison_pending_assets(void)
 }
 API unsigned qp_unused_assets_zero(void)
 {
-    unsigned i, j, used = 0;
+    unsigned i;
+    unsigned j;
+    unsigned used = 0;
     for (i = 0; i < FROST_SLOT_COUNT; ++i) {
         used += frost_chain.pending_preset.types[i] == FROST_IR;
     }
@@ -153,7 +157,9 @@ API unsigned qp_state(void)
 }
 API unsigned qp_factory(void)
 {
-    unsigned g, i, k;
+    unsigned g;
+    unsigned i;
+    unsigned k;
     char name[8]; /* the 20 factory records in this build's storage format */
     for (g = 0; g * FROST_PST_SLOTS < 20u; ++g) {
         for (k = 0; k < FROST_PST_SLOTS * FROST_PST_BYTES; ++k) {
@@ -216,7 +222,8 @@ API unsigned qp_owner(void)
 }
 API float qp_gate(unsigned phase, unsigned position, unsigned sample, unsigned stereo)
 {
-    float w[64], s[64];
+    float w[64];
+    float s[64];
     unsigned i;
     for (i = 0; i < 64; ++i) {
         w[i] = 1.0f;
@@ -232,7 +239,8 @@ API unsigned qp_gate_invalid(unsigned stereo)
         uint32_t u;
         float f;
     } v;
-    float w[1], s[1];
+    float w[1];
+    float s[1];
     v.u = 0x7fc00000u;
     w[0] = s[0] = v.f;
     frost_recall_gate(w, s, 1, FROST_ROUTE_QUIET, 0, stereo);

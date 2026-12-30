@@ -61,7 +61,8 @@ API unsigned pn_cache_word(unsigned c, unsigned i)
 }
 API unsigned pn_query(unsigned c)
 {
-    uint8_t request[36] = {0}, reply[48];
+    uint8_t request[36] = {0};
+    uint8_t reply[48];
     request[0] = 0x40;
     request[1] = 0x7f;
     request[2] = 36;
@@ -94,7 +95,8 @@ API unsigned pn_suspended(unsigned c, unsigned slot)
 }
 API unsigned pn_ir_nonzero_history(unsigned c, unsigned slot)
 {
-    unsigned j, n = 0;
+    unsigned j;
+    unsigned n = 0;
     for (j = 0; j < FROST_IR_HISTORY; ++j) {
         n += chains[c].slots[slot].state.ir->history[j] != 0.0f;
     }

@@ -176,7 +176,8 @@ static int saw(int ev)
 }
 static int count_ev(int ev)
 {
-    int i, n = 0;
+    int i;
+    int n = 0;
     for (i = 0; i < event_count; i++) {
         if (events[i][0] == ev) {
             n++;
@@ -272,7 +273,8 @@ static void run(unsigned polls)
 /* Polls until nothing moves for a while. */
 static void settle(void)
 {
-    unsigned quiet = 0, guard = 0;
+    unsigned quiet = 0;
+    unsigned guard = 0;
     while (quiet < 50) {
         unsigned before = inbox_count;
         now_ms++;
@@ -325,7 +327,8 @@ static void acl(int start, const uint8_t *p, unsigned n)
 static void phone_pdu(unsigned cid, const uint8_t *data, unsigned len)
 {
     static uint8_t buf[70000];
-    unsigned pos = 0, total = len + 4u;
+    unsigned pos = 0;
+    unsigned total = len + 4u;
     p16(buf, len);
     p16(buf + 2, cid);
     memcpy(buf + 4, data, len);
@@ -407,7 +410,8 @@ static int quiet_signaling(void)
 static unsigned open_channel(unsigned psm, unsigned scid, unsigned phone_mtu, unsigned ident)
 {
     uint8_t d[8];
-    unsigned dcid, ours_id;
+    unsigned dcid;
+    unsigned ours_id;
     p16(d, psm);
     p16(d + 2, scid);
     sig(0x02, ident, d, 4);
@@ -464,8 +468,11 @@ static void link_down(void)
 /* ================================================================ L2CAP scenarios */
 static void sc_basics(void)
 {
-    uint8_t d[8], msg[700];
-    unsigned dcid, i, info_types[4] = {1, 2, 3, 7};
+    uint8_t d[8];
+    uint8_t msg[700];
+    unsigned dcid;
+    unsigned i;
+    unsigned info_types[4] = {1, 2, 3, 7};
     pedal_init();
     link_up();
     CHECK(saw(FROST_L2CAP_EV_LINK_UP));
@@ -527,7 +534,8 @@ static void sc_basics(void)
 static void sc_refusals(void)
 {
     uint8_t d[12];
-    unsigned i, dcid;
+    unsigned i;
+    unsigned dcid;
     pedal_init();
     link_up();
     p16(d, 0x1007);
@@ -616,7 +624,8 @@ static void sc_refusals(void)
 static void sc_config(void)
 {
     uint8_t d[64];
-    unsigned dcid, id;
+    unsigned dcid;
+    unsigned id;
     pedal_init();
     link_up();
     p16(d, 0x1001);
@@ -787,8 +796,11 @@ static void sc_config(void)
 
 static void sc_fragments(void)
 {
-    uint8_t buf[800], d[8];
-    unsigned dcid, i, before;
+    uint8_t buf[800];
+    uint8_t d[8];
+    unsigned dcid;
+    unsigned i;
+    unsigned before;
     int base;
     pedal_init();
     link_up();
@@ -848,7 +860,8 @@ static void sc_fragments(void)
     /* several commands in one C-frame, the last one cut */
     {
         uint8_t m[40];
-        unsigned n = 0, k;
+        unsigned n = 0;
+        unsigned k;
         for (k = 0; k < 3; k++) {
             m[n] = 0x08;
             m[n + 1] = (uint8_t)(90 + k);
@@ -896,7 +909,8 @@ static void sc_fragments(void)
 static void sc_duplicates(void)
 {
     uint8_t d[8];
-    unsigned dcid, again;
+    unsigned dcid;
+    unsigned again;
     pedal_init();
     link_up();
     p16(d, 0x1001);
@@ -973,7 +987,9 @@ static void sc_timeouts(void)
 static void sc_not_now(void)
 {
     uint8_t buf[600];
-    unsigned dcid, i, k;
+    unsigned dcid;
+    unsigned i;
+    unsigned k;
     pedal_init();
     link_up();
     not_now_percent = 60;
@@ -1006,7 +1022,8 @@ static void sc_not_now(void)
 static void sc_link_drops(void)
 {
     uint8_t d[8];
-    unsigned stage, dcid;
+    unsigned stage;
+    unsigned dcid;
     for (stage = 0; stage < 5; stage++) {
         pedal_init();
         link_up();
@@ -1075,7 +1092,9 @@ static void sc_link_drops(void)
 static void sc_overflow(void)
 {
     uint8_t buf[400];
-    unsigned i, lost = 0, dcid;
+    unsigned i;
+    unsigned lost = 0;
+    unsigned dcid;
     pedal_init();
     link_up();
     dcid = open_channel(0x1001, 0x50, 0, 1);
@@ -1100,7 +1119,8 @@ static void sc_overflow(void)
 /* Random fragments and commands: nothing may break memory or leave the pedal stuck. */
 static void sc_fuzz(unsigned seed, int mid)
 {
-    unsigned round, k;
+    unsigned round;
+    unsigned k;
     uint8_t b[1100];
     rng_state = 0x9E3779B97F4A7C15ull ^ (uint64_t)seed * 0x100000001B3ull;
     for (round = 0; round < 40; round++) {
@@ -1111,7 +1131,9 @@ static void sc_fuzz(unsigned seed, int mid)
         }
         not_now_percent = rnd() % 4 == 0 ? 30 : 0;
         for (k = 0; k < 300; k++) {
-            unsigned n = rnd_in(0, rnd() % 4 == 0 ? 1050 : 40), i, kind = rnd() % 10;
+            unsigned n = rnd_in(0, rnd() % 4 == 0 ? 1050 : 40);
+            unsigned i;
+            unsigned kind = rnd() % 10;
             for (i = 0; i < n; i++) {
                 b[i] = (uint8_t)rnd();
             }
@@ -1199,8 +1221,10 @@ static const uint8_t expected_sink_list[] = {
 static unsigned
 sdp_collect(unsigned pid, const uint8_t *params, unsigned plen, uint8_t *out, unsigned *pdus)
 {
-    uint8_t q[600], cont[17];
-    unsigned have = 0, n;
+    uint8_t q[600];
+    uint8_t cont[17];
+    unsigned have = 0;
+    unsigned n;
     cont[0] = 0;
     *pdus = 0;
     for (;;) {
@@ -1385,8 +1409,11 @@ static void sc_sdp_search(void)
 
 static void sc_sdp_attributes(void)
 {
-    uint8_t q[64], all[400];
-    unsigned n, pdus, maxb;
+    uint8_t q[64];
+    uint8_t all[400];
+    unsigned n;
+    unsigned pdus;
+    unsigned maxb;
     sdp_open(0);
     /* Part B Appendix B.2 shape: ProtocolDescriptorList only, at most 0x80 octets */
     q[0] = 0x00;
@@ -1519,8 +1546,11 @@ static void sc_sdp_attributes(void)
 
 static void sc_sdp_search_attributes(void)
 {
-    uint8_t q[64], all[600];
-    unsigned n, pdus, mtu;
+    uint8_t q[64];
+    uint8_t all[600];
+    unsigned n;
+    unsigned pdus;
+    unsigned mtu;
     for (mtu = 48; mtu <= 672; mtu += 208) { /* a phone with the smallest MTU still gets it all */
         sdp_open(mtu == 672 ? 0 : mtu);
         q[0] = 0x35;
@@ -1577,7 +1607,8 @@ static void sc_sdp_fuzz(unsigned seed)
     rng_state = 0xD1B54A32D192ED03ull ^ seed;
     sdp_open(0);
     for (k = 0; k < 3000; k++) {
-        unsigned n = rnd_in(0, rnd() % 3 ? 40 : 250), i;
+        unsigned n = rnd_in(0, rnd() % 3 ? 40 : 250);
+        unsigned i;
         for (i = 0; i < n; i++) {
             b[i] = (uint8_t)rnd();
         }
@@ -1730,8 +1761,12 @@ static uint8_t test_crc(const uint8_t *p, unsigned first_bits, const uint8_t *q,
 }
 static unsigned make_frame(uint8_t *f, unsigned h1, unsigned bitpool, int bad_crc)
 {
-    unsigned blocks = 4u * (((h1 >> 4) & 3u) + 1u), mode = (h1 >> 2) & 3u, sb = h1 & 1u ? 8u : 4u,
-             ch = mode ? 2u : 1u, len, i;
+    unsigned blocks = 4u * (((h1 >> 4) & 3u) + 1u);
+    unsigned mode = (h1 >> 2) & 3u;
+    unsigned sb = h1 & 1u ? 8u : 4u;
+    unsigned ch = mode ? 2u : 1u;
+    unsigned len;
+    unsigned i;
     unsigned join = mode == 3 ? 1u : 0u;
     if (mode < 2) {
         len = 4 + 4 * sb * ch / 8 + (blocks * ch * bitpool + 7) / 8;
@@ -1756,7 +1791,8 @@ static unsigned media_packet(uint8_t *b,
                              unsigned csrc,
                              unsigned pad)
 {
-    unsigned pos = 12 + 4 * csrc, i;
+    unsigned pos = 12 + 4 * csrc;
+    unsigned i;
     b[0] = (uint8_t)(0x80 | (pad ? 0x20 : 0) | csrc);
     b[1] = 96;
     b[2] = (uint8_t)(seq >> 8);
@@ -1796,14 +1832,17 @@ static void sc_a2dp_sbc(void)
               {0x18, 0xC0 | 0x00, 29, 66, 198},
               {0x21, 0x80 | 0x0C, 53, 119, 328},
               {0x11, 0xC0 | 0x0C, 51, 115, 345}};
-    uint8_t info[4], f[600], caps[4];
+    uint8_t info[4];
+    uint8_t f[600];
+    uint8_t caps[4];
     unsigned i;
     frost_a2dp_sbc sbc;
     frost_a2dp_sbc_caps(caps, 0);
     CHECK(caps[0] == 0x3F && caps[1] == 0xFF && caps[2] == 2 && caps[3] == 53);
     for (i = 0; i < 8; i++) {
         int crc_ok = 0;
-        unsigned len, rate;
+        unsigned len;
+        unsigned rate;
         info[0] = t[i].info0;
         info[1] = 0x15;
         info[2] = 2;
@@ -1855,8 +1894,10 @@ static void sc_a2dp_sbc(void)
 
 static void sc_avdtp_flow(void)
 {
-    uint8_t seid = 1 << 2, b[1100];
-    unsigned i, n;
+    uint8_t seid = 1 << 2;
+    uint8_t b[1100];
+    unsigned i;
+    unsigned n;
     pedal_init();
     link_up();
     av_signaling();
@@ -1945,7 +1986,8 @@ static void sc_avdtp_flow(void)
     /* broken packets: header extension, wrong padding, bad frame, wrong count, short, bitpool out
      * of range, CRC error */
     {
-        unsigned bad0 = A.rx.bad_packets, before = frame_count;
+        unsigned bad0 = A.rx.bad_packets;
+        unsigned before = frame_count;
         n = media_packet(b, 1, 0, 1, 40, 0, 0);
         b[0] |= 0x10;
         phone_pdu(media_dcid, b, n);
@@ -2034,7 +2076,9 @@ static void sc_avdtp_flow(void)
 
 static void sc_avdtp_errors(void)
 {
-    uint8_t seid = 1 << 2, bad = 2 << 2, d[40];
+    uint8_t seid = 1 << 2;
+    uint8_t bad = 2 << 2;
+    uint8_t d[40];
     pedal_init();
     link_up();
     av_signaling();
@@ -2180,7 +2224,8 @@ static void sc_avdtp_errors(void)
 
 static void sc_avdtp_fragments(void)
 {
-    uint8_t seid = 1 << 2, b[64];
+    uint8_t seid = 1 << 2;
+    uint8_t b[64];
     static const uint8_t body[] = {
         1 << 2, 2 << 2, 1, 0, 7, 6, 0, 0, 0x11, 0x15, 2, 53}; /* 12 octets */
     pedal_init();
@@ -2283,8 +2328,10 @@ static void sc_avdtp_fragments(void)
 
 static void sc_avdtp_drops(void)
 {
-    uint8_t seid = 1 << 2, b[700];
-    unsigned stage, n;
+    uint8_t seid = 1 << 2;
+    uint8_t b[700];
+    unsigned stage;
+    unsigned n;
     /* the phone ends the signaling channel at every stage: back to IDLE, media closed */
     for (stage = 0; stage < 4; stage++) {
         pedal_init();
@@ -2392,7 +2439,8 @@ static void sc_avdtp_drops(void)
 /* Random signaling and media: nothing may break memory or leave the stream stuck. */
 static void sc_avdtp_fuzz(unsigned seed)
 {
-    unsigned round, k;
+    unsigned round;
+    unsigned k;
     uint8_t b[700];
     rng_state = 0xA0761D6478BD642Full ^ (uint64_t)seed * 0x9E3779B97F4A7C15ull;
     for (round = 0; round < 30; round++) {
@@ -2404,7 +2452,9 @@ static void sc_avdtp_fuzz(unsigned seed)
             av_signaling();
         }
         for (k = 0; k < 400; k++) {
-            unsigned n = rnd_in(0, rnd() % 4 ? 20 : 300), i, kind = rnd() % 10;
+            unsigned n = rnd_in(0, rnd() % 4 ? 20 : 300);
+            unsigned i;
+            unsigned kind = rnd() % 10;
             for (i = 0; i < n; i++) {
                 b[i] = (uint8_t)rnd();
             }

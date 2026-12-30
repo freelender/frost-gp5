@@ -43,13 +43,14 @@ API void k_init(unsigned bind)
 }
 API int k_load(const float *c, unsigned taps)
 {
-    int a = frost_ir_load(&k_fft.ir, c, taps), b = frost_ir_load(&k_ref, c, taps);
+    int a = frost_ir_load(&k_fft.ir, c, taps);
+    int b = frost_ir_load(&k_ref, c, taps);
     return a == b ? a : 99;
 }
 API int k_load_q15(const int16_t *q, unsigned taps, float scale)
 {
-    int a = frost_ir_load_q15(&k_fft.ir, q, taps, scale),
-        b = frost_ir_load_q15(&k_ref, q, taps, scale);
+    int a = frost_ir_load_q15(&k_fft.ir, q, taps, scale);
+    int b = frost_ir_load_q15(&k_ref, q, taps, scale);
     return a == b ? a : 99;
 }
 API float k_coefficient(unsigned i)
@@ -158,36 +159,38 @@ API void c_init(unsigned ffts)
 }
 API unsigned c_route(const unsigned *types, const unsigned *order, unsigned pre)
 {
-    unsigned x = frost_chain_request_route(&a.c, types, order, pre),
-             y = frost_chain_request_route(&b.c, types, order, pre);
+    unsigned x = frost_chain_request_route(&a.c, types, order, pre);
+    unsigned y = frost_chain_request_route(&b.c, types, order, pre);
     return x == y ? x : 99;
 }
 API unsigned c_set(unsigned slot, unsigned p, float v)
 {
-    unsigned x = frost_chain_set(&a.c, slot, p, v), y = frost_chain_set(&b.c, slot, p, v);
+    unsigned x = frost_chain_set(&a.c, slot, p, v);
+    unsigned y = frost_chain_set(&b.c, slot, p, v);
     return x == y ? x : 99;
 }
 API unsigned c_enable(unsigned slot, unsigned on)
 {
-    unsigned x = frost_chain_enable(&a.c, slot, on), y = frost_chain_enable(&b.c, slot, on);
+    unsigned x = frost_chain_enable(&a.c, slot, on);
+    unsigned y = frost_chain_enable(&b.c, slot, on);
     return x == y ? x : 99;
 }
 API unsigned c_policy(unsigned slot, unsigned policy)
 {
-    unsigned x = frost_chain_request_bypass_policy(&a.c, slot, policy),
-             y = frost_chain_request_bypass_policy(&b.c, slot, policy);
+    unsigned x = frost_chain_request_bypass_policy(&a.c, slot, policy);
+    unsigned y = frost_chain_request_bypass_policy(&b.c, slot, policy);
     return x == y ? x : 99;
 }
 API unsigned c_ir(unsigned slot, unsigned taps)
 {
-    unsigned x = frost_chain_load_ir(&a.c, slot, frost_test_ir, taps),
-             y = frost_chain_load_ir(&b.c, slot, frost_test_ir, taps);
+    unsigned x = frost_chain_load_ir(&a.c, slot, frost_test_ir, taps);
+    unsigned y = frost_chain_load_ir(&b.c, slot, frost_test_ir, taps);
     return x == y ? x : 99;
 }
 API unsigned c_ir_values(unsigned slot, const float *v, unsigned taps)
 {
-    unsigned x = frost_chain_load_ir(&a.c, slot, v, taps),
-             y = frost_chain_load_ir(&b.c, slot, v, taps);
+    unsigned x = frost_chain_load_ir(&a.c, slot, v, taps);
+    unsigned y = frost_chain_load_ir(&b.c, slot, v, taps);
     return x == y ? x : 99;
 }
 API unsigned c_transition(void)
@@ -207,7 +210,8 @@ API unsigned c_fft_slot(unsigned slot)
 /* Returns 1 when results, faults, fade position and transition match; outputs go to ya/yb. */
 API unsigned c_block(const float *x, float *ya, float *yb, unsigned n, unsigned inplace)
 {
-    int ra, rb;
+    int ra;
+    int rb;
     if (inplace) {
         memcpy(ya, x, n * sizeof(float));
         ra = frost_chain_process_guarded(&a.c, ya, ya, n, 0);

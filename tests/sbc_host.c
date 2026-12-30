@@ -8,7 +8,9 @@
 static double C[2][80];
 static void window(void) /* the prototype, back from the decoder's rounded one */
 {
-    int m, i, j;
+    int m;
+    int i;
+    int j;
     for (m = 0; m < 2; m++) {
         int M
         = m ? 8 : 4;
@@ -34,9 +36,14 @@ alloc(const struct fmt *f, int sf[2][8], int bits[2][8]) /* the description's te
     static const int o8[4][8] = {{-2, 0, 0, 0, 0, 0, 0, 1},
                                  {-3, 0, 0, 0, 0, 0, 1, 2},
                                  {-4, 0, 0, 0, 0, 0, 1, 2},
-                                 {-4, 0, 0, 0, 0, 0, 1, 2}},
-                     o4[4][4] = {{-1, 0, 0, 0}, {-2, 0, 0, 1}, {-2, 0, 0, 1}, {-2, 0, 0, 1}};
-    int need[2][8], ch, sb, g, nch = f->mode ? 2 : 1, groups = f->mode < 2 ? nch : 1;
+                                 {-4, 0, 0, 0, 0, 0, 1, 2}};
+    static const int o4[4][4] = {{-1, 0, 0, 0}, {-2, 0, 0, 1}, {-2, 0, 0, 1}, {-2, 0, 0, 1}};
+    int need[2][8];
+    int ch;
+    int sb;
+    int g;
+    int nch = f->mode ? 2 : 1;
+    int groups = f->mode < 2 ? nch : 1;
     for (ch = 0; ch < nch; ch++) {
         for (sb = 0; sb < f->M; sb++) {
             if (f->snr) {
@@ -50,8 +57,12 @@ alloc(const struct fmt *f, int sf[2][8], int bits[2][8]) /* the description's te
         }
     }
     for (g = 0; g < groups; g++) {
-        int c0 = f->mode < 2 ? g : 0, c1 = f->mode < 2 ? g + 1 : 2, max = 0, bitcount = 0,
-            slicecount = 0, bitslice;
+        int c0 = f->mode < 2 ? g : 0;
+        int c1 = f->mode < 2 ? g + 1 : 2;
+        int max = 0;
+        int bitcount = 0;
+        int slicecount = 0;
+        int bitslice;
         for (ch = c0; ch < c1; ch++) {
             for (sb = 0; sb < f->M; sb++) {
                 if (need[ch][sb] > max) {
@@ -130,9 +141,16 @@ static void put(unsigned v, int n)
 static int encode(const struct fmt *f, const double *in /* 2 a frame */, uint8_t *b, double *want)
 {
     static double S[16][2][8];
-    int sf[2][8], bits[2][8], nch = f->mode ? 2 : 1, M
-    = f->M
-    , blk, ch, i, k, join = 0;
+    int sf[2][8];
+    int bits[2][8];
+    int nch = f->mode ? 2 : 1;
+    int M
+    = f->M;
+    int blk;
+    int ch;
+    int i;
+    int k;
+    int join = 0;
     uint8_t crc;
     const double *c = C[M == 8];
     for (blk = 0; blk < f->B; blk++) {
@@ -155,16 +173,19 @@ static int encode(const struct fmt *f, const double *in /* 2 a frame */, uint8_t
     }
     if (f->mode == 3) {
         for (i = 0; i < M - 1; i++) { /* joint where the sum and difference are smaller */
-            double a = 0, d = 0;
+            double a = 0;
+            double d = 0;
             for (blk = 0; blk < f->B; blk++) {
-                double l = S[blk][0][i], r = S[blk][1][i];
+                double l = S[blk][0][i];
+                double r = S[blk][1][i];
                 a += fabs(l) + fabs(r);
                 d += fabs(l + r) / 2 + fabs(l - r) / 2;
             }
             if (d < a) {
                 join |= 1 << (M - 1 - i);
                 for (blk = 0; blk < f->B; blk++) {
-                    double l = S[blk][0][i], r = S[blk][1][i];
+                    double l = S[blk][0][i];
+                    double r = S[blk][1][i];
                     S[blk][0][i] = (l + r) / 2;
                     S[blk][1][i] = (l - r) / 2;
                 }
@@ -214,7 +235,8 @@ static int encode(const struct fmt *f, const double *in /* 2 a frame */, uint8_t
         double R[2][8];
         for (ch = 0; ch < nch; ch++) {
             for (i = 0; i < M; i++) {
-                double lev = (1 << bits[ch][i]) - 1, sc = 2 << sf[ch][i];
+                double lev = (1 << bits[ch][i]) - 1;
+                double sc = 2 << sf[ch][i];
                 int q;
                 R[ch][i] = 0;
                 if (!bits[ch][i]) {
@@ -233,7 +255,8 @@ static int encode(const struct fmt *f, const double *in /* 2 a frame */, uint8_t
         }
         for (i = 0; i < M; i++) {
             if (join >> (M - 1 - i) & 1) {
-                double m = R[0][i], d = R[1][i];
+                double m = R[0][i];
+                double d = R[1][i];
                 R[0][i] = m + d;
                 R[1][i] = m - d;
             }
@@ -275,10 +298,20 @@ int main(int argc, char **argv)
 {
     static struct sbc s;
     FILE *file = argc > 1 ? fopen(argv[1], "wb") : 0;
-    int rate, B
-    , mode, snr, M
-    , k, f, i, ch, bad = 0, sets = 0;
-    double worst = 0, power = 0, quiet = 0;
+    int rate;
+    int B;
+    int mode;
+    int snr;
+    int M;
+    int k;
+    int f;
+    int i;
+    int ch;
+    int bad = 0;
+    int sets = 0;
+    double worst = 0;
+    double power = 0;
+    double quiet = 0;
     long count = 0;
     window();
     srand(1);
@@ -290,7 +323,9 @@ int main(int argc, char **argv)
                         for (k = 0; k < 4; k++) {
                             struct fmt fm = { rate, B, mode, snr, M, 0 };
                             int top = (mode < 2 ? 16 : 32) * M;
-                            double t = 0, late = 0, loud = 0;
+                            double t = 0;
+                            double late = 0;
+                            double loud = 0;
                             if (top > 250) {
                                 top = 250;
                             }
@@ -305,11 +340,14 @@ int main(int argc, char **argv)
                             memset(V, 0, sizeof V);
                             s.form = 0;
                             for (f = 0; f < FRAMES; f++) {
-                                double in[256], want[256];
+                                double in[256];
+                                double want[256];
                                 uint8_t b[1024];
                                 uint32_t out[128 + 1];
-                                unsigned used, frames;
-                                int n, r;
+                                unsigned used;
+                                unsigned frames;
+                                int n;
+                                int r;
                                 double level = k == 3 ? 32767 : f < 30 ? 12000 : 300;
                                 for (i = 0; i < B * M; i++, t++) {
                                     for (ch = 0; ch < 2; ch++) {

@@ -65,8 +65,11 @@ API unsigned startup_snapshot(uint8_t *out)
 }
 API unsigned startup_audio(unsigned seed)
 {
-    int32_t input[64], left[64], right[64];
-    unsigned i, before = reply_count;
+    int32_t input[64];
+    int32_t left[64];
+    int32_t right[64];
+    unsigned i;
+    unsigned before = reply_count;
     for (i = 0; i < 64; ++i) {
         input[i] = (i & 1) ? -(int32_t)(seed + i) : (int32_t)(seed + i);
     }

@@ -23,7 +23,8 @@ static void run(unsigned n)
 }
 static void settle(void)
 {
-    unsigned i, k = 0;
+    unsigned i;
+    unsigned k = 0;
     for (i = 0; i < 3000 && k < 4; ++i) {
         run(1);
         k = ge_ready() && !save_running() && !store_job.step ? k + 1 : 0;
@@ -65,7 +66,8 @@ static void type(unsigned s, unsigned t)
 }
 static unsigned mask(void)
 {
-    unsigned i, m = 0;
+    unsigned i;
+    unsigned m = 0;
     for (i = 0; i < 9; ++i) {
         m |= ge_actual_enabled(i) << i;
     }
@@ -140,7 +142,8 @@ int main(int c, char **v)
                                     FROST_CHORUS,
                                     FROST_DELAY,
                                     FROST_RV6};
-    unsigned i, k;
+    unsigned i;
+    unsigned k;
     FILE *h = fopen(v[1], "rb");
     (void)c;
     ts_capn = (unsigned)fread(ts_cap, 1, sizeof ts_cap, h);
@@ -153,7 +156,9 @@ int main(int c, char **v)
         type(i, FROST_EMPTY);
     }
     { /* every control of every effect, by its own CC and by the expression pedal */
-        unsigned wrong = 0, n = 0, q;
+        unsigned wrong = 0;
+        unsigned n = 0;
+        unsigned q;
         for (i = 0; i < sizeof frost_picker_types; ++i) {
             unsigned t = frost_picker_types[i];
             const FrostControlEffect *e;
@@ -210,7 +215,8 @@ int main(int c, char **v)
         settle();
     }
     { /* nine blocks with the NAM among them */
-        unsigned ok = 1, m;
+        unsigned ok = 1;
+        unsigned m;
         for (i = 0; i < 9; ++i) {
             cc(1 + i, 0);
             settle();
@@ -286,7 +292,8 @@ int main(int c, char **v)
         check("NAM GAIN: the middle is close to 0 dB", abs(ge_value(4, 1)) <= 1 && on_dsp(4, 1));
     }
     { /* overall volume, bypass, tuner */
-        unsigned was = mask(), ok;
+        unsigned was = mask();
+        unsigned ok;
         cc(100, 0);
         ok = ge_midi_volume() == 0;
         cc(100, 127);
@@ -315,7 +322,8 @@ int main(int c, char **v)
                                            {9, 0x90, 3, 100},
                                            {14, 0xe0, 3, 0},
                                            {12, 0xc1, 0, 0}};
-            unsigned was = mask(), p = ge_current_preset();
+            unsigned was = mask();
+            unsigned p = ge_current_preset();
             for (i = 0; i < sizeof q / 4; ++i) {
                 ge_midi(q[i][0], q[i][1], q[i][2], q[i][3]);
             }
@@ -386,7 +394,8 @@ int main(int c, char **v)
     }
     { /* tempo */
         const FrostControlEffect *d = frost_control_find(FROST_DELAY);
-        int most = d->p[0].maximum, ok = 1;
+        int most = d->p[0].maximum;
+        int ok = 1;
         type(3, FROST_CHORUS);
         for (i = 250; i <= 1000; i += 50) {
             int x = (int)i;
@@ -441,7 +450,9 @@ int main(int c, char **v)
     }
     restart();
     { /* stored presets */
-        unsigned ops, one, ok;
+        unsigned ops;
+        unsigned one;
+        unsigned ok;
         for (i = 0; i < 9; ++i) {
             type(i, FROST_EMPTY);
         }
@@ -620,8 +631,9 @@ int main(int c, char **v)
         settle();
     }
     { /* footswitch gestures of a controller, channel 16 */
-        static const uint8_t block[12] = {3, 4, 0, 0, 2, 20, 0, 0, 3, 105, 0, 0}, ctl[12] = {5},
-                             two[12] = {4, 72, 90, 10};
+        static const uint8_t block[12] = {3, 4, 0, 0, 2, 20, 0, 0, 3, 105, 0, 0};
+        static const uint8_t ctl[12] = {5};
+        static const uint8_t two[12] = {4, 72, 90, 10};
         unsigned ok;
         pc(24);
         settle();
@@ -711,7 +723,8 @@ int main(int c, char **v)
         unsigned s = 7;
         for (i = 0; i < 60000; ++i) {
             s = s * 1103515245u + 12345u;
-            unsigned a = s >> 16 & 127, b = s >> 8 & 127;
+            unsigned a = s >> 16 & 127;
+            unsigned b = s >> 8 & 127;
             if (a == 105 || a == 100) {
                 continue;
             }

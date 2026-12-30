@@ -98,10 +98,16 @@ API unsigned lib_rv6_samples(unsigned mode)
 static FrostReverb rv6_wa, rv6_wb;
 API int lib_rv6_block_matches(unsigned total, unsigned seed)
 {
-    FrostReverbModel a = {&rv6_wa}, b = {&rv6_wb};
-    unsigned i = 0, k, n;
+    FrostReverbModel a = {&rv6_wa};
+    FrostReverbModel b = {&rv6_wb};
+    unsigned i = 0;
+    unsigned k;
+    unsigned n;
     uint32_t r = seed * 2654435761u + 1u;
-    float in[64], ya[64], yb[64], p[4] = {50.0f, 50.0f, 50.0f, 1.0f};
+    float in[64];
+    float ya[64];
+    float yb[64];
+    float p[4] = {50.0f, 50.0f, 50.0f, 1.0f};
     memset(&rv6_wa, 0, sizeof rv6_wa);
     memset(&rv6_wb, 0, sizeof rv6_wb);
     /* Stale workspace contents (e.g. a previous reverb-class model) must never
@@ -166,10 +172,16 @@ static FrostDelay blk_da, blk_db;
 static FrostModulation blk_ma, blk_mb;
 API int lib_block_matches(unsigned type, unsigned total, unsigned seed)
 {
-    FrostEffectState a, b;
-    unsigned i = 0, k, n;
+    FrostEffectState a;
+    FrostEffectState b;
+    unsigned i = 0;
+    unsigned k;
+    unsigned n;
     uint32_t r = seed * 2654435761u + 1u;
-    float in[64], ya[64], yb[64], p[8] = {50, 50, 50, 0, 0, 0, 0, 0};
+    float in[64];
+    float ya[64];
+    float yb[64];
+    float p[8] = {50, 50, 50, 0, 0, 0, 0, 0};
     memset(&a, 0, sizeof a);
     memset(&b, 0, sizeof b);
     if (type == FROST_DD3) {
@@ -354,10 +366,17 @@ API int lib_block_entry_matches(unsigned type, unsigned total, unsigned seed)
 {
     const FrostEffect *d = frost_effect_find(type);
     FrostBlockFn blk = blk_entry(type);
-    FrostEffectState a, b;
-    unsigned i = 0, k, n, j;
+    FrostEffectState a;
+    FrostEffectState b;
+    unsigned i = 0;
+    unsigned k;
+    unsigned n;
+    unsigned j;
     uint32_t r = seed * 2654435761u + 1u;
-    float in[64], ya[64], yb[64], p[FROST_PARAMETERS + 1] = {0};
+    float in[64];
+    float ya[64];
+    float yb[64];
+    float p[FROST_PARAMETERS + 1] = {0};
     if (!d || !blk) {
         return -2;
     }
@@ -515,10 +534,17 @@ API int lib_block_reference_matches(unsigned type, unsigned total, unsigned seed
 {
     const FrostEffect *d = frost_effect_find(type);
     FrostBlockFn blk = blk_entry(type);
-    FrostEffectState a, b;
-    unsigned i = 0, k, n, j;
+    FrostEffectState a;
+    FrostEffectState b;
+    unsigned i = 0;
+    unsigned k;
+    unsigned n;
+    unsigned j;
     uint32_t r = seed * 2654435761u + 1u;
-    float in[64], ya[64], yb[64], p[FROST_PARAMETERS + 1] = {0};
+    float in[64];
+    float ya[64];
+    float yb[64];
+    float p[FROST_PARAMETERS + 1] = {0};
     if (!d || !blk || !blk_has_ref(type)) {
         return -2;
     }
@@ -595,8 +621,10 @@ API int lib_block_reference_matches(unsigned type, unsigned total, unsigned seed
  * make the next drive reuse the previous drive's cached coefficients. */
 API int lib_drive_reset_reuse(unsigned from, unsigned to)
 {
-    const FrostEffect *a = frost_effect_find(from), *b = frost_effect_find(to);
-    FrostEffectState reused, fresh;
+    const FrostEffect *a = frost_effect_find(from);
+    const FrostEffect *b = frost_effect_find(to);
+    FrostEffectState reused;
+    FrostEffectState fresh;
     float p[FROST_PARAMETERS + 1] = {50, 50, 50, 0};
     unsigned i;
     memset(&reused, 0, sizeof reused);
@@ -609,7 +637,8 @@ API int lib_drive_reset_reuse(unsigned from, unsigned to)
     b->reset(&fresh);
     for (i = 0; i < 4096u; ++i) {
         float x = 0.2f * (float)((int)(i % 47u) - 23) / 23.0f;
-        float y = b->sample(&reused, x, p), z = b->sample(&fresh, x, p);
+        float y = b->sample(&reused, x, p);
+        float z = b->sample(&fresh, x, p);
         if (!(y >= -3.402823466e38f && y <= 3.402823466e38f) || memcmp(&y, &z, sizeof y)) {
             return (int)i;
         }
@@ -690,7 +719,8 @@ API const void *lib_mod_pool(unsigned c, unsigned i)
 /* Guarded production path in chunks; returns number of failed blocks. */
 API unsigned lib_process(unsigned c, const float *x, float *y, unsigned n, unsigned chunk)
 {
-    unsigned i, bad = 0;
+    unsigned i;
+    unsigned bad = 0;
     for (i = 0; i < n; i += chunk) {
         unsigned k = n - i < chunk ? n - i : chunk;
         if (!frost_chain_process_guarded(&fx[c].chain, x + i, y + i, k, 0)) {
@@ -711,7 +741,9 @@ API unsigned lib_side_state(void)
 }
 API unsigned lib_process_stereo(unsigned c, const float *x, float *l, float *r, unsigned n)
 {
-    unsigned i, k, bad = 0;
+    unsigned i;
+    unsigned k;
+    unsigned bad = 0;
     for (i = 0; i < n; i += FROST_SIDE_BLOCK) {
         unsigned m = n - i < FROST_SIDE_BLOCK ? n - i : FROST_SIDE_BLOCK;
         if (!frost_chain_process_guarded(&fx[c].chain, x + i, l + i, m, 0)) {
@@ -727,7 +759,8 @@ API unsigned lib_process_stereo(unsigned c, const float *x, float *l, float *r, 
 }
 API unsigned lib_process_reference(unsigned c, const float *x, float *y, unsigned n, unsigned chunk)
 {
-    unsigned i, bad = 0;
+    unsigned i;
+    unsigned bad = 0;
     for (i = 0; i < n; i += chunk) {
         unsigned k = n - i < chunk ? n - i : chunk;
         if (!frost_chain_process_guarded_reference(&fx[c].chain, x + i, y + i, k, 0)) {

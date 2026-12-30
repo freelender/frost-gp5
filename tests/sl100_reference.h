@@ -3,16 +3,28 @@
  * channel-history regressions. Voice tables remain those of the production model. */
 static float sl100_reference_sample(FrostSl100 *s, float x, const float *p)
 {
-    unsigned mode = (unsigned)(p[0] + .5f),
-             ch = mode < 2u   ? 0u
-                  : mode < 4u ? 1u
-                              : 2u,
-             bright = mode == 1u || mode == 3u, sub, j;
+    unsigned mode = (unsigned)(p[0] + .5f);
+    unsigned ch = mode < 2u ? 0u : mode < 4u ? 1u : 2u;
+    unsigned bright = mode == 1u || mode == 3u;
+    unsigned sub;
+    unsigned j;
     const Sl100Voice *v = &sl100_voice[ch];
-    float gain = p[1] * .01f, b = p[2] * .01f, m = p[3] * .01f, t = p[4] * .01f,
-          presence = p[5] * .01f, master = p[6] * .02f;
-    float drive = .2f + v->drive * gain * gain, supply, y, a, wet = 0.0f, low, mid, high, den,
-          power;
+    float gain = p[1] * .01f;
+    float b = p[2] * .01f;
+    float m = p[3] * .01f;
+    float t = p[4] * .01f;
+    float presence = p[5] * .01f;
+    float master = p[6] * .02f;
+    float drive = .2f + v->drive * gain * gain;
+    float supply;
+    float y;
+    float a;
+    float wet = 0.0f;
+    float low;
+    float mid;
+    float high;
+    float den;
+    float power;
     float aa = ch == 2u ? SL_AA_LD : SL_AA_CLN;
     if (ch != s->channel) {
         s->channel = ch;
@@ -32,7 +44,9 @@ static float sl100_reference_sample(FrostSl100 *s, float x, const float *p)
     supply = 1.0f / (1.0f + v->sag * s->env);
     power = (.2f + master * master) * v->power * supply;
     for (sub = 0; sub < 2u; ++sub) {
-        float lo, rest, md;
+        float lo;
+        float rest;
+        float md;
         y = sub ? x : .5f * (s->prev + x);
         y = frost_hp(&s->hp_in, y, v->in) * drive;
         for (j = 0; j < v->stages; ++j) {

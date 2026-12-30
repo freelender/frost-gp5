@@ -24,7 +24,8 @@ API void output_fault(void)
 }
 API void output_drive(void)
 {
-    unsigned i, types[2] = {FROST_GAIN, FROST_GAIN};
+    unsigned i;
+    unsigned types[2] = {FROST_GAIN, FROST_GAIN};
     (void)frost_chain_configure(&frost_chain, types, 2);
     for (i = 0; i < 2; ++i) {
         (void)frost_chain_enable(&frost_chain, i, 1);
@@ -33,8 +34,12 @@ API void output_drive(void)
 }
 API unsigned output_audio(unsigned blocks, unsigned adc_seed)
 {
-    int32_t in[64], left[64], right[64];
-    unsigned i, b, before = reply_count;
+    int32_t in[64];
+    int32_t left[64];
+    int32_t right[64];
+    unsigned i;
+    unsigned b;
+    unsigned before = reply_count;
     for (i = 0; i < 64; ++i) {
         in[i] = (int32_t)(adc_seed + i);
     }

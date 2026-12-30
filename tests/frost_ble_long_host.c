@@ -23,7 +23,8 @@ API int next(unsigned busy, int alone)
 }
 API int take(uint8_t *out) /* the first packet: LLID, bytes; its length + 1 */
 {
-    unsigned k, n;
+    unsigned k;
+    unsigned n;
     if (!q.n) {
         return 0;
     }
@@ -56,7 +57,8 @@ API unsigned used(void)
 }
 API int in(unsigned llid, const uint8_t *p, unsigned n, uint8_t *out)
 {
-    unsigned k, m;
+    unsigned k;
+    unsigned m;
     const uint8_t *r = frost_ble_long_in(&q, llid, p, n, &m);
     if (!r) {
         return 0;

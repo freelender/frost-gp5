@@ -92,7 +92,8 @@ API void sl_set(unsigned p, float v)
 API void sl_render(const float *x, float *y, unsigned n, unsigned mode)
 {
     const FrostEffect *d = frost_effect_find(sl_partner.type);
-    unsigned i, k;
+    unsigned i;
+    unsigned k;
     float t[64];
     for (i = 0; i < n; i += 64u) {
         unsigned m = n - i < 64u ? n - i : 64u;

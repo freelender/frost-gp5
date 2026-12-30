@@ -40,7 +40,10 @@ API void bm_sample(const float *x, float *y, unsigned n, const float *p)
 static inline __attribute__((always_inline)) float
 bb_step_od_reference(FrostDrive *s, float x, const FrostBbCoef *c)
 {
-    float hp, v, y, lp;
+    float hp;
+    float v;
+    float y;
+    float lp;
     hp = frost_hp(&s->z[0], x, frost_onepole(50.0f));
     v = frost_lp(&s->z[1], hp * c->drive, frost_onepole(8000.0f));
     y = hp + 0.9f * frost_soft_clip_aa(&s->z[6], v * (1.0f / 0.9f));
@@ -53,7 +56,8 @@ bb_step_od_reference(FrostDrive *s, float x, const FrostBbCoef *c)
 API void bm_reference(const float *x, float *y, unsigned n, const float *p)
 {
     FrostBbCoef c;
-    float t = p[0] * 0.01f, tone = p[1] * 0.01f;
+    float t = p[0] * 0.01f;
+    float tone = p[1] * 0.01f;
     unsigned i;
     c.drive = 2.0f + 60.0f * t * t;
     c.tone = 0.25f + 1.5f * tone;

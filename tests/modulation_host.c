@@ -20,7 +20,8 @@ API int mo_bind_delay(unsigned c)
 }
 API void mo_poison(unsigned c)
 {
-    unsigned i, w;
+    unsigned i;
+    unsigned w;
     memory[c].before = 0x12345678u;
     memory[c].after = 0x87654321u;
     for (w = 0; w < FROST_MOD_WORKSPACES; ++w) {

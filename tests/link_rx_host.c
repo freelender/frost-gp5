@@ -22,7 +22,8 @@ API void rx_feed(const uint8_t *p, unsigned n, uint32_t now)
 }
 API unsigned rx_poll(uint32_t now)
 {
-    unsigned i, n;
+    unsigned i;
+    unsigned n;
     frost_rx_expire(&frost_link_rx, now);
     n = frost_rx_next(&frost_link_rx, storage.data);
     if (!n) {

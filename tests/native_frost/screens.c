@@ -17,7 +17,8 @@ static void check(const char *w, int ok)
 }
 static void settle(void)
 {
-    unsigned i, k = 0;
+    unsigned i;
+    unsigned k = 0;
     for (i = 0; i < 600 && k < 4; ++i) {
         ge_pump(1);
         (void)ge_paint();
@@ -89,7 +90,8 @@ static void put(unsigned s, unsigned type)
 static void put_last_cab(void)
 {
     const unsigned bytes = 3u * FROST_IR_RECORD_BYTES;
-    uint8_t *h = host_files + 20 * 4096u, *r = h + 64 + 2u * FROST_IR_RECORD_BYTES;
+    uint8_t *h = host_files + 20 * 4096u;
+    uint8_t *r = h + 64 + 2u * FROST_IR_RECORD_BYTES;
     union {
         float f;
         uint32_t u;
@@ -137,7 +139,10 @@ int main(int c, char **v)
     snap("nam-block");
     {
         const FrostControlEffect *e = frost_control_find(FROST_NAM);
-        unsigned r, p, seen = 0, cabs = 0;
+        unsigned r;
+        unsigned p;
+        unsigned seen = 0;
+        unsigned cabs = 0;
         for (r = 0; r < row_total(e); ++r) {
             p = 99;
             if (row_kind(e, r, &p) == ROW_PARAM) {
@@ -200,7 +205,9 @@ int main(int c, char **v)
     {
         const FrostControlEffect *e = frost_control_find(FROST_NAM);
         unsigned char was = ir_cabs[0];
-        unsigned r, p, seen = 0;
+        unsigned r;
+        unsigned p;
+        unsigned seen = 0;
         for (r = 0; r < row_total(e); ++r) {
             p = 99;
             if (row_kind(e, r, &p) == ROW_PARAM) {
@@ -280,7 +287,8 @@ int main(int c, char **v)
               ge_type(1) == FROST_REVERB && !editor.enabled[1]);
     }
     {
-        unsigned n = 0, i;
+        unsigned n = 0;
+        unsigned i;
         for (i = 0; i < FROST_CATEGORIES; ++i) {
             n += picker_count(i);
         }
@@ -345,7 +353,9 @@ int main(int c, char **v)
     settle();
     snap("chain");
     {
-        unsigned i, n = 0, t[FROST_SLOT_COUNT];
+        unsigned i;
+        unsigned n = 0;
+        unsigned t[FROST_SLOT_COUNT];
         for (i = 0; i < FROST_SLOT_COUNT; ++i) {
             n += ge_type(i) != FROST_EMPTY, t[i] = ge_type(i);
         }
@@ -355,9 +365,13 @@ int main(int c, char **v)
                frost_load_estimate(t));
     }
     {
-        unsigned i, r = 1;
+        unsigned i;
+        unsigned r = 1;
         for (i = 0; i < FROST_EFFECTS; ++i) {
-            unsigned t[FROST_SLOT_COUNT], k, ok = 0, fits;
+            unsigned t[FROST_SLOT_COUNT];
+            unsigned k;
+            unsigned ok = 0;
+            unsigned fits;
             for (k = 0; k < FROST_SLOT_COUNT; ++k) {
                 t[k] = FROST_EMPTY;
             }
@@ -377,7 +391,11 @@ int main(int c, char **v)
         check("the DSP takes exactly the effects in the picker", r);
     }
     {
-        unsigned k, ty[FROST_SLOT_COUNT], o[FROST_SLOT_COUNT], r1, r2;
+        unsigned k;
+        unsigned ty[FROST_SLOT_COUNT];
+        unsigned o[FROST_SLOT_COUNT];
+        unsigned r1;
+        unsigned r2;
         static FrostChain ch;
         frost_chain_init(&ch);
         ch.started = 1;
@@ -399,14 +417,19 @@ int main(int c, char **v)
     }
     /* every control of every offered effect, by knob, at both ends, down to the DSP */
     {
-        unsigned i, k, q, n = 0, wrong = 0;
+        unsigned i;
+        unsigned k;
+        unsigned q;
+        unsigned n = 0;
+        unsigned wrong = 0;
         for (k = 1; k < FROST_SLOT_COUNT; ++k) {
             if (ge_type(k) != FROST_EMPTY) {
                 put(k, FROST_EMPTY);
             }
         }
         for (i = 0; i < sizeof frost_picker_types; ++i) {
-            unsigned ty = frost_picker_types[i], s = ty == FROST_NAM ? 0u : 1u;
+            unsigned ty = frost_picker_types[i];
+            unsigned s = ty == FROST_NAM ? 0u : 1u;
             const FrostControlEffect *e;
             if (ty == FROST_EMPTY) {
                 continue;
@@ -457,7 +480,8 @@ int main(int c, char **v)
                     want = end ? d->parameters[q].maximum : d->parameters[q].minimum;
                     (void)want;
                     {
-                        int v = ge_value(s, q), lim = end ? e->p[q].maximum : e->p[q].minimum;
+                        int v = ge_value(s, q);
+                        int lim = end ? e->p[q].maximum : e->p[q].minimum;
                         float a = frost_chain.slots[s].target[q];
                         ++n;
                         if (v != lim || ge_type(s) != ty ||

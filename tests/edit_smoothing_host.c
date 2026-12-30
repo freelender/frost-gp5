@@ -4,8 +4,11 @@
 #include "library_host.c"
 static void original_edit(FrostInstance *s, const FrostEffect *d, float *x, unsigned n)
 {
-    float p0[FROST_PARAMETERS + 1], wet[64], y[64];
-    unsigned i, j;
+    float p0[FROST_PARAMETERS + 1];
+    float wet[64];
+    float y[64];
+    unsigned i;
+    unsigned j;
     for (j = 0; j <= FROST_PARAMETERS; ++j) {
         p0[j] = s->current[j];
     }
@@ -36,11 +39,17 @@ static void original_edit(FrostInstance *s, const FrostEffect *d, float *x, unsi
 }
 API int edit_smoothing_matches(unsigned type, unsigned seed)
 {
-    unsigned b, i, j, n, types[1] = {type};
-    float a[64], z[64];
+    unsigned b;
+    unsigned i;
+    unsigned j;
+    unsigned n;
+    unsigned types[1] = {type};
+    float a[64];
+    float z[64];
     uint32_t rng = seed;
     const FrostEffect *d = frost_effect_find(type);
-    FrostInstance *s, *ref;
+    FrostInstance *s;
+    FrostInstance *ref;
     lib_init(0);
     lib_init(1);
     if (!d || !lib_configure(0, types, 1) || !lib_configure(1, types, 1)) {

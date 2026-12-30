@@ -37,7 +37,9 @@ void *rf_new(const uint32_t *f, unsigned n, const float *taps, int off)
 void rf_run(void *p, int model, const float *x, float *y)
 {
     Ref *r = p;
-    int32_t q[64], m[64], o[64];
+    int32_t q[64];
+    int32_t m[64];
+    int32_t o[64];
     static int32_t res[192];
     for (int i = 0; i < 64; ++i) {
         q[i] = (int32_t)(x[i] * 2147483648.0f);

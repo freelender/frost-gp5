@@ -20,7 +20,8 @@
 #define MS(x) ((x) * 48.0f)
 static float ref_phase90_sample(FrostPhase90 *s, float x, const float *p)
 {
-    float y, c;
+    float y;
+    float c;
     unsigned i;
     /* Break frequency updated at an 8-sample control rate (<= 10 Hz LFO). */
     if (!(s->n++ & 7u)) {
@@ -38,8 +39,8 @@ static float ref_phase90_sample(FrostPhase90 *s, float x, const float *p)
 }
 static float ref_tr2_sample(FrostTR2 *s, float x, const float *p)
 {
-    float w = p[1] * 0.01f,
-          v = frost_clampf(frost_triangle01(s->phase) * (1.0f + 30.0f * w * w), -1.0f, 1.0f);
+    float w = p[1] * 0.01f;
+    float v = frost_clampf(frost_triangle01(s->phase) * (1.0f + 30.0f * w * w), -1.0f, 1.0f);
     float target = 1.0f - p[2] * 0.01f * (0.5f - 0.5f * v);
     s->gain += (target - s->gain) * 0.0294386683f;
     s->phase = frost_phase_advance(s->phase, p[0]);
@@ -57,7 +58,8 @@ static float ref_ring_tap(const FrostModulation *m, unsigned d)
 static float ref_ring_read(FrostModState *s, float desired)
 {
     unsigned d;
-    float f, a;
+    float f;
+    float a;
     desired = frost_clampf(desired, 1.0f, (float)(FROST_MOD_SAMPLES - 3u));
     if (s->distance == 0.0f) {
         s->distance = desired;
@@ -91,8 +93,8 @@ static float ref_bbd_filter(FrostModState *s, float v, float hz)
 }
 static float ref_mistress_sample(FrostModState *s, float x, const float *p)
 {
-    float range = p[1] * 0.01f,
-          sweep = p[3] > 0.5f ? 1.0f : 0.5f + 0.5f * frost_triangle01(s->phase);
+    float range = p[1] * 0.01f;
+    float sweep = p[3] > 0.5f ? 1.0f : 0.5f + 0.5f * frost_triangle01(s->phase);
     float wet = ref_bbd_filter(s, ref_ring_read(s, MS(0.35f + 6.5f * range * sweep)), 5500.0f);
     ref_ring_write(s, x + 0.85f * p[2] * 0.01f * wet);
     if (p[3] <= 0.5f) {
@@ -110,7 +112,8 @@ static float ref_m117_sample(FrostModState *s, float x, const float *p)
 }
 static float ref_vb2_sample(FrostModState *s, float x, const float *p)
 {
-    float wet, depth;
+    float wet;
+    float depth;
     if (p[FROST_PARAMETERS] > 0.5f) {
         s->rise += 1.0f / (p[2] * 48.0f);
         if (s->rise > 1.0f) {
@@ -128,12 +131,22 @@ static float ref_vb2_sample(FrostModState *s, float x, const float *p)
 }
 static float ref_rotary_sample(FrostRotary *s, float x, const float *p)
 {
-    float fast = p[0] > 1.5f   ? 1.4f
-                 : p[0] > 0.5f ? 1.0f
-                               : 0.0f,
-          depth = p[1] * 0.01f, bal = p[2] * 0.01f; /* + TURBO */
-    float lo, hi, sh, sd, d, f, a, b, wh, wd;
-    unsigned i, j, k;
+    float fast = p[0] > 1.5f ? 1.4f : p[0] > 0.5f ? 1.0f : 0.0f;
+    float depth = p[1] * 0.01f;
+    float bal = p[2] * 0.01f; /* + TURBO */
+    float lo;
+    float hi;
+    float sh;
+    float sd;
+    float d;
+    float f;
+    float a;
+    float b;
+    float wh;
+    float wd;
+    unsigned i;
+    unsigned j;
+    unsigned k;
     s->horn_rate += (0.8f + 6.0f * fast - s->horn_rate) * 3.472875e-05f;
     s->drum_rate += (0.67f + 5.23f * fast - s->drum_rate) * 8.360625e-06f;
     s->horn_phase = frost_phase_advance(s->horn_phase, s->horn_rate);
@@ -166,13 +179,17 @@ static float ref_rotary_sample(FrostRotary *s, float x, const float *p)
 }
 static float ref_ringmod_sample(FrostRingMod *s, float x, const float *p)
 {
-    float c = frost_sin01(s->phase), m = p[1] * 0.01f;
+    float c = frost_sin01(s->phase);
+    float m = p[1] * 0.01f;
     s->phase = frost_phase_advance(s->phase, p[0]);
     return x + m * (x * c - x);
 }
 static float ref_harmtrem_sample(FrostHarmTrem *s, float x, const float *p)
 {
-    float lfo = frost_sin01(s->phase), dep = p[1] * 0.01f, lo, hi;
+    float lfo = frost_sin01(s->phase);
+    float dep = p[1] * 0.01f;
+    float lo;
+    float hi;
     s->phase = frost_phase_advance(s->phase, p[0]);
     s->gl += (1.0f - dep * (0.5f + 0.5f * lfo) - s->gl) * 0.0294386683f;
     s->gh += (1.0f - dep * (0.5f - 0.5f * lfo) - s->gh) * 0.0294386683f;
@@ -183,7 +200,8 @@ static float ref_harmtrem_sample(FrostHarmTrem *s, float x, const float *p)
 }
 static float ref_swell_sample(FrostSwell *s, float x, const float *p)
 {
-    float a = frost_absf(x), th = frost_db_to_gain(-30.0f - 0.3f * p[1]);
+    float a = frost_absf(x);
+    float th = frost_db_to_gain(-30.0f - 0.3f * p[1]);
     s->env += (a - s->env) *
               (a > s->env ? 0.0204147938f : 0.00034913039f); /* ~1 ms attack, ~60 ms release */
     if (s->env < 0.5f * th) {
@@ -198,8 +216,10 @@ static float ref_swell_sample(FrostSwell *s, float x, const float *p)
 }
 static float ref_ns1x_sample(FrostNS1X *s, float x, const float *p)
 {
-    float b[3], y = 0.0f;
-    unsigned i, gate = p[3] > 0.5f;
+    float b[3];
+    float y = 0.0f;
+    unsigned i;
+    unsigned gate = p[3] > 0.5f;
     if (p[3] > 1.5f) {
         return 0.0f;
     }
@@ -210,7 +230,9 @@ static float ref_ns1x_sample(FrostNS1X *s, float x, const float *p)
     }
     frost_split3(s->split, x, b);
     for (i = 0; i < 3; ++i) {
-        float a = frost_absf(b[i]), v, target;
+        float a = frost_absf(b[i]);
+        float v;
+        float target;
         s->env[i] +=
             (a - s->env[i]) * (a > s->env[i] ? frost_time_ms(0.15f) : frost_time_ms(12.0f));
         v = s->env[i] / s->thr;
@@ -224,8 +246,10 @@ static float ref_ns1x_sample(FrostNS1X *s, float x, const float *p)
 }
 static float ref_multiband_sample(FrostMultiband *s, float x, const float *p)
 {
-    float b[3], y = 0.0f;
-    unsigned i, update = !(s->n++ & 15u);
+    float b[3];
+    float y = 0.0f;
+    unsigned i;
+    unsigned update = !(s->n++ & 15u);
     if (update) {
         s->attack = frost_time_ms(p[4]);
         s->release = frost_time_ms(p[5]);
@@ -235,8 +259,8 @@ static float ref_multiband_sample(FrostMultiband *s, float x, const float *p)
         float a = frost_absf(b[i]);
         s->env[i] += (a - s->env[i]) * (a > s->env[i] ? s->attack : s->release);
         if (update) {
-            float over = frost_gain_to_db(s->env[i]) - p[i],
-                  db = over > 0.0f ? over * (1.0f / p[3] - 1.0f) : 0.0f;
+            float over = frost_gain_to_db(s->env[i]) - p[i];
+            float db = over > 0.0f ? over * (1.0f / p[3] - 1.0f) : 0.0f;
             s->target[i] = frost_db_to_gain(db);
         }
         s->gain[i] += (s->target[i] - s->gain[i]) * 0.01f;
@@ -246,8 +270,10 @@ static float ref_multiband_sample(FrostMultiband *s, float x, const float *p)
 }
 static float ref_foxx_sample(FrostFoxx *s, float x, const float *p)
 {
-    float y, wet = p[6] * 0.01f;
-    unsigned i, stages = p[3] > 0.5f ? 10u : 6u;
+    float y;
+    float wet = p[6] * 0.01f;
+    unsigned i;
+    unsigned stages = p[3] > 0.5f ? 10u : 6u;
     s->phase = frost_phase_advance(s->phase, p[0]);
     if (!(s->n++ & 7u)) {
         float sweep =
@@ -263,7 +289,9 @@ static float ref_foxx_sample(FrostFoxx *s, float x, const float *p)
 }
 static float ref_autowah_sample(FrostAutowah *s, float x, const float *p)
 {
-    float a = frost_absf(x), sweep, y;
+    float a = frost_absf(x);
+    float sweep;
+    float y;
     int mode = (int)p[3];
     s->env += (a - s->env) * (a > s->env ? frost_time_ms(2.0f) : frost_time_ms(p[2]));
     s->phase = frost_phase_advance(s->phase, p[6]);
@@ -277,7 +305,8 @@ static float ref_autowah_sample(FrostAutowah *s, float x, const float *p)
     if (!(s->n++ & 7u)) {
         float f;
         if (mode == 3) { /* Public vowel formant targets, A E I O U; no tables in relocated code. */
-            int v1 = (int)p[4], v2 = (int)p[5];
+            int v1 = (int)p[4];
+            int v2 = (int)p[5];
             float lo1 = v1 == 0   ? 800.0f
                         : v1 == 1 ? 500.0f
                         : v1 == 2 ? 300.0f
@@ -317,8 +346,15 @@ static float ref_autowah_sample(FrostAutowah *s, float x, const float *p)
  * 940258e), INSTR included: sd1_step per sample inside the bass loop. */
 static inline float ref_sd1_step(FrostDrive2 *s, float x, const float *p)
 {
-    float t = p[0] * 0.01f, rd = 1e6f * t * t, g = (10e3f + rd) * (1.0f / 4.7e3f), fc, v, y, lp,
-          tone = p[1] * 0.01f, out;
+    float t = p[0] * 0.01f;
+    float rd = 1e6f * t * t;
+    float g = (10e3f + rd) * (1.0f / 4.7e3f);
+    float fc;
+    float v;
+    float y;
+    float lp;
+    float tone = p[1] * 0.01f;
+    float out;
     v = frost_hp(&s->z[0], x, frost_onepole(720.0f)) * g;
     fc = 1.0f / (2.0f * FROST_PI * (10e3f + rd) * 51e-12f);
     if (fc > 16000.0f) {
@@ -337,7 +373,8 @@ static inline float ref_sd1_step(FrostDrive2 *s, float x, const float *p)
 static float ref_sd1_sample(FrostDrive2 *s, float x, const float *p)
 {
     {
-        float y, lg = frost_level(p[2]);
+        float y;
+        float lg = frost_level(p[2]);
         FROST_BASS_LOOP(frost_bass_on(p[3]),
                         &s->z[14],
                         &s->z[15],
@@ -377,7 +414,12 @@ static float ref_cali_eq_sample(FrostCaliEq *s, float x, const float *p)
         }
     }
     for (i = 0; i < FROST_CALI_EQ_BANDS; ++i) {
-        float k1 = kt[i][0], k2 = kt[i][1], v, u, a, K = s->k[i];
+        float k1 = kt[i][0];
+        float k2 = kt[i][1];
+        float v;
+        float u;
+        float a;
+        float K = s->k[i];
         v = x - k2 * s->s[i][1];
         u = v - k1 * s->s[i][0];
         a = k2 * v + s->s[i][1];
@@ -403,7 +445,10 @@ static float ref_time_coef(float ms)
     (-0.25f) /* the fundamental must swing this far below zero before the next cycle counts */
 static float ref_dynacomp_sample(FrostDynaComp *s, float x, const float *p)
 {
-    float sens = p[1] * 0.01f, k = 6.0f * s->env, y, r;
+    float sens = p[1] * 0.01f;
+    float k = 6.0f * s->env;
+    float y;
+    float r;
     if (frost_bass_on(p[2])) {
         k = 6.0f * s->sm;
         y = x * (1.0f + 15.0f * sens * sens) / (1.0f + k * k);
@@ -421,10 +466,12 @@ static float ref_dynacomp_sample(FrostDynaComp *s, float x, const float *p)
 
 static float ref_compplus_sample(FrostCompPlus *s, float x, const float *p)
 {
-    float blend = p[2] * 0.01f, c, hi;
+    float blend = p[2] * 0.01f;
+    float c;
+    float hi;
     unsigned mode = p[4] > 1.5f ? 2u : p[4] > 0.5f ? 1u : 0u;
-    float in = mode == 1u ? 0.7f * x : x,
-          r = mode == 2u ? frost_absf(frost_bass_split(&s->sc, in, frost_onepole(100.0f)))
+    float in = mode == 1u ? 0.7f * x : x;
+    float r = mode == 2u ? frost_absf(frost_bass_split(&s->sc, in, frost_onepole(100.0f)))
                          : frost_absf(in);
     s->env += (r - s->env) * (r > s->env ? (mode == 2u   ? ref_time_coef(20.0f)
                                             : mode == 1u ? ref_time_coef(8.0f)
@@ -434,8 +481,11 @@ static float ref_compplus_sample(FrostCompPlus *s, float x, const float *p)
                                                          : ref_time_coef(250.0f)));
     /* Gain computer and shelf factor at a 4-sample control rate. */
     if (!(s->n++ & 3u)) {
-        float sus = p[0] * 0.01f, thr = -12.0f - 30.0f * sus, ratio = 2.0f + 8.0f * sus,
-              over = frost_gain_to_db(s->env) - thr, gdb;
+        float sus = p[0] * 0.01f;
+        float thr = -12.0f - 30.0f * sus;
+        float ratio = 2.0f + 8.0f * sus;
+        float over = frost_gain_to_db(s->env) - thr;
+        float gdb;
         if (over <= -3.0f) {
             gdb = 0.0f;
         } else if (over < 3.0f) {
@@ -456,7 +506,10 @@ static float ref_compplus_sample(FrostCompPlus *s, float x, const float *p)
 
 static float ref_ns2_sample(FrostNS2 *s, float x, const float *p)
 {
-    float sc = frost_absf(frost_hp(&s->hp, x, frost_onepole(100.0f))), thr, target, close;
+    float sc = frost_absf(frost_hp(&s->hp, x, frost_onepole(100.0f)));
+    float thr;
+    float target;
+    float close;
     if (p[2] > 0.5f) {
         return 0.0f;
     }
@@ -492,7 +545,10 @@ static float ref_ns2_sample(FrostNS2 *s, float x, const float *p)
 
 static float ref_treble_boost_sample(FrostTrebleBoost *s, float x, const float *p)
 {
-    float cutoff = 350.0f + 5.5f * p[1], drive = 1.0f + 0.35f * p[0], bias = 0.15f, y;
+    float cutoff = 350.0f + 5.5f * p[1];
+    float drive = 1.0f + 0.35f * p[0];
+    float bias = 0.15f;
+    float y;
     y = frost_hp(&s->hp, x, frost_onepole(cutoff));
     y = frost_germanium_clip(drive * y + bias) - frost_germanium_clip(bias);
     y = frost_hp(&s->dc, y, frost_onepole(25.0f));
@@ -504,7 +560,8 @@ static float ref_crusher_sample(FrostCrusher *s, float x, const float *p)
 {
     s->acc += p[1] * (1000.0f / FROST_FS); /* RATE in kHz */
     if (s->acc >= 1.0f) {
-        float q = frost_exp2(p[0] - 1.0f), v = frost_clampf(x, -1.0f, 1.0f) * q;
+        float q = frost_exp2(p[0] - 1.0f);
+        float v = frost_clampf(x, -1.0f, 1.0f) * q;
         int n = (int)(v < 0.0f ? v - 0.5f : v + 0.5f);
         s->held = (float)n / q;
         s->acc -= (float)(int)s->acc;
@@ -514,7 +571,15 @@ static float ref_crusher_sample(FrostCrusher *s, float x, const float *p)
 
 static float ref_bass_sample(FrostBass *s, float x, const float *p)
 {
-    float *z = s->z, h, f, a, u, sub, y, ef, ei;
+    float *z = s->z;
+    float h;
+    float f;
+    float a;
+    float u;
+    float sub;
+    float y;
+    float ef;
+    float ei;
     const float lp70 = 0.00907978074f;      /* frost_onepole(70 Hz) */
     h = frost_hp(&z[0], x, 0.00520871499f); /* 40 Hz: hum and thumps out of the tracker */
     f = frost_lp(&z[1], h, lp70);

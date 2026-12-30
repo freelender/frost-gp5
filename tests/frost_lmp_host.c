@@ -327,9 +327,24 @@ enum {
 };
 static int pair(int mode, int stop_after)
 {
-    uint8_t a[24], pa[48], pb[48], na[16], nb[16], cb[16], dh[24], w[16], io_a[3], io_b[3], A[6], B
-    [6], z[16], e[16], lk[16];
-    uint8_t q[17], wire[48];
+    uint8_t a[24];
+    uint8_t pa[48];
+    uint8_t pb[48];
+    uint8_t na[16];
+    uint8_t nb[16];
+    uint8_t cb[16];
+    uint8_t dh[24];
+    uint8_t w[16];
+    uint8_t io_a[3];
+    uint8_t io_b[3];
+    uint8_t A[6];
+    uint8_t B
+    [6];
+    uint8_t z[16];
+    uint8_t e[16];
+    uint8_t lk[16];
+    uint8_t q[17];
+    uint8_t wire[48];
     pdu p;
     int step = 0, i;
 #define STEP()                                                                                     \
@@ -450,7 +465,9 @@ static int pair(int mode, int stop_after)
 /* the Central challenges the pedal; returns 1 when the answer is right */
 static int phone_authenticates(void)
 {
-    uint8_t r[16], sres[4], aco[12];
+    uint8_t r[16];
+    uint8_t sres[4];
+    uint8_t aco[12];
     pdu p;
     rnd_bytes(r, 16);
     tx_op(0, OP_AU_RAND, r, 16);
@@ -476,7 +493,8 @@ static void phone_answers_pedal(uint8_t expect_tid)
 
 static void phone_encrypts(uint8_t size)
 {
-    uint8_t r[16], kc[16];
+    uint8_t r[16];
+    uint8_t kc[16];
     tx_op(0, OP_ENC_MODE_REQ, (const uint8_t[]){1}, 1);
     expect_accepted(OP_ENC_MODE_REQ);
     tx_op(0, OP_ENC_KEY_SIZE_REQ, &size, 1);
@@ -958,7 +976,8 @@ static void s_phone_lost_key(void)
 
 static void s_drop_at_every_step(void)
 {
-    int stop, how;
+    int stop;
+    int how;
     for (how = 0; how < 2; how++) {
         for (stop = 1; stop <= 13; stop++) { /* 13 exchanges before the pairing ends */
             pedal_init(0, 0);
@@ -994,7 +1013,8 @@ static void s_drop_at_every_step(void)
 
 static void s_repeats(void)
 {
-    pdu p, p2;
+    pdu p;
+    pdu p2;
     uint8_t r[16];
     pedal_init(0, 0);
     connect();
@@ -1214,13 +1234,15 @@ static void s_collisions(void)
 /* random PDUs: nothing may break memory, and the link may not stay stuck */
 static void s_fuzz(void)
 {
-    unsigned n, i;
+    unsigned n;
+    unsigned i;
     pedal_init(0, 0);
     connect();
     frost_lmp_allow_pairing(&L, 1);
     for (n = 0; n < 30000; n++) {
         uint8_t b[17];
-        unsigned len = rnd() % 18, pick = rnd() % 10;
+        unsigned len = rnd() % 18;
+        unsigned pick = rnd() % 10;
         for (i = 0; i < len; i++) {
             b[i] = (uint8_t)rnd();
         }
@@ -1266,7 +1288,8 @@ static void random_pdu(void)
 {
     uint8_t b[17];
     const pdu_info *pi = &pdu_table[rnd() % (sizeof pdu_table / sizeof pdu_table[0])];
-    unsigned len = rnd() % 4 ? pi->len : rnd() % 18, i;
+    unsigned len = rnd() % 4 ? pi->len : rnd() % 18;
+    unsigned i;
     for (i = 0; i < len; i++) {
         b[i] = (uint8_t)rnd();
     }
@@ -1282,7 +1305,8 @@ static void random_pdu(void)
 
 static void s_fuzz_mid(void)
 {
-    unsigned round, k;
+    unsigned round;
+    unsigned k;
     for (round = 0; round < 40; round++) {
         pedal_init(rnd() % 2 ? 0 : 400, 0);
         pedal_has_key = 0;

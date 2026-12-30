@@ -84,7 +84,8 @@ void gp5_text(unsigned row, const char *s)
 }
 void gp5_blit(unsigned x, unsigned y, unsigned w, unsigned h, const uint16_t *p)
 {
-    unsigned i, j;
+    unsigned i;
+    unsigned j;
     ++host_blits;
     if (x + w > 160 || y + h > 80) {
         bad_blit = 1;
@@ -113,7 +114,8 @@ static uint8_t host_captures[0xdc000]; /* 0x060000: the captures' place, erased 
 #endif
 int gp5_flash_erase(uint32_t a)
 {
-    unsigned i, n = 4096u;
+    unsigned i;
+    unsigned n = 4096u;
     if (HOST_FLASH_REFUSED(a, n) || (a & 4095u)) {
         return -1;
     }
@@ -194,14 +196,14 @@ static unsigned drop_count, drop_mode, wire_calls, mutations, poison, busy_reads
 static unsigned dsp_link_raw(
     const uint8_t *p, unsigned n, uint8_t *out, unsigned max, unsigned wait, uint8_t *status)
 {
-    unsigned i,
-        cmd = (unsigned)p[0] | ((unsigned)p[1] << 8),
-        mutation =
-            cmd == FROST_ROUTE_WRITE_COMMAND ||
-            (cmd == FROST_SLOT_COMMAND && frost_wire_get32(p + 12) != FROST_SLOT_GET) ||
-            (cmd == FROST_PRESET_COMMAND && frost_wire_get32(p + 12) != FROST_PRESET_STATUS) ||
-            (cmd == FROST_QUICK_COMMAND && n > 12u) ||
-            (cmd == FROST_POLICY_COMMAND && frost_wire_get32(p + 12) == FROST_POLICY_SET);
+    unsigned i;
+    unsigned cmd = (unsigned)p[0] | ((unsigned)p[1] << 8);
+    unsigned mutation =
+        cmd == FROST_ROUTE_WRITE_COMMAND ||
+        (cmd == FROST_SLOT_COMMAND && frost_wire_get32(p + 12) != FROST_SLOT_GET) ||
+        (cmd == FROST_PRESET_COMMAND && frost_wire_get32(p + 12) != FROST_PRESET_STATUS) ||
+        (cmd == FROST_QUICK_COMMAND && n > 12u) ||
+        (cmd == FROST_POLICY_COMMAND && frost_wire_get32(p + 12) == FROST_POLICY_SET);
     unsigned affected = mutation || cmd == FROST_QUICK_COMMAND || cmd == FROST_IR_COMMAND ||
                         cmd == FROST_PRESET_READ_COMMAND || cmd == FROST_POLICY_COMMAND;
     (void)wait;
@@ -296,7 +298,9 @@ API void ge_tick(void)
 }
 API void ge_audio(unsigned blocks)
 {
-    int32_t x[64] = {0}, l[64], r[64];
+    int32_t x[64] = {0};
+    int32_t l[64];
+    int32_t r[64];
     while (blocks--) {
         fw_process(x, l, r);
     }
@@ -405,7 +409,8 @@ API void ge_set_bass_input(unsigned v)
 }
 API float ge_bypass_sample(unsigned on, float dry, float wet)
 {
-    float d[64], w[64];
+    float d[64];
+    float w[64];
     unsigned i;
     frost_global_mode = on ? 2u : 0u;
     for (i = 0; i < 64u; ++i) {
@@ -767,7 +772,8 @@ API const char *ge_human_text(unsigned slot, unsigned p)
 }
 API int ge_type_change(unsigned slot, unsigned type)
 {
-    uint8_t types[FROST_SLOT_COUNT], order[FROST_SLOT_COUNT];
+    uint8_t types[FROST_SLOT_COUNT];
+    uint8_t order[FROST_SLOT_COUNT];
     unsigned i;
     for (i = 0; i < FROST_SLOT_COUNT; ++i) {
         types[i] = editor.types[i];
@@ -784,7 +790,8 @@ API int ge_wire(unsigned cmd, const uint8_t *p, unsigned n)
 /* beta.12: the website's reorder (7E 1F + one order byte per slot); returns its ok byte. */
 API unsigned ge_web_order(const uint8_t *o, unsigned n)
 {
-    uint8_t q[2 + FROST_SLOT_COUNT] = {0x7e, 0x1f}, r[8] = {0};
+    uint8_t q[2 + FROST_SLOT_COUNT] = {0x7e, 0x1f};
+    uint8_t r[8] = {0};
     unsigned i;
     if (n > FROST_SLOT_COUNT) {
         return 255u;
@@ -803,7 +810,8 @@ API unsigned ge_prepare(void)
 }
 API void ge_deliver(void)
 {
-    uint8_t r[48], status;
+    uint8_t r[48];
+    uint8_t status;
     unsigned n = dsp_link_raw(prepared, prepared_bytes, r, sizeof(r), 100, &status);
     fw_editor_reply(status == 1 ? r : 0, status == 1 ? n : 0);
 }
@@ -845,7 +853,8 @@ API uint32_t ge_load_estimate_modes(const unsigned *types, const unsigned *modes
 }
 API uint32_t ge_load_chain(void)
 {
-    unsigned i, t[FROST_SLOT_COUNT];
+    unsigned i;
+    unsigned t[FROST_SLOT_COUNT];
     for (i = 0; i < FROST_SLOT_COUNT; ++i) {
         t[i] = frost_chain.slots[i].type;
     }
@@ -988,8 +997,11 @@ API unsigned ge_response_byte(unsigned i)
 }
 API int ge_muted(void)
 {
-    int32_t x[64] = {0}, l[64], r[64];
-    unsigned i, before = reply_count;
+    int32_t x[64] = {0};
+    int32_t l[64];
+    int32_t r[64];
+    unsigned i;
+    unsigned before = reply_count;
     fw_process(x, l, r);
     for (i = 0; i < 64; ++i) {
         if (l[i] || r[i]) {
@@ -1002,7 +1014,8 @@ API int ge_muted(void)
 API unsigned ge_host(const uint8_t *q, unsigned n, uint8_t *out)
 {
     static uint8_t pl[100];
-    unsigned r, i;
+    unsigned r;
+    unsigned i;
     pl[0] = 0x7e;
     pl[1] = n >= 2 ? q[1] : 0;
     r = fw_files_host(q, n, pl, sizeof pl);
@@ -1239,7 +1252,8 @@ API int ge_tuner(unsigned field)
 API unsigned ge_ring_words(void)
 {
     const uint32_t *w = (const uint32_t *)(const void *)frost_delay_workspace.line.pcm;
-    unsigned i, n = 0;
+    unsigned i;
+    unsigned n = 0;
     for (i = 0; i < (unsigned)(sizeof(frost_delay_workspace.line) / 4u); ++i) {
         n += w[i] != 0u;
     }
@@ -1256,8 +1270,11 @@ API int ge_state_fresh(unsigned slot)
 }
 API unsigned ge_out_peak(unsigned blocks)
 {
-    int32_t x[64] = {0}, l[64], r[64];
-    unsigned k, pk = 0;
+    int32_t x[64] = {0};
+    int32_t l[64];
+    int32_t r[64];
+    unsigned k;
+    unsigned pk = 0;
     while (blocks--) {
         fw_process(x, l, r);
         for (k = 0; k < 64; ++k) {
@@ -1477,7 +1494,8 @@ static unsigned plant_record(const char *firm_name,
                              const char *label)
 {
     uint32_t d = store_group(firm, firm_name, per * bytes);
-    unsigned k, r = slot * bytes;
+    unsigned k;
+    unsigned r = slot * bytes;
     for (k = 0; k < per * bytes; ++k) {
         store_buf[k] = d ? FROST_FILE_AT(d)[k] : 0;
     }
@@ -1541,8 +1559,11 @@ API unsigned ge_ir_cab(unsigned slot)
 static float ge_wave_phase;
 API float ge_play(unsigned blocks, float amp, float hz, unsigned master)
 {
-    int32_t x[64], l[64], r[64];
-    uint32_t ol[64], or_[64];
+    int32_t x[64];
+    int32_t l[64];
+    int32_t r[64];
+    uint32_t ol[64];
+    uint32_t or_[64];
     unsigned k;
     float pk = 0.0f;
     while (blocks--) {
@@ -1559,8 +1580,8 @@ API float ge_play(unsigned blocks, float amp, float hz, unsigned master)
         if (master) {
             fw_output_block(l, r, ol, or_, 65536u);
             for (k = 0; k < 64u; ++k) {
-                float a = (float)(int32_t)ol[k] * (1.0f / 2147483648.0f),
-                      b = (float)(int32_t)or_[k] * (1.0f / 2147483648.0f);
+                float a = (float)(int32_t)ol[k] * (1.0f / 2147483648.0f);
+                float b = (float)(int32_t)or_[k] * (1.0f / 2147483648.0f);
                 a = a < 0.0f ? -a : a;
                 b = b < 0.0f ? -b : b;
                 if (a > pk) {
@@ -1572,7 +1593,8 @@ API float ge_play(unsigned blocks, float amp, float hz, unsigned master)
             }
         } else {
             for (k = 0; k < 64u; ++k) {
-                float a = frost_output_unpack(l[k]), b = frost_output_unpack(r[k]);
+                float a = frost_output_unpack(l[k]);
+                float b = frost_output_unpack(r[k]);
                 a = a < 0.0f ? -a : a;
                 b = b < 0.0f ? -b : b;
                 if (!(a <= 1e9f)) {

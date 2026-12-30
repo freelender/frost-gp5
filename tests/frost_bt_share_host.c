@@ -58,7 +58,8 @@ static void ble_timer(uint32_t at) /* fine_timer(): BT+0xB8, BT+0x18 = 0x200, BT
 }
 static void ble_arm(void)
 {
-    uint32_t n = slot_at(t), e = 4u * (b.slot & 15u);
+    uint32_t n = slot_at(t);
+    uint32_t e = 4u * (b.slot & 15u);
     if (!frost_bt_share_arm(b.slot, ble_slots(), n)) {
         ble_timer(n + 1u);
         return;
@@ -129,7 +130,8 @@ static void ble_around(int on) /* frost_ble_around(): off before a reset, afresh
 }
 static void bt_irq_once(void) /* line 18, as beside() leaves gp5_bt_irq */
 {
-    uint32_t st = 0, v;
+    uint32_t st = 0;
+    uint32_t v;
     unsigned k = 0;
     if (frost_btc_on()) {
         frost_btc_irq();
@@ -209,7 +211,8 @@ API void share_start(uint32_t our,
 /* Runs that many ms, as sim_run, with BLE's events beside. */
 API void share_run(double ms, double loop)
 {
-    double end = t + ms * 1000.0, mainloop = t + loop;
+    double end = t + ms * 1000.0;
+    double mainloop = t + loop;
     int seen_resets = resets;
     while (t < end) {
         if (resets != seen_resets) {
@@ -218,7 +221,8 @@ API void share_run(double ms, double loop)
                 b.deaf = 1;
             }
         }
-        double slot_next = 625.0 * ((double)(uint64_t)(t / 625.0) + 1.0), n = slot_next;
+        double slot_next = 625.0 * ((double)(uint64_t)(t / 625.0) + 1.0);
+        double n = slot_next;
         if (s_ends < n) {
             n = s_ends;
         }
@@ -244,7 +248,8 @@ API void share_run(double ms, double loop)
             b.end_irq = t + irq_delay;
         }
         if (t == slot_next) {
-            uint32_t sl = slot_at(t + 0.5), e = 4u * (sl & 15u);
+            uint32_t sl = slot_at(t + 0.5);
+            uint32_t e = 4u * (sl & 15u);
             if (b.timer && b.timer_resets == resets &&
                 (reg[IRQ_ON / 4] & FROST_BT_SHARE_BLE_TIMER) && apart(sl, b.timer_at) >= 0) {
                 b.timer = 0;
@@ -433,7 +438,8 @@ API void share_fill(unsigned at, unsigned bytes, unsigned v)
 }
 API unsigned share_changed(unsigned at, unsigned bytes, unsigned v)
 {
-    unsigned i, c = 0;
+    unsigned i;
+    unsigned c = 0;
     for (i = 0; i < bytes; i += 2u) {
         c += mem[(at + i) / 2] != (uint16_t)v;
     }

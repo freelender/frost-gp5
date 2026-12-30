@@ -48,7 +48,9 @@ API unsigned guarded_started(void)
 }
 API unsigned guarded_transition(void)
 {
-    unsigned types[FROST_SLOT_COUNT], order[FROST_SLOT_COUNT], i;
+    unsigned types[FROST_SLOT_COUNT];
+    unsigned order[FROST_SLOT_COUNT];
+    unsigned i;
     for (i = 0; i < FROST_SLOT_COUNT; ++i) {
         types[i] = frost_default_type(i);
         order[i] = i;

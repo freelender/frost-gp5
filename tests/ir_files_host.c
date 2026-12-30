@@ -16,7 +16,8 @@ API unsigned irf_held(unsigned slot)
 }
 API float irf_scale(unsigned index)
 {
-    uint32_t crc, r = store_ir_record(index, &crc);
+    uint32_t crc;
+    uint32_t r = store_ir_record(index, &crc);
     return r ? ir_record_normal_scale(r) : 0.0f;
 }
 API unsigned irf_busy(void)
@@ -50,7 +51,8 @@ API void irf_value_view(void)
 API unsigned irf_store_write(unsigned index, const uint8_t *r)
 {
     char name[8] = {'i', 'r', '-', 0, 0, 0, 0, 0};
-    unsigned k, g = index / 3;
+    unsigned k;
+    unsigned g = index / 3;
     uint32_t d;
     name[3] = (char)('0' + g / 10);
     name[4] = (char)('0' + g % 10);

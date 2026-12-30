@@ -22,7 +22,8 @@ static void run(unsigned n)
 }
 static void settle(void)
 {
-    unsigned i, k = 0;
+    unsigned i;
+    unsigned k = 0;
     for (i = 0; i < 3000 && k < 4; ++i) {
         run(1);
         k = ge_ready() && !save_running() && !store_job.step ? k + 1 : 0;
@@ -60,7 +61,8 @@ static void snap(const char *name)
 static unsigned bar, bar_steps, bar_back, bar_half;
 static void bar_watch(void)
 {
-    unsigned i, n = 0;
+    unsigned i;
+    unsigned n = 0;
     for (i = 17; i < 143u; ++i) {
         n += pixels[51 * 160 + i] == FOCUS;
     }
@@ -177,7 +179,8 @@ static void old_file(const char *name,
 }
 static void old_group(void)
 {
-    static const float fcm[] = {7, 80, 60}, ts[] = {0.6f, 0.4f, 0.7f};
+    static const float fcm[] = {7, 80, 60};
+    static const float ts[] = {0.6f, 0.4f, 0.7f};
     unsigned i;
     uint8_t *r;
     memset(store_buf, 0, sizeof store_buf);
@@ -211,8 +214,10 @@ static int same_order(void)
 }
 int main(int c, char **v)
 {
-    static uint8_t image[sizeof host_files], before[sizeof host_files];
-    unsigned i, k;
+    static uint8_t image[sizeof host_files];
+    static uint8_t before[sizeof host_files];
+    unsigned i;
+    unsigned k;
     FILE *h = fopen(v[1], "rb");
     ts_capn = (unsigned)fread(ts_cap, 1, sizeof ts_cap, h);
     fclose(h);
@@ -246,8 +251,13 @@ int main(int c, char **v)
              costs the DSP a block */
             static FrostCaptureClient cc;
             static FrostEditor ed;
-            uint8_t q[64], r[48];
-            unsigned n, all = 0, reads = 0, redo = 0, m;
+            uint8_t q[64];
+            uint8_t r[48];
+            unsigned n;
+            unsigned all = 0;
+            unsigned reads = 0;
+            unsigned redo = 0;
+            unsigned m;
             for (m = 0; m < 3; ++m) {
                 memcpy(&ed, &editor, sizeof ed);
                 capture_client_init(&cc);
@@ -309,7 +319,8 @@ int main(int c, char **v)
         snap("saving");
         check("the preset being written does not load yet", !fw_flash_load(3));
         {
-            uint8_t q[6] = {0x7e, 7, 0, 0xf0, 0x15, 0}, r[8] = {0x7e, 7, 1};
+            uint8_t q[6] = {0x7e, 7, 0, 0xf0, 0x15, 0};
+            uint8_t r[8] = {0x7e, 7, 1};
             check("the computer has to wait too", fw_files_host(q, 6, r, 8) == 3 && !r[2]);
         }
         value(0, 1, 10);
@@ -553,7 +564,8 @@ int main(int c, char **v)
     capture_client.error = 0;
     /* the computer's writes */
     {
-        uint8_t q[6] = {0x7e, 7, 0, 0, 0x17, 0}, r[8] = {0x7e, 7, 1};
+        uint8_t q[6] = {0x7e, 7, 0, 0, 0x17, 0};
+        uint8_t r[8] = {0x7e, 7, 1};
         fw_files_host(q, 6, r, 8);
         check("Valeton's presets are refused", !r[2]);
         q[4] = 0x13;
@@ -585,7 +597,13 @@ int main(int c, char **v)
         static uint32_t w[FROST_PRESET_COMPACT_WORDS];
         uint8_t rec[436];
         uint32_t next;
-        unsigned total, cut, old = 0, fresh = 0, wrong = 0, stuck = 0, b0;
+        unsigned total;
+        unsigned cut;
+        unsigned old = 0;
+        unsigned fresh = 0;
+        unsigned wrong = 0;
+        unsigned stuck = 0;
+        unsigned b0;
         for (i = 0; i < 436; ++i) {
             rec[i] = FROST_FILE_AT(store_preset(4))[i];
         }
@@ -682,7 +700,9 @@ int main(int c, char **v)
     /* settings cut the same way */
     {
         uint32_t d;
-        unsigned total, cut, wrong = 0;
+        unsigned total;
+        unsigned cut;
+        unsigned wrong = 0;
         memcpy(host_files, image, sizeof image);
         ++files_epoch;
         fp_pieces = 0;
@@ -791,7 +811,10 @@ int main(int c, char **v)
     }
     /* presets of Frost 0.2 are converted at the start, a power cut at any piece of it included */
     {
-        unsigned total, cut, wrong = 0, n;
+        unsigned total;
+        unsigned cut;
+        unsigned wrong = 0;
+        unsigned n;
         uint32_t was[11];
         ge_init();
         host_load_budget = 211000u;
@@ -871,11 +894,15 @@ int main(int c, char **v)
             run(1);
         }
         settle();
-        unsigned n = 0, refused = 0, kept = 0, files = 0;
+        unsigned n = 0;
+        unsigned refused = 0;
+        unsigned kept = 0;
+        unsigned files = 0;
         for (i = 0; i < 60; ++i) {
             if (store_preset(i)) {
                 char name[17];
-                unsigned s, on = 0;
+                unsigned s;
+                unsigned on = 0;
                 store_preset_name(i, name);
                 ++n;
                 now += 9000;

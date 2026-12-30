@@ -138,7 +138,8 @@ API void ir_process_pairs(const float *x, float *y, unsigned count)
 {
     unsigned i = 0;
     for (; i + 1 < count; i += 2) {
-        float a = x[i], b = x[i + 1];
+        float a = x[i];
+        float b = x[i + 1];
         frost_ir_pair(&guarded_ir.ir, a, b, y + i, y + i + 1);
     }
     if (i < count) {
@@ -169,7 +170,8 @@ API int ir_guard(void)
 /* 2026-12-20: tail delays (engine/metadata.h frost_ring_step, engine/chain.h frost_ring_bind). */
 API int chain_ring_admits(const unsigned *types, unsigned n)
 {
-    unsigned i, st = 0;
+    unsigned i;
+    unsigned st = 0;
     for (i = 0; i < n; ++i) {
         st = frost_ring_step(st, types[i]);
     }
@@ -234,11 +236,10 @@ API int chain_duck_rev(void)
  * rule picks for these types. */
 API int chain_slot_where(unsigned slot)
 {
-    const char *r = slot < FROST_SLOTS
-                        ? *(const char *const *)(const void *)&state.slots[slot].state
-                        : 0,
-               *w = (const char *)(const void *)&delay_workspace,
-               *v = (const char *)(const void *)&reverb_workspace;
+    const char *r =
+        slot < FROST_SLOTS ? *(const char *const *)(const void *)&state.slots[slot].state : 0;
+    const char *w = (const char *)(const void *)&delay_workspace;
+    const char *v = (const char *)(const void *)&reverb_workspace;
     if (!r) {
         return 0;
     }
@@ -267,7 +268,8 @@ API int chain_slot_where(unsigned slot)
 }
 API unsigned chain_ring_front(const unsigned *types, unsigned n)
 {
-    unsigned i, st = 0;
+    unsigned i;
+    unsigned st = 0;
     for (i = 0; i < n; ++i) {
         st = frost_ring_step(st, types[i]);
     }

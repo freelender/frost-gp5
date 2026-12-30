@@ -90,9 +90,11 @@ static void check(const char *what, int ok)
 /* the last n blocks against the reference that heard the input from `from` on, four blocks late */
 static double snr(void *r, int m, unsigned from, unsigned n)
 {
-    double e = 0, p = 0;
+    double e = 0;
+    double p = 0;
     float y[64];
-    unsigned b, i;
+    unsigned b;
+    unsigned i;
     for (b = from; b + 4 < B; ++b) {
         rf_run(r, m, in[b], y);
         if (b + 4 >= B - n) {
@@ -149,7 +151,8 @@ int main(int c, char **v)
     check(t, d > 70);
     check("USB unbroken by the model change", !rec_bad && !play_bad);
     {
-        unsigned q = 0, b;
+        unsigned q = 0;
+        unsigned b;
         for (b = b0; b < B; ++b) {
             if (power(b, b + 1) == 0) {
                 ++q;
@@ -168,7 +171,8 @@ int main(int c, char **v)
     model = 3;
     run(NAM, 100);
     {
-        unsigned q = 0, b;
+        unsigned q = 0;
+        unsigned b;
         for (b = b0; b < B; ++b) {
             q += power(b, b + 1) == 0;
         }
@@ -195,7 +199,8 @@ int main(int c, char **v)
     sprintf(t, "an IR file as the NAM's cab: %.1f dB", d);
     check(t, d > 70);
     {
-        unsigned q = 0, b;
+        unsigned q = 0;
+        unsigned b;
         for (b = b0; b < B; ++b) {
             if (power(b, b + 1) == 0) {
                 ++q;
@@ -248,7 +253,8 @@ int main(int c, char **v)
     check(t, d > 70);
     {
         const float *w = ct_taps();
-        float s = 0, m = 0;
+        float s = 0;
+        float m = 0;
         for (int i = 0; i < 512; ++i) {
             s += w[i];
             m += w[i] * i;
@@ -272,7 +278,8 @@ int main(int c, char **v)
     /* an IR block right after the NAM: one trip for both, and either one off at any time without a
      * gap */
     {
-        unsigned q, b;
+        unsigned q;
+        unsigned b;
         ct_ir_block(1, 1);
         ir = 2;
         run(PAIR, 700);

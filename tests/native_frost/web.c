@@ -44,7 +44,8 @@ static void run(unsigned n)
 }
 static void settle(void)
 {
-    unsigned i, k = 0;
+    unsigned i;
+    unsigned k = 0;
     for (i = 0; i < 3000 && k < 4; ++i) {
         run(1);
         k = ge_ready() && !save_running() && !store_job.step ? k + 1 : 0;
@@ -95,7 +96,8 @@ static int put(unsigned kind, unsigned slot, const void *data, unsigned bytes, c
 {
     frost_store_header_t h;
     uint32_t a = bank_address(kind, slot, 0);
-    unsigned i, ok = 1;
+    unsigned i;
+    unsigned ok = 1;
     const uint8_t *b = (const uint8_t *)data;
     memset(&h, 0, sizeof h);
     h.magic = FROST_STORE_MAGIC;
@@ -137,7 +139,9 @@ static int serve(void)
 int main(int c, char **v)
 {
     static uint32_t capture[1152];
-    unsigned i, captured, ok;
+    unsigned i;
+    unsigned captured;
+    unsigned ok;
     FILE *h = fopen(v[1], "rb");
     uint8_t changed[6] = {0x7e, 0x0e, 0x46, 0x4e, 0x46, 0x31};
     captured = (unsigned)fread(capture, 1, sizeof capture, h);

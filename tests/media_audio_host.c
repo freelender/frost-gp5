@@ -30,7 +30,8 @@ API int media_map(void)
 API void
 media_render(float l, float r, unsigned frame, unsigned off, unsigned valid, unsigned volume)
 {
-    int32_t left[64], right[64];
+    int32_t left[64];
+    int32_t right[64];
     unsigned i;
     FrostIrlState *s = FROST_IRL;
     s->frame_ok = valid;
@@ -47,7 +48,8 @@ media_render(float l, float r, unsigned frame, unsigned off, unsigned valid, uns
 API void media_render_dry(float l, float r, int in_a, int in_b, unsigned half)
 {
     static uint32_t abuf[512];
-    int32_t left[64], right[64];
+    int32_t left[64];
+    int32_t right[64];
     unsigned i;
     FROST_IRL->frame_ok = 1;
     FROST_IRL->usb_direct_off = 0;
@@ -72,15 +74,18 @@ static void two_passes(const int32_t *left,
                        uint32_t requested)
 {
     FrostIrlState *s = FROST_IRL;
-    int32_t lmix[GP5_BLOCK], rmix[GP5_BLOCK];
+    int32_t lmix[GP5_BLOCK];
+    int32_t rmix[GP5_BLOCK];
     unsigned i;
-    float g0 = s->usb_direct_gain, target = 1.0f;
+    float g0 = s->usb_direct_gain;
+    float target = 1.0f;
     if (s->frame_ok && s->usb_direct_off) {
         target = 0.0f;
     }
     for (i = 0; i < GP5_BLOCK; ++i) {
-        float l = frost_output_unpack(left[i]), r = frost_output_unpack(right[i]),
-              g = g0 + (target - g0) * (float)(i + 1u) * (1.0f / GP5_BLOCK);
+        float l = frost_output_unpack(left[i]);
+        float r = frost_output_unpack(right[i]);
+        float g = g0 + (target - g0) * (float)(i + 1u) * (1.0f / GP5_BLOCK);
         uint32_t play = s->frame_ok ? FROST_MEDIA_PLAY[i] : 0u;
         if (!(l >= -16.0f && l <= 16.0f && r >= -16.0f && r <= 16.0f)) {
             frost_output_count(&frost_output_meter.invalid);
@@ -121,17 +126,23 @@ static void two_passes(const int32_t *left,
  * block that differs, or -1; the meters too. */
 API int media_same_as_two_passes(unsigned seed, unsigned blocks)
 {
-    unsigned n, i;
-    uint32_t v = seed, volume = 65536;
+    unsigned n;
+    unsigned i;
+    uint32_t v = seed;
+    uint32_t volume = 65536;
     FrostIrlState *s = FROST_IRL;
 #define RND() ((v = v * 1664525u + 1013904223u) >> 8)
 #define FRAC() ((float)RND() * (1.0f / 8388608.0f) - 1.0f)
     for (n = 0; n < blocks; ++n) {
-        int32_t left[64], right[64];
-        uint32_t rec[64], a[64], b[64];
+        int32_t left[64];
+        int32_t right[64];
+        uint32_t rec[64];
+        uint32_t a[64];
+        uint32_t b[64];
         FrostLineOutput line;
         FrostOutputMeter meter;
-        float direct, k;
+        float direct;
+        float k;
         const unsigned kind = RND() % 8u;
         if (RND() % 200u == 0) {
             line_output.flags = 0;

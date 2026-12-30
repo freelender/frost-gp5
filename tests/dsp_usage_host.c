@@ -17,7 +17,8 @@ void gp5_text(unsigned row, const char *s)
 }
 void gp5_blit(unsigned x, unsigned y, unsigned w, unsigned h, const uint16_t *p)
 {
-    unsigned i, j;
+    unsigned i;
+    unsigned j;
     ++usage_blits;
     usage_last_y = y;
     if (y + h > usage_max_y) {

@@ -31,11 +31,14 @@ API int rate_levels(unsigned type, unsigned setting, float *db)
 {
     const FrostEffect *e = frost_effect_find(type);
     static const double centre[4] = {120, 500, 2000, 7000};
-    unsigned types[FROST_SLOTS], i, k;
+    unsigned types[FROST_SLOTS];
+    unsigned i;
+    unsigned k;
     const double w = 6.283185307179586 / RATE;
     if (in[100] == 0.0f) {
         for (i = 0; i < 2 * RATE; ++i) {
-            double t = (double)i / RATE, s = 0;
+            double t = (double)i / RATE;
+            double s = 0;
             for (k = 0; k < 66; ++k) {
                 s += sin(6.283185307179586 * 50 * pow(300.0, k / 65.0) * t + k * k * 2.4);
             }
@@ -75,10 +78,17 @@ API int rate_levels(unsigned type, unsigned setting, float *db)
         frost_chain_process_guarded(&chain, in + i, out + i, 64, 0);
     }
     for (k = 0; k < 4; ++k) {
-        double a = sin(w * centre[k]) / 1.4, c = cos(w * centre[k]), n = 1 / (1 + a), x1 = 0,
-               x2 = 0, y1 = 0, y2 = 0, sum = 0;
+        double a = sin(w * centre[k]) / 1.4;
+        double c = cos(w * centre[k]);
+        double n = 1 / (1 + a);
+        double x1 = 0;
+        double x2 = 0;
+        double y1 = 0;
+        double y2 = 0;
+        double sum = 0;
         for (i = 0; i < 2 * RATE; ++i) {
-            double x = out[i], y = n * (a * (x - x2) + 2 * c * y1 - (1 - a) * y2);
+            double x = out[i];
+            double y = n * (a * (x - x2) + 2 * c * y1 - (1 - a) * y2);
             x2 = x1;
             x1 = x;
             y2 = y1;

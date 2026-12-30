@@ -24,7 +24,8 @@ static unsigned fp_random(void)
 static void fp_end(int cut)
 {
     unsigned i;
-    uint8_t *s = (uint8_t *)FROST_FILE_AT(fp_at & ~4095u), *to = (uint8_t *)FROST_FILE_AT(fp_at);
+    uint8_t *s = (uint8_t *)FROST_FILE_AT(fp_at & ~4095u);
+    uint8_t *to = (uint8_t *)FROST_FILE_AT(fp_at);
     memcpy(s, fp_old, 4096);
     if (fp_program) {
         for (i = 0; i < fp_n; ++i) {

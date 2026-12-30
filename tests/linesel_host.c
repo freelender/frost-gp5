@@ -15,7 +15,8 @@ API int ls_set(unsigned slot, unsigned p, float v)
 }
 API int ls_route(const unsigned *types)
 {
-    unsigned order[FROST_SLOTS], k;
+    unsigned order[FROST_SLOTS];
+    unsigned k;
     for (k = 0; k < FROST_SLOTS; ++k) {
         order[k] = k;
     }

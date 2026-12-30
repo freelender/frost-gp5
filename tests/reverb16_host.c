@@ -42,7 +42,8 @@ API float rv16_half_value(unsigned h)
 }
 API int rv16_quantizer_case(float value, float scale, float residual)
 {
-    float a = residual, b = residual;
+    float a = residual;
+    float b = residual;
     int16_t x = frost_reverb16_quantize(value, scale, &a);
     int16_t y = frost_reverb16_quantize_fast(value, scale, &b);
     return x == y && memcmp(&a, &b, sizeof a) == 0;
@@ -50,7 +51,8 @@ API int rv16_quantizer_case(float value, float scale, float residual)
 API int rv16_quantizer_sweep(void)
 {
     int i;
-    unsigned j, k;
+    unsigned j;
+    unsigned k;
     const float fractions[] = {-.75f, -.5f, -.25f, 0, .25f, .5f, .75f};
     const float residuals[] = {-.5f, -.25f, -0.0f, 0, .25f, .5f};
     for (i = -32769; i <= 32769; ++i) {
@@ -98,7 +100,8 @@ API int rv16_limit_random(unsigned count)
         float f;
     } value;
     for (i = 0; i < count; ++i) {
-        float a, b;
+        float a;
+        float b;
         rng = rng * 1664525u + 1013904223u;
         value.u = rng;
         a = value.f > 16.0f ? 16.0f : value.f < -16.0f ? -16.0f : value.f;
@@ -119,7 +122,8 @@ API int rv16_render(unsigned compact,
                     float tone,
                     float time)
 {
-    unsigned k, base;
+    unsigned k;
+    unsigned base;
     float p[FROST_PARAMETERS + 1] = {level, tone, time, (float)mode};
     FrostReverbModel a = {&rv16_float.w};
     FrostReverbModel16 b = {&rv16_compact.w};
@@ -176,7 +180,10 @@ API int rv16_space(unsigned stereo,
     static FrostChain chain;
     static FrostReverbWorkspace w;
     static FrostDelay ring;
-    unsigned types[2] = {FROST_PINGPONG, FROST_RV6}, i, k, slot = ping ? 1u : 0u;
+    unsigned types[2] = {FROST_PINGPONG, FROST_RV6};
+    unsigned i;
+    unsigned k;
+    unsigned slot = ping ? 1u : 0u;
     memset(&w, 0x5a, sizeof w);
     frost_stereo_output = stereo;
     frost_chain_init(&chain);
@@ -219,9 +226,12 @@ API int rv16_space(unsigned stereo,
 }
 API int rv16_block_sample(unsigned kind, unsigned mode, unsigned count)
 {
-    static FrostReverb16 a, b;
-    FrostReverbModel16 am = {&a}, bm = {&b};
-    unsigned k, base;
+    static FrostReverb16 a;
+    static FrostReverb16 b;
+    FrostReverbModel16 am = {&a};
+    FrostReverbModel16 bm = {&b};
+    unsigned k;
+    unsigned base;
     uint32_t rng = 1979;
     float p[FROST_PARAMETERS + 1] = {50, 50, 85, (float)mode, 0, mode ? 20.0f * (float)mode : 0.0f};
     if (!kind) {
@@ -236,7 +246,10 @@ API int rv16_block_sample(unsigned kind, unsigned mode, unsigned count)
         frost_16_rv6_reset(&bm);
     }
     for (base = 0; base < count;) {
-        float x[16], y[16], z[16], params[16][4];
+        float x[16];
+        float y[16];
+        float z[16];
+        float params[16][4];
         unsigned n = 1 + (base % 16);
         if (n > count - base) {
             n = count - base;
@@ -269,11 +282,18 @@ API int rv16_block_sample(unsigned kind, unsigned mode, unsigned count)
  * output and every state word compared at the end. -1 = identical. */
 API int rv16_spring_block_matches(unsigned total, unsigned seed)
 {
-    static FrostReverb16 a, b;
-    FrostReverbModel16 am = {&a}, bm = {&b};
-    unsigned i = 0, k, n;
+    static FrostReverb16 a;
+    static FrostReverb16 b;
+    FrostReverbModel16 am = {&a};
+    FrostReverbModel16 bm = {&b};
+    unsigned i = 0;
+    unsigned k;
+    unsigned n;
     uint32_t r = seed * 2654435761u + 1u;
-    float x[64], y[64], z[64], p[5] = {40, 20, 60, 0, 50};
+    float x[64];
+    float y[64];
+    float z[64];
+    float p[5] = {40, 20, 60, 0, 50};
     memset(&a, 0x5a, sizeof a);
     memset(&b, 0x5a, sizeof b);
     frost_16_spring_reset(&am);

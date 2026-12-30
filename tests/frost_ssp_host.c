@@ -55,7 +55,9 @@ static int need(unsigned count, const unsigned *sizes)
 
 int main(void)
 {
-    char line[4096], cmd[16], word[8][1100];
+    char line[4096];
+    char cmd[16];
+    char word[8][1100];
     while (fgets(line, sizeof line, stdin)) {
         int n = sscanf(line,
                        "%15s %1099s %1099s %1099s %1099s %1099s %1099s %1099s %1099s",
@@ -68,8 +70,10 @@ int main(void)
                        word[5],
                        word[6],
                        word[7]);
-        int i, ok = 1;
-        uint8_t out[32], out2[32];
+        int i;
+        int ok = 1;
+        uint8_t out[32];
+        uint8_t out2[32];
         if (n < 1) {
             continue;
         }
@@ -105,8 +109,11 @@ int main(void)
             printf("%d", frost_p192_private_ok(arg[0]));
         } else if (!strcmp(cmd, "ecc") && n == 5 && need(3, (const unsigned[]){24, 24, 24})) {
             frost_ecc_job job;
-            uint32_t limit = (uint32_t)strtoul(word[3], NULL, 16), worst = 0, calls = 0, before,
-                     state;
+            uint32_t limit = (uint32_t)strtoul(word[3], NULL, 16);
+            uint32_t worst = 0;
+            uint32_t calls = 0;
+            uint32_t before;
+            uint32_t state;
             frost_ecc_start(&job, arg[0], arg[1], arg[2]);
             do {
                 before = frost_ssp_mul32_count;

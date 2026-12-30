@@ -22,7 +22,8 @@ static void run(unsigned n)
 }
 static unsigned settle(void)
 {
-    unsigned i, k = 0;
+    unsigned i;
+    unsigned k = 0;
     for (i = 0; i < 3000 && k < 4; ++i) {
         run(1);
         k = ge_ready() && factory_checked && !save_running() && !store_job.step && !globals_due
@@ -55,7 +56,8 @@ static void restart(void)
 }
 static unsigned stored(void)
 {
-    unsigned i, n = 0;
+    unsigned i;
+    unsigned n = 0;
     for (i = 0; i < FROST_PRESETS; ++i) {
         n += store_preset(i) != 0;
     }
@@ -69,7 +71,9 @@ static unsigned saved_state(void)
 static uint8_t want[FROST_FACTORY_COUNT][FROST_PST_BYTES];
 static unsigned originals(void)
 {
-    unsigned i, k, n = 0;
+    unsigned i;
+    unsigned k;
+    unsigned n = 0;
     for (i = 0; i < FROST_FACTORY_COUNT; ++i) {
         uint32_t r = store_preset(i);
         for (k = 0; r && k < FROST_PST_BYTES && FROST_FILE_AT(r)[k] == want[i][k]; ++k) {
@@ -97,8 +101,11 @@ static void old_file(const char *name) /* an empty file of a regular Frost, by n
 }
 int main(int c, char **v)
 {
-    static uint8_t image[sizeof host_files], full[sizeof host_files];
-    unsigned i, k, n;
+    static uint8_t image[sizeof host_files];
+    static uint8_t full[sizeof host_files];
+    unsigned i;
+    unsigned k;
+    unsigned n;
     FILE *h = fopen(v[1], "rb");
     ts_capn = (unsigned)fread(ts_cap, 1, sizeof ts_cap, h);
     fclose(h);
@@ -122,7 +129,8 @@ int main(int c, char **v)
     /* every one loads, whole and within the processor limit */
     for (i = 0; i < 20u; ++i) {
         char name[17];
-        unsigned s, wrong = 0;
+        unsigned s;
+        unsigned wrong = 0;
         now += 9000;
         settle();
         store_preset_name(i, name);

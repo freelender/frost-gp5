@@ -124,7 +124,8 @@ uint16_t btc_host_mem(uint32_t a)
 void btc_host_mem_set(uint32_t a, uint16_t v)
 {
     if (a < 0x40u && !(a & 3u) && v == 1u) { /* a window: its slot must still be ahead */
-        uint32_t n = slot_at(t), d = ((a >> 2) - n) & 15u;
+        uint32_t n = slot_at(t);
+        uint32_t d = ((a >> 2) - n) & 15u;
         double left = d * 625.0 - (t - 625.0 * (double)(uint64_t)(t / 625.0));
         if (left < 300.0) {
             sim.early++; /* the core reads it 230 us before its slot */
@@ -132,7 +133,8 @@ void btc_host_mem_set(uint32_t a, uint16_t v)
     }
     if (a < 0x40u && !(a & 3u) && v != 1u && mem[a / 2] == 1u && s.state == FROST_BTC_LINK &&
         s.steady) { /* nor may one be taken away under its eyes */
-        uint32_t n = slot_at(t), d = ((a >> 2) - n) & 15u;
+        uint32_t n = slot_at(t);
+        uint32_t d = ((a >> 2) - n) & 15u;
         if (d * 625.0 - (t - 625.0 * (double)(uint64_t)(t / 625.0)) < 300.0) {
             sim.early++;
         }
@@ -147,7 +149,9 @@ void btc_host_mem_set(uint32_t a, uint16_t v)
 static unsigned llid = 3u;
 static void deliver(unsigned type, const uint8_t *body, unsigned n, double when)
 {
-    unsigned d = reg[RX_FIRST / 4], i, k;
+    unsigned d = reg[RX_FIRST / 4];
+    unsigned i;
+    unsigned k;
     for (k = 0; k < rx_at; k++) {
         d = mem[d / 2] & 0x7FFFu;
     }
@@ -202,15 +206,19 @@ static uint32_t hop_at;
 static int hop_to, hop_was, deaf;
 static double window(uint32_t e, double start) /* one entry; returns when it ends */
 {
-    unsigned mode = mem[LINK / 2] & 31u, w = mem[(LINK + L_WINDOW) / 2],
-             tries = mem[(LINK + L_TRIES) / 2] & 255u, i;
+    unsigned mode = mem[LINK / 2] & 31u;
+    unsigned w = mem[(LINK + L_WINDOW) / 2];
+    unsigned tries = mem[(LINK + L_TRIES) / 2] & 255u;
+    unsigned i;
     double len = w & 0x8000u ? (w & 0x7FFFu) * 625.0 : w;
     uint32_t k;
     double g;
     (void)e;
     sim.window_us = (int)len;
     if (mode == 9u) { /* a search: our FHS, then our name */
-        unsigned d = mem[(LINK + L_TX) / 2], i2, d2;
+        unsigned d = mem[(LINK + L_TX) / 2];
+        unsigned i2;
+        unsigned d2;
         if (!searching || mem[(LINK + L_ADDR) / 2] != 0x8B33u ||
             mem[(LINK + L_ADDR) / 2 + 1] != 0x9Eu) {
             return start + len;
@@ -280,8 +288,9 @@ static double window(uint32_t e, double start) /* one entry; returns when it end
             }
             { /* from the slot it said the caller is on its new channels: with the old ones we hear
                  nothing */
-                int now_fewer = hop_at && (int32_t)((k - hop_at) << 5) >= 0 ? hop_to : hop_was, i2,
-                    same = 1;
+                int now_fewer = hop_at && (int32_t)((k - hop_at) << 5) >= 0 ? hop_to : hop_was;
+                int i2;
+                int same = 1;
                 for (i2 = 0; i2 < 5; i2++) {
                     same &=
                         mem[(LINK + L_MAP) / 2 + i2] == (now_fewer ? (i2 == 4 ? 0x7000u : 0x0F0Fu)
@@ -298,7 +307,9 @@ static double window(uint32_t e, double start) /* one entry; returns when it end
             sim.fresh = 0;
             { /* our packet in the next slot carries what the send descriptor holds; the caller
                  acknowledges it */
-                unsigned d = mem[(LINK + L_TX) / 2], n, j;
+                unsigned d = mem[(LINK + L_TX) / 2];
+                unsigned n;
+                unsigned j;
                 if (d && !(mem[d / 2] & 0x8000u) && sim.heard > 1) {
                     n = mem[(d + 4) / 2] >> 3 & 1023u;
                     if (answered < 20 && n < 20u && (mem[(d + 2) / 2] & 0x7Fu) == (5u | 3u << 3) &&
@@ -411,8 +422,12 @@ API void sim_set(int c, int q, int w, int f, int bad, int cor, int only)
 /* Runs that many ms; the main loop's poll comes every `loop` us. */
 API void sim_run(double ms, double loop)
 {
-    double end = t + ms * 1000.0, mainloop = t + loop, ends = 1e18, irq = 1e18;
-    static double kept_ends = 1e18, kept_irq = 1e18;
+    double end = t + ms * 1000.0;
+    double mainloop = t + loop;
+    double ends = 1e18;
+    double irq = 1e18;
+    static double kept_ends = 1e18;
+    static double kept_irq = 1e18;
     static int busy;
     if (t == 0) {
         kept_ends = kept_irq = 1e18;
@@ -421,7 +436,8 @@ API void sim_run(double ms, double loop)
     ends = kept_ends;
     irq = kept_irq;
     while (t < end) {
-        double slot_next = 625.0 * ((double)(uint64_t)(t / 625.0) + 1.0), n = slot_next;
+        double slot_next = 625.0 * ((double)(uint64_t)(t / 625.0) + 1.0);
+        double n = slot_next;
         if (ends < n) {
             n = ends;
         }
@@ -625,7 +641,8 @@ API unsigned h_widen(uint32_t gone, uint32_t *o, uint32_t *p)
 }
 API void h_store(uint8_t n)
 {
-    uint8_t a[6] = {n, 2, 3, 4, 5, 6}, k[16];
+    uint8_t a[6] = {n, 2, 3, 4, 5, 6};
+    uint8_t k[16];
     memset(k, n, 16);
     key_store(0, a, k);
 }
@@ -636,7 +653,8 @@ API void h_delete(uint8_t n)
 }
 API int h_find(uint8_t n)
 {
-    uint8_t a[6] = {n, 2, 3, 4, 5, 6}, k[16];
+    uint8_t a[6] = {n, 2, 3, 4, 5, 6};
+    uint8_t k[16];
     return key_find(0, a, k) ? k[15] : 0;
 }
 API unsigned h_keys_get(uint8_t *p)

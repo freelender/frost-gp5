@@ -44,30 +44,32 @@ API void sm_init(void)
 }
 API unsigned sm_route(const unsigned *types, const unsigned *order, unsigned pre)
 {
-    unsigned x = frost_chain_request_route(&a.c, types, order, pre),
-             y = frost_chain_request_route(&b.c, types, order, pre);
+    unsigned x = frost_chain_request_route(&a.c, types, order, pre);
+    unsigned y = frost_chain_request_route(&b.c, types, order, pre);
     return x == y ? x : 99;
 }
 API unsigned sm_set(unsigned slot, unsigned p, float v)
 {
-    unsigned x = frost_chain_set(&a.c, slot, p, v), y = frost_chain_set(&b.c, slot, p, v);
+    unsigned x = frost_chain_set(&a.c, slot, p, v);
+    unsigned y = frost_chain_set(&b.c, slot, p, v);
     return x == y ? x : 99;
 }
 API unsigned sm_enable(unsigned slot, unsigned on)
 {
-    unsigned x = frost_chain_enable(&a.c, slot, on), y = frost_chain_enable(&b.c, slot, on);
+    unsigned x = frost_chain_enable(&a.c, slot, on);
+    unsigned y = frost_chain_enable(&b.c, slot, on);
     return x == y ? x : 99;
 }
 API unsigned sm_policy(unsigned slot, unsigned policy)
 {
-    unsigned x = frost_chain_request_bypass_policy(&a.c, slot, policy),
-             y = frost_chain_request_bypass_policy(&b.c, slot, policy);
+    unsigned x = frost_chain_request_bypass_policy(&a.c, slot, policy);
+    unsigned y = frost_chain_request_bypass_policy(&b.c, slot, policy);
     return x == y ? x : 99;
 }
 API unsigned sm_ir(unsigned slot, unsigned taps)
 {
-    unsigned x = frost_chain_load_ir(&a.c, slot, frost_test_ir, taps),
-             y = frost_chain_load_ir(&b.c, slot, frost_test_ir, taps);
+    unsigned x = frost_chain_load_ir(&a.c, slot, frost_test_ir, taps);
+    unsigned y = frost_chain_load_ir(&b.c, slot, frost_test_ir, taps);
     return x == y ? x : 99;
 }
 API unsigned sm_transition(void)
@@ -92,9 +94,12 @@ API float sm_bound(unsigned slot, unsigned p, unsigned hi)
  */
 API unsigned sm_block(const float *x, unsigned n, unsigned use_amp, unsigned inplace)
 {
-    static float ya[512], yb[512];
-    FrostAmpStage sa = {amp_fn, amp_reset, &amp_state_a}, sb = {amp_fn, amp_reset, &amp_state_b};
-    int ra, rb;
+    static float ya[512];
+    static float yb[512];
+    FrostAmpStage sa = {amp_fn, amp_reset, &amp_state_a};
+    FrostAmpStage sb = {amp_fn, amp_reset, &amp_state_b};
+    int ra;
+    int rb;
     if (n > 512) {
         return 0;
     }
