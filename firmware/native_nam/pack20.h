@@ -14,8 +14,9 @@ static inline unsigned frost_native_shift20(const int32_t *samples, unsigned str
         peak_bits |= v < 0 ? ~(uint32_t)v : (uint32_t)v;
     }
     unsigned shift = 0;
-    while ((peak_bits >> shift) > UINT32_C(0x7ffff))
+    while ((peak_bits >> shift) > UINT32_C(0x7ffff)) {
         ++shift;
+    }
     return shift;
 }
 
@@ -24,8 +25,8 @@ static inline uint32_t frost_native_p20(int32_t sample, unsigned shift)
     return (uint32_t)(sample >> shift) & UINT32_C(0xfffff);
 }
 
-static inline void frost_native_pack20(const int32_t *samples, unsigned stride,
-                                       unsigned shift, int32_t *wire)
+static inline void
+frost_native_pack20(const int32_t *samples, unsigned stride, unsigned shift, int32_t *wire)
 {
     for (unsigned i = 0; i < 64; i += 8, samples += 8 * stride, wire += 5) {
         uint32_t a = frost_native_p20(samples[0], shift);
@@ -50,14 +51,14 @@ static inline int32_t frost_native_u20(uint32_t bits, unsigned shift)
     return (int32_t)((uint32_t)sample << shift);
 }
 
-static inline void frost_native_unpack20(const int32_t *wire, unsigned shift,
-                                         unsigned stride, int32_t *samples)
+static inline void
+frost_native_unpack20(const int32_t *wire, unsigned shift, unsigned stride, int32_t *samples)
 {
     for (unsigned i = 0; i < 64; i += 8, samples += 8 * stride, wire += 5) {
         uint32_t a = (uint32_t)wire[0], b = (uint32_t)wire[1], c = (uint32_t)wire[2];
         uint32_t d = (uint32_t)wire[3], e = (uint32_t)wire[4];
-        samples[0]          = frost_native_u20(a, shift);
-        samples[stride]     = frost_native_u20(a >> 20 | b << 12, shift);
+        samples[0] = frost_native_u20(a, shift);
+        samples[stride] = frost_native_u20(a >> 20 | b << 12, shift);
         samples[2 * stride] = frost_native_u20(b >> 8, shift);
         samples[3 * stride] = frost_native_u20(b >> 28 | c << 4, shift);
         samples[4 * stride] = frost_native_u20(c >> 16 | d << 16, shift);
