@@ -212,6 +212,11 @@
         <button class="btn" id="models-tab-cabs" aria-pressed="false" aria-controls="models-cabs">Cabinet IRs</button>
       </div>
       <p class="hint" id="models-hint">Drop .nam, .fcm or cabinet .wav files anywhere on this page to add them; several .nam captures are converted one by one. Files stay on your computer.</p>
+      <details id="vr-amp-catalog" class="panel pad" hidden>
+        <summary>Amp visual catalog</summary>
+        <p class="hint">Artwork uses recognizable names as visual hints, not verified capture hardware or audio settings.</p>
+        <div id="vr-amp-catalog-grid" class="vr-catalog-grid"></div>
+      </details>
       <section id="models-amps" class="model-pane" aria-labelledby="models-tab-amps">
         <div class="library-toolbar">
           <label class="search"><span class="sr">Search amp models</span><input id="amp-search" type="search" placeholder="Search by name or number" autocomplete="off"></label>

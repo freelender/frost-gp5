@@ -19,7 +19,7 @@ import { CAPTURES } from './native/files.js?v=1.21.22';
 import { libraryRoute, fileKind, matchingSlots, useLibraryFile, suggestedSlot } from './model_library.js?v=1.21.22';
 import { startI18n, keepName, translate } from './i18n.js?v=1.21.22';
 import { startSkins } from './skin.js?v=1.21.22';
-import { virtualRig, virtualCabArt } from './virtual_rig.js?v=1.21.22';
+import { virtualRig, virtualCabArt, virtualNamArt, AMP_VISUAL_CATALOG, captureProfile } from './virtual_rig.js?v=1.21.22';
 import { startPoster } from './poster.js?v=1.21.22';
 import { isApple, needsSecureAddress, showBluetoothHelp } from './bluetooth_help.js?v=1.21.22';
 import { startPhoneMenu } from './phone_menu.js?v=1.21.22';
@@ -65,7 +65,7 @@ startPoster();
 startSections();
 startPhoneMenu();
 startPhoneKeyboard();
-document.addEventListener('skinchange', () => { renderEditTools(); setLivePanel(); backToDemo(); looper.render?.(); renderCabs(); updateButtons(); });   // All BASS (Frost) or Guitar / Bass (Flat); the start page or the demo
+document.addEventListener('skinchange', () => { renderEditTools(); setLivePanel(); backToDemo(); looper.render?.(); renderAmps(); nativeLibrary.render(); renderCabs(); updateButtons(); });   // All BASS (Frost) or Guitar / Bass (Flat); the start page or the demo
 // On a phone the page fills the screen like an app: the first tap asks the browser for full screen (a page can only ask
 // from a tap). Leaving it (the back gesture) is the person's choice: it is not asked again until the page reloads.
 if (matchMedia('(max-width: 760px), (max-width: 1000px) and (max-height: 500px)').matches && document.documentElement.requestFullscreen) {
@@ -523,10 +523,10 @@ const ROW_ICONS = { Rename: 'pencil', Download: 'download', Remove: 'trash' };
 function list(ul, rows, empty) {
   ul.textContent = '';
   if (!rows.length) { const li = document.createElement('li'); li.className = 'empty'; li.textContent = empty; ul.appendChild(li); return; }
-  for (const { tag, name, sub, buttons, current, own, art } of rows) {   // own: the name is one the user chose
+  for (const { tag, name, sub, buttons, current, own, art, artKind, artHint } of rows) {   // own: the name is one the user chose
     const li = document.createElement('li'); if (current) { li.className = 'current'; li.setAttribute('aria-current', 'true'); }
     const icon = document.createElement('div'); icon.className = 'libicon'; icon.textContent = tag;
-    if (art) { icon.classList.add('vr-library-cab');const number=document.createElement('span');number.textContent=tag;icon.innerHTML=art;icon.append(number); }
+    if (art) { icon.classList.add(artKind==='amp'?'vr-library-amp':'vr-library-cab'); if(artHint)icon.title=artHint;const number=document.createElement('span');number.textContent=tag;icon.innerHTML=art;icon.append(number); }
 
     const info = document.createElement('div'); info.className = 'info';
     const b = keepName(document.createElement('b'), own); b.textContent = name; const s = document.createElement('small'); s.textContent = sub;
@@ -548,6 +548,7 @@ function list(ul, rows, empty) {
 
 // ---------- AMP models ----------
 const nativeLibrary = new NativeLibrary($('models-native'), {
+  artwork: name => rigNamThumbnail(name),
   store: () => nativeStore() ? state.store : null, busy: () => !!state.op || isBusy(), exclusive: (what, fn) => exclusive(what, fn), ask, toast, list,
   target: () => captureImportTarget('amps'),
   use: async (target, number) => {
@@ -681,9 +682,27 @@ async function renameStored(kind, index) {
 }
 /** The demo's example models and cabinets are names only: their buttons stay off. */
 const demoOnly = () => state.mode === 'demo';
+function rigNamThumbnail(name) {
+  if(!virtualRig())return {};
+  const look=captureProfile(name);
+  return {art:virtualNamArt(name), artKind:'amp', artHint:look.source==='capture'?`Artwork from capture name: ${look.brand} · ${look.family}`:'Neutral artwork: no recognizable capture name.'};
+}
+function renderRigCatalog() {
+  const panel=$('vr-amp-catalog'), grid=$('vr-amp-catalog-grid');
+  if(!panel || !grid)return;
+  panel.hidden=!virtualRig(); if(panel.hidden || grid.children.length)return;
+  for(const entry of AMP_VISUAL_CATALOG) {
+    const card=document.createElement('div');card.className='vr-catalog-item';
+    const art=document.createElement('div');art.innerHTML=virtualNamArt(entry.sample);
+    const name=document.createElement('strong');name.textContent=entry.brand;keepName(name);
+    const family=document.createElement('small');family.textContent=entry.family;keepName(family);
+    card.append(art,name,family);grid.append(card);
+  }
+}
 function renderAmps() {
+  renderRigCatalog(); live.refreshRigNamNames();
   const all = Object.keys(state.models), idx = matchingSlots(state.models, $('amp-search').value);
-  list($('amp-list'), idx.map(i => ({ tag: pad2(i), name: state.models[i].label || '(no name)', own: !!state.models[i].label, sub: `MODEL ${pad2(i)}`, buttons: [
+  list($('amp-list'), idx.map(i => ({ tag: pad2(i), name: state.models[i].label || '(no name)', own: !!state.models[i].label, ...rigNamThumbnail(state.models[i].label), sub: `MODEL ${pad2(i)}`, buttons: [
     ['Rename', 'ghost', () => renameStored('amp', i), `Rename MODEL ${pad2(i)}`, demoOnly()],
     ['Download', 'ghost', () => downloadStored(`MODEL ${pad2(i)}`, () => state.store.ampGet(i), r => r, l => `model-${pad2(i)}-${slug(l, 'amp')}.fcm`), `Download MODEL ${pad2(i)} as an .fcm file`, demoOnly()],
     ['Remove', 'danger', async () => {

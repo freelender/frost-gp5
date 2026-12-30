@@ -1113,6 +1113,10 @@ export default {
     "Reset click": "Restablecer clic",
     "Reset loop volume to 80%": "Restablecer volumen del loop al 80%",
     "Follow the BPM: built-in drums play at the selected tempo without changing pitch.": "Seguir los BPM: la batería integrada toca al tempo elegido sin cambiar el tono.",
+    "Amp visual catalog": "Catálogo visual de amplificadores",
+    "Artwork uses recognizable names as visual hints, not verified capture hardware or audio settings.": "Las ilustraciones usan nombres reconocibles como pistas visuales, no como hardware ni ajustes de audio verificados.",
+    "Neutral artwork: no recognizable capture or cabinet name.": "Ilustración neutra: no hay un nombre de captura o caja reconocible.",
+    "Neutral artwork: no recognizable capture name.": "Ilustración neutra: no hay un nombre de captura reconocible.",
     // Effect info (effect_info.js): what each effect does. Pedal and plugin names stay as written.
     "Similar to / inspired by": "Parecido a / inspirado en",
     "References are for comparison only. Product and company names are trademarks of their owners; Frost is not affiliated with or endorsed by them, and its models are its own DSP, not exact copies.": "Las referencias son solo para comparar. Los nombres de productos y empresas son marcas de sus dueños; Frost no está afiliado a ellos ni cuenta con su aval, y sus modelos son DSP propio, no copias exactas.",

@@ -17,7 +17,7 @@ const profiles = {
   PHASE: ['compact','#df7b28'], WARM: ['hinged','#53b2cf'], LADY: ['muff','#bfc2b5'],
   JET: ['wide','#727b83'], VIBE: ['vibe','#242323'], WARBLE: ['hinged','#436ab3'],
   TREM: ['hinged','#39804a'], ENVWAH: ['hinged','#b0a13e'], WAH: ['wah','#25272a'],
-  SWELL: ['hinged','#26272a'], SLICER: ['hinged','#73a5be'], SUBOCT: ['hinged','#986b40'], FOXY: ['wide','#bf9c5b'], RICOCHET: ['wide','#b73129'], DOUBLER: ['compact','#e0dfd8'],
+  SWELL: ['hinged','#26272a'], SLICER: ['hinged','#73a5be'], SUBOCT: ['hinged','#986b40'], BASSWAH: ['compact','#486477'], FOXY: ['wide','#bf9c5b'], RICOCHET: ['wide','#b73129'], DOUBLER: ['compact','#e0dfd8'],
   SQUASH: ['compact','#ba2e32'], BLEND: ['compact','#303d47'], 'EQ-9': ['graphic','#a4a9ac'],
   BASSEQ: ['graphic','#ac9a60'], CALIEQ: ['graphic','#292c30'], NOISE: ['hinged','#e5e1d3'],
   NOISEX: ['hinged','#d8dce0'], OPTO: ['rack','#b9bbba'], GAIN: ['compact','#e9e5d9'],
@@ -39,23 +39,77 @@ const ampLooks = {
   CALI: ['diamond-head','#aeb2b5'], BROWN: ['striped-head','#deddd4'],
   NAM: ['capture-rack','#a9b0b9'], BASSAMP: ['bass-head','#a4afb1'],
 };
-export const ampProfile = e => ampLooks[e?.short]?.[0] || 'head';
+// Named families are used only to pick artwork. They never assert which
+// hardware was captured, change a file, or change the audio model.
+// Specific models outrank a bare brand; competing specific models are
+// intentionally ambiguous. A verified neighboring IR is a fallback hint.
+export const AMP_VISUAL_CATALOG = [
+  {brand:'Fender',family:'Deluxe / Princeton',badge:'DELUXE',style:'blackface-single-combo',finish:'#222529',cab:'silver',sample:'Fender Deluxe Reverb',model:/\b(?:DELUXE(?: REVERB)?|PRINCETON|US DLX|DLX(?: REV)?)\b/},
+  {brand:'Fender',family:'Twin / Super Reverb',badge:'TWIN',style:'blackface-twin-combo',finish:'#222529',cab:'silver',sample:'Fender Twin Reverb',model:/\b(?:TWIN(?: REVERB)?|SUPER REVERB|US DBL|CLEAN COMBO 2X12)\b/,brandMatch:/\bFENDER\b/},
+  {brand:'Fender',family:'Tweed / Bassman',badge:'TWEED',style:'tweed-combo',finish:'#c9aa69',cab:'tweed',sample:'Fender Bassman Tweed',model:/\b(?:BASSMAN|TWEED|5E3|5F6A)\b/},
+  {brand:'Vox',family:'AC15 / AC30',badge:'CHIME',style:'diamond-combo',finish:'#a98a59',cab:'diamond',sample:'Vox AC30',model:/\b(?:AC ?(?:15|30)(?:C2|CC2|HW)?|V212C|CHIME 30|BRIT CHIME)\b/,brandMatch:/\bVOX\b/},
+  {brand:'Marshall',family:'JCM800 / JCM900 / DSL / JVM',badge:'UK-800',style:'gold-head',finish:'#c4a66b',cab:'british',sample:'Marshall JCM800',model:/\b(?:JCM ?(?:800|900|2000)?|JVM(?: ?(?:205|210|410))?|DSL(?: ?(?:1|5|20|40|100)[A-Z]?)?|2203|2204|UK 800|1960[ABV]+)\b/,brandMatch:/\bMARSHALL\b/},
+  {brand:'Marshall',family:'Silver Jubilee',badge:'JUBILEE',style:'jubilee-head',finish:'#bfc4c5',cab:'british',sample:'Marshall Silver Jubilee 2555',model:/\b(?:SILVER JUBILEE|JUBILEE|2555X?|2550|2525)\b/},
+  {brand:'Marshall',family:'Plexi / JTM',badge:'PLEXI',style:'plexi-head',finish:'#c6a765',cab:'british',sample:'Marshall Plexi',model:/\b(?:PLEXI|JTM ?(?:30|45)|1959SLP|BRIT 50 CRUNCH)\b/},
+  {brand:'Mesa/Boogie',family:'Rectifier / Mark',badge:'CALI',style:'diamond-head',finish:'#aeb2b5',cab:'modern',sample:'Mesa Dual Rectifier',model:/\b(?:DUAL RECTIFIER|TRIPLE RECTIFIER|RECTO|RECTIFIER|MARK (?:IIC\+?|II|III|IV|V|VII)|CALI HIGH GAIN|MODERN HIGH GAIN)\b/,brandMatch:/\b(?:MESA|BOOGIE)\b/},
+  {brand:'Soldano',family:'SLO',badge:'SLO',style:'soldano-head',finish:'#dad9cb',cab:'modern',sample:'Soldano SLO-100',model:/\b(?:SLO ?(?:30|100)|SL 100|LEAD 100 HOT)\b/,brandMatch:/\bSOLDANO\b/},
+  {brand:'EVH / Peavey',family:'5150 / 6505',badge:'5150',style:'striped-head',finish:'#deddd4',cab:'modern',sample:'EVH 5150',model:/\b(?:5150(?:III|II)?|6505(?:\+|PLUS)?)\b/,brandMatch:/\b(?:EVH|PEAVEY)\b/},
+  {brand:'Roland',family:'Jazz Chorus',badge:'JAZZ',style:'silver-cone-combo',finish:'#363c40',cab:'silver',sample:'Roland JC-120',model:/\b(?:JC ?(?:40|77|120)|JAZZ CHORUS)\b/,brandMatch:/\bROLAND\b/},
+  {brand:'Orange',family:'Rocker / Rockerverb / OR',badge:'ROCKER',style:'orange-head',finish:'#e07128',cab:'orange',sample:'Orange Rockerverb',model:/\b(?:ROCKERVERB|ROCKER ?(?:15|30)|OR ?(?:15|50|80|100|120)|TH ?(?:30|100)|TINY TERROR|PPC ?(?:212|412))\b/,brandMatch:/\bORANGE\b/},
+  {brand:'Hiwatt',family:'Custom / DR103',badge:'CUSTOM',style:'hiwatt-head',finish:'#e0ded2',cab:'hiwatt',sample:'Hiwatt DR103',model:/\b(?:DR ?103|DR ?504|HIWATT CUSTOM)\b/,brandMatch:/\bHIWATT\b/},
+  {brand:'Friedman',family:'BE / Dirty Shirley',badge:'BROWN EYE',style:'friedman-head',finish:'#bfa162',cab:'british',sample:'Friedman BE100',model:/\b(?:BE ?(?:50|100)|BROWN EYE|DIRTY SHIRLEY|RUNT ?(?:20|50))\b/,brandMatch:/\bFRIEDMAN\b/},
+  {brand:'Blackstar',family:'HT / Studio / Artisan',badge:'HT',style:'blackstar-head',finish:'#2b2d30',cab:'blackstar',sample:'Blackstar HT Club 40',model:/\b(?:HT (?:CLUB|STAGE|METAL|STUDIO)|BLACKSTAR STUDIO|ARTISAN ?(?:15|30|100))\b/,brandMatch:/\bBLACKSTAR\b/},
+  {brand:'Bogner',family:'Ecstasy / Uberschall',badge:'ECSTASY',style:'bogner-head',finish:'#bca166',cab:'modern',sample:'Bogner Ecstasy',model:/\b(?:ECSTASY|UBERSCHALL|SHIVA)\b/,brandMatch:/\bBOGNER\b/},
+  {brand:'Diezel',family:'VH4 / Herbert',badge:'VH4',style:'diezel-head',finish:'#acb3b7',cab:'modern',sample:'Diezel VH4',model:/\b(?:VH ?4|HERBERT|HAGEN)\b/,brandMatch:/\bDIEZEL\b/},
+  {brand:'ENGL',family:'Powerball / Savage',badge:'POWER',style:'engl-head',finish:'#464a4d',cab:'modern',sample:'ENGL Powerball',model:/\b(?:POWERBALL|FIREBALL|SAVAGE ?120)\b/,brandMatch:/\bENGL\b/},
+  {brand:'Matchless',family:'DC-30',badge:'CHIEF',style:'matchless-combo',finish:'#dad1af',cab:'diamond',sample:'Matchless DC30',model:/\b(?:DC ?30|CHIEFTAIN|LIGHTNING ?15)\b/,brandMatch:/\bMATCHLESS\b/},
+  {brand:'Dumble',family:'Overdrive Special',badge:'ODS',style:'dumble-head',finish:'#949b9e',cab:'silver',sample:'Dumble Overdrive Special',model:/\b(?:OVERDRIVE SPECIAL|ODS|STEEL STRING SINGER)\b/,brandMatch:/\bDUMBLE\b/},
+  {brand:'Ampeg',family:'SVT / B-15',badge:'BASS',style:'bass-head',finish:'#a4afb1',cab:'bass',sample:'Ampeg SVT',model:/\b(?:SVT(?: ?(?:CL|VR|810))?|B ?15|BASS TUBE 300)\b/,brandMatch:/\bAMPEG\b/},
+];
+const normalizedName = n => String(n||'').toUpperCase().replace(/[_.–—-]+/g,' ').replace(/\s+/g,' ').trim();
+function nameProfile(name) {
+  const n=normalizedName(name);
+  if(!n || /^(?:NAM|UNKNOWN|EMPTY|NO CAPTURE|BUILT IN|DEFAULT|MODEL \d+)$/.test(n))return null;
+  let models=AMP_VISUAL_CATALOG.filter(p=>p.model.test(n));
+  // Tweed Deluxe/5E3 is specifically the tweed enclosure, not blackface.
+  if (/\b(?:TWEED|5E3)\b/.test(n) && models.every(p=>p.brand==='Fender')) {
+    models=models.filter(p=>p.style==='tweed-combo');
+  }
+  if(models.length===1)return {...models[0],match:'model'};
+  if(models.length>1)return null;
+  const brands=AMP_VISUAL_CATALOG.filter(p=>p.brandMatch?.test(n));
+  return brands.length===1?{...brands[0],match:'brand'}:null;
+}
+const genericAmp = {brand:'',family:'Neutral capture',badge:'NAM',style:'capture-rack',finish:'#a9b0b9',cab:'neutral'};
+// Do not infer an amp from a cabinet's brand if the capture name already
+// identifies another amp. Multiple conflicting capture names stay neutral.
+export function captureProfile(name='',cabName='') {
+  const first=normalizedName(name).split(/\s+(?:WITH|INTO|THROUGH|CAB)\s+|\s*\+\s*/)[0];
+  const own=nameProfile(first);
+  if(own)return {...own,badge:own.match==='brand'?'NAM':own.badge,source:'capture'};
+  const hasConflict=AMP_VISUAL_CATALOG.filter(p=>p.model.test(first)||p.brandMatch?.test(first)).length>1;
+  const fromCab=!hasConflict&&nameProfile(cabName);
+  if(fromCab)return {...fromCab,badge:'NAM',source:'cabinet'};
+  return {...genericAmp,source:'neutral'};
+}
+export const ampProfile = (e,name='',cabName='') => e?.short==='NAM'?captureProfile(name,cabName).style:ampLooks[e?.short]?.[0] || 'head';
 const ampPaint = Object.fromEntries(Object.entries(ampLooks).map(([k,v])=>[k,v[1]]));
 /** A filename/label is not proof of hardware. Infer speaker layout only from
  * explicit sizes or an unambiguous model name; do not claim a speaker, mic,
  * enclosure, or actual IR contents for unknown/default/missing cabinets. */
 export function cabProfile(name = '') {
-  const n=String(name).toUpperCase(), m=n.match(/(?:^|[^0-9])([12468])\s*[X×]\s*(8|10|12|15)(?=$|[^0-9])/);
-  const model= /\b1960[ABV]*\b/.test(n)?[4,12]:/\bSVT[- ]?810\b/.test(n)?[8,10]:null;
+  const n=normalizedName(name), m=n.match(/(?:^|[^0-9])([12468])\s*[X×]\s*(8|10|12|15)(?=$|[^0-9])/);
+  const model= /\b1960[ABV]*\b/.test(n)?[4,12]:/\bSVT ?810\b/.test(n)?[8,10]:/\bPPC ?412\b/.test(n)?[4,12]:/\bPPC ?212\b/.test(n)?[2,12]:null;
   const count=m?Number(m[1]):model?.[0]||0, size=m?Number(m[2]):model?.[1]||0;
-  const finish=/TWEED|\b59 BASSMAN/.test(n)?'tweed':/VOX|\bAC30\b/.test(n)?'diamond':/FENDER|BLACKFACE|DELUXE REVERB|TWIN REVERB|SILVERFACE/.test(n)?'silver':/MESA|RECTO|RECTIFIER|MODERN/.test(n)?'modern':/MARSHALL|1960/.test(n)?'british':/AMPEG|SVT|BASS/.test(n)?'bass':'neutral';
+  const named=nameProfile(n);
+  const finish=/TWEED|\b59 BASSMAN/.test(n)?'tweed':/VOX|\bAC ?30\b/.test(n)?'diamond':/FENDER|BLACKFACE|DELUXE REVERB|TWIN REVERB|SILVERFACE/.test(n)?'silver':/MESA|RECTO|RECTIFIER|MODERN/.test(n)?'modern':/MARSHALL|1960/.test(n)?'british':/AMPEG|SVT|BASS/.test(n)?'bass':/PPC ?(?:212|412)|ORANGE/.test(n)?'orange':named?.cab||'neutral';
   return {count,size,finish,caption:count?count+'×'+size:'CAB IR'};
 }
-export const rigFinish = eff => !eff ? '#3c4045' : eff.short === 'IR' ? '#35393e' :
-  eff.category === 7 ? (ampPaint[eff.short] || (eff.short === 'NAM' ? '#a9b0b9' : '#c4a66b')) :
+export const rigFinish = (eff, name='', cabName='') => !eff ? '#3c4045' : eff.short === 'IR' ? '#35393e' :
+  eff.category === 7 ? (eff.short==='NAM'?captureProfile(name,cabName).finish:ampPaint[eff.short] || '#c4a66b') :
   profiles[eff.short]?.[1] || familyPaint[eff.category] || '#4b5055';
-export function rigLightFinish(eff) {
-  const c=rigFinish(eff), channels=[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
+export function rigLightFinish(eff,name='',cabName='') {
+  const c=rigFinish(eff,name,cabName), channels=[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
   return channels[0]*.299+channels[1]*.587+channels[2]*.114 >= 155;
 }
 const escape = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
@@ -74,14 +128,26 @@ function defs(id, color) {
   </defs>`;
 }
 const screw = (x,y,id) => `<circle cx="${x}" cy="${y}" r="2.2" fill="url(#rig-metal-${id})" stroke="#36393c" stroke-width=".6"/><path d="M${x-1.4} ${y+0.7}l2.8 -1.4" stroke="#41454a" stroke-width=".6"/>`;
-function miniKnob(x,y,r,p,i,value,id,ink,caption=p.name,cap=null) {
-  return `<text x="${x}" y="${y-r-4}" font-family="system-ui,sans-serif" font-size="${caption.length>6?4.5:5.5}" font-weight="700" text-anchor="middle" fill="${ink}">${escape(caption)}</text>
+/** A fixed fitting width keeps decorative lettering inside its assigned panel
+ *  on every platform, even when a different fallback font is available. */
+export function fitRigLabel(text, size, max) {
+  const units = [...String(text)].reduce((n,c)=>n+(/[MW@%&]/.test(c)?.91:/[Il1i .,:!|]/.test(c)?.34:/[A-Z0-9]/.test(c)?.68:.54),0);
+  const safe=Math.max(1,max-Math.min(max>=30?4.5:2.5,max*.22)); // reserve room for glyph overhang
+  const fontSize=Math.max(3.4,Math.min(size,safe/Math.max(units,.01)));
+  return { size: Math.round(fontSize*100)/100, width: Math.min(safe,Math.max(1,fontSize*units)) };
+}
+function fittedText(x,y,text,size,ink,max,opts={}) {
+  const fit=fitRigLabel(text,size,max);
+  return `<text x="${x}" y="${y}" font-family="${opts.family||'system-ui,sans-serif'}" font-size="${fit.size}" font-weight="${opts.weight||800}" font-style="${opts.fontStyle||'normal'}" text-anchor="middle" fill="${ink}" data-fit-width="${max}" textLength="${fit.width.toFixed(2)}" lengthAdjust="spacingAndGlyphs"${opts.extra||''}>${escape(text)}</text>`;
+}
+function miniKnob(x,y,r,p,i,value,id,ink,caption=p.name,cap=null,max=28) {
+  return `${fittedText(x,y-r-4,caption,caption.length>6?4.5:5.5,ink,max,{weight:700,extra:' class="vr-control-caption"'})}
     <circle cx="${x}" cy="${y+1.5}" r="${r+1}" fill="#141414" opacity=".65"/>
     <circle cx="${x}" cy="${y}" r="${r}" fill="${cap || `url(#rig-knob-${id})`}" stroke="#0b0c0d" stroke-width=".7"/>
     <circle cx="${x}" cy="${y}" r="${r-1.1}" fill="none" stroke="#b4b9bb" stroke-opacity=".34" stroke-width="1" stroke-dasharray=".8 1.6"/>
     <g data-rig-pointer="${i}" transform="rotate(${angle(p,value)} ${x} ${y})"><path d="M${x} ${y-2}V${y-r+1.8}" stroke="${cap === '#bfc4c3' ? '#151515' : '#eee9dc'}" stroke-width="1.5" stroke-linecap="round"/></g>`;
 }
-const label = (x,y,text,size=9,ink='#f4f2eb') => `<text x="${x}" y="${y}" font-family="system-ui,sans-serif" font-size="${size}" font-weight="800" text-anchor="middle" fill="${ink}">${escape(text)}</text>`;
+const label = (x,y,text,size=9,ink='#f4f2eb',max=96) => fittedText(x,y,text,size,ink,max);
 // Lettering is inspired by the reference enclosure families, with ordinary
 // available fonts and Frost model names instead of copied brand wordmarks.
 const typeLooks = {
@@ -108,6 +174,21 @@ const typeLooks = {
   'striped-head':['Impact, Barlow Condensed, Arial Black, sans-serif',900,'italic'],
   'soldano-head':['Arial Black, Arial, sans-serif',900,'italic'],
   'capture-rack':['Arial Narrow, Barlow Condensed, Helvetica, sans-serif',700,'normal'],
+  'tweed-combo':['Georgia, Times New Roman, serif',700,'italic'],
+  'plexi-head':['Snell Roundhand, Brush Script MT, Z003, cursive, serif',700,'italic'],
+  'jubilee-head':['Snell Roundhand, Brush Script MT, Z003, cursive, serif',700,'italic'],
+  'orange-head':['Cooper Black, Georgia, serif',900,'normal'],
+  'hiwatt-head':['Arial Black, Arial, sans-serif',900,'normal'],
+  'friedman-head':['Arial Narrow, Barlow Condensed, Arial, sans-serif',900,'italic'],
+  'blackstar-head':['Arial Black, Arial, sans-serif',800,'normal'],
+  'bogner-head':['Georgia, Times New Roman, serif',800,'italic'],
+  'diezel-head':['Arial Black, Arial, sans-serif',900,'normal'],
+  'engl-head':['Impact, Barlow Condensed, Arial, sans-serif',900,'normal'],
+  'matchless-combo':['Georgia, Times New Roman, serif',800,'normal'],
+  'dumble-head':['Snell Roundhand, Brush Script MT, Z003, cursive, serif',700,'italic'],
+  orange:['Cooper Black, Georgia, serif',900,'normal'],
+  hiwatt:['Arial Black, Arial, sans-serif',900,'normal'],
+  blackstar:['Arial Black, Arial, sans-serif',800,'normal'],
   'bass-head':['Arial Black, Arial, sans-serif',800,'normal'],
   tweed:['Georgia, Times New Roman, serif',700,'italic'],
   silver:['Snell Roundhand, Brush Script MT, Z003, cursive, Georgia, serif',700,'italic'],
@@ -119,8 +200,7 @@ const typeLooks = {
 export const rigType = style => typeLooks[style] || typeLooks.compact;
 const gearTitle = (x,y,text,size,ink,style,max=112) => {
   const [family,weight,fontStyle]=rigType(style);
-  const squeeze=String(text).length*size*.58>max?` textLength="${max}" lengthAdjust="spacingAndGlyphs"`:'';
-  return `<text class="vr-gear-title" data-rig-type="${style}" x="${x}" y="${y}" font-family="${family}" font-style="${fontStyle}" font-size="${size}" font-weight="${weight}" text-anchor="middle" fill="${ink}"${squeeze}>${escape(text)}</text>`;
+  return fittedText(x,y,text,size,ink,max,{family,weight,fontStyle,extra:` class="vr-gear-title" data-rig-type="${style}"`});
 };
 const led = (x,y) => `<circle class="vr-led" cx="${x}" cy="${y}" r="3.1" stroke="#252525" stroke-width=".9" fill="#b62525"/>`;
 const foot = (x,y,id) => `<circle cx="${x}" cy="${y+2}" r="11.5" fill="#111" opacity=".65"/><circle cx="${x}" cy="${y}" r="11" fill="url(#rig-metal-${id})" stroke="#282a2e" stroke-width="1"/><circle cx="${x}" cy="${y}" r="7" fill="#999da0" stroke="#f0f2f3" stroke-width="1.2"/>`;
@@ -149,8 +229,8 @@ const speakerGrid = (count,x,y,w,h,bright=false) => {
 };
 function cabinet(name,id) {
   const p=cabProfile(name), tall=p.count>=6, wide=p.count===2, x=wide?8:tall?36:20, y=wide?40:18, w=160-2*x, h=wide?102:144;
-  const finish=p.finish==='tweed'?'#b89a58':'#202326', grille=({tweed:'#a97037',diamond:'#654635',silver:'#888f94',modern:'#151719',british:'#222426',bass:'#484b4e',neutral:'#45484a'})[p.finish];
-  const piping=p.finish==='british'?'#bc9b62':p.finish==='tweed'?'#d2b471':'#8c9190';
+  const finish=p.finish==='tweed'?'#b89a58':p.finish==='orange'?'#df6a22':'#202326', grille=({tweed:'#a97037',diamond:'#654635',silver:'#888f94',modern:'#151719',british:'#222426',bass:'#484b4e',orange:'#cdbb93',hiwatt:'#747775',blackstar:'#26292b',neutral:'#45484a'})[p.finish]||'#45484a';
+  const piping=p.finish==='british'?'#bc9b62':p.finish==='tweed'?'#d2b471':p.finish==='orange'?'#f3ddb3':p.finish==='hiwatt'?'#f3f1e5':'#8c9190';
   return `<g data-cab-finish="${p.finish}" data-cab-count="${p.count}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="5" fill="${finish}" stroke="#080909" stroke-width="3"/>
     <rect x="${x+5}" y="${y+5}" width="${w-10}" height="${h-10}" rx="3" fill="${grille}" stroke="${piping}" stroke-width="1.6"/>
     ${speakerGrid(p.count,x+8,y+8,w-16,h-16)}
@@ -163,37 +243,43 @@ function cabinet(name,id) {
 export function virtualCabArt(name='',on=true) {
   const id=++serial;return `<svg class="virtual-gear${on?'':' virtual-gear-off'}" data-rig-style="cab" viewBox="0 8 160 164" aria-hidden="true" focusable="false">${defs(id,'#35393e')}${cabinet(name,id)}</svg>`;
 }
-function amplifier(eff,vals,id) {
-  const short=eff.short, style=ampProfile(eff), c=rigFinish(eff), ps=eff.params||[];
-  const which=ps.map((p,i)=>({p,i})).filter(({p})=>!p.labels&&p.name!=='MODEL').slice(0,7);
-  const combo=style.endsWith('combo'), chime=style==='diamond-combo', jazz=style==='silver-cone-combo';
-  const knobs=(y,ink)=>which.map(({p,i},j)=>miniKnob(23+116*(j+.5)/Math.max(1,which.length),y,6,p,i,vals[i],id,ink,p.name.length>4?p.name.slice(0,3):p.name)).join('');
+function amplifier(eff,vals,id,name='',cabName='') {
+  const look=eff.short==='NAM'?captureProfile(name,cabName):null, short=look?.badge||eff.short, style=ampProfile(eff,name,cabName), c=rigFinish(eff,name,cabName), ps=eff.params||[];
+  const which=ps.map((p,i)=>({p,i})).filter(({p})=>!p.labels&&!['MODEL','CAB VOL','LOW CUT','HIGH CUT'].includes(p.name)).slice(0,7);
+  const combo=style.endsWith('combo'), chime=style==='diamond-combo', jazz=style==='silver-cone-combo', tweed=style==='tweed-combo', matchless=style==='matchless-combo';
+  const knobs=(y,ink,left=23,width=116)=>which.length?which.map(({p,i},j)=>miniKnob(left+width*(j+.5)/which.length,y,6,p,i,vals[i],id,ink,p.name,null,width/which.length-2.5)).join(''):
+    Array.from({length:5},(_,j)=>`<circle cx="${left+width*(j+.5)/5}" cy="${y}" r="5.5" fill="url(#rig-knob-${id})" stroke="#151719" stroke-width=".6"/>`).join('');
   if(combo){
     const w=style==='blackface-single-combo'?122:150,x=(160-w)/2, panelY=chime?31:37, panelH=28,gY=panelY+panelH;
-    const grille=chime?'#624632':jazz?'#777f83':'#9aa0a3',trim=chime?'#d2b782':'#d2d5d7';
+    const grille=chime?'#624632':tweed?'#9d693e':matchless?'#c9c1a4':jazz?'#777f83':'#9aa0a3',trim=chime||tweed?'#d2b782':'#d2d5d7';
     return `<g data-amp-look="${style}"><path d="M59 24q0-12 21-12t21 12" stroke="#1c1d1d" stroke-width="5" fill="none"/>
-      <rect x="${x}" y="23" width="${w}" height="141" rx="5" fill="url(#rig-tolex-${id})" stroke="#090909" stroke-width="3"/>
-      <rect x="${x+5}" y="${panelY}" width="${w-10}" height="${panelH}" rx="2" fill="${chime?'#b19b64':'#222527'}" stroke="${trim}" stroke-width=".9"/>
-      ${knobs(panelY+18,chime?'#181919':'#f1efea')}${led(x+9,panelY+19)}
+      <rect x="${x}" y="23" width="${w}" height="141" rx="5" fill="${tweed?'#c3a263':matchless?'#302f2a':`url(#rig-tolex-${id})`}" stroke="#090909" stroke-width="3"/>
+      <rect x="${x+5}" y="${panelY}" width="${w-10}" height="${panelH}" rx="2" fill="${chime||tweed?'#b19b64':matchless?'#e5deca':'#222527'}" stroke="${trim}" stroke-width=".9"/>
+      ${knobs(panelY+18,chime||tweed||matchless?'#181919':'#f1efea',x+10,w-20)}${led(x+9,panelY+19)}
       <rect x="${x+7}" y="${gY+3}" width="${w-14}" height="${155-gY}" rx="2" fill="${grille}" stroke="${trim}" stroke-width="2"/>
-      ${speakerGrid(style==='blackface-single-combo'?1:2,x+10,gY+9,w-20,140-gY,jazz)}
+      ${speakerGrid(style==='blackface-single-combo'?1:tweed?4:2,x+10,gY+9,w-20,140-gY,jazz)}
       <rect x="${x+8}" y="${gY+4}" width="${w-16}" height="${153-gY}" fill="url(#rig-grille-${id})" opacity="${jazz ? .35 : .45}"/>
       ${chime?`<path d="M${x+6} ${gY+6}h${w-12}" stroke="#d5af75" stroke-width="3"/>${Array.from({length:11},(_,i)=>`<path d="M${x+7+i*12} ${gY+4}l24 78m-24 0l24-78" stroke="#bda47a" stroke-opacity=".55" stroke-width=".6"/>`).join('')}`:''}
       <rect x="53" y="123" width="54" height="18" rx="2" fill="#252729" stroke="${trim}"/>${gearTitle(80,135,short,12,chime?'#e8c982':'#f4f0e5',style,48)}
       ${ports(x,x+w,100,id)}</g>`;
   }
-  const gold=style==='gold-head', recto=style==='diamond-head', stripe=style==='striped-head';
+  const gold=['gold-head','plexi-head','friedman-head','bogner-head'].includes(style), recto=style==='diamond-head', stripe=style==='striped-head';
+  const orange=style==='orange-head', hiwatt=style==='hiwatt-head', plexi=style==='plexi-head', jubilee=style==='jubilee-head', friedman=style==='friedman-head', bogner=style==='bogner-head', dark=['blackstar-head','engl-head'].includes(style), metal=['diezel-head','dumble-head'].includes(style);
   const soldano=style==='soldano-head';
-  const trim=gold?'#c6aa63':recto?'#abaeb0':stripe?'#bfc4c4':soldano?'#d2d0c4':'#a4a7a6';
-  const panel=gold?c:stripe?'#e3e1d9':recto?'#242627':c;
+  const trim=jubilee?'#e0e0db':gold?'#c6aa63':orange?'#f1ce9e':hiwatt?'#efece4':recto||metal?'#abaeb0':stripe?'#bfc4c4':soldano?'#d2d0c4':'#a4a7a6';
+  const panel=jubilee?'#dededb':gold?c:orange||hiwatt?'#e8e2ce':stripe?'#e3e1d9':recto||dark?'#242627':c;
   return `<g data-amp-look="${style}"><path d="M54 39q0-14 26-14t26 14" fill="none" stroke="#161718" stroke-width="6"/><path d="M54 38h10m32 0h10" stroke="${trim}" stroke-width="3"/>
-    <rect x="5" y="39" width="150" height="105" rx="6" fill="url(#rig-tolex-${id})" stroke="#080909" stroke-width="3"/>
-    <rect x="13" y="49" width="134" height="47" rx="3" fill="${recto?'#899095':`url(#rig-grille-${id})`}" stroke="${trim}" stroke-width="1.4"/>
+    <rect x="5" y="39" width="150" height="105" rx="6" fill="${orange?'#dc6b21':jubilee?'#b7b9b6':hiwatt?'#292b2b':`url(#rig-tolex-${id})`}" stroke="#080909" stroke-width="3"/>
+    <rect x="13" y="49" width="134" height="47" rx="3" fill="${recto||metal?'#899095':orange?'#e1c9a1':`url(#rig-grille-${id})`}" stroke="${trim}" stroke-width="1.4"/>
     ${recto?Array.from({length:7},(_,i)=>Array.from({length:3},(_,j)=>`<path d="M${18+i*18} ${54+j*13}l8 6-8 5-5-5z" fill="#d0d1ce" stroke="#4b5051" stroke-width=".5"/>`).join('')).join(''):''}
+    ${plexi?'<path d="M16 53H144M16 92H144" stroke="#dab777" stroke-width="2"/>':''}
+    ${friedman?'<rect x="18" y="54" width="124" height="37" rx="2" fill="#131416" stroke="#a78c56" stroke-width=".8"/>':''}
+    ${bogner?'<path d="M17 54H143M17 88H143" stroke="#c7a76b" stroke-width="2"/>':''}
+    ${hiwatt?'<path d="M16 52H144V94H16Z" fill="none" stroke="#efede0" stroke-width="1.5"/>':''}
     ${stripe?'<path d="M18 91l47-41 15 0-47 41M51 94l47-44 12 0-48 44M97 94l46-42v12L112 94" fill="#55595b" stroke="#bbb" stroke-width=".5"/>':''}
     ${soldano?'<rect x="15" y="51" width="130" height="43" fill="#dedacf" opacity=".17"/><path d="M14 94h132" stroke="#e1ddd0" stroke-width="3"/>':''}
-    <rect x="51" y="66" width="58" height="19" rx="2" fill="${recto?'#18191a':'#242629'}" stroke="${trim}"/>${gearTitle(80,79,short,13,gold?'#f6f2e3':soldano?'#f3eae1':'#f4f2eb',style,52)}
-    <rect x="12" y="98" width="136" height="36" rx="2" fill="${panel}" stroke="${trim}" stroke-width="1.2"/>${knobs(119,recto?'#f0f0ec':'#181818')}${led(18,124)}
+    <rect x="51" y="66" width="58" height="19" rx="2" fill="${orange?'#e4d8be':'#242629'}" stroke="${trim}"/>${gearTitle(80,79,short,13,orange?'#38231d':gold?'#f6f2e3':soldano?'#f3eae1':'#f4f2eb',style,52)}
+    <rect x="12" y="98" width="136" height="36" rx="2" fill="${panel}" stroke="${trim}" stroke-width="1.2"/>${knobs(119,recto||dark?'#f0f0ec':'#181818')}${led(18,124)}
     ${ports(5,155,91,id)}</g>`;
 }
 const compactTitles={BLUESY:'Blues Drive',YELLOW:'Super OD',ORANGE:'Distortion',MEGA:'Metal Dist',SAW:'Heavy Metal',BLAST:'Fuzz',DIGI:'Digital Delay',BBD:'Analog Delay',SPACE:'Reverb',WARM:'Chorus',WARBLE:'Vibrato',TREM:'Tremolo',ENVWAH:'Auto Wah',NOISE:'Noise Suppressor',NOISEX:'Noise Suppressor',ACOUST:'Acoustic Sim',BASS:'Bass Octave',SUBOCT:'Sub Octave',SLICER:'Slicer',SWELL:'Slow Swell'};
@@ -208,13 +294,13 @@ function hingedPedal(short,controls,vals,id,ink) {
     <path d="M30 17q0-4 5-4h90q5 0 5 4l2 141q0 7-7 7H35q-7 0-7-7z" fill="url(#rig-body-${id})" stroke="#deded5" stroke-opacity=".58" stroke-width="1.25"/>
     <path d="M34 18H126V${rows>1?81:75}H34z" fill="${blackPanel?'#1d2022':'#0000001a'}" stroke="#08090a" stroke-opacity=".6" stroke-width="1"/>
     <path d="M34 18h92M34 19v55M126 19v55" stroke="#f5f2e8" stroke-opacity=".4" stroke-width=".9"/>
-    ${controls.map(({p,i},j)=>miniKnob(x(j),y(j),r,p,i,vals[i],id,panelInk,p.name,short==='DIGI'?'#4c9cc7':short==='BLAST'?'#bfc4c3':null)).join('')}
+    ${controls.map(({p,i},j)=>miniKnob(x(j),y(j),r,p,i,vals[i],id,panelInk,p.name,short==='DIGI'?'#4c9cc7':short==='BLAST'?'#bfc4c3':null,92/cols-3)).join('')}
     ${led(80,rows>1?78:23)}
     <path d="M29 83H131" stroke="#151617" stroke-width="1.6"/>
     <path d="M31 84H129" stroke="#edece0" stroke-opacity=".5" stroke-width=".8"/>
     <path d="M33 90h9m76 0h9" stroke="${ink}" stroke-opacity=".65" stroke-width="1.1"/>
-    ${gearTitle(80,104,title,title.length>13?10:14,ink,'hinged',91)}
-    ${label(80,115,short,7.8,ink)}
+    ${gearTitle(80,101,title,title.length>13?10:13,ink,'hinged',88)}
+    ${label(80,113,short,7.5,ink,78)}
     <path d="M28 121l8-5h88l8 5v39l-6 6H34l-6-6z" fill="url(#rig-body-${id})" stroke="#171919" stroke-width="1.3"/>
     <rect x="34" y="121" width="92" height="39" rx="1.6" fill="#111314" stroke="#080909" stroke-width="1.6"/>
     <rect x="36" y="123" width="88" height="35" rx="1.2" fill="#292b2b" stroke="#454747" stroke-width=".65"/>
@@ -223,18 +309,18 @@ function hingedPedal(short,controls,vals,id,ink) {
     ${screw(80,163,id)}${ports(28,132,87,id)}
   </g>`;
 }
-function hardware(eff, vals, id) {
-  const ps = eff.params || [], c = rigFinish(eff), short = eff.short;
+function hardware(eff, vals, id,name='',cabName='') {
+  const ps = eff.params || [], c = rigFinish(eff,name,cabName), short = eff.short;
   const amp = eff.category === 7, eq = graphic(eff);
   const style = rigStyle(eff);
   const rgb = [1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
   const ink = amp || (rgb[0]*.299 + rgb[1]*.587 + rgb[2]*.114 > 145) ? '#181a1b' : '#f4f1e8';
-    if (amp) return amplifier(eff,vals,id);
+    if (amp) return amplifier(eff,vals,id,name,cabName);
   if (short === 'BASSEQ') {
     const w=90/ps.length;
     return `<g data-rig-enclosure="hinged-compact"><rect x="27" y="12" width="106" height="155" rx="5" fill="url(#rig-body-${id})" stroke="#111315" stroke-width="3"/>
       <rect x="33" y="20" width="94" height="82" rx="2" fill="#3b3d3d" stroke="#181a1a"/>
-      ${ps.map((p,i)=>{const x=35+w*(i+.5), y=42+53*(1-fraction(p,vals[i]));return `${label(x,32,p.name,3.9)}<rect x="${x-1.4}" y="41" width="2.8" height="56" rx="1.4" fill="#111" stroke="#666" stroke-width=".5"/><rect data-rig-slider="${i}" x="${x-3.2}" y="${y}" width="6.4" height="6" rx="1.1" fill="#d1d1c9" stroke="#888" stroke-width=".55"/>`;}).join('')}
+      ${ps.map((p,i)=>{const x=35+w*(i+.5), y=42+53*(1-fraction(p,vals[i]));return `${label(x,32,p.name,3.9,'#f4f2eb',w-2)}<rect x="${x-1.4}" y="41" width="2.8" height="56" rx="1.4" fill="#111" stroke="#666" stroke-width=".5"/><rect data-rig-slider="${i}" x="${x-3.2}" y="${y}" width="6.4" height="6" rx="1.1" fill="#d1d1c9" stroke="#888" stroke-width=".55"/>`;}).join('')}
       ${gearTitle(80,115,'Bass Equalizer',11,'#171919','hinged',93)}
       <rect x="32" y="121" width="96" height="40" rx="2" fill="#161819" stroke="#111" stroke-width="1.2"/>
       <rect x="35" y="124" width="90" height="34" rx="1" fill="#2c2e2e" stroke="#585c5c" stroke-width=".7"/>
@@ -245,13 +331,42 @@ function hardware(eff, vals, id) {
     const w = 136/Math.max(ps.length,1);
     return `<rect x="5" y="20" width="150" height="140" rx="7" fill="url(#rig-metal-${id})" stroke="#858b90" stroke-width="1.4"/>
       <rect x="11" y="27" width="138" height="84" rx="2" fill="url(#rig-tolex-${id})" stroke="#606267" stroke-width=".8"/>
-      ${ps.map((p,i)=>{ const x=12+w*(i+.5), y=42+53*(1-fraction(p,vals[i]));return `${label(x,36,p.name,5.5)}<rect x="${x-1.6}" y="41" width="3.2" height="56" rx="1.6" fill="#070808" stroke="#464747" stroke-width=".5"/><rect data-rig-slider="${i}" x="${x-3.2}" y="${y}" width="6.4" height="6" rx="1" fill="#62b7f4" stroke="#dcefff" stroke-width=".55"/>`;}).join('')}
+      ${ps.map((p,i)=>{ const x=12+w*(i+.5), y=42+53*(1-fraction(p,vals[i]));return `${label(x,36,p.name,5.5,'#f4f2eb',w-2)}<rect x="${x-1.6}" y="41" width="3.2" height="56" rx="1.6" fill="#070808" stroke="#464747" stroke-width=".5"/><rect data-rig-slider="${i}" x="${x-3.2}" y="${y}" width="6.4" height="6" rx="1" fill="#62b7f4" stroke="#dcefff" stroke-width=".55"/>`;}).join('')}
       ${gearTitle(80,126,short,13,'#18191a','graphic')}${foot(80,144,id)}${ports(5,155,103,id)}`;
   }
-  if(style==='wah') return `<rect x="31" y="12" width="98" height="156" rx="8" fill="url(#rig-body-${id})" stroke="#727579" stroke-width="2"/>
-    <rect x="40" y="20" width="80" height="134" rx="4" fill="url(#rig-tolex-${id})" stroke="#4e5153" stroke-width="2"/>
-    ${Array.from({length:15},(_,i)=>`<path d="M46 ${28+i*7}H114" stroke="#5c5d5e" stroke-width="2"/>`).join('')}
-    ${gearTitle(80,146,short,12,'#f4f2eb','wah',72)}${ports(31,129,98,id)}${led(80,161)}`;
+  if(style==='wah' && short==='WAH') {
+    const rocker='M43 19 Q44 13 51 13 H109 Q116 13 117 19 L124 123 Q124 132 115 134 H45 Q36 132 36 123 Z';
+    const grip='M47 23 Q48 19 54 19 H106 Q112 19 113 23 L119 115 Q119 122 112 124 H48 Q41 122 41 115 Z';
+    return `<g data-rig-enclosure="wah-rocker">
+      <path d="M35 23Q35 17 43 17H117Q125 17 125 23L130 152Q130 165 120 168H40Q30 165 30 152z" fill="#090a0a" stroke="#151719" stroke-width="3"/>
+      <path d="M38 25H122L126 152Q126 160 118 163H42Q34 160 34 152z" fill="url(#rig-tolex-${id})" stroke="#54595b" stroke-width="1"/>
+      <rect x="48" y="124" width="64" height="27" rx="3" fill="#080909"/>
+      <path d="M45 130h70" stroke="#94999b" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="44" cy="130" r="4" fill="url(#rig-metal-${id})" stroke="#161719"/>
+      <circle cx="116" cy="130" r="4" fill="url(#rig-metal-${id})" stroke="#161719"/>
+      <path d="${rocker}" transform="translate(0 5)" fill="#090a0b" stroke="#060707" stroke-width="3"/>
+      <path d="${rocker}" fill="url(#rig-body-${id})" stroke="#727679" stroke-width="1.6"/>
+      <defs><clipPath id="wah-grip-${id}"><path d="${grip}"/></clipPath></defs>
+      <path d="${grip}" fill="#141617" stroke="#080909" stroke-width="1.5"/>
+      <g clip-path="url(#wah-grip-${id})">${Array.from({length:18},(_,i)=>`<path d="M38 ${25+i*5.3}H122" stroke="#464a4b" stroke-width="2.6"/><path d="M38 ${27+i*5.3}H122" stroke="#080909" stroke-width="1"/>`).join('')}</g>
+      <path d="M46 25L41 116M114 25L119 116" fill="none" stroke="#93999c" stroke-opacity=".45" stroke-width="1"/>
+      <rect x="42" y="141" width="76" height="17" rx="3" fill="#0b0c0c" stroke="#676d71" stroke-width=".8"/>
+      ${gearTitle(80,153,'Classic Wah',10,'#eceeec','wah',69)}
+      ${ports(31,129,99,id)}
+    </g>`;
+  }
+  if(style==='wah') return `<g data-rig-enclosure="pitch-expression">
+    <rect x="9" y="12" width="142" height="156" rx="7" fill="url(#rig-body-${id})" stroke="#35191a" stroke-width="2.5"/>
+    <path d="M15 19h130v142H15z" fill="#b82d28" stroke="#e0756e" stroke-width=".9"/>
+    <rect x="18" y="35" width="59" height="105" rx="4" fill="#303233" stroke="#0c0d0d" stroke-width="1.5"/>
+    ${Array.from({length:15},(_,i)=>`<path d="M22 ${39+i*6.6}h51" stroke="#111314" stroke-width="3"/>`).join('')}
+    ${gearTitle(111,31,'PITCH',10,'#f3ede1','wah',57)}
+    <rect x="87" y="42" width="47" height="24" fill="#1c2123" stroke="#8e9189" rx="3"/>
+    ${label(110,57,'SHIFT',8,'#e1eadf',38)}
+    ${gearTitle(111,91,short,10,'#f3f1e9','wah',55)}
+    ${foot(110,132,id)}${led(110,108)}
+    ${ports(9,151,101,id)}
+    </g>`;
   let controls = ps.map((p,i)=>({p,i})).filter(({p})=>!p.labels || p.knob || p.name==='MODE');
   if (short==='TAPE') controls=controls.filter(({p})=>['TIME','REPEAT','MIX'].includes(p.name));
   if (short==='SPACE') controls=controls.filter(({p})=>['MIX','TONE','TIME','MODE'].includes(p.name));
@@ -261,15 +376,15 @@ function hardware(eff, vals, id) {
     return `<path d="M17 21q0-9 10-9h106q10 0 10 9v126l-9 14H26l-9-14z" fill="#090a0a" stroke="#1f2020" stroke-width="2"/>
       <path d="M20 22q0-7 8-7h104q8 0 8 7v122l-8 14H28l-8-14z" fill="url(#rig-body-${id})" stroke="#e6d5a0" stroke-width="1.2"/>
       <rect x="26" y="20" width="108" height="11" rx="2" fill="#e6cf93" opacity=".8"/>
-      ${controls.map(({p,i},j)=>miniKnob(39+41*j,48,12,p,i,vals[i],id,'#242018')).join('')}
+      ${controls.map(({p,i},j)=>miniKnob(39+41*j,48,12,p,i,vals[i],id,'#242018',p.name,null,37)).join('')}
       <path d="M33 82h94m-94 3h94" stroke="#9d7836" stroke-width="1"/>
-      ${gearTitle(80,105,'GOLDEN',9,'#29221a','centaur')}${gearTitle(80,119,'HORSE',16,'#29221a','centaur')}${led(80,126)}${foot(80,145,id)}${ports(17,143,96,id)}`;
+      ${gearTitle(80,101,'GOLDEN',8.5,'#29221a','centaur',98)}${gearTitle(80,119,'HORSE',15,'#29221a','centaur',98)}${led(80,126)}${foot(80,145,id)}${ports(17,143,96,id)}`;
   }
   if(style==='round') {
     return `<circle cx="80" cy="90" r="69" fill="#111" stroke="#303030" stroke-width="3"/>
       <circle cx="80" cy="88" r="65" fill="url(#rig-body-${id})" stroke="#e49b91" stroke-width="1.4"/>
       <path d="M36 116q44 26 88 0" stroke="#efab9b" stroke-width="1.4" fill="none"/>
-      ${controls.map(({p,i},j)=>miniKnob(48+64*j/Math.max(1,controls.length-1),62,13,p,i,vals[i],id,ink)).join('')}
+      ${controls.map(({p,i},j)=>miniKnob(48+64*j/Math.max(1,controls.length-1),62,13,p,i,vals[i],id,ink,p.name,null,Math.min(31,64/Math.max(1,controls.length-1)-3))).join('')}
       ${led(80,95)}${gearTitle(80,111,short,14,ink,'round')}${foot(80,136,id)}${ports(13,147,95,id)}`;
   }
   if(style==='vibe') {
@@ -278,9 +393,9 @@ function hardware(eff, vals, id) {
     return `<rect x="8" y="26" width="144" height="128" rx="6" fill="#121213" stroke="#080809" stroke-width="3"/>
       <path d="M13 30h134l-5 70H18z" fill="url(#rig-metal-${id})" stroke="#666" stroke-width="1.3"/>
       <rect x="17" y="106" width="126" height="39" rx="3" fill="#252627" stroke="#4d5050"/>
-      ${controls.map(({p,i},j)=>miniKnob(17+(126*(j+.5)/Math.max(1,controls.length)),69,10,p,i,vals[i],id,'#141719')).join('')}
+      ${controls.map(({p,i},j)=>miniKnob(17+(126*(j+.5)/Math.max(1,controls.length)),69,10,p,i,vals[i],id,'#141719',p.name,null,126/Math.max(1,controls.length)-4)).join('')}
       <rect x="29" y="92" width="24" height="8" rx="2" fill="#b8322d"/><rect x="55" y="92" width="24" height="8" rx="2" fill="#f6f3e9"/>
-      ${label(80,122,'PHOTOCELL',8)}${gearTitle(80,137,'VIBE',14,'#f4f2eb','vibe')}${led(132,120)}${ports(8,152,111,id)}`;
+      ${label(80,119,'PHOTOCELL',7.7,'#f4f2eb',92)}${gearTitle(80,137,'VIBE',13,'#f4f2eb','vibe')}${led(132,120)}${ports(8,152,111,id)}`;
   }
   if(style==='rack') {
     const cols=Math.min(4,Math.max(1,controls.length));
@@ -289,7 +404,7 @@ function hardware(eff, vals, id) {
       <rect x="22" y="45" width="50" height="29" rx="2" fill="#24251d" stroke="#858471"/>
       <path d="M28 66q19-28 38 0" stroke="#e4da9e" fill="none"/><path d="M47 68l13-17" stroke="#e9be70" stroke-width="1.5"/>
       ${gearTitle(108,60,short,10,ink,'rack',64)}${led(136,69)}
-      ${controls.map(({p,i},j)=>miniKnob(25+(110*(j%cols+.5)/cols),92+26*Math.floor(j/cols),8,p,i,vals[i],id,ink)).join('')}
+      ${controls.map(({p,i},j)=>miniKnob(25+(110*(j%cols+.5)/cols),92+26*Math.floor(j/cols),8,p,i,vals[i],id,ink,p.name,null,110/cols-3)).join('')}
       ${[10,150].flatMap(x=>[38,142].map(y=>screw(x,y,id))).join('')}${ports(5,155,103,id)}`;
   }
   const wide = ['wide','tape','muff','rat','screen'].includes(style), left=wide?12:30, right=160-left;
@@ -309,7 +424,7 @@ function hardware(eff, vals, id) {
     <rect x="${left+2}" y="13" width="${right-left-4}" height="151" rx="${hinged?3:6}" fill="url(#rig-body-${id})" stroke="#c5c5c5" stroke-opacity=".55" stroke-width="1.2"/>
     ${faceInsert}
     ${[left+7,right-7].flatMap(x=>[20,158].map(y=>screw(x,y,id))).join('')}
-    ${controls.map(({p,i},j)=>miniKnob(x(j),y(j),r,p,i,vals[i],id,style==='tape'?'#29271f':style==='rat'?'#f1f1eb':ink)).join('')}
+    ${controls.map(({p,i},j)=>miniKnob(x(j),y(j),r,p,i,vals[i],id,style==='tape'?'#29271f':style==='rat'?'#f1f1eb':ink,p.name,null,(right-left-16)/cols-3)).join('')}
     ${led(80,rows>1?91:78)}
     ${gearTitle(80,titleY,short,short.length>8?9:13,['muff','screen'].includes(style)?'#f4f0e5':accent,style,right-left-14)}
     ${hinged||ts?`<path d="M${left+7} 121h${right-left-14}v35h-${right-left-14}z" fill="${ts?'url(#rig-metal-'+id+')':'#202224'}" stroke="#101010" stroke-width="1.8"/>${[128,134,140,146,152].map(y=>`<path d="M${left+12} ${y}H${right-12}" stroke="#5e605f" stroke-width="1.4" opacity=".65"/>`).join('')}`:style==='tape'?foot(80,148,id):foot(80,144,id)}
@@ -317,15 +432,18 @@ function hardware(eff, vals, id) {
 
 }
 /** Decorative preview, generated only from the catalog and current raw values. */
-export function virtualRigArt(eff, vals = [], on = true, cabName = '') {
+export function virtualRigArt(eff, vals = [], on = true, cabName = '', name = '') {
   if (!eff) return '';
   if (eff.short === 'IR') return virtualCabArt(cabName,on);
   const id = ++serial;
   const style = rigStyle(eff);
-  const wide = eff.short !== 'BASSEQ' && ['amp','graphic','wide','tape','muff','rat','round','rack','screen','vibe','centaur'].includes(style);
-  const view=eff.category===7?(ampProfile(eff).endsWith('combo')?'0 8 160 164':'0 20 160 140'):wide?'0 8 160 164':eff.short==='IR'?'18 12 124 156':'22 8 116 164';
-  return `<svg class="virtual-gear${on?'':' virtual-gear-off'}" data-rig-style="${style}" viewBox="${view}" aria-hidden="true" focusable="false">${defs(id,rigFinish(eff))}${hardware(eff,vals,id)}</svg>`;
+  const wide = eff.short === 'WHAMMY' || eff.short !== 'BASSEQ' && ['amp','graphic','wide','tape','muff','rat','round','rack','screen','vibe','centaur'].includes(style);
+  const view=eff.category===7?(ampProfile(eff,name,cabName).endsWith('combo')?'0 8 160 164':'0 20 160 140'):wide?'0 8 160 164':eff.short==='IR'?'18 12 124 156':'22 8 116 164';
+  return `<svg class="virtual-gear${on?'':' virtual-gear-off'}" data-rig-style="${style}"${eff.short==='NAM'?` data-amp-source="${captureProfile(name,cabName).source}"`:''} viewBox="${view}" aria-hidden="true" focusable="false">${defs(id,rigFinish(eff,name,cabName))}${hardware(eff,vals,id,name,cabName)}</svg>`;
 }
+// The library shares the exact style renderer used by the Editor. A schematic
+// library preview has no values; the actual NAM controls are shown in Editor.
+export const virtualNamArt = (name='',cabName='',on=true) => virtualRigArt({short:'NAM',category:7,params:[]},[],on,cabName,name);
 export function paintRigValue(svg, eff, i, v) {
   const p = eff?.params?.[i]; if (!svg || !p) return;
   const k = svg.querySelector(`[data-rig-pointer="${i}"]`);

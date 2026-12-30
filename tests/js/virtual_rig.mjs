@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import { virtualRigArt, rigGraphic, virtualRig, paintRigValue, paintRigOn, rigStyle, ampProfile, cabProfile, virtualCabArt, patchCable, rigType } from '../../web/virtual_rig.js';
+import { virtualRigArt, rigGraphic, virtualRig, paintRigValue, paintRigOn, rigStyle, ampProfile, cabProfile, virtualCabArt, patchCable, rigType, fitRigLabel, captureProfile, AMP_VISUAL_CATALOG, virtualNamArt } from '../../web/virtual_rig.js';
 const catalog = async file => (JSON.parse(await fs.readFile(new URL('../../web/'+file, import.meta.url),'utf8'))).effects;
 for (const file of ['effects.json','effects-48k.json']) {
   const effects=Object.values(await catalog(file)), get=short=>effects.find(e=>e.short===short);
@@ -72,3 +72,46 @@ assert.ok(boss.includes('>Chorus</text>'));
 const bassEq=Object.values(await catalog('effects.json')).find(e=>e.short==='BASSEQ');
 assert.equal([...virtualRigArt(bassEq).matchAll(/data-rig-slider=/g)].length,bassEq.params.length);
 assert.ok(virtualRigArt(bassEq).includes('data-rig-enclosure="hinged-compact"'));
+
+const longFit=fitRigLabel('NOISE SUPPRESSOR',13,88);
+assert.ok(longFit.width<88 && longFit.size<=13);
+const wah=Object.values(await catalog('effects.json')).find(e=>e.short==='WAH');
+assert.ok(virtualRigArt(wah).includes('data-rig-enclosure="wah-rocker"'));
+assert.ok(virtualRigArt(wah).includes('wah-grip-'));
+const autoWah=Object.values(await catalog('effects.json')).find(e=>e.short==='ENVWAH');
+assert.ok(virtualRigArt(autoWah).includes('data-rig-enclosure="hinged-compact"'));
+assert.ok(!virtualRigArt(autoWah).includes('data-rig-enclosure="wah-rocker"'));
+
+for(const p of AMP_VISUAL_CATALOG){
+  assert.equal(captureProfile(p.sample).style,p.style,p.sample);
+  assert.ok(virtualNamArt(p.sample).includes('data-amp-look="'+p.style+'"'));
+}
+assert.equal(captureProfile('Mystery','Marshall 1960A').source,'cabinet');
+assert.equal(captureProfile('Mystery','Marshall 1960A').style,'gold-head');
+assert.equal(captureProfile('Fender Deluxe + Mesa cab','Mesa 4x12').style,'blackface-single-combo');
+assert.equal(captureProfile('Marshall Plexi Fender Twin','Mesa 4x12').source,'neutral');
+assert.equal(captureProfile('Some unnamed capture','2x12 OPEN BACK').style,'capture-rack');
+assert.equal(captureProfile('Some unnamed capture','2x12 OPEN BACK').source,'neutral');
+assert.equal(cabProfile('Orange PPC412').finish,'orange');
+assert.equal(cabProfile('Orange PPC412').count,4);
+assert.equal(cabProfile('Blackstar something').count,0);
+assert.ok(virtualNamArt('<script>untrusted</script>').includes('data-amp-source="neutral"'));
+
+for(const [name,style] of [['2555X OD','jubilee-head'],['JCM 800 2203','gold-head'],['AC-30 TB','diamond-combo'],['65 DLX REV','blackface-single-combo'],['Tweed Deluxe','tweed-combo'],['JC-120 Clean','silver-cone-combo'],['DUAL RECTO','diamond-head']]){
+  assert.equal(captureProfile(name).style,style,name);
+}
+assert.equal(cabProfile('1960AV 4x12').finish,'british');
+assert.equal(cabProfile('1960AV 4x12').count,4);
+assert.equal(cabProfile('V30 SM57').count,0);
+assert.equal(captureProfile('AC30 TB','1960AV 4x12').style,'diamond-combo');
+assert.equal(captureProfile('mystery','1960AV 4x12').source,'cabinet');
+delete globalThis.document; delete globalThis.localStorage;
+const {LiveView}=await import('../../web/live.js');
+const ctx=Object.create(LiveView.prototype);
+Object.assign(ctx,{ui:{models:()=>({1:{label:'AC-30 TB'},2:{label:'Mystery'}})},paths:{slots:[2,3]},chainState:{types:[255,255,33,3]},rigCabLabels:{3:'1960AV 4x12'}});
+assert.equal(ctx.rigNamContext(2,{values:[1]}).profile.style,'diamond-combo');
+assert.equal(ctx.rigNamContext(2,{values:[2]}).profile.style,'gold-head');
+assert.equal(ctx.rigNamContext(2,{values:[2]}).profile.source,'cabinet');
+assert.equal(ctx.rigNamContext(2,{values:[0]}).profile.source,'neutral');
+ctx.rigCabLabels[3]='V30 SM57';
+assert.equal(ctx.rigNamContext(2,{values:[2]}).profile.source,'neutral');

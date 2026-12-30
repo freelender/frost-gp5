@@ -15,7 +15,7 @@ import { tempo as globalTempo } from './tempo.js?v=1.21.22';
 import { effectInfo, useNativeInfo, infoButton, likeBlock, likeText } from './effect_info.js?v=1.21.22';
 import { showPhoneControls } from './phone_sections.js?v=1.21.22';
 import { valueBubble } from './value_bubble.js?v=1.21.22';
-import { virtualRig, virtualRigArt, rigFinish, paintRigValue, paintRigOn, rigGraphic, rigStyle, ampProfile, virtualCabArt, rigLightFinish, patchCable } from './virtual_rig.js?v=1.21.22';
+import { virtualRig, virtualRigArt, rigFinish, paintRigValue, paintRigOn, rigGraphic, rigStyle, ampProfile, virtualCabArt, rigLightFinish, patchCable, captureProfile } from './virtual_rig.js?v=1.21.22';
 /** A phone-sized window (the layout of mobile.css). */
 const phone = () => typeof matchMedia === 'function' && matchMedia('(max-width: 760px), (max-width: 1000px) and (max-height: 500px)').matches;
 const lowScreen = () => window.innerHeight <= 500 && window.innerWidth >= 560;   // a phone on its side, not an upright one shortened by its keyboard
@@ -967,7 +967,7 @@ export class LiveView extends EventTarget {
     // where the board was scrolled: emptying it sends a sliding row (a phone) back to its first pedal, and with it whoever was
     // turning a knob or switching a pedal off further along
     const row = this.strip.parentElement, keepX = row?.scrollLeft || 0;
-    this.strip.textContent = ''; this.cabFace = {};   // the IR selectors of the board drawn now register again
+    this.strip.textContent = ''; this.cabFace = {}; this.rigCabLabels = {};   // the IR selectors of the board drawn now register again
     // Skin · Poster shows one free place only (the first): another appears as pedals fill the board, up to the ninth block
     const spare = isPoster() ? c.order.filter(s => !catalog.effects[c.types[s]]).slice(1) : [];
     // and that free place is always the last one on the board, wherever a pedal was removed (an empty block passes the
@@ -1015,7 +1015,9 @@ export class LiveView extends EventTarget {
         if (empty) b.append(el('span', 'workbench-drophint', 'or drop one here'));
         if (eff) {
           const icon = el('span', 'workbench-icon');
-          icon.innerHTML = virtualRig() ? virtualRigArt(eff, this.vals?.[s]?.type === type ? this.vals[s].values : [], on) : workbenchIcon(eff);
+          const nam = virtualRig() && type===NAM ? this.rigNamContext(s,this.vals?.[s]) : null;
+          icon.innerHTML = virtualRig() ? virtualRigArt(eff, this.vals?.[s]?.type === type ? this.vals[s].values : [], on, nam?.cabName || '', nam?.name || '') : workbenchIcon(eff);
+          if (virtualRig() && nam) { icon.dataset.rigNamKey=nam.key; icon.title=nam.hint; }
           b.insertBefore(icon, name);
           if (virtualRig() && type === IR) {
             let latest = null;
@@ -1329,6 +1331,7 @@ export class LiveView extends EventTarget {
   /** Show a parameter value on the other copy of its knob (the pedal's and the inspector's stay equal). */
   mirror(s, p, v) {
     const roots = [this.strip?.querySelector?.(`[data-slot="${s}"]`), this.stripSlot() === s ? this.inspector : null];
+    if (virtualRig() && p===0 && this.vals?.[s]?.type===NAM) this.paintRigNam(s,this.vals[s]);
     if (virtualRig()) for (const r of roots) paintRigValue(r?.querySelector('.virtual-gear'), this.faceEff(s), p, v);
     for (const r of roots) {
       const inp = r?.querySelector?.(`[data-p="${p}"]`);
@@ -1699,7 +1702,7 @@ export class LiveView extends EventTarget {
     const head = el('div', 'inspectorhead'), title = el('div', 'workbench-title'), actions = el('div', 'headbtns');
     title.append(el('div', 'eyebrow', eff ? `Block ${pos + 1} of ${list.length} · ${catalog.categories[eff.category]}` : `Free block · ${this.filledOrder(c).length} of ${c.order.length} in use`), keepName(el('h2', '', eff ? niceName(eff.name) : 'Empty slot'), !!eff));
     if (eff) {
-      const icon = el('span', 'workbench-badge'); icon.innerHTML = virtualRig() ? virtualRigArt(eff, d.values, d.enabled, d.type===IR ? this.rigCabName(cab) : '') : workbenchIcon(eff); title.prepend(icon);
+      const icon = el('span', 'workbench-badge'); icon.innerHTML = virtualRig() ? virtualRigArt(eff, d.values, d.enabled, d.type===IR ? this.rigCabName(cab) : d.type===NAM ? this.rigNamContext(s,d).cabName : '', d.type===NAM ? this.rigNamContext(s,d).name : '') : workbenchIcon(eff); title.prepend(icon);
     }
     const action = (text, label, fn, disabled = false, className = 'btn ghost small') => {
       const b = el('button', className, text); b.type = 'button'; b.title = label; b.setAttribute('aria-label', label); b.disabled = !c.editable || disabled; b.onclick = fn; actions.append(b); return b;
@@ -1730,9 +1733,11 @@ export class LiveView extends EventTarget {
     if (virtualRig() && eff) {
       box.dataset.rigFace = gearKind(d.type, eff);
       box.dataset.rigStyle = rigStyle(eff);
-      if(rigLightFinish(eff)) box.dataset.rigLight = '';
-      if(eff.category===7) box.dataset.rigAmp = ampProfile(eff);
-      box.style.setProperty('--rig-finish', rigFinish(eff));
+      const nam=d.type===NAM?this.rigNamContext(s,d):null;
+      if(rigLightFinish(eff,nam?.name,nam?.cabName)) box.dataset.rigLight = '';
+      if(eff.category===7) box.dataset.rigAmp = ampProfile(eff,nam?.name,nam?.cabName);
+      box.style.setProperty('--rig-finish', rigFinish(eff,nam?.name,nam?.cabName));
+      if(nam) box.append(el('p','vr-nam-match',nam.hint));
       if (rigGraphic(eff)) box.dataset.rigEq = 'true';
     }
     if (eff) {
@@ -1833,6 +1838,42 @@ export class LiveView extends EventTarget {
   /** What a number without a known file says: empty, or unknown on a 48 kHz build that cannot list its files. */
   noName() { return this.ui.filesUnknown?.() ? 'Stored capture (name not readable)' : 'Empty — no capture'; }
   noCabText() { return isNative() ? 'Choosing the cab here needs a newer build of the 48 kHz firmware. Choose it on the pedal.' : 'Cabinet selection requires the IR-control firmware update.'; }
+  /** The file's own stored name is the primary visual hint, followed only
+   *  by a confirmed, immediately following cabinet's name. No sound settings
+   *  or capture metadata are modified by the artwork. */
+  rigNamContext(s,d) {
+    const number=Number(d?.values?.[0] || 0), name=number>0?this.ui.models?.()?.[number]?.label || '':'';
+    const slots=this.paths?.slots || [], pos=slots.indexOf(s), next=pos>=0?slots[pos+1]:null;
+    const cabName=number>0 && next!=null && this.chainState?.types?.[next]===IR ? this.rigCabLabels?.[next] || '' : '';
+    const profile=captureProfile(name,cabName);
+    const hint=profile.source==='capture'? `Artwork from capture name: ${profile.brand} · ${profile.family}`:
+      profile.source==='cabinet'? `Artwork from adjacent cabinet name: ${profile.brand} · ${profile.family} (visual hint only)`:
+      'Neutral artwork: no recognizable capture or cabinet name.';
+    return {name,cabName,profile,hint,key:JSON.stringify([name,cabName])};
+  }
+  paintRigNam(s,d=this.vals?.[s]) {
+    if(!virtualRig() || d?.type!==NAM || this.chainState?.types?.[s]!==NAM)return;
+    const eff=this.faceEff(s), n=this.rigNamContext(s,d);
+    const paint=node=>{
+      if(!node)return false;
+      const changed=node.dataset.rigNamKey!==n.key;
+      if(changed){node.dataset.rigNamKey=n.key;node.innerHTML=virtualRigArt(eff,d.values,d.enabled,n.cabName,n.name);}
+      node.title=n.hint;paintRigOn(node.querySelector('.virtual-gear'),d.enabled);
+      return changed;
+    };
+    if(paint(this.strip?.querySelector?.(`.block[data-slot="${s}"] .workbench-icon`)) && typeof requestAnimationFrame==='function')
+      requestAnimationFrame(()=>this.drawRigCables());
+    if(s===this.stripSlot() && this.inspType===NAM){
+      paint(this.inspector?.querySelector('.workbench-badge'));
+      const box=this.inspector?.querySelector('.workbench-controls'), note=box?.querySelector('.vr-nam-match');
+      if(box){box.dataset.rigAmp=n.profile.style;box.style.setProperty('--rig-finish',n.profile.finish);box.toggleAttribute('data-rig-light',rigLightFinish(eff,n.name,n.cabName));}
+      if(note && note.textContent!==n.hint)note.textContent=n.hint;
+    }
+  }
+  refreshRigNamNames() {
+    if(!virtualRig())return;
+    for(const s of this.paths?.slots || [])if(this.chainState?.types?.[s]===NAM)this.paintRigNam(s);
+  }
   /** Only confirmed loaded names can describe the cabinet silhouette. */
   rigCabName(c) {
     if (!c?.number || !c.exists || c.error || c.busy) return '';
@@ -1841,6 +1882,7 @@ export class LiveView extends EventTarget {
   paintRigCab(s, cab, icon = this.strip?.querySelector?.(`.block[data-slot="${s}"] .workbench-icon`)) {
     if (!virtualRig() || this.chainState?.types?.[s] !== IR) return;
     const name = this.rigCabName(cab), on = !!this.chainState.enabled[s];
+    this.rigCabLabels ??= {}; const changedCab = this.rigCabLabels[s] !== name; this.rigCabLabels[s]=name;
     const paint = node => {
       if (!node) return;
       // Avoid rebuilding the SVG every poll or replacing a connected control.
@@ -1855,6 +1897,7 @@ export class LiveView extends EventTarget {
       paint(this.inspector?.querySelector?.('.workbench-badge'));
       paint(this.inspector?.querySelector?.('.vr-cab-preview'));
     }
+    if(changedCab)this.refreshRigNamNames();
   }
   /** The cabinets block s can play, as [value, text, whether the user named it]; c = the pedal's answer (LiveChain.cab). */
   cabChoices(s, c) {
@@ -2040,6 +2083,7 @@ export class LiveView extends EventTarget {
     const d = await this.live?.slot(s);
     if (!d || s !== this.stripSlot() || this.busy || this.pending.size || this.paused || this.controlDrag) return;
     if (d.type !== this.inspType) { await this.renderInspector(); return; }
+    if (virtualRig() && d.type===NAM) this.paintRigNam(s,d);
     this.paintStrip(d.enabled);
     if(hasCab(d.type)){const cab=await this.live.cab(s);if(cab && s===this.stripSlot() && !this.busy && document.activeElement!==this.inspector.querySelector('[data-cab]'))this.cabSync?.(cab);}
     d.values.forEach((v, p) => {
@@ -2060,6 +2104,7 @@ export class LiveView extends EventTarget {
       const s = Number(b.dataset.slot), d = this.vals?.[s];
       if (!d || d.type !== c.types[s]) continue;
       this.paintSwitch(s, d.enabled); this.paintDsp(b, s);
+      if (virtualRig() && d.type===NAM) this.paintRigNam(s,d);
       d.values.forEach((v, p) => {
         if (virtualRig()) paintRigValue(b.querySelector('.virtual-gear'), this.faceEff(s), p, v);
         const inp = b.querySelector(`[data-p="${p}"]`);

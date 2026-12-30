@@ -758,7 +758,13 @@ These controls do not erase saved patterns or presets. Virtual Rig displays patc
 with right-angle plugs between the loaded gear; split-path rails retain their
 separate routing labels. The hardware illustrations use compact hinged pedal
 enclosures and model-inspired lettering, with actual Frost control names and
-values rather than manufacturer branding.
+values rather than manufacturer branding. Decorative lettering is fitted to
+its panel, and the classic foot wah uses a raised rocker treadle while
+automatic/envelope wahs use their compact pedal shape. The NAM and IR library
+uses recognizable stored capture names, or a confirmed adjacent cabinet name
+when the capture name is unclear, to select a visual-only amp family. A
+collapsed Amp visual catalog shows the supported inspirations. Unrecognized
+or conflicting names use neutral artwork; no audio, metadata or presets change.
 
 ## Firmware
 
