@@ -35,13 +35,20 @@ typedef struct {
     unsigned held;    /* RANDOM: the level drawn at the last step */
     unsigned pattern; /* the pattern of the last call (RND LOOP draws again when it changes) */
     unsigned tick;    /* samples: the coefficient refresh and the 64-sample flush */
-    float low, band;  /* the state-variable filter */
-    float lev;        /* the glided level, in octaves above FREQ */
-    float f;          /* filter coefficient */
+    /* the state-variable filter */
+    float low;
+    float band;
+    float lev; /* the glided level, in octaves above FREQ */
+    float f;   /* filter coefficient */
     /* knob-derived values, recomputed only when their knob moves (as FORMANT: the sample entry is
      * called 64 times a block while a knob moves, with the same parameters) */
-    float k_freq, k_reso, k_glide; /* p[3], p[5], p[6] the values below were made from */
-    float k_base, k_q, k_a;
+    /* p[3], p[5], p[6] the values below were made from */
+    float k_freq;
+    float k_reso;
+    float k_glide;
+    float k_base;
+    float k_q;
+    float k_a;
     unsigned k_valid;
 } FrostSteps;
 void frost_steps_reset(FrostSteps *s);

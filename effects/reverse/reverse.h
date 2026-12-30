@@ -35,8 +35,11 @@ typedef struct {
     unsigned ph;      /* STD: which half of the pair */
     float time;       /* TIME in core samples, gliding (0 = not set yet) */
     float lp;         /* TONE's state */
-    float za[2], uh, ol,
-        zi; /* STD: input anti-alias, first half of the pair, last output, image pole */
+    /* STD: input anti-alias, first half of the pair, last output, image pole */
+    float za[2];
+    float uh;
+    float ol;
+    float zi;
 } FrostReverse;
 void frost_reverse_reset(FrostReverse *s);
 float frost_reverse_sample(FrostReverse *s, float x, const float *p);

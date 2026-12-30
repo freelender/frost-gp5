@@ -10,7 +10,8 @@ float frost_half_load(uint16_t h)
 }
 void frost_delay_reset(FrostDelay *s)
 {
-    s->position = s->valid = 0;
+    s->valid = 0;
+    s->position = 0;
     s->distance = 0.0f;
 }
 FROST_HOT static float delay_tap(const FrostDelay *s, unsigned distance)
@@ -58,7 +59,8 @@ FROST_HOT FROST_AUDIO_RAM float frost_delay_sample(FrostDelay *s, float input, c
         write = -16.0f;
     }
     s->line.half[s->position] = frost_half_store_inl(write);
-    if (++s->position == FROST_DELAY_SAMPLES) {
+    ++s->position;
+    if (s->position == FROST_DELAY_SAMPLES) {
         s->position = 0;
     }
     if (s->valid < FROST_DELAY_SAMPLES) {

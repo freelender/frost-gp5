@@ -5,13 +5,16 @@ FROST_HOT_TABLE const unsigned frost_reverb_lengths[FROST_REVERB_LINES] = {
     1009u, 1153u, 1289u, 1423u, 149u, 211u};
 FROST_HOT static float reverb_limit(float x)
 {
-    return x > 16.0f ? 16.0f : x < -16.0f ? -16.0f : x;
+    return x > 16.0f    ? 16.0f  /* upper rail */
+           : x < -16.0f ? -16.0f /* lower rail */
+                        : x;
 }
 void frost_reverb_reset(FrostReverb *s)
 {
     unsigned i;
     for (i = 0; i < FROST_REVERB_LINES; ++i) {
-        s->position[i] = s->valid[i] = 0;
+        s->valid[i] = 0;
+        s->position[i] = 0;
     }
     for (i = 0; i < FROST_REVERB_COMBS; ++i) {
         s->damped[i] = 0.0f;
@@ -37,7 +40,8 @@ FROST_HOT static void reverb_write(FrostReverb *s, unsigned line, unsigned offse
 {
     unsigned length = frost_reverb_lengths[line];
     s->samples[offset + s->position[line]] = reverb_limit(value);
-    if (++s->position[line] == length) {
+    ++s->position[line];
+    if (s->position[line] == length) {
         s->position[line] = 0;
     }
     if (s->valid[line] < length) {
@@ -53,7 +57,8 @@ FROST_VOICE_INLINE float reverb_read_delay(
     if (!delay || valid < delay) {
         return 0.0f;
     }
-    return line[position >= delay ? position - delay : position + length - delay];
+    const unsigned index = position >= delay ? position - delay : position + length - delay;
+    return line[index];
 }
 FROST_VOICE_INLINE float
 reverb_read_frac(const float *line, unsigned length, unsigned position, unsigned valid, float delay)
@@ -267,7 +272,8 @@ reverb_block_half(FrostReverb *s, const float *in, float *out, unsigned n, const
                             reverb_read_delay(line[ap], length, position[ap], valid[ap], length);
                         float o = d - ap_gain[j] * input;
                         line[ap][position[ap]] = reverb_limit(input + ap_gain[j] * o);
-                        if (++position[ap] == length) {
+                        ++position[ap];
+                        if (position[ap] == length) {
                             position[ap] = 0;
                         }
                         if (valid[ap] < length) {
@@ -302,7 +308,8 @@ reverb_block_half(FrostReverb *s, const float *in, float *out, unsigned n, const
                 for (i = 0; i < FROST_REVERB_COMBS; ++i) {
                     unsigned length = frost_reverb_half_lengths[i];
                     line[i][position[i]] = reverb_limit(f[i]);
-                    if (++position[i] == length) {
+                    ++position[i];
+                    if (position[i] == length) {
                         position[i] = 0;
                     }
                     if (valid[i] < length) {
@@ -352,7 +359,8 @@ reverb_block_half(FrostReverb *s, const float *in, float *out, unsigned n, const
                             reverb_read_delay(line[ap], length, position[ap], valid[ap], length);
                         float o = d - ap_gain[j] * input;
                         line[ap][position[ap]] = reverb_limit(input + ap_gain[j] * o);
-                        if (++position[ap] == length) {
+                        ++position[ap];
+                        if (position[ap] == length) {
                             position[ap] = 0;
                         }
                         if (valid[ap] < length) {
@@ -387,7 +395,8 @@ reverb_block_half(FrostReverb *s, const float *in, float *out, unsigned n, const
                 for (i = 0; i < FROST_REVERB_COMBS; ++i) {
                     unsigned length = frost_reverb_half_lengths[i];
                     line[i][position[i]] = reverb_limit(f[i]);
-                    if (++position[i] == length) {
+                    ++position[i];
+                    if (position[i] == length) {
                         position[i] = 0;
                     }
                     if (valid[i] < length) {
@@ -505,7 +514,8 @@ reverb_block_hq(FrostReverb *s, const float *in, float *out, unsigned n, const f
                 float d = reverb_read_delay(line[ap], length, position[ap], valid[ap], length);
                 float o = d - ap_gain[j] * input;
                 line[ap][position[ap]] = reverb_limit(input + ap_gain[j] * o);
-                if (++position[ap] == length) {
+                ++position[ap];
+                if (position[ap] == length) {
                     position[ap] = 0;
                 }
                 if (valid[ap] < length) {
@@ -537,7 +547,8 @@ reverb_block_hq(FrostReverb *s, const float *in, float *out, unsigned n, const f
         for (i = 0; i < FROST_REVERB_COMBS; ++i) {
             unsigned length = frost_reverb_lengths[i];
             line[i][position[i]] = reverb_limit(f[i]);
-            if (++position[i] == length) {
+            ++position[i];
+            if (position[i] == length) {
                 position[i] = 0;
             }
             if (valid[i] < length) {
@@ -592,8 +603,12 @@ FROST_HOT static int reverb_steady(const FrostReverb *s)
 FROST_HOT FROST_REVERB_FLOAT_DSP static void
 reverb_block_steady(FrostReverb *s, const float *in, float *out, unsigned n, const float (*p)[4])
 {
-    float wet[FROST_REVERB_CHUNK], send[FROST_REVERB_CHUNK], g[FROST_REVERB_CHUNK][4];
-    unsigned i, k, offset = 0;
+    float wet[FROST_REVERB_CHUNK];
+    float send[FROST_REVERB_CHUNK];
+    float g[FROST_REVERB_CHUNK][4];
+    unsigned i;
+    unsigned k;
+    unsigned offset = 0;
     for (k = 0; k < n; ++k) {
         wet[k] = 0.0f;
         send[k] = FROST_REVERB_VOICING ? frost_reverb_send(s->model.z, in[k]) : in[k];
@@ -607,7 +622,8 @@ reverb_block_steady(FrostReverb *s, const float *in, float *out, unsigned n, con
     }
     for (i = 0; i < FROST_REVERB_COMBS; ++i) {
         const unsigned length = frost_reverb_lengths[i];
-        float *line = s->samples + offset, damped = s->damped[i];
+        float *line = s->samples + offset;
+        float damped = s->damped[i];
         unsigned position = s->position[i];
         for (k = 0; k < n;) {
             unsigned end = k + (length - position);
@@ -616,8 +632,9 @@ reverb_block_steady(FrostReverb *s, const float *in, float *out, unsigned n, con
                 end = n;
             }
             position += end - k;
-            for (; k < end; ++k, ++q) {
-                float a = 1.0f - 0.95f * p[k][1], delayed = *q;
+            for (; k < end; ++k) {
+                float a = 1.0f - 0.95f * p[k][1];
+                float delayed = *q;
                 damped += a * (delayed - damped);
                 float feedback = damped;
                 float gain = FROST_REVERB_VOICING ? g[k][i] : p[k][0];
@@ -626,6 +643,7 @@ reverb_block_steady(FrostReverb *s, const float *in, float *out, unsigned n, con
                 }
                 *q = reverb_limit(0.25f * send[k] + gain * feedback);
                 wet[k] += delayed;
+                ++q;
             }
             if (position == length) {
                 position = 0;
@@ -649,10 +667,12 @@ reverb_block_steady(FrostReverb *s, const float *in, float *out, unsigned n, con
                 end = n;
             }
             position += end - k;
-            for (; k < end; ++k, ++q) {
-                float delayed = *q, output = delayed - 0.5f * wet[k];
+            for (; k < end; ++k) {
+                float delayed = *q;
+                float output = delayed - 0.5f * wet[k];
                 *q = reverb_limit(wet[k] + 0.5f * output);
                 wet[k] = output;
+                ++q;
             }
             if (position == length) {
                 position = 0;
@@ -669,8 +689,12 @@ reverb_block_steady(FrostReverb *s, const float *in, float *out, unsigned n, con
 FROST_HOT FROST_REVERB_FLOAT_AUDIO void
 frost_reverb_block(FrostReverb *s, const float *in, float *out, unsigned n, const float (*p)[4])
 {
-    float wet[FROST_REVERB_CHUNK], send[FROST_REVERB_CHUNK], g[FROST_REVERB_CHUNK][4];
-    unsigned i, k, offset = 0;
+    float wet[FROST_REVERB_CHUNK];
+    float send[FROST_REVERB_CHUNK];
+    float g[FROST_REVERB_CHUNK][4];
+    unsigned i;
+    unsigned k;
+    unsigned offset = 0;
     if (reverb_steady(s)) {
         reverb_block_steady(s, in, out, n, p);
         return;
@@ -688,10 +712,13 @@ frost_reverb_block(FrostReverb *s, const float *in, float *out, unsigned n, cons
     }
     for (i = 0; i < FROST_REVERB_COMBS; ++i) {
         const unsigned length = frost_reverb_lengths[i];
-        float *line = s->samples + offset, damped = s->damped[i];
-        unsigned position = s->position[i], valid = s->valid[i];
+        float *line = s->samples + offset;
+        float damped = s->damped[i];
+        unsigned position = s->position[i];
+        unsigned valid = s->valid[i];
         for (k = 0; k < n; ++k) {
-            float a = 1.0f - 0.95f * p[k][1], delayed = valid < length ? 0.0f : line[position];
+            float a = 1.0f - 0.95f * p[k][1];
+            float delayed = valid < length ? 0.0f : line[position];
             damped += a * (delayed - damped);
             float feedback = damped;
             float gain = FROST_REVERB_VOICING ? g[k][i] : p[k][0];
@@ -699,7 +726,8 @@ frost_reverb_block(FrostReverb *s, const float *in, float *out, unsigned n, cons
                 feedback = frost_reverb_bass(&s->model.z[2 + i], feedback, 1.0f - gain);
             }
             line[position] = reverb_limit(0.25f * send[k] + gain * feedback);
-            if (++position == length) {
+            ++position;
+            if (position == length) {
                 position = 0;
             }
             if (valid < length) {
@@ -718,12 +746,14 @@ frost_reverb_block(FrostReverb *s, const float *in, float *out, unsigned n, cons
     for (; i < FROST_REVERB_LINES; ++i) {
         const unsigned length = frost_reverb_lengths[i];
         float *line = s->samples + offset;
-        unsigned position = s->position[i], valid = s->valid[i];
+        unsigned position = s->position[i];
+        unsigned valid = s->valid[i];
         for (k = 0; k < n; ++k) {
-            float delayed = valid < length ? 0.0f : line[position],
-                  output = delayed - 0.5f * wet[k];
+            float delayed = valid < length ? 0.0f : line[position];
+            float output = delayed - 0.5f * wet[k];
             line[position] = reverb_limit(wet[k] + 0.5f * output);
-            if (++position == length) {
+            ++position;
+            if (position == length) {
                 position = 0;
             }
             if (valid < length) {

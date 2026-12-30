@@ -41,16 +41,25 @@ typedef struct {
     unsigned rng;     /* xorshift: the wow's random walk and the hiss */
     float lfo[4];     /* wow and flutter: phase and direction each */
     float walk;       /* the wow's random walk (low-passed noise) */
-    float lp[4], hp[4]; /* per line: damping low-pass, low cut */
-    float za[2];        /* input anti-alias (half rate) */
-    float to[2];        /* output TONE (mid, side) */
-    float uh;           /* first half of the pair */
-    float ol, sl;       /* last tank outputs (mid, side) for the interpolation */
-    float zi[2];        /* image poles (mid, side) */
-    float sp;           /* last half-rate side sample (full-rate interpolation) */
-    float env, hz;      /* wet level follower, hiss low-pass */
-    float mw, mf, dmw,
-        dmf; /* wow and flutter now, and their ramps (QUALITY STD: LFOs every 16 steps) */
+    /* per line: damping low-pass, low cut */
+    float lp[4];
+    float hp[4];
+    float za[2]; /* input anti-alias (half rate) */
+    float to[2]; /* output TONE (mid, side) */
+    float uh;    /* first half of the pair */
+    /* last tank outputs (mid, side) for the interpolation */
+    float ol;
+    float sl;
+    float zi[2]; /* image poles (mid, side) */
+    float sp;    /* last half-rate side sample (full-rate interpolation) */
+    /* wet level follower, hiss low-pass */
+    float env;
+    float hz;
+    /* wow and flutter now, and their ramps (QUALITY STD: LFOs every 16 steps) */
+    float mw;
+    float mf;
+    float dmw;
+    float dmf;
 } FrostLofi;
 void frost_lofi_reset(FrostLofi *s);
 float frost_lofi_sample(FrostLofi *s, float x, const float *p);

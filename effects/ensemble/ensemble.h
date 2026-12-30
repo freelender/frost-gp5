@@ -25,12 +25,17 @@
  * take only the highs above 150 Hz). Workspace: the modulation
  * ring, through buf; a null buf passes the input through. */
 typedef struct {
-    int16_t *buf;                      /* first member: the workspace's 16-bit ring */
-    unsigned wr;                       /* write position, 0..2047 */
-    float c, s;                        /* cos and sin of the sweep */
-    float air_prev, air_even, air_odd; /* the original's air stage */
-    unsigned count;                    /* samples processed: the air stage's flip, renorm, flush */
-    float blp;                         /* INSTR BASS: the lows of the 150 Hz split */
+    int16_t *buf; /* first member: the workspace's 16-bit ring */
+    unsigned wr;  /* write position, 0..2047 */
+    /* cos and sin of the sweep */
+    float c;
+    float s;
+    /* the original's air stage */
+    float air_prev;
+    float air_even;
+    float air_odd;
+    unsigned count; /* samples processed: the air stage's flip, renorm, flush */
+    float blp;      /* INSTR BASS: the lows of the 150 Hz split */
 } FrostEnsemble;
 void frost_ensemble_reset(FrostEnsemble *s);
 float frost_ensemble_sample(FrostEnsemble *s, float x, const float *p);

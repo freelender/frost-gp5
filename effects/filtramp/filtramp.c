@@ -49,16 +49,22 @@ FROST_HOT FROST_NOINLINE FROST_OVL(filtramp) void frost_filtramp_block(
     }
     const unsigned bass = frost_bass_on(p[6]);
     const float res = frost_clampf(p[1], 0.0f, 100.0f) * 0.01f;
+    /* damping 1.5 .. 0.24 */
     const float q = 1.5f - 1.26f * res;
-    const float /* damping 1.5 .. 0.24 */
-        f0 = fl_coef(mode == 1 ? 3800.0f
-                     : bass    ? 100.0f
-                               : 420.0f);
-    const float /* start: LOWPASS sweeps down from 3.8 kHz */
-        f1 = fl_coef((bass ? 90.0f : 180.0f) *
-                     frost_exp2(frost_clampf(p[0], 0.0f, 100.0f) * 0.045443f));
-    const float /* 180 Hz .. 4.2 kHz */
-        lows = bass && mode == 0 ? 0.25f : 0.0f;
+    /* start: LOWPASS sweeps down from 3.8 kHz */
+    float start_hz;
+    if (mode == 1) {
+        start_hz = 3800.0f;
+    } else if (bass) {
+        start_hz = 100.0f;
+    } else {
+        start_hz = 420.0f;
+    }
+    const float f0 = fl_coef(start_hz);
+    /* 180 Hz .. 4.2 kHz */
+    const float lowest_hz = bass ? 90.0f : 180.0f;
+    const float f1 = fl_coef(lowest_hz * frost_exp2(frost_clampf(p[0], 0.0f, 100.0f) * 0.045443f));
+    const float lows = bass && mode == 0 ? 0.25f : 0.0f;
     const float gx = bass ? frost_onepole(150.0f) : 0.0f;
     const float rstep = 1.0f / (frost_clampf(p[2], 25.0f, 1200.0f) * 0.001f * FROST_FS);
     const float xstep = 1.0f / (FL_XFADE * FROST_FS);
@@ -80,11 +86,18 @@ FROST_HOT FROST_NOINLINE FROST_OVL(filtramp) void frost_filtramp_block(
         low += f * band;
         hi = xi - low - q * band;
         band += f * hi; /* substep 2 (2x oversampled) */
-        if (!(++tick & 63u)) {
+        ++tick;
+        if (!(tick & 63u)) {
             low = fl_flush(low);
             band = fl_flush(band);
         } /* by the state's count, never by the block */
-        out = mode == 0 ? 1.35f * band : (mode == 1 ? low : hi);
+        if (mode == 0) {
+            out = 1.35f * band;
+        } else if (mode == 1) {
+            out = low;
+        } else {
+            out = hi;
+        }
         if (bass) {
             sub += gx * (xi - sub);
             out += lows * sub;

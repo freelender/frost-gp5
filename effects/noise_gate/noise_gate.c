@@ -6,13 +6,16 @@ frost_gate_sample(float input, float threshold, float *envelope, float *gain, ui
 {
     float absolute = input < 0.0f ? -input : input;
     float target;
-    *envelope += (absolute > *envelope ? 0.02061821f : 0.00041657f) * (absolute - *envelope);
+    const float follow = absolute > *envelope ? 0.02061821f : 0.00041657f;
+    float smooth;
+    *envelope += follow * (absolute - *envelope);
     if (*envelope > threshold) {
         *open = 1;
     } else if (*envelope < threshold * 0.5f) {
         *open = 0;
     }
     target = (float)*open;
-    *gain += (target > *gain ? 0.01036275f : 0.00104108f) * (target - *gain);
+    smooth = target > *gain ? 0.01036275f : 0.00104108f;
+    *gain += smooth * (target - *gain);
     return input * *gain;
 }

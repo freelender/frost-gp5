@@ -14,9 +14,8 @@
 #include <stdint.h>
 #define FROST_TUNER_RATE 24000.0f
 #define FROST_TUNER_W 1024u /* fine window, 22.05 kHz */
-#define FROST_TUNER_N                                                                              \
-    1942u /* at 24 kHz the same lowest note takes longer lags: 26.5 Hz. (1942: the code keeps its  \
-             size) */
+/* at 24 kHz the same lowest note takes longer lags: 26.5 Hz. (1942: the code keeps its size) */
+#define FROST_TUNER_N 1942u
 #define FROST_TUNER_CW 256u                 /* coarse window, 5.51 kHz */
 #define FROST_TUNER_CN (FROST_TUNER_N / 4u) /* 461 coarse samples */
 #define FROST_TUNER_CTAU_MIN 4u
@@ -29,9 +28,23 @@
       1u) *                                                                                        \
      4u)
 typedef struct {
-    float *buf[2], *c, *d, *fd; /* borrowed: capture buffers, coarse samples, coarse d, fine d */
-    unsigned active, fill, cap, ana, step, phase, odd, fine0;
-    float lp, pair, level, coarse;
+    /* borrowed: capture buffers, coarse samples, coarse d, fine d */
+    float *buf[2];
+    float *c;
+    float *d;
+    float *fd;
+    unsigned active;
+    unsigned fill;
+    unsigned cap;
+    unsigned ana;
+    unsigned step;
+    unsigned phase;
+    unsigned odd;
+    unsigned fine0;
+    float lp;
+    float pair;
+    float level;
+    float coarse;
     float freq;    /* last estimate, Hz (0 = none) */
     float clarity; /* 1 - normalized difference at the coarse lag (0..1) */
     uint32_t seq;  /* increments with every finished analysis */

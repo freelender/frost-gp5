@@ -10,8 +10,8 @@
 #define BASS_UNSET (-1000.0f)
 #define BASS_RELEASE 0.999586555f /* peak followers: ~50 ms */
 #define BASS_FLOOR 0.004f         /* below this input peak (about -48 dBFS) the sub fades out */
-#define BASS_ARM                                                                                   \
-    (-0.25f) /* the fundamental must swing this far below zero before the next cycle counts */
+/* the fundamental must swing this far below zero before the next cycle counts */
+#define BASS_ARM (-0.25f)
 void frost_bass_reset(FrostBass *s)
 {
     unsigned i;
@@ -107,7 +107,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(bass) void frost_bass_block(
         /* Every other cycle inverted: half the frequency, joined at the zero crossings;
          * 0.75 below brings it back to about the input level (Node model, 30/11). */
         sub = z7 * u * ei;
-        z9 += 0.00413513204f * ((ei > BASS_FLOOR ? 1.0f : 0.0f) - z9); /* gate, ~5 ms */
+        const float gate = ei > BASS_FLOOR ? 1.0f : 0.0f;
+        z9 += 0.00413513204f * (gate - z9); /* gate, ~5 ms */
         sub = frost_lp(&z10, sub * z9, tone);
         sub = frost_lp(&z11, sub, tone);
         y = 0.75f * wet * 0.01f * sub + dry * 0.01f * xi;

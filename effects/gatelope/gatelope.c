@@ -10,7 +10,10 @@
 
 void frost_gatelope_reset(FrostGatelope *s)
 {
-    s->lp[0] = s->lp[1] = s->hp[0] = s->hp[1] = 0.0f;
+    s->hp[1] = 0.0f;
+    s->hp[0] = 0.0f;
+    s->lp[1] = 0.0f;
+    s->lp[0] = 0.0f;
     s->bass = 0.0f;
     s->gap = 1.0f;
     s->count = 0u;
@@ -39,10 +42,10 @@ FROST_HOT FROST_NOINLINE FROST_OVL(gatelope) void frost_gatelope_block(
     *B
     *(1.0f / 4567.07483f);
     const float eb = C * C * (1.0f / 8916.46259f);
+    /* the original's divisors 1 + e, inverted per block; bstep = 1 - 1 / (1 + eb) */
     const float tdec = 1.0f / (1.0f + et);
     const float bstep = eb / (1.0f + eb);
-    const float /* the original's divisors 1 + e, inverted per block; bstep = 1 - 1 / (1 + eb) */
-        dgap = tdec / (1.0f + eb);
+    const float dgap = tdec / (1.0f + eb);
     const float bgap = tdec * bstep;
     const float slow = D * D * D * 2.75625f + 0.00275625f;
     float bass = s->bass;
@@ -85,7 +88,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(gatelope) void frost_gatelope_block(
         s->lp[b] = lp;
         s->hp[b] = hp;
         y[i] = dry * xi + wet * w;
-        if (!(++cnt & 63u)) {
+        ++cnt;
+        if (!(cnt & 63u)) {
             s->lp[0] = gl_flush(s->lp[0]);
             s->lp[1] = gl_flush(s->lp[1]);
             s->hp[0] = gl_flush(s->hp[0]);

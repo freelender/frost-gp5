@@ -41,8 +41,8 @@ typedef struct {
     float d[FROST_GRAIN_VOICES];     /* read distance behind the write head, core samples */
     float speed[FROST_GRAIN_VOICES]; /* read speed (negative: backwards) */
     float t[FROST_GRAIN_VOICES];     /* window position 0..1 */
-    float dt[FROST_GRAIN_VOICES];    /* its step a core sample (1 / length, one divide a grain); 0:
-                                        free */
+    /* its step a core sample (1 / length, one divide a grain); 0: free */
+    float dt[FROST_GRAIN_VOICES];
     float wet; /* the last core output (fed back, and the ECO resampler's input) */
 } FrostGrain;
 void frost_grain_reset(FrostGrain *s);

@@ -11,7 +11,9 @@ static inline __attribute__((always_inline)) float bw_flush(float v)
 
 void frost_basswah_reset(FrostBassWah *s)
 {
-    s->env = s->lp = s->bp = 0.0f;
+    s->bp = 0.0f;
+    s->lp = 0.0f;
+    s->env = 0.0f;
 }
 /* One block: the knob-derived values are computed once. The per-sample entry
  * is a one-sample block, so both paths use the same arithmetic. */
@@ -21,14 +23,14 @@ FROST_HOT FROST_NOINLINE FROST_OVL(basswah) void frost_basswah_block(
     FrostBassWah *s = (FrostBassWah *)state;
     unsigned i;
     const float sens = p[0] * 0.01f;
+    /* envelope to coefficient */
     const float kenv = 3.675f * sens * sens;
-    const float /* envelope to coefficient */
-        f0 = 2.0f * FROST_PI * frost_clampf(p[1], 80.0f, 600.0f) * (1.0f / FROST_FS);
+    const float f0 = 2.0f * FROST_PI * frost_clampf(p[1], 80.0f, 600.0f) * (1.0f / FROST_FS);
+    /* damping 1/Q: Q 0.7 .. 5.6 */
     const float q = 1.0f / (0.7f * frost_exp2(frost_clampf(p[2], 0.0f, 100.0f) * 0.03f));
-    const float /* damping 1/Q: Q 0.7 .. 5.6 */
-        gin = 0.6f + 0.4f * q;
-    const float /* less input as Q rises */
-        a_att = 1.0f / (0.004f * FROST_FS);
+    /* less input as Q rises */
+    const float gin = 0.6f + 0.4f * q;
+    const float a_att = 1.0f / (0.004f * FROST_FS);
     const float a_rel = 1.0f / (0.001f * frost_clampf(p[3], 40.0f, 600.0f) * FROST_FS);
     const float blend = p[4] * 0.01f;
     float env = s->env;

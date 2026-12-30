@@ -89,7 +89,8 @@ FROST_PSF(_ps_ncc)(const int16_t *r, unsigned m, unsigned ia, unsigned ib, unsig
         const int16_t *pb;
         ia &= m;
         ib &= m;
-        run = ((ia < ib ? ia : ib) >> l) + 1u;
+        const unsigned first = ia < ib ? ia : ib;
+        run = (first >> l) + 1u;
         if (run > n) {
             run = n;
         }
@@ -102,7 +103,8 @@ FROST_PSF(_ps_ncc)(const int16_t *r, unsigned m, unsigned ia, unsigned ib, unsig
 #if defined(__arm__) && defined(GP5_FIRMWARE) && defined(__ARM_FEATURE_DSP)
 #define FROST_PS_DUAL(i)                                                                           \
     {                                                                                              \
-        int32_t wa, wb;                                                                            \
+        int32_t wa;                                                                                \
+        int32_t wb;                                                                                \
         __builtin_memcpy(&wa, pa + (i), 4);                                                        \
         __builtin_memcpy(&wb, pb + (i), 4);                                                        \
         num = (int64_t)__smlald(wa, wb, num);                                                      \
@@ -141,14 +143,20 @@ FROST_PSF(_ps_ncc)(const int16_t *r, unsigned m, unsigned ia, unsigned ib, unsig
 FROST_PS_FN float
 FROST_PSF(_ps_ncc_fine)(const int16_t *r, unsigned m, unsigned ia, unsigned ib, unsigned n)
 {
-    const unsigned l = FROST_PS_FINE_S >> 1, s = FROST_PS_FINE_S;
-    int64_t num = 0, ea = 0, eb = 0;
+    const unsigned l = FROST_PS_FINE_S >> 1;
+    const unsigned s = FROST_PS_FINE_S;
+    int64_t num = 0;
+    int64_t ea = 0;
+    int64_t eb = 0;
     while (n) {
-        unsigned run, k;
-        const int16_t *pa, *pb;
+        unsigned run;
+        unsigned k;
+        const int16_t *pa;
+        const int16_t *pb;
         ia &= m;
         ib &= m;
-        run = ((ia < ib ? ia : ib) >> l) + 1u;
+        const unsigned first = ia < ib ? ia : ib;
+        run = (first >> l) + 1u;
         if (run > n) {
             run = n;
         }
@@ -159,10 +167,10 @@ FROST_PSF(_ps_ncc_fine)(const int16_t *r, unsigned m, unsigned ia, unsigned ib, 
         n -= run;
         k = run;
         for (; k >= 2u; k -= 2u) {
-            const int32_t wa = (int32_t)((uint32_t)(uint16_t)pa[0] | (uint32_t)(uint16_t)pa[s]
-                                                                         << 16),
-                          wb = (int32_t)((uint32_t)(uint16_t)pb[0] | (uint32_t)(uint16_t)pb[s]
-                                                                         << 16);
+            const int32_t wa =
+                (int32_t)((uint32_t)(uint16_t)pa[0] | (uint32_t)(uint16_t)pa[s] << 16);
+            const int32_t wb =
+                (int32_t)((uint32_t)(uint16_t)pb[0] | (uint32_t)(uint16_t)pb[s] << 16);
             num = (int64_t)__smlald(wa, wb, num);
             ea = (int64_t)__smlald(wa, wa, ea);
             eb = (int64_t)__smlald(wb, wb, eb);
@@ -170,7 +178,8 @@ FROST_PSF(_ps_ncc_fine)(const int16_t *r, unsigned m, unsigned ia, unsigned ib, 
             pb += 2u * s;
         }
         if (k) {
-            int32_t a = *pa, b = *pb;
+            int32_t a = *pa;
+            int32_t b = *pb;
             num += (int64_t)(a * b);
             ea += (int64_t)(a * a);
             eb += (int64_t)(b * b);
@@ -242,7 +251,14 @@ FROST_PSF(_ps_score)(const FrostPsHistory *h, float d, unsigned J, int up, unsig
 {
     unsigned near = up ? (unsigned)d : (unsigned)d - J;
     unsigned lim = fine == 1u ? 128u : 160u;
-    unsigned ahead = near > lim + 16u ? lim : near > 16u ? near - 16u : 0u;
+    unsigned ahead;
+    if (near > lim + 16u) {
+        ahead = lim;
+    } else if (near > 16u) {
+        ahead = near - 16u;
+    } else {
+        ahead = 0u;
+    }
     unsigned a = (unsigned)d - ahead;
     unsigned b = up ? a + J : a - J;
     unsigned w = FROST_PS_COARSE_W;
@@ -321,7 +337,11 @@ FROST_PSF(_ps_search)(FrostPsSplicer *s, const FrostPsHistory *h, const FrostPsC
              * drifts, so it can last thousands of samples, and a chord's
              * correlation drifts meanwhile: every other slot re-measures the best
              * jump so far, so the jump finally taken still matches. */
-            if (!up && c->refresh && s->score > -2.0f && (s->hi ^= 1u)) {
+            const int may_remeasure = !up && c->refresh && s->score > -2.0f;
+            if (may_remeasure) {
+                s->hi ^= 1u;
+            }
+            if (may_remeasure && s->hi) {
                 s->score = FROST_PSF(_ps_score)(h, s->d, 8u * s->best, up, 0u);
             } else if (s->cand <= cap) {
                 float sc = FROST_PSF(_ps_score)(h, s->d, 8u * s->cand, up, 0u);
@@ -338,7 +358,12 @@ FROST_PSF(_ps_search)(FrostPsSplicer *s, const FrostPsHistory *h, const FrostPsC
                     s->score = sc;
                     s->best = s->cand;
                 }
-                if (past || ++s->cand > c->jmax / 8u) {
+                unsigned done = past;
+                if (!done) {
+                    ++s->cand;
+                    done = s->cand > c->jmax / 8u;
+                }
+                if (done) {
                     FROST_PSF(_ps_to_fine)(s, c);
                 }
             }
@@ -385,14 +410,19 @@ FROST_PSF(_ps_search)(FrostPsSplicer *s, const FrostPsHistory *h, const FrostPsC
             s->right_pending = 0;
         }
         s->last = sc;
-        if (++s->cand > s->hi) {
+        ++s->cand;
+        if (s->cand > s->hi) {
             unsigned F;
             if (!s->right_pending &&
                 s->best > s->lo) { /* sub-sample peak: parabola through the neighbours */
                 float den = s->left - 2.0f * s->score + s->right;
                 if (den < -1e-6f) {
                     off = 0.5f * (s->left - s->right) / den;
-                    off = off > 0.5f ? 0.5f : off < -0.5f ? -0.5f : off;
+                    if (off > 0.5f) {
+                        off = 0.5f;
+                    } else if (off < -0.5f) {
+                        off = -0.5f;
+                    }
                 }
             }
             s->d_old = s->d;
@@ -401,12 +431,17 @@ FROST_PSF(_ps_search)(FrostPsSplicer *s, const FrostPsHistory *h, const FrostPsC
                 s->d = 2.0f;
             }
             F = s->best;
-            F = F < c->fade_min ? c->fade_min : F > c->fade_max ? c->fade_max : F;
+            if (F < c->fade_min) {
+                F = c->fade_min;
+            } else if (F > c->fade_max) {
+                F = c->fade_max;
+            }
             if (up && F + 32u > s->best) {
                 F = s->best > 64u ? s->best - 32u
                                   : 32u; /* raising: the fade ends before the next grain's search */
             }
-            s->fade = s->fade_len = (uint16_t)F;
+            s->fade_len = (uint16_t)F;
+            s->fade = s->fade_len;
             s->last = s->score;
             s->state = FROST_PS_IDLE;
             if (up) {

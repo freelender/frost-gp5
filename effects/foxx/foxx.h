@@ -1,7 +1,10 @@
 #ifndef FROST_FOXX_H
 #define FROST_FOXX_H
 typedef struct {
-    float ap[10], phase, feedback, coef;
+    float ap[10];
+    float phase;
+    float feedback;
+    float coef;
     unsigned n;
     float blp;
 } FrostFoxx; /* blp: INSTR BASS split */

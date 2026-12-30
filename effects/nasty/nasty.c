@@ -74,7 +74,9 @@ FROST_HOT FROST_NOINLINE FROST_OVL(nasty) void frost_nasty_block(
     unsigned i;
     unsigned cnt = s->count;
     int16_t *buf = s->buf;
-    const int note = (int)(frost_clampf(p[0], -12.0f, 12.0f) + (p[0] < 0.0f ? -0.5f : 0.5f));
+    const float semitones = frost_clampf(p[0], -12.0f, 12.0f);
+    const float half = p[0] < 0.0f ? -0.5f : 0.5f;
+    const int note = (int)(semitones + half);
     const float bend = frost_clampf(p[1], -100.0f, 100.0f) * 0.12f;
     const float speed = frost_exp2(((float)note + bend) * (1.0f / 12.0f));
     const float grind = frost_clampf(p[2] * 0.01f, 0.0f, 1.0f);
@@ -159,7 +161,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(nasty) void frost_nasty_block(
         v = head * sw + v * (1.0f - sw);
         fb = v;
         y[i] = gw * v + gd * xi;
-        if (!(++cnt & 63u)) {
+        ++cnt;
+        if (!(cnt & 63u)) {
             sw = sw < 1e-15f ? 0.0f : sw;
             fb = (fb < 1e-15f && fb > -1e-15f) ? 0.0f : fb;
         }

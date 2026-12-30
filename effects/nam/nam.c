@@ -15,7 +15,8 @@ FrostBlockFn frost_nam_block_kernel = frost_nam_block;
 void frost_nam_reset(FrostNam *s)
 {
     unsigned i;
-    s->tone[0] = s->tone[1] = 0.0f;
+    s->tone[1] = 0.0f;
+    s->tone[0] = 0.0f;
     s->wet = -1.0f;
     for (i = 0; i < FROST_IR_CUT_STATE; ++i) {
         s->cut[i] = 0.0f;
@@ -80,12 +81,16 @@ FROST_HOT FROST_OVL(nam) void frost_nam_block(
         frost_nam_pair.from = frost_nam_pair.mix;
     }
     if (!on && !p_start) {
-        s->tone[0] = s->tone[1] = s->cut[0] = s->wet = 0.0f;
+        s->wet = 0.0f;
+        s->cut[0] = 0.0f;
+        s->tone[1] = 0.0f;
+        s->tone[0] = 0.0f;
         return;
     } /* off: the chain passes the input */
     flat = nam_tone_flat(p) && (!p_start || nam_tone_flat(p_start));
     if (flat) {
-        s->tone[0] = s->tone[1] = 0.0f;
+        s->tone[1] = 0.0f;
+        s->tone[0] = 0.0f;
     } else {
         float a[3];
         float d[3];
@@ -132,11 +137,17 @@ FROST_HOT FROST_OVL(nam) void frost_nam_block(
             float v;
             l0 += dl;
             v = y[i] * l0;
-            y[i] = v > 8.0f ? 8.0f : v < -8.0f ? -8.0f : v;
+            if (v > 8.0f) {
+                v = 8.0f;
+            } else if (v < -8.0f) {
+                v = -8.0f;
+            }
+            y[i] = v;
         }
     }
-    if (p_start) { /* the same glide as the block's own on/off fade, between the cabinet alone and
-                      NAM with cabinet */
+    if (p_start) {
+        /* the same glide as the block's own on/off fade, between the cabinet alone and NAM with
+         * cabinet */
         float w = s->wet < 0.0f ? p_start[FROST_PARAMETERS] : s->wet;
         float to = p[FROST_PARAMETERS];
         float *m = frost_nam_pair.mix;

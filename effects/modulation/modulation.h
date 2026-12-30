@@ -12,8 +12,10 @@ typedef struct {
         float samples[FROST_MOD_SAMPLES];
         int16_t pcm[FROST_MOD_PCM];
     } line;
-    unsigned position, valid;
-    float phase, distance;
+    unsigned position;
+    unsigned valid;
+    float phase;
+    float distance;
 } FrostModulation;
 /* CHORUS's slot state (engine/effect.h): the ring pointer first, as FrostEffectState.modulation,
  * then the INSTR BASS split's low part. A GTR block sets blp to 0; a BASS block starts it at 0 on a

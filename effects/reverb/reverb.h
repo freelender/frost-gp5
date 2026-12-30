@@ -10,12 +10,16 @@
  * of in every slot. Generic reverb uses z[0..5] for wet-send and bass damping. */
 #define FROST_REVERB_MODEL_LINES 12u
 typedef struct {
-    unsigned position[FROST_REVERB_MODEL_LINES], valid[FROST_REVERB_MODEL_LINES], mode, index;
+    unsigned position[FROST_REVERB_MODEL_LINES];
+    unsigned valid[FROST_REVERB_MODEL_LINES];
+    unsigned mode;
+    unsigned index;
     float z[32];
 } FrostReverbModelState;
 typedef struct {
     float samples[FROST_REVERB_SAMPLES];
-    unsigned position[FROST_REVERB_LINES], valid[FROST_REVERB_LINES];
+    unsigned position[FROST_REVERB_LINES];
+    unsigned valid[FROST_REVERB_LINES];
     float damped[FROST_REVERB_COMBS];
     FrostReverbModelState model;
 } FrostReverb;

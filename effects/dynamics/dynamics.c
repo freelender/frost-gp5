@@ -17,7 +17,10 @@ static float time_coef(float ms)
  * neither pump nor buzz. */
 void frost_dynacomp_reset(FrostDynaComp *s)
 {
-    s->env = s->lp = s->sc = s->sm = 0.0f;
+    s->sm = 0.0f;
+    s->sc = 0.0f;
+    s->lp = 0.0f;
+    s->env = 0.0f;
 }
 /* 2026-12-24: a block entry, knob values and state in locals for the block; the sample entry is a
  * one-sample block. Same arithmetic per sample as before, so the same samples bit for bit. */
@@ -75,7 +78,10 @@ float frost_dynacomp_sample(FrostDynaComp *s, float x, const float *p)
  * lows under 100 Hz out of the detector, so a low B does not duck the rest. */
 void frost_compplus_reset(FrostCompPlus *s)
 {
-    s->env = s->tone = s->shelf = s->sc = 0.0f;
+    s->sc = 0.0f;
+    s->shelf = 0.0f;
+    s->tone = 0.0f;
+    s->env = 0.0f;
     s->gain = 1.0f;
     s->n = 0;
 }
@@ -90,7 +96,9 @@ FROST_HOT FROST_NOINLINE FROST_OVL(compplus) void frost_compplus_block(
     const float sus = p[0] * 0.01f;
     const float tone = p[3];
     const float level = frost_level(p[1]);
-    const unsigned mode = p[4] > 1.5f ? 2u : p[4] > 0.5f ? 1u : 0u;
+    const unsigned mode = p[4] > 1.5f   ? 2u /* BASS */
+                          : p[4] > 0.5f ? 1u /* HUMBKR */
+                                        : 0u;
     const float att = mode == 2u   ? time_coef(20.0f)
                       : mode == 1u ? time_coef(8.0f)
                                    : time_coef(3.0f);
@@ -108,11 +116,16 @@ FROST_HOT FROST_NOINLINE FROST_OVL(compplus) void frost_compplus_block(
         float c;
         float hi;
         float in = mode == 1u ? 0.7f * xi : xi;
-        float r = mode == 2u ? frost_absf(frost_bass_split(&sc, in, frost_onepole(100.0f)))
-                             : frost_absf(in);
+        float r;
+        if (mode == 2u) {
+            r = frost_absf(frost_bass_split(&sc, in, frost_onepole(100.0f)));
+        } else {
+            r = frost_absf(in);
+        }
         env += (r - env) * (r > env ? att : rel);
         /* Gain computer and shelf factor at a 4-sample control rate. */
-        if (!(cnt++ & 3u)) {
+        const unsigned tick = cnt++;
+        if (!(tick & 3u)) {
             float thr = -12.0f - 30.0f * sus;
             float ratio = 2.0f + 8.0f * sus;
             float over = frost_gain_to_db(env) - thr;
@@ -168,7 +181,8 @@ void frost_ge9_reset(FrostGE9 *s)
 {
     unsigned i;
     for (i = 0; i < FROST_GE9_BANDS; ++i) {
-        s->s[i][0] = s->s[i][1] = 0.0f;
+        s->s[i][1] = 0.0f;
+        s->s[i][0] = 0.0f;
     }
     for (i = 0; i < FROST_GE9_BANDS; ++i) {
         s->db[i] = 0.0f;
@@ -187,10 +201,12 @@ FROST_HOT FROST_NOINLINE FROST_OVL(ge9) void frost_ge9_block(
     unsigned f;
     (void)p_start;
     for (i = 0; i < FROST_GE9_BANDS; ++i) {
-        union {
+        union float_bits {
             float f;
             uint32_t u;
-        } a, b;
+        };
+        union float_bits a;
+        union float_bits b;
         a.f = p[i];
         b.f = s->db[i];
         if (a.u != b.u) {
@@ -247,7 +263,8 @@ float frost_ge9_sample(FrostGE9 *s, float x, const float *p)
  * the output (tuning mute); bypassing it returns the dry signal. */
 void frost_ns2_reset(FrostNS2 *s)
 {
-    s->hp = s->env = 0.0f;
+    s->env = 0.0f;
+    s->hp = 0.0f;
     s->gain = 1.0f;
     s->open = 1;
 }

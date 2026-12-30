@@ -76,7 +76,10 @@ FROST_VOICE_INLINE void frost_reverb_comb_gains(float *z, float decay)
     }
     z[0] = decay;
     if (decay <= 0.0f) {
-        z[1] = z[2] = z[3] = z[4] = 0.0f;
+        z[4] = 0.0f;
+        z[3] = 0.0f;
+        z[2] = 0.0f;
+        z[1] = 0.0f;
         return;
     }
     float lg = frost_log2(decay);
@@ -140,7 +143,10 @@ FROST_VOICE_INLINE void frost_reverb_half_gains(float *z, float decay, const flo
     }
     z[0] = decay;
     if (decay <= 0.0f) {
-        z[1] = z[2] = z[3] = z[4] = 0.0f;
+        z[4] = 0.0f;
+        z[3] = 0.0f;
+        z[2] = 0.0f;
+        z[1] = 0.0f;
         return;
     }
     for (i = 0; i < FROST_REVERB_COMBS; ++i) {

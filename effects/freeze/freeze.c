@@ -37,7 +37,8 @@ void frost_freeze_reset(FrostFreeze *s)
     s->gain = 1.0f;
     s->rng = 1u;
     if (r) {
-        r->position = r->valid = 0;
+        r->valid = 0;
+        r->position = 0;
     }
 }
 
@@ -106,13 +107,13 @@ FROST_HOT FROST_NOINLINE FROST_OVL(freeze) void frost_freeze_block(
     const float fall_s = 0.020f * frost_exp2(p[2] * 0.076439f);
     const float a_rise = 1.0f / (1.0f + rise_s * FROST_FS);
     const float a_fall = 1.0f / (1.0f + fall_s * FROST_FS);
+    /* 800 Hz .. 16 kHz */
     const float a_tone = frost_onepole(800.0f * frost_exp2(p[3] * 0.043219f));
-    const float /* 800 Hz .. 16 kHz */
-        a_hp = frost_onepole(100.0f);
+    const float a_hp = frost_onepole(100.0f);
     const float level = frost_clampf(p[4] * 0.01f, 0.0f, 1.0f);
-    const float /* the old pad's linear fade when a new one takes over: 3 x RISE, 50 .. 250 ms.
-                 * Short and bounded, because nothing can be recorded until it has finished. */
-        o_rate = 1.0f / (frost_clampf(3.0f * rise_s, 0.05f, 0.25f) * FROST_FS);
+    /* the old pad's linear fade when a new one takes over: 3 x RISE, 50 .. 250 ms.
+     * Short and bounded, because nothing can be recorded until it has finished. */
+    const float o_rate = 1.0f / (frost_clampf(3.0f * rise_s, 0.05f, 0.25f) * FROST_FS);
     unsigned rec = s->rec;
     unsigned play = s->play;
     unsigned seam = s->seam;
@@ -190,22 +191,26 @@ FROST_HOT FROST_NOINLINE FROST_OVL(freeze) void frost_freeze_block(
             }
         }
         rec = (rec + 1u) & FZ_M;
-        if (pend && !--pend && fill >= FROST_FREEZE_LEN) {
-            /* freeze the ring just recorded; a pad still sounding fades out as the old one.
-             * Without a full new ring (HOLD pressed again right away) the latest pad simply
-             * comes back: the other ring only holds an older capture. */
-            if (env > FZ_QUIET) {
-                oseam = seam;
-                oenv = env * gain;
-                ostep = oenv * o_rate;
+        if (pend) {
+            --pend;
+            if (!pend && fill >= FROST_FREEZE_LEN) {
+                /* freeze the ring just recorded; a pad still sounding fades out as the old one.
+                 * Without a full new ring (HOLD pressed again right away) the latest pad simply
+                 * comes back: the other ring only holds an older capture. */
+                if (env > FZ_QUIET) {
+                    oseam = seam;
+                    oenv = env * gain;
+                    ostep = oenv * o_rate;
+                }
+                play ^= 1u;
+                seam = rec;
+                env = 0.0f;
+                fill = 0u;
+                want = ref;
+                power = ref;
+                aim = 1.0f;
+                gain = 1.0f;
             }
-            play ^= 1u;
-            seam = rec;
-            env = 0.0f;
-            fill = 0u;
-            want = ref;
-            power = ref;
-            gain = aim = 1.0f;
         }
         on = hold && !pend;
         env += on ? a_rise * (1.0f - env) : -a_fall * env;
@@ -291,8 +296,13 @@ FROST_HOT FROST_NOINLINE FROST_OVL(freeze) void frost_freeze_block(
                 frost_side_write(0.0f);
             }
             continue; /* no pad: the dry signal only */
-        } else if (!--tail) {
-            tone = hp = side = 0.0f;
+        } else {
+            --tail;
+            if (!tail) {
+                side = 0.0f;
+                hp = 0.0f;
+                tone = 0.0f;
+            }
         }
         fb = mid;
         /* the cloud: two allpasses (the second one slowly swept) with TONE's output fed back */
@@ -315,7 +325,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(freeze) void frost_freeze_block(
         }
     }
     if (!(tone > -8.0f && tone < 8.0f)) {
-        tone = hp = 0.0f;
+        hp = 0.0f;
+        tone = 0.0f;
     }
     s->rec = rec;
     s->play = play;

@@ -11,8 +11,11 @@
  * It has its own overlay module (until 2026-12-17 it shared one with EXCITER); the attack is
  * 1.5 ms and the release 35 ms. No workspace, no libm in the audio path. */
 typedef struct {
-    float z0, z1, env;
-} FrostDeess; /* z0 detector low-pass, z1 split low-pass, env band envelope */
+    /* z0 detector low-pass, z1 split low-pass, env band envelope */
+    float z0;
+    float z1;
+    float env;
+} FrostDeess;
 void frost_deess_reset(FrostDeess *s);
 float frost_deess_sample(FrostDeess *s, float x, const float *p);
 void frost_deess_block(void *state,

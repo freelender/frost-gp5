@@ -14,10 +14,14 @@ static inline __attribute__((always_inline)) float op_flush(float v)
 
 void frost_opto_reset(FrostOpto *s)
 {
-    s->fast = s->slow = 0.0f;
-    s->g = s->gt = 1.0f;
+    s->slow = 0.0f;
+    s->fast = 0.0f;
+    s->gt = 1.0f;
+    s->g = 1.0f;
     s->cnt = 0;
-    s->dcx = s->dcy = s->sc = 0.0f;
+    s->sc = 0.0f;
+    s->dcy = 0.0f;
+    s->dcx = 0.0f;
 }
 
 /* INSTR BASS: the cell hears the compressed signal above 100 Hz only and both parts attack in 20
@@ -28,9 +32,9 @@ FROST_HOT FROST_NOINLINE FROST_OVL(opto) void frost_opto_block(
     FrostOpto *s = (FrostOpto *)state;
     unsigned i;
     const unsigned bass = frost_bass_on(p[4]);
+    /* 0.5: the mean of the two parts */
     const float sens = 0.5f * 0.6f * (frost_exp2(p[0] * 0.08f) - 1.0f);
-    const float /* 0.5: the mean of the two parts */
-        makeup = frost_db_to_gain(p[1]);
+    const float makeup = frost_db_to_gain(p[1]);
     const float mix = p[2] * 0.01f;
     const float warm = p[3] * 0.01f;
     const float a_att = bass ? 1.0f / (0.020f * FROST_FS) : 1.0f / (0.010f * FROST_FS);
@@ -63,9 +67,17 @@ FROST_HOT FROST_NOINLINE FROST_OVL(opto) void frost_opto_block(
         }
         v = xi * (gt - dg * (float)(int)cnt);
         --cnt;
-        ax = __builtin_fabsf(bass ? frost_bass_split(&sc, v, gx) : v);
-        fast += (ax > fast ? a_att : a_fast) * (ax - fast);
-        slow += (ax > slow ? a_att : a_slow) * (ax - slow);
+        if (bass) {
+            ax = __builtin_fabsf(frost_bass_split(&sc, v, gx));
+        } else {
+            ax = __builtin_fabsf(v);
+        }
+        {
+            const float fast_coef = ax > fast ? a_att : a_fast;
+            const float slow_coef = ax > slow ? a_att : a_slow;
+            fast += fast_coef * (ax - fast);
+            slow += slow_coef * (ax - slow);
+        }
         w = v * makeup;
         if (warm > 0.0f) {
             float d = cs * (frost_hard_clip(w * (OP_DRIVE * 0.66666667f) + OP_BIAS) - c0) - w;
@@ -76,7 +88,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(opto) void frost_opto_block(
         y[i] = xi + mix * (w - xi);
     }
     if (!(warm > 0.0f)) {
-        dcx = dcy = 0.0f;
+        dcy = 0.0f;
+        dcx = 0.0f;
     }
     s->fast = op_flush(fast);
     s->slow = op_flush(slow);

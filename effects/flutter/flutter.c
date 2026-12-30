@@ -16,10 +16,10 @@ void frost_flutter_reset(FrostFlutter *s)
 {
     unsigned i;
     s->wr = 0u;
-    s->phase = 0.5f;
+    s->phase = 0.5f; /* the original's sweep starts at pi */
     s->nextmax = 0.5f;
     s->rng = 0x9E3779B9u;
-    s->blp = 0.0f; /* the original's sweep starts at pi */
+    s->blp = 0.0f;
     if (s->buf) {
         for (i = 0; i <= FL_MASK; ++i) {
             s->buf[i] = 0;
@@ -40,14 +40,14 @@ FROST_HOT FROST_NOINLINE FROST_OVL(flutter) void frost_flutter_block(
     const float B
     = frost_clampf(p[1] * 0.01f, 0.0f, 1.0f);
     const float A2 = A * A;
+    /* up to 2 x 90 samples */
     const float depth = A2 * A2 * 97.9591837f;
-    const float /* up to 2 x 90 samples */
-        freq = B
+    /* the original's 0.02 B^3 radians, in cycles */
+    const float freq = B
     *B
     *B
     *(0.018375f / 6.28318531f);
-    const float /* the original's 0.02 B^3 radians, in cycles */
-        wet = frost_clampf(p[2] * 0.01f, 0.0f, 1.0f);
+    const float wet = frost_clampf(p[2] * 0.01f, 0.0f, 1.0f);
     const float dry = 1.0f - wet;
     const unsigned bass = frost_bass_on(p[3]);
     const unsigned c0 = (unsigned)depth;

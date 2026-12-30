@@ -27,7 +27,8 @@ void frost_slicer_reset(FrostSlicer *s)
     s->phase = 0;
     s->open = 0;
     s->env = 1.0f;
-    s->pan = s->side = -1.0f;
+    s->side = -1.0f;
+    s->pan = -1.0f;
 }
 
 FROST_HOT FROST_NOINLINE FROST_OVL(slicer) void frost_slicer_block(
@@ -39,12 +40,13 @@ FROST_HOT FROST_NOINLINE FROST_OVL(slicer) void frost_slicer_block(
     const unsigned k =
         p[0] >= (float)(SL_PATTERNS - 1u) ? SL_PATTERNS - 1u : (unsigned)(p[0] + 0.5f);
     const uint32_t pat = sl_pattern[k];
-    const uint32_t inc = (uint32_t)(p[1] * (0.25f * 4294967296.0f / FROST_FS) *
-                                    (k == SL_16THS ? 2.0f : 1.0f)); /* a bar is four beats */
+    const float step_rate = p[1] * (0.25f * 4294967296.0f / FROST_FS);
+    const float beat_scale = k == SL_16THS ? 2.0f : 1.0f;
+    const uint32_t inc = (uint32_t)(step_rate * beat_scale); /* a bar is four beats */
     const float closed = 1.0f - p[2] * 0.01f;
     const float tau = 0.001f * frost_exp2(p[3] * 0.04f);
-    const float /* 1..16 ms: 10..90 % in 2.2 time constants */
-        a = 1.0f / (1.0f + tau * FROST_FS);
+    /* 1..16 ms: 10..90 % in 2.2 time constants */
+    const float a = 1.0f / (1.0f + tau * FROST_FS);
     const float width = p[4] * 0.01f;
     uint32_t phase = s->phase;
     unsigned open = s->open;
@@ -62,7 +64,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(slicer) void frost_slicer_block(
         }
         open = on;
         phase += inc;
-        env += a * ((on ? 1.0f : closed) - env);
+        const float gate = on ? 1.0f : closed;
+        env += a * (gate - env);
         v = x[i] * env;
         y[i] = v;
         if (st) {

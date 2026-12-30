@@ -35,15 +35,43 @@ typedef char
     FrostPadGrainFits[((1u << FROST_PAD_SPREAD_BITS) + FROST_PAD_GRAIN <= FROST_PAD_LEN) ? 1 : -1];
 typedef struct {
     FrostDelay *ring; /* the delay workspace (first member: engine/effect.c sets it like TAPE's) */
-    unsigned rec, play, seam, oseam, gph, a1, a2; /* as FREEZE's */
+    /* as FREEZE's */
+    unsigned rec;
+    unsigned play;
+    unsigned seam;
+    unsigned oseam;
+    unsigned gph;
+    unsigned a1;
+    unsigned a2;
     unsigned clear; /* output samples of the reset clear done (1,024 = ready) */
     unsigned hold;  /* HOLD (or AUTO) in the last core sample */
-    unsigned pend, fill, tail, rng;
+    unsigned pend;
+    unsigned fill;
+    unsigned tail;
+    unsigned rng;
     uint16_t start[4];
-    float env, oenv, ostep, tone, hp, side, lfo, ref, want, power, gain, aim, fb; /* as FREEZE's */
-    float fast, slow;     /* AUTO: the attack detector's two followers of |input| */
-    float slp, sbp, slfo; /* SWEEP: the low-pass's two states and its LFO phase */
-    unsigned armed;       /* AUTO: the last attack has died down */
+    /* as FREEZE's */
+    float env;
+    float oenv;
+    float ostep;
+    float tone;
+    float hp;
+    float side;
+    float lfo;
+    float ref;
+    float want;
+    float power;
+    float gain;
+    float aim;
+    float fb;
+    /* AUTO: the attack detector's two followers of |input| */
+    float fast;
+    float slow;
+    /* SWEEP: the low-pass's two states and its LFO phase */
+    float slp;
+    float sbp;
+    float slfo;
+    unsigned armed; /* AUTO: the last attack has died down */
 } FrostPad;
 void frost_pad_reset(FrostPad *s);
 float frost_pad_sample(FrostPad *s, float x, const float *p);

@@ -5,7 +5,15 @@
 
 void frost_tapesat_reset(FrostTapeSat *s)
 {
-    s->pre = s->de = s->tone = s->lift = s->aa = s->bump1 = s->bump2 = s->dcx = s->dcy = 0.0f;
+    s->dcy = 0.0f;
+    s->dcx = 0.0f;
+    s->bump2 = 0.0f;
+    s->bump1 = 0.0f;
+    s->aa = 0.0f;
+    s->lift = 0.0f;
+    s->tone = 0.0f;
+    s->de = 0.0f;
+    s->pre = 0.0f;
 }
 /* One block: the knob-derived values are computed once. The per-sample entry
  * is a one-sample block, so both paths use the same arithmetic. */
@@ -15,17 +23,17 @@ FROST_HOT FROST_NOINLINE FROST_OVL(tapesat) void frost_tapesat_block(
     FrostTapeSat *s = (FrostTapeSat *)state;
     unsigned i;
     const float pre_amt = 0.7f;
+    /* record gain, 0..100 -> 1..27.9 */
     const float record = frost_exp2(p[0] * 0.048f);
-    const float /* record gain, 0..100 -> 1..27.9 */
-        bias = frost_clampf(p[1] * 0.01f, 0.0f, 1.0f);
+    const float bias = frost_clampf(p[1] * 0.01f, 0.0f, 1.0f);
+    /* slight even warmth; 100 = symmetric */
     const float bias_off = (1.0f - bias) * 0.10f;
-    const float /* slight even warmth; 100 = symmetric */
-        /* DRIVE makeup: undoes the record gain, with a floor for the saturated range. */
-        makeup = 0.712f * (1.0f / record + 0.12f);
-    const float /* unity at DRIVE 40, 220 Hz, 0.2 peak */
-        a_pre = frost_onepole(1500.0f);
-    const float /* Exact inverse of the record shelf u = de_k*x - de_s*pre (pre updated after). */
-        de_k = 1.0f + pre_amt * (1.0f - a_pre);
+    /* DRIVE makeup: undoes the record gain, with a floor for the saturated range. */
+    /* unity at DRIVE 40, 220 Hz, 0.2 peak */
+    const float makeup = 0.712f * (1.0f / record + 0.12f);
+    const float a_pre = frost_onepole(1500.0f);
+    /* Exact inverse of the record shelf u = de_k*x - de_s*pre (pre updated after). */
+    const float de_k = 1.0f + pre_amt * (1.0f - a_pre);
     const float de_s = pre_amt * (1.0f - a_pre);
     const float inv_k = 1.0f / de_k;
     const float tone_hz = frost_clampf(2000.0f * frost_exp2(p[2] * 0.033219f), 1000.0f, 20000.0f);
@@ -89,7 +97,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(tapesat) void frost_tapesat_block(
     }
     /* Never keep a runaway state (bounded signals keep all of these small). */
     if (!(c1 > -8.0f && c1 < 8.0f && c2 > -8.0f && c2 < 8.0f)) {
-        c1 = c2 = 0.0f;
+        c2 = 0.0f;
+        c1 = 0.0f;
     }
     if (!(lift > -4.0f && lift < 4.0f)) {
         lift = 0.0f;

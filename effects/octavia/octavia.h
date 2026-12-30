@@ -13,11 +13,16 @@
  * LEVEL 50 = unity, 100 = +12 dB. The rectifier and the clipper run at 88.2 kHz
  * (linear interpolation in, a 1 2 1 filter out). No workspace. */
 typedef struct {
-    float hp, lp, x1; /* focus filter before the rectifier, its previous output (interpolation) */
-    float rdc;        /* high-pass after the rectifier (its offset) */
-    float c1;         /* the last clipper output (decimation) */
-    float tone;       /* TONE low-pass */
-    float dcx, dcy;   /* output DC blocker (the uneven clipper) */
+    /* focus filter before the rectifier, its previous output (interpolation) */
+    float hp;
+    float lp;
+    float x1;
+    float rdc;  /* high-pass after the rectifier (its offset) */
+    float c1;   /* the last clipper output (decimation) */
+    float tone; /* TONE low-pass */
+    /* output DC blocker (the uneven clipper) */
+    float dcx;
+    float dcy;
     FrostBassSplit bass; /* INSTR = BASS: effects/common/frost_bass.h */
 } FrostOctavia;
 void frost_octavia_reset(FrostOctavia *s);

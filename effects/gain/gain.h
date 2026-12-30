@@ -11,7 +11,11 @@ typedef struct {
 } FrostGainBoost;
 static inline float frost_gainboost_brightness(float bright)
 {
-    return bright > 0.0f ? (bright < 1.0f ? bright : 1.0f) : 0.0f;
+    float amount = 0.0f;
+    if (bright > 0.0f) {
+        amount = bright < 1.0f ? bright : 1.0f;
+    }
+    return amount;
 }
 static inline float frost_gainboost_lift(float *history, float x, float amount)
 {

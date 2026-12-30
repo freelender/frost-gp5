@@ -43,7 +43,9 @@ FROST_NOINLINE FROST_OVL(foxx) void frost_foxx_block(
         float y;
         float in = xm;
         phase = frost_phase_advance(phase, rate);
-        if (!(k++ & 7u)) {
+        const unsigned at = k;
+        ++k;
+        if (!(at & 7u)) {
             float sweep = hold ? manual : 0.5f + depth * frost_triangle01(phase);
             coef = frost_allpass_coef(140.0f + 2700.0f * sweep * sweep);
         }

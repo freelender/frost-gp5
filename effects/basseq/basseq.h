@@ -14,7 +14,9 @@
  * No buffer, no workspace. Mono. */
 #define FROST_BASSEQ_BANDS 7u
 typedef struct {
-    float s[FROST_BASSEQ_BANDS][2], k[FROST_BASSEQ_BANDS], db[FROST_BASSEQ_BANDS];
+    float s[FROST_BASSEQ_BANDS][2];
+    float k[FROST_BASSEQ_BANDS];
+    float db[FROST_BASSEQ_BANDS];
 } FrostBassEq;
 void frost_basseq_reset(FrostBassEq *s);
 float frost_basseq_sample(FrostBassEq *s, float x, const float *p);

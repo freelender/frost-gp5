@@ -15,8 +15,8 @@
 #define PD_CLEAR 1024u
 #define PD_CLEAR_STEP 8u /* 32-bit words a sample: 8 x 1,024 x 2 = the ring */
 typedef char PdClearCovers[(PD_CLEAR * PD_CLEAR_STEP * 2u >= PD_N) ? 1 : -1];
-#define PD_KMAX                                                                                    \
-    10.8843537f       /* the original's window: 20 |v| speed at 44.1 kHz = 10 |v| speed here */
+/* the original's window: 20 |v| speed at 44.1 kHz = 10 |v| speed here */
+#define PD_KMAX 10.8843537f
 #define PD_KCAP 80.2f /* 95 % of the ring / (2 pi x 30.9): caps the window at fast speeds */
 
 void frost_pitchdly_reset(FrostPitchdly *s)
@@ -26,7 +26,8 @@ void frost_pitchdly_reset(FrostPitchdly *s)
     s->ring = r;
     s->head = (float)(PD_N - 1u);
     if (r) {
-        r->position = r->valid = 0;
+        r->valid = 0;
+        r->position = 0;
         frost_dr_reset(&r->rate);
     }
 }
@@ -90,7 +91,9 @@ static inline __attribute__((always_inline)) float pd_tan(float x)
     return x * (15.0f - x2) / (15.0f - 6.0f * x2);
 }
 typedef struct {
-    float b0, a1, a2;
+    float b0;
+    float a1;
+    float a2;
 } PdBq; /* band-pass: b1 = 0, b2 = -b0 */
 static inline __attribute__((always_inline)) void pd_bp(PdBq *f, float fn, float q)
 {
@@ -214,8 +217,10 @@ FROST_HOT FROST_NOINLINE FROST_OVL(pitchdly) void frost_pitchdly_block(
                 float o;
                 unsigned pos;
                 unsigned end;
-                ns = pd_bq(
-                    &rf, rz, u + regen * fb * (3.0f - 2.0f * (regen < 0.0f ? -regen : regen)));
+                {
+                    const float mag = regen < 0.0f ? -regen : regen;
+                    ns = pd_bq(&rf, rz, u + regen * fb * (3.0f - 2.0f * mag));
+                }
                 nh = head - speed;
                 if (nh < 0.0f) {
                     nh += (float)PD_N;
@@ -228,8 +233,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(pitchdly) void frost_pitchdly_block(
                 end = (unsigned)nh & PD_M;
                 pd_wr(b, pos, prev);
                 {
-                    unsigned guard = 0u;
-                    while (pos != end && guard++ < 24u) {
+                    unsigned guard;
+                    for (guard = 0u; pos != end && guard < 24u; ++guard) {
                         pd_wr(b, pos, prev);
                         prev += inc;
                         pos = (pos - 1u) & PD_M;
@@ -260,15 +265,19 @@ FROST_HOT FROST_NOINLINE FROST_OVL(pitchdly) void frost_pitchdly_block(
                         tb += (float)PD_N;
                     }
                 }
-                ca = pd_sin01(ph < 0.75f ? ph + 0.25f : ph - 0.75f); /* cos(2 pi ph) */
+                {
+                    const float quarter_on = ph < 0.75f ? ph + 0.25f : ph - 0.75f;
+                    ca = pd_sin01(quarter_on); /* cos(2 pi ph) */
+                }
                 o = pd_rd(b, (unsigned)ta) * 0.25f * (1.0f - ca) +
                     pd_rd(b, (unsigned)tb) * 0.25f * (1.0f + ca);
                 regen = pd_sinclip(o);
                 w = pd_bq(&of, oz, o);
             }
             w = frost_dr_out(rt.a, w, odd);
-            if (odd) { /* each step (not once a block, so the block entry matches the sample entry):
-                          states too small to hear go to exact zero */
+            /* each step (not once a block, so the block entry matches the sample entry):
+             * states too small to hear go to exact zero */
+            if (odd) {
                 rt.a[0] = pd_flush(rt.a[0]);
                 rt.a[1] = pd_flush(rt.a[1]);
                 rt.a[2] = pd_flush(rt.a[2]);

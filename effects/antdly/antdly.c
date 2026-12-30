@@ -35,8 +35,10 @@ typedef char RtShimmer[(FROST_SHIMMER_WORDS + 2048u == 18432u && FROST_FREEZE_WO
 void frost_antdly_reset(FrostAntDelay *s)
 {
     s->distance = 0.0f;
-    s->lp[0] = s->lp[1] = 0.0f;
-    s->pos = s->valid = 0;
+    s->lp[1] = 0.0f;
+    s->lp[0] = 0.0f;
+    s->valid = 0;
+    s->pos = 0;
     frost_dr_reset(&s->rate);
 }
 /* TIME in half-rate samples, clamped to the ring (40..150 ms). */
@@ -60,7 +62,13 @@ static inline __attribute__((always_inline)) float ad_glide(float distance, floa
         return desired;
     }
     if (step < 0.25f && step > -0.25f) {
-        step = d > 0.25f ? 0.25f : d < -0.25f ? -0.25f : d;
+        if (d > 0.25f) {
+            step = 0.25f;
+        } else if (d < -0.25f) {
+            step = -0.25f;
+        } else {
+            step = d;
+        }
     }
     return distance + step;
 }
@@ -109,7 +117,8 @@ ad_step(FrostAntDelay *s, int16_t *b, float u, float desired, float fb, float a)
             s->lp[1] = 0.0f;
         }
     }
-    if (++pos == FROST_ANTDLY_WORDS) {
+    ++pos;
+    if (pos == FROST_ANTDLY_WORDS) {
         pos = 0;
     }
     s->pos = pos;
@@ -120,7 +129,10 @@ ad_step(FrostAntDelay *s, int16_t *b, float u, float desired, float fb, float a)
 }
 /* Knobs once per call (bit-identical between the sample and the block entry). */
 typedef struct {
-    float desired, fb, lv, a;
+    float desired;
+    float fb;
+    float lv;
+    float a;
 } AdKnobs;
 static inline __attribute__((always_inline)) AdKnobs ad_knobs(const float *p)
 {

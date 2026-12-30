@@ -8,9 +8,8 @@
  * this module's own copy (drop_ps_*). */
 #define FROST_PS_PREFIX drop
 #define FROST_PS_FN FROST_HOT FROST_NOINLINE FROST_OVL(drop) static
-#define FROST_PS_FN_SMALL                                                                          \
-    FROST_HOT FROST_NOINLINE FROST_OVL_OS(                                                         \
-        drop) static /* size-optimized (was FROST_PS_SMALL FROST_COLD) */
+/* size-optimized (was FROST_PS_SMALL FROST_COLD) */
+#define FROST_PS_FN_SMALL FROST_HOT FROST_NOINLINE FROST_OVL_OS(drop) static
 #define FROST_PS_LOWER_ONLY 1
 #include "../common/pitch_shift_impl.h"
 #undef FROST_PS_PREFIX
@@ -44,7 +43,8 @@ void frost_drop_reset(FrostDropTune *s)
         frost_ps_zero(s->ring, sizeof(FrostPsHistory));
     }
     frost_ps_zero(&s->in, sizeof *s - offsetof(FrostDropTune, in));
-    s->head.d = s->head.d_old = FROST_DROP_MIN_DISTANCE;
+    s->head.d_old = FROST_DROP_MIN_DISTANCE;
+    s->head.d = s->head.d_old;
 }
 /* 2026-12-24: speed-optimized (was FROST_OVL_OS). Under Os GCC used VMLA (3 cycles on the M4) where
  * O2 uses VMUL+VADD (2), among other speed choices; output bit for bit. */
@@ -65,8 +65,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(drop) void frost_drop_block(
     }
     for (i = 0; i < count; ++i) {
         const float in = x[i];
-        if (drop_ps_input(&s->in, h, in, 0u, FROST_DROP_HOLD) &&
-            s->head.d > FROST_DROP_MIN_DISTANCE + 32.0f) {
+        const unsigned onset = drop_ps_input(&s->in, h, in, 0u, FROST_DROP_HOLD);
+        if (onset && s->head.d > FROST_DROP_MIN_DISTANCE + 32.0f) {
             frost_ps_jump(&s->head, FROST_DROP_MIN_DISTANCE, 48u);
         }
         y[i] = in + mix * (drop_ps_splice(&s->head, h, &s->cfg, !h->hold) - in);

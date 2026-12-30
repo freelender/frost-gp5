@@ -29,8 +29,12 @@
  * the sample count, so silence settles to exact zero and every block size gives the same
  * output) instead of after each section. State: 36 floats and the sample count. */
 typedef struct {
-    float pres[2][3][2], high[2][3][2]; /* two banks x three sections x two states */
-    float mid[3][2], low[3][2];         /* full rate, one bank */
+    /* two banks x three sections x two states */
+    float pres[2][3][2];
+    float high[2][3][2];
+    /* full rate, one bank */
+    float mid[3][2];
+    float low[3][2];
     unsigned count; /* samples so far: bit 0 picks the bank of PRESENCE and HIGH; every 64th clears
                        tiny states */
 } FrostBassdrv;

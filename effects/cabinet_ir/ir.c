@@ -120,14 +120,22 @@ FROST_HOT FROST_CORE float frost_ir_sample(FrostIR *s, float input)
     s->history[j] = input;
     /* Two spans avoid division/modulo inside the MAC loop. Coefficients and
      * history are both caller-owned RAM, not serial flash reads. */
-    do {
+    for (;;) {
         sum += s->coefficients[k++] * s->history[j];
-    } while (j-- && k < taps);
+        if (!j) {
+            break;
+        }
+        --j;
+        if (k >= taps) {
+            break;
+        }
+    }
     j = taps;
     while (k < taps) {
         sum += s->coefficients[k++] * s->history[--j];
     }
-    if (++s->position == taps) {
+    ++s->position;
+    if (s->position == taps) {
         s->position = 0;
     }
     return sum;
@@ -163,7 +171,8 @@ FROST_HOT FROST_CORE float frost_ir_sample(FrostIR *s, float input)
     sum = frost_ir_dot(0.0f, s->coefficients, s->history + s->position, first);
     sum = frost_ir_dot(sum, s->coefficients + first, s->history + taps - 1, taps - first);
 #endif
-    if (++s->position == taps) {
+    ++s->position;
+    if (s->position == taps) {
         s->position = 0;
     }
     return sum;
@@ -253,7 +262,8 @@ FROST_HOT FROST_CORE void frost_ir_dot8(const float *c, const float *h, unsigned
         a5 += cc * r5;
         a6 += cc * r6;
         a7 += cc * r7;
-        if (++k >= taps) {
+        ++k;
+        if (k >= taps) {
             break;
         }
         r7 = r6;
@@ -357,7 +367,8 @@ FROST_HOT void frost_ir_pair(FrostIR *s, float input0, float input1, float *outp
      * Split at the ring seam, with four coefficients per loop branch. */
 #define FROST_IR_PAIR_TAP(C, H)                                                                    \
     do {                                                                                           \
-        float coefficient = (C), value = (H);                                                      \
+        float coefficient = (C);                                                                   \
+        float value = (H);                                                                         \
         a += coefficient * value;                                                                  \
         b += coefficient * previous;                                                               \
         previous = value;                                                                          \
@@ -393,7 +404,8 @@ FROST_HOT void frost_ir_pair(FrostIR *s, float input0, float input1, float *outp
         next = 0;
     }
     s->history[next] = input1;
-    if (++next == taps) {
+    ++next;
+    if (next == taps) {
         next = 0;
     }
     s->position = next;
@@ -462,7 +474,9 @@ FROST_IR_FFT_CODE FROST_CORE FROST_NOINLINE void frost_ir_fft64_dif(float *z, co
     unsigned j;
     unsigned n;
     unsigned step;
-    for (half = 32u, step = 4u; half; half >>= 1, step <<= 1) {
+    half = 32u;
+    step = 4u;
+    while (half) {
         for (j = 0; j < half; ++j) {
             const float wr = w[j * step];
             const float wi = w[j * step + 1u];
@@ -481,6 +495,8 @@ FROST_IR_FFT_CODE FROST_CORE FROST_NOINLINE void frost_ir_fft64_dif(float *z, co
                 b[1] = dr * wi + di * wr;
             }
         }
+        half >>= 1;
+        step <<= 1;
     }
 }
 /* frame (128 real samples) -> packed spectrum out; scratch receives the FFT. */
@@ -588,7 +604,8 @@ FrostIRFFT *frost_ir_fft_of(const FrostIR *s)
 }
 FROST_COLD int frost_ir_bind_fft(FrostIR *s, FrostIRFFT *workspace)
 {
-    unsigned i, slot = FROST_IR_FFT_BINDINGS;
+    unsigned i;
+    unsigned slot = FROST_IR_FFT_BINDINGS;
 #ifdef FROST_IR_FFT_SPLIT_SPECTRUM
     if (workspace && !workspace->spectrum) {
         return 0;
@@ -656,7 +673,8 @@ void frost_ir_fft_push(FrostIRFFT *f, float input)
 {
     f->frame[FROST_IR_FFT_BLOCK + f->fill] = input;
     f->dirty = 1;
-    if (++f->fill == FROST_IR_FFT_BLOCK) {
+    ++f->fill;
+    if (f->fill == FROST_IR_FFT_BLOCK) {
         f->fill = 0;
         frost_ir_fft_advance(f);
     }
@@ -677,7 +695,8 @@ FROST_IR_FFT_CODE FROST_CORE void frost_ir_fft_block(FrostIR *s, const float *in
         const float x = input[i];
         f->frame[FROST_IR_FFT_BLOCK + i] = x;
         s->history[position] = x;
-        if (++position == taps) {
+        ++position;
+        if (position == taps) {
             position = 0;
         }
     }
@@ -687,7 +706,8 @@ FROST_IR_FFT_CODE FROST_CORE void frost_ir_fft_block(FrostIR *s, const float *in
     for (k = 0; k < FROST_IR_FFT_SIZE; ++k) {
         z[k] = 0.0f;
     }
-    for (p = 0, slot = f->head; p < parts; ++p) {
+    slot = f->head;
+    for (p = 0; p < parts; ++p) {
         const float *x = f->input[slot];
         const float *h = f->spectrum[p];
         z[0] += x[0] * h[0];
@@ -696,7 +716,8 @@ FROST_IR_FFT_CODE FROST_CORE void frost_ir_fft_block(FrostIR *s, const float *in
             z[k] += x[k] * h[k] - x[k + 1] * h[k + 1];
             z[k + 1] += x[k] * h[k + 1] + x[k + 1] * h[k];
         }
-        if (++slot == parts) {
+        ++slot;
+        if (slot == parts) {
             slot = 0;
         }
     }
@@ -770,7 +791,10 @@ frost_ir_cut_block(float *state, float low, float high, const float *in, float *
     if (!lo && !hi) {
         mark.u = FROST_IR_CUT_MARK;
         state[0] = mark.f;
-        state[1] = state[2] = state[3] = state[4] = 0.0f;
+        state[4] = 0.0f;
+        state[3] = 0.0f;
+        state[2] = 0.0f;
+        state[1] = 0.0f;
 #if defined(FROST_LARGE_CODE) && defined(FROST_CONTROL_SCHEDULER) && defined(__arm__) &&           \
     defined(GP5_FIRMWARE) && !defined(FROST_HOT_RAM)
         /* Keep the cutoff kernel's established LARGE footprint. */

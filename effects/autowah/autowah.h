@@ -1,7 +1,11 @@
 #ifndef FROST_AUTOWAH_H
 #define FROST_AUTOWAH_H
 typedef struct {
-    float env, z[4], phase, g[2], damping;
+    float env;
+    float z[4];
+    float phase;
+    float g[2];
+    float damping;
     unsigned n;
     float sub;
 } FrostAutowah; /* sub: INSTR BASS clean lows */

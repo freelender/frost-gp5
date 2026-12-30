@@ -32,8 +32,10 @@ typedef char FrostAntDelayFits[(FROST_ANTDLY_MAX_H + 2u <= FROST_ANTDLY_WORDS) ?
 typedef struct {
     FrostDelay *ring;
     FrostDelayRate rate;
-    float distance, lp[2];
-    unsigned pos, valid;
+    float distance;
+    float lp[2];
+    unsigned pos;
+    unsigned valid;
 } FrostAntDelay;
 void frost_antdly_reset(FrostAntDelay *s);
 float frost_antdly_sample(FrostAntDelay *s, float x, const float *p);

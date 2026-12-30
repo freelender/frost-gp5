@@ -28,19 +28,28 @@
  * HOLD goes OFF and ON again. With the filter faded out (ENGAGE released) the output is the input,
  * bit for bit. No buffer, no workspace. */
 typedef struct {
-    float low[3], band[3]; /* the three state-variable filters */
-    float f[3], g[3];      /* their coefficients and levels, refreshed every 16 samples */
-    float ramp;            /* 0 = VOWEL, 1 = TARGET */
-    float blend;           /* 0 dry .. 1 filter, the 4 ms edge (ENGAGE) */
-    float env;             /* picking envelope (TOUCH) */
-    unsigned tick;         /* samples, for the refresh and the 64-sample flush */
-    int armed;             /* HOLD has been seen off since the reset */
+    /* the three state-variable filters */
+    float low[3];
+    float band[3];
+    /* their coefficients and levels, refreshed every 16 samples */
+    float f[3];
+    float g[3];
+    float ramp;    /* 0 = VOWEL, 1 = TARGET */
+    float blend;   /* 0 dry .. 1 filter, the 4 ms edge (ENGAGE) */
+    float env;     /* picking envelope (TOUCH) */
+    unsigned tick; /* samples, for the refresh and the 64-sample flush */
+    int armed;     /* HOLD has been seen off since the reset */
     /* 2026-12-17: the knob-derived values of the last call, keyed by the knobs. While a knob moves
      * the engine calls the sample entry, a one-sample block, 64 times a block with the same
      * parameters (engine/effect.c frost_instance_edit); recomputing two exp2 and a divide on each
      * call took FORMANT from ~20k to ~80k cycles a block for ~1.5 s after every edit (pedal). */
-    float k_res, k_shift, k_glide; /* p[3], p[6], p[2] the values below were made from */
-    float k_e, k_scale, k_rstep;
+    /* p[3], p[6], p[2] the values below were made from */
+    float k_res;
+    float k_shift;
+    float k_glide;
+    float k_e;
+    float k_scale;
+    float k_rstep;
     unsigned k_valid; /* bit 0 RES, 1 SHIFT, 2 GLIDE: 0 after a reset */
 } FrostFormant;
 void frost_formant_reset(FrostFormant *s);

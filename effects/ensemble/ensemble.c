@@ -18,7 +18,10 @@ void frost_ensemble_reset(FrostEnsemble *s)
     s->wr = 0u;
     s->c = 0.0f;
     s->s = 1.0f; /* the original's sweep starts at pi / 2 */
-    s->air_prev = s->air_even = s->air_odd = s->blp = 0.0f;
+    s->blp = 0.0f;
+    s->air_odd = 0.0f;
+    s->air_even = 0.0f;
+    s->air_prev = 0.0f;
     s->count = 0u;
     if (s->buf) {
         for (i = 0; i <= EN_MASK; ++i) {
@@ -39,7 +42,11 @@ en_voice(const int16_t *buf, unsigned wr, float off)
     float a;
     float b;
     float c;
-    off = off < 1.0f ? 1.0f : off > 2040.0f ? 2040.0f : off;
+    if (off < 1.0f) {
+        off = 1.0f;
+    } else if (off > 2040.0f) {
+        off = 2040.0f;
+    }
     n0 = (unsigned)off;
     f = off - (float)n0;
     a = (float)buf[(wr - n0 + 1u) & EN_MASK];
@@ -61,10 +68,10 @@ FROST_HOT FROST_NOINLINE FROST_OVL(ensemble) void frost_ensemble_block(
     const float B
     = frost_clampf(p[1] * 0.01f, 0.0f, 1.0f);
     const float wet = frost_clampf(p[2] * 0.01f, 0.0f, 1.0f);
+    /* the original's speed, radians per sample */
     const float w = A * A * A * 0.00091875f;
     const float w2 = w * w;
-    const float /* the original's speed, radians per sample */
-        rc = 1.0f - w2 * (0.5f - w2 * (1.0f / 24.0f));
+    const float rc = 1.0f - w2 * (0.5f - w2 * (1.0f / 24.0f));
     const float rs = w * (1.0f - w2 * (1.0f / 6.0f));
     const float range = frost_clampf(B * B * B * 435.37415f, 0.0f, 408.0f);
     const float mod = range * wet;
@@ -124,7 +131,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(ensemble) void frost_ensemble_block(
         sn = sn * rc + c * rs;
         c = v;
         wr = (wr + 1u) & EN_MASK;
-        if (!(++cnt & 63u)) {
+        ++cnt;
+        if (!(cnt & 63u)) {
             const float g = 1.5f - 0.5f * (c * c + sn * sn);
             c *= g;
             sn *= g;

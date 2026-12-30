@@ -31,7 +31,10 @@ typedef struct
     __attribute__((may_alias))
 #endif
 {
-    uint32_t pos, now, next, fade;
+    uint32_t pos;
+    uint32_t now;
+    uint32_t next;
+    uint32_t fade;
 } Rv6Pre;
 void r16_rv6_predelay(FrostReverb16 *s, float *u, unsigned n);
 void frost_16_rv6_reset(FrostReverbModel16 *s);

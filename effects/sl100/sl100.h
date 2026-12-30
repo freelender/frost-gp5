@@ -8,7 +8,20 @@
  * CLEAN BRT, CRUNCH, CRUNCH BRT, LEAD), GAIN, BASS, MID, TREBLE, PRESENCE,
  * MASTER, LEVEL. State fits FrostEffectState; no workspace. */
 typedef struct {
-    float hp_in, tight, hp[3], miller[3], low, mid, pres, bass, aa[2], dc, env, prev, bright, zero;
+    float hp_in;
+    float tight;
+    float hp[3];
+    float miller[3];
+    float low;
+    float mid;
+    float pres;
+    float bass;
+    float aa[2];
+    float dc;
+    float env;
+    float prev;
+    float bright;
+    float zero;
     uint32_t channel; /* 0 clean, 1 crunch, 2 lead; 3 = not set yet */
 } FrostSl100;
 void frost_sl100_reset(FrostSl100 *s);

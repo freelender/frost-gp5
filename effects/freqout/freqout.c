@@ -29,7 +29,9 @@ static inline __attribute__((always_inline)) float fo_sin01(float phase)
 
 void frost_freqout_reset(FrostFreqout *s)
 {
-    s->lp1 = s->lp2 = s->hp1 = 0.0f;
+    s->hp1 = 0.0f;
+    s->lp2 = 0.0f;
+    s->lp1 = 0.0f;
     s->since_zc = 0;
     s->last_period = 0;
     s->prev_pos = 0;
@@ -38,8 +40,10 @@ void frost_freqout_reset(FrostFreqout *s)
     s->osc_phase = 0.0f;
     s->osc_inc = 0.0f;
     s->svf_f = 0.0f;
-    s->svf_bp = s->svf_lp = 0.0f;
-    s->env_fast = s->env_slow = 0.0f;
+    s->svf_lp = 0.0f;
+    s->svf_bp = 0.0f;
+    s->env_slow = 0.0f;
+    s->env_fast = 0.0f;
     s->onset = 0.0f;
     s->sus = 0.0f;
     s->count = 0u;
@@ -54,17 +58,24 @@ FROST_HOT FROST_NOINLINE FROST_OVL(freqout) void frost_freqout_block(
     const float drive = 1.0f + 2.0f * g;
     const float ceil = 0.5f * g;
     const float t = frost_clampf(p[1] * 0.01f, 0.0f, 1.0f);
+    /* 40 ms .. 1.8 s, 40 -> about 0.47 s */
     const float onset_sec = 0.04f + 1.76f * t * (0.35f + 0.65f * t);
-    const float /* 40 ms .. 1.8 s, 40 -> about 0.47 s */
-        up = 1.0f / (onset_sec * FROST_FS);
+    const float up = 1.0f / (onset_sec * FROST_FS);
     const float dn = 2.5f * up;
-    const int type = p[2] >= 5.5f   ? 6
-                     : p[2] >= 4.5f ? 5
-                     : p[2] >= 3.5f ? 4
-                     : p[2] >= 2.5f ? 3
-                     : p[2] >= 1.5f ? 2
-                     : p[2] >= 0.5f ? 1
-                                    : 0;
+    int type = 0;
+    if (p[2] >= 5.5f) {
+        type = 6;
+    } else if (p[2] >= 4.5f) {
+        type = 5;
+    } else if (p[2] >= 3.5f) {
+        type = 4;
+    } else if (p[2] >= 2.5f) {
+        type = 3;
+    } else if (p[2] >= 1.5f) {
+        type = 2;
+    } else if (p[2] >= 0.5f) {
+        type = 1;
+    }
     const int dry = p[3] < 0.5f;
     const float a_lp = frost_onepole(520.0f);
     const float a_hp = frost_onepole(65.0f);
@@ -98,7 +109,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(freqout) void frost_freqout_block(
         float det;
         int32_t now;
         /* note and pick */
-        ef += (ax > ef ? a_att : a_rel) * (ax - ef);
+        const float coef = ax > ef ? a_att : a_rel;
+        ef += coef * (ax - ef);
         es += a_slow * (ef - es);
         if (ef > FO_PICK && ef > 2.1f * es) {
             on *= 0.85f; /* a new pick restarts the swell */
@@ -133,12 +145,22 @@ FROST_HOT FROST_NOINLINE FROST_OVL(freqout) void frost_freqout_block(
                         harm = 3.0f;
                     } else if (type == 4) {
                         harm = 5.0f;
-                    } else if (type == 5) {
-                        harm = f0 < 150.0f ? 2.0f : ef > 0.08f ? 3.0f : 1.0f; /* NAT LOW */
-                    } else {
-                        harm = on < 0.35f                    ? 2.0f
-                               : (on > 0.75f && f0 < 320.0f) ? 5.0f
-                                                             : 3.0f; /* NAT HI */
+                    } else if (type == 5) { /* NAT LOW */
+                        if (f0 < 150.0f) {
+                            harm = 2.0f;
+                        } else if (ef > 0.08f) {
+                            harm = 3.0f;
+                        } else {
+                            harm = 1.0f;
+                        }
+                    } else { /* NAT HI */
+                        if (on < 0.35f) {
+                            harm = 2.0f;
+                        } else if (on > 0.75f && f0 < 320.0f) {
+                            harm = 5.0f;
+                        } else {
+                            harm = 3.0f;
+                        }
                     }
                     fh = frost_clampf(f0 * harm, 40.0f, 3600.0f);
                     inc = fh * (1.0f / FROST_FS);
@@ -184,7 +206,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(freqout) void frost_freqout_block(
             ph -= 1.0f;
         }
         if (sus <= 0.0001f || g <= 0.0f) {
-            bp = lp = 0.0f;
+            lp = 0.0f;
+            bp = 0.0f;
             y[i] = dry ? xi : 0.0f;
         } else {
             float hp;
@@ -197,22 +220,26 @@ FROST_HOT FROST_NOINLINE FROST_OVL(freqout) void frost_freqout_block(
             v = (0.45f * bp + 0.22f * fo_sin01(ph)) * drive;
             v = frost_clampf(v, -1.5f, 1.5f);
             v = v - 0.14814815f * v * v * v; /* cubic soft clip, 1 at 1.5 */
-            if (dry) { /* 2026-12-19 (Discord, clipping): the harmonic gets the headroom the guitar
-                          leaves, ~2 x its envelope */
+            if (dry) {
+                /* 2026-12-19 (Discord, clipping): the harmonic gets the headroom the guitar
+                 * leaves, ~2 x its envelope */
                 /* 2026-12-19 (issue #69): and never more than this sample leaves, since the
                  * envelope lags a transient */
                 float room = 0.98f - 2.0f * ef;
                 float now_room = 0.98f - ax;
+                float level;
                 room = now_room < room ? now_room : room;
                 room = room < 0.0f ? 0.0f : room;
-                out = sw * sus * (ceil < room ? ceil : room) * v;
+                level = ceil < room ? ceil : room;
+                out = sw * sus * level * v;
                 y[i] = xi + out;
             } else {
                 out = sw * sus * ceil * v;
                 y[i] = out;
             }
         }
-        if (!((++cnt) & 63u)) {
+        ++cnt;
+        if (!(cnt & 63u)) {
             lp1 = fo_flush(lp1);
             lp2 = fo_flush(lp2);
             hp1 = fo_flush(hp1);

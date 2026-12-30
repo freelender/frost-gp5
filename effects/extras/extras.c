@@ -29,9 +29,14 @@ FROST_HOT FROST_NOINLINE FROST_OVL(rotary) void frost_rotary_block(
     unsigned m;
     unsigned pos = s->pos;
     const unsigned bass = frost_bass_on(p[4]);
-    const float fast = p[0] > 1.5f ? 1.4f : p[0] > 0.5f ? 1.0f : 0.0f;
-    const float /* TURBO: horn 9.2 Hz, drum 8.0 Hz */
-        depth = p[1] * 0.01f;
+    /* TURBO: horn 9.2 Hz, drum 8.0 Hz */
+    float fast = 0.0f;
+    if (p[0] > 1.5f) {
+        fast = 1.4f;
+    } else if (p[0] > 0.5f) {
+        fast = 1.0f;
+    }
+    const float depth = p[1] * 0.01f;
     const float bal = p[2] * 0.01f;
     const float level = frost_level(p[3]);
     const float gs = bass ? frost_onepole(120.0f) : 0.0f;
@@ -162,9 +167,10 @@ FROST_HOT FROST_NOINLINE FROST_OVL(crusher) void frost_crusher_block(
 {
     FrostCrusher *s = (FrostCrusher *)state;
     unsigned i;
+    /* RATE in kHz */
     const float inc = p[1] * (1000.0f / FROST_FS);
     const float q = frost_exp2(p[0] - 1.0f);
-    const float mix = p[2] * 0.01f; /* RATE in kHz */
+    const float mix = p[2] * 0.01f;
     float acc = s->acc;
     float held = s->held;
     (void)p_start;
@@ -173,7 +179,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(crusher) void frost_crusher_block(
         acc += inc;
         if (acc >= 1.0f) {
             float v = frost_clampf(xi, -1.0f, 1.0f) * q;
-            int k = (int)(v < 0.0f ? v - 0.5f : v + 0.5f);
+            const float rounded = v < 0.0f ? v - 0.5f : v + 0.5f;
+            int k = (int)rounded;
             held = (float)k / q;
             acc -= (float)(int)acc;
         }
@@ -196,7 +203,8 @@ float frost_crusher_sample(FrostCrusher *s, float x, const float *p)
 void frost_harmtrem_reset(FrostHarmTrem *s)
 {
     memset(s, 0, sizeof(*s));
-    s->gl = s->gh = 1.0f;
+    s->gh = 1.0f;
+    s->gl = 1.0f;
 }
 /* One call a block (2026-12-15), the sine inlined; the per-sample entry is a one-sample block. */
 FROST_HOT FROST_NOINLINE FROST_OVL(harmtrem) void frost_harmtrem_block(
@@ -268,9 +276,9 @@ static inline __attribute__((always_inline)) float muff_step(float x,
                                                              float *a0,
                                                              float *a2)
 {
-    float y = frost_hp(in_hp, x, 0.00520871499f);
+    float y = frost_hp(in_hp, x, 0.00520871499f); /* frost_onepole(40) */
     float lo;
-    float hi; /* frost_onepole(40) */
+    float hi;
     y = frost_soft_clip_aa(a0, drive * y);
     y = frost_lp(mid, y, 0.395587232f); /* frost_onepole(5000) */
     y = frost_soft_clip_aa(a2, 6.0f * y);
@@ -359,8 +367,9 @@ FROST_HOT FROST_NOINLINE FROST_OVL(swell) void frost_swell_block(
     for (i = 0; i < n; ++i) {
         const float xi = x[i];
         const float a = frost_absf(xi);
-        env += (a - env) *
-               (a > env ? 0.0204147938f : 0.00034913039f); /* ~1 ms attack, ~60 ms release */
+        /* ~1 ms attack, ~60 ms release */
+        const float coef = a > env ? 0.0204147938f : 0.00034913039f;
+        env += (a - env) * coef;
         if (env < half) {
             gain = 0.0f;
         } else if (gain < 1.0f) {

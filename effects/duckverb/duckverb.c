@@ -4,8 +4,8 @@
 #include "../../engine/hot_code.h"
 #include "../../engine/stereo.h"
 #include "../../engine/overlay_far_on.h"
-#if FROST_RING_PARTS /* the pedal: from here to the small module, this is module duckverb_ring     \
-                        (see below) */
+/* the pedal: from here to the small module, this is module duckverb_ring (see below) */
+#if FROST_RING_PARTS
 #define DUCKVERB_OVL FROST_OVL(duckverb_ring)
 #define frost_duckverb_block frost_duckverb_ring_block
 #define frost_duckverb_sample frost_duckverb_ring_sample
@@ -21,7 +21,8 @@ void frost_duckverb_reset(FrostDuckverb *s)
     s->ring = r;
     s->dir = 1.0f;
     if (r) {
-        r->position = r->valid = 0;
+        r->valid = 0;
+        r->position = 0;
         frost_dr_reset(&r->rate);
     }
 }
@@ -62,9 +63,9 @@ typedef char DvClearCovers[(DV_CLEAR * DV_CLEAR_STEP * 2u >= FROST_DUCKVERB_WORD
 #define DV_TONEX 0.033f
 #define DV_IN 0.25f /* excitation into each line (REVERB's) */
 #ifndef DV_OUTG
-#define DV_OUTG                                                                                    \
-    3.0f /* wet level: the tank is quiet (0.25 in, 0.25 out); the tail ends up about 0.5 x a       \
-            steady phrase at DECAY 60 */
+/* wet level: the tank is quiet (0.25 in, 0.25 out); the tail ends up about 0.5 x a steady phrase
+ * at DECAY 60 */
+#define DV_OUTG 3.0f
 #endif
 #define DV_SCALE 8192.0f /* +/- 4.0 full scale */
 

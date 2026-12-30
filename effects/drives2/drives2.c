@@ -83,7 +83,8 @@ sd1_core(FrostDrive2 *s, float x, float g, float a_bw, float tb, float lv)
     v = frost_lp(&s->z[1], v, a_bw);
     y = v >= 0.0f ? v * (1.0f / 0.45f) : v * (1.0f / 0.9f);
     y = frost_soft_clip_aa(&s->z[2], y);
-    y = x + (y >= 0.0f ? 0.45f : 0.9f) * y;
+    const float amount = y >= 0.0f ? 0.45f : 0.9f;
+    y = x + amount * y;
     lp = frost_lp(&s->z[4], y, frost_onepole(1000.0f));
     out = lp + tb * (y - lp);
     out = frost_lp(&s->z[5], out, frost_onepole(8000.0f));
@@ -264,8 +265,9 @@ FROST_HOT FROST_NOINLINE FROST_OVL(hm2) void frost_hm2_block(
         s->z[21] = frost_db_to_gain(dh);
         /* Boosts are partly level-compensated (half of HIGH, a quarter of LOW)
          * so 100/100 stays loud but inside the output rail. */
-        s->z[22] =
-            frost_db_to_gain(-0.5f * (dh > 0.0f ? dh : 0.0f) - 0.25f * (dl > 0.0f ? dl : 0.0f));
+        const float high_boost = dh > 0.0f ? dh : 0.0f;
+        const float low_boost = dl > 0.0f ? dl : 0.0f;
+        s->z[22] = frost_db_to_gain(-0.5f * high_boost - 0.25f * low_boost);
     }
     g = s->z[17];
     kl = s->z[19];
@@ -313,8 +315,9 @@ fz2_step(FrostDrive2 *s, float x, unsigned mode, float g, float gb, float gt, fl
         v = 1.5f * frost_soft_clip_aa(&s->z[1], h * g * (1.0f / 1.5f));
     } else {
         v = h * g;
-        v = frost_soft_clip_aa(
-            &s->z[1], v >= 0.0f ? v : v * (1.0f / 0.6f)); /* biased stage: lower knee one way */
+        const float biased =
+            v >= 0.0f ? v : v * (1.0f / 0.6f); /* biased stage: lower knee one way */
+        v = frost_soft_clip_aa(&s->z[1], biased);
         if (v < 0.0f) {
             v *= 0.6f;
         }
@@ -335,7 +338,12 @@ FROST_HOT FROST_NOINLINE FROST_OVL(fz2) void frost_fz2_block(
     void *state, const float *xs, float *ys, unsigned n, const float *p, const float *p_start)
 {
     FrostDrive2 *s = (FrostDrive2 *)state;
-    unsigned mode = p[4] > 1.5f ? 2u : p[4] > 0.5f ? 1u : 0u;
+    unsigned mode = 0u;
+    if (p[4] > 1.5f) {
+        mode = 2u;
+    } else if (p[4] > 0.5f) {
+        mode = 1u;
+    }
     float g;
     float gb;
     float gt;

@@ -18,21 +18,25 @@
  * sits at 0xAC90 = (0x2B << 10) + 0x90, like 0x11490 = (0x45 << 10) + 0x90 and 0x10490 before.
  * Any other count moves the boot region. */
 #define FROST_DELAY_WORDS 22088u
-#define FROST_DELAY_RESET_BASE                                                                     \
-    0xAC00u /* offsetof(FrostDelay,position) - 0x90 (engine/effect.c delay_reset) */
+/* offsetof(FrostDelay,position) - 0x90 (engine/effect.c delay_reset) */
+#define FROST_DELAY_RESET_BASE 0xAC00u
 /* Half-rate state of the int16 delays (in the shared ring, so instance sizes and the
  * chain layout stay as they are): phase, the two previous inputs, and the last three
  * half-rate echo samples of each output stream (a; b: PING's second stream). */
 typedef struct {
     uint32_t phase;
-    float x1, x2, a[3], b[3];
+    float x1;
+    float x2;
+    float a[3];
+    float b[3];
 } FrostDelayRate;
 typedef struct {
     union {
         uint16_t half[FROST_DELAY_SAMPLES];
         int16_t pcm[FROST_DELAY_WORDS];
     } line;
-    unsigned position, valid;
+    unsigned position;
+    unsigned valid;
     float distance;
     FrostDelayRate rate;
 } FrostDelay;
@@ -45,20 +49,24 @@ typedef struct {
  * (distance 0) after an echo was recorded, starts an empty view. One 4-byte pointer: LARGE had 4
  * bytes left. */
 typedef struct {
-    unsigned start, pos, valid;
+    unsigned start;
+    unsigned pos;
+    unsigned valid;
     FrostDelayRate rate;
 } FrostRingView;
-extern const unsigned
-    *frost_ring_owner; /* the owner's FrostInstance (its type first), or 0: no tail delay */
+/* the owner's FrostInstance (its type first), or 0: no tail delay */
+extern const unsigned *frost_ring_owner;
 #define FROST_RING_OWNER_TARGET 1u /* FrostInstance.target, in words (engine/effect.h checks) */
-#define FROST_RING_OWNER_STATE                                                                     \
-    24u /* FrostInstance.state (the owner's ring pointer first), in words */
+/* FrostInstance.state (the owner's ring pointer first), in words */
+#define FROST_RING_OWNER_STATE 24u
 /* The ring an int16 echo path works in for one block: the shared ring's start and header (one
  * delay-class block) or the free end beside an owner (a tail delay). Copied in and out once a
  * block. */
 typedef struct {
     int16_t *pcm;
-    unsigned pos, valid, len;
+    unsigned pos;
+    unsigned valid;
+    unsigned len;
 } FrostRingRun;
 #include "../../engine/metadata.h"
 typedef char FrostRingWords[(FROST_RING_WORDS == FROST_DELAY_WORDS) ? 1 : -1];
@@ -116,9 +124,11 @@ static inline __attribute__((always_inline)) void frost_dr_reset(FrostDelayRate 
 {
     unsigned i;
     r->phase = 0;
-    r->x1 = r->x2 = 0.0f;
+    r->x2 = 0.0f;
+    r->x1 = 0.0f;
     for (i = 0; i < 3; ++i) {
-        r->a[i] = r->b[i] = 0.0f;
+        r->b[i] = 0.0f;
+        r->a[i] = 0.0f;
     }
 }
 /* The tail delay's words and length for this block: refreshes the view when the owner's room moved
@@ -134,7 +144,8 @@ frost_ring_view(FrostRingView *v, unsigned tail, unsigned fresh, unsigned *len)
     const unsigned start = frost_ring_room_start(room, q);
     if ((fresh && v->valid) || v->start != start) {
         v->start = start;
-        v->pos = v->valid = 0;
+        v->valid = 0;
+        v->pos = 0;
         frost_dr_reset(&v->rate);
     } /* fresh: a reset (distance 0) since the last echo was recorded */
     *len = frost_ring_tail_len(tail, start);
@@ -144,11 +155,8 @@ frost_ring_view(FrostRingView *v, unsigned tail, unsigned fresh, unsigned *len)
  * copied its tail into every case): FROST_RING_VIEW_FN(dd3,FROST_DD3) defines frost_ring_view_dd3
  * in DIGI's overlay module. */
 #if defined(__arm__) && defined(GP5_FIRMWARE) && defined(__GNUC__)
-#define FROST_RING_COLD                                                                            \
-    __attribute__((optimize(                                                                       \
-        "Os", "no-tree-loop-distribute-patterns"))) /* one attribute: a second undoes the first    \
-                                                       (the ring views take FROST_OVL_OS,          \
-                                                       engine/hot_code.h) */
+/* one attribute: a second undoes the first (the ring views take FROST_OVL_OS, engine/hot_code.h) */
+#define FROST_RING_COLD __attribute__((optimize("Os", "no-tree-loop-distribute-patterns")))
 #else
 #define FROST_RING_COLD
 #endif
@@ -168,9 +176,8 @@ frost_ring_view(FrostRingView *v, unsigned tail, unsigned fresh, unsigned *len)
 #if (defined(FROST_OVERLAYS) && defined(FROST_LARGE_CODE) && defined(__arm__) &&                   \
      defined(GP5_FIRMWARE)) ||                                                                     \
     defined(FROST_RING_PARTS_TEST)
-#define FROST_RING_PARTS                                                                           \
-    1 /* FROST_RING_PARTS_TEST: a host build that runs the small kernels                           \
-         (tests/test_ring_parts.py) */
+/* FROST_RING_PARTS_TEST: a host build that runs the small kernels (tests/test_ring_parts.py) */
+#define FROST_RING_PARTS 1
 #else
 #define FROST_RING_PARTS 0
 #endif

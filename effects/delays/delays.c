@@ -3,8 +3,8 @@
 #include "../../engine/hot_code.h"
 #include "../../engine/overlay_far_on.h"
 FROST_RING_VIEW_FN(dd3, FROST_DD3) /* the tail delay's ring view (delay.h) */
-#if FROST_RING_PARTS /* the pedal: from here to the small module, this is module dm2_ring (see     \
-                        below) */
+/* the pedal: from here to the small module, this is module dm2_ring (see below) */
+#if FROST_RING_PARTS
 #define DM2_OVL FROST_OVL(dm2_ring)
 #define frost_dm2_block frost_dm2_ring_block
 #define frost_dm2_sample frost_dm2_ring_sample
@@ -19,11 +19,15 @@ FROST_RING_VIEW_FN(dm2, FROST_DM2) /* the tail delay's ring view (delay.h) */
 #endif
 void frost_dd3_reset(FrostDD3 *s)
 {
-    s->distance = s->hold_length = s->hold_position = 0.0f;
-    s->lp[0] = s->lp[1] = 0.0f;
+    s->hold_position = 0.0f;
+    s->hold_length = 0.0f;
+    s->distance = 0.0f;
+    s->lp[1] = 0.0f;
+    s->lp[0] = 0.0f;
     s->holding = 0;
     if (s->ring) {
-        s->ring->position = s->ring->valid = 0;
+        s->ring->valid = 0;
+        s->ring->position = 0;
         s->ring->distance = 0.0f;
         frost_dr_reset(&s->ring->rate);
     }
@@ -81,7 +85,14 @@ static inline __attribute__((always_inline)) float dd3_glide_h(float distance, f
         return desired;
     }
     if (step < 0.25f && step > -0.25f) {
-        step = d > 0.25f ? 0.25f : d < -0.25f ? -0.25f : d; /* slew ratio: unchanged */
+        /* slew ratio: unchanged */
+        if (d > 0.25f) {
+            step = 0.25f;
+        } else if (d < -0.25f) {
+            step = -0.25f;
+        } else {
+            step = d;
+        }
     }
     return distance + step;
 }
@@ -127,7 +138,8 @@ dd3_echo_h(FrostDD3 *s, FrostRingRun *m, float u, float desired, float fb, unsig
         if (s->hold_length - s->hold_position < DD3_SEAM_H) {
             g *= (s->hold_length - s->hold_position) * (1.0f / DD3_SEAM_H);
         }
-        if (++s->hold_position >= s->hold_length) {
+        ++s->hold_position;
+        if (s->hold_position >= s->hold_length) {
             s->hold_position = 0.0f;
         }
         return frost_lp(&s->lp[1], frost_lp(&s->lp[0], echo * g, a), a);
@@ -135,7 +147,8 @@ dd3_echo_h(FrostDD3 *s, FrostRingRun *m, float u, float desired, float fb, unsig
     s->holding = 0;
     echo = frost_lp(&s->lp[1], frost_lp(&s->lp[0], dd3_tap_local(m, s->distance), a), a);
     m->pcm[m->pos] = frost_pcm16(u + fb * echo);
-    if (++m->pos == m->len) {
+    ++m->pos;
+    if (m->pos == m->len) {
         m->pos = 0;
     }
     if (m->valid < m->len) {
@@ -221,10 +234,14 @@ float frost_dd3_sample(FrostDD3 *s, float x, const float *p)
 }
 void frost_dm2_reset(FrostDM2 *s)
 {
-    s->distance = s->hp = s->phase = 0.0f;
-    s->lp[0] = s->lp[1] = 0.0f;
+    s->phase = 0.0f;
+    s->hp = 0.0f;
+    s->distance = 0.0f;
+    s->lp[1] = 0.0f;
+    s->lp[0] = 0.0f;
     if (s->ring) {
-        s->ring->position = s->ring->valid = 0;
+        s->ring->valid = 0;
+        s->ring->position = 0;
         s->ring->distance = 0.0f;
     }
 }
@@ -268,11 +285,10 @@ __attribute__((used)) static float (*volatile frost_far_dm2_tap)(const FrostDela
  * the same output. */
 #define DM2_RING 8192u
 #define DM2_TICK 16u
-#define DM2_BRIGHT                                                                                 \
-    1.025f /* cutoff factor: the treble the half-rate linear read takes at each repeat */
-#define DM2_MAKEUP                                                                                 \
-    1.0057f /* passband loss of the mapped 80 Hz high-pass; without it INTENS 100 no longer        \
-               self-oscillates */
+/* cutoff factor: the treble the half-rate linear read takes at each repeat */
+#define DM2_BRIGHT 1.025f
+/* passband loss of the mapped 80 Hz high-pass; without it INTENS 100 no longer self-oscillates */
+#define DM2_MAKEUP 1.0057f
 FROST_HOT FROST_NOINLINE DM2_OVL void frost_dm2_block(
     void *state, const float *x, float *y, unsigned n, const float *p, const float *p_start)
 {

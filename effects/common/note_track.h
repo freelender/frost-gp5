@@ -21,20 +21,21 @@
 #define FROST_NT_FLOOR 3e-5f  /* hysteresis on a silent detector */
 #define FROST_NT_MINPER 26u   /* 1.8 kHz: a shorter period is a stray crossing */
 #define FROST_NT_MAXPER 1197u /* 40 Hz: a longer one is a pause, not a note */
-#define FROST_NT_WEAK                                                                              \
-    0.05f /* the low detector's level, of the high one's, under which the high one may take over   \
-           */
-#define FROST_NT_SPLIT                                                                             \
-    (330.0f / FROST_FS) /* ... if it hears a note above 330 Hz (cycles a sample) */
+/* the low detector's level, of the high one's, under which the high one may take over */
+#define FROST_NT_WEAK 0.05f
+/* ... if it hears a note above 330 Hz (cycles a sample) */
+#define FROST_NT_SPLIT (330.0f / FROST_FS)
 typedef struct {
-    float z[4];        /* the two low-pass biquads */
-    float fe;          /* detector level (sets the hysteresis) */
-    float sq;          /* comparator, +1 / -1 */
-    float dl;          /* previous detector sample */
-    float frac;        /* how far past the last crossing its sample was, 0..1 */
-    float per[3];      /* the last three periods, samples */
-    float target, inv; /* 1 / median period (cycles a sample) and the median period */
-    uint32_t count;    /* whole samples since the last rising crossing */
+    float z[4];   /* the two low-pass biquads */
+    float fe;     /* detector level (sets the hysteresis) */
+    float sq;     /* comparator, +1 / -1 */
+    float dl;     /* previous detector sample */
+    float frac;   /* how far past the last crossing its sample was, 0..1 */
+    float per[3]; /* the last three periods, samples */
+    /* 1 / median period (cycles a sample) and the median period */
+    float target;
+    float inv;
+    uint32_t count; /* whole samples since the last rising crossing */
 } FrostNoteTrack;
 static inline __attribute__((always_inline)) void frost_nt_reset(FrostNoteTrack *t)
 {
@@ -42,9 +43,13 @@ static inline __attribute__((always_inline)) void frost_nt_reset(FrostNoteTrack 
     for (k = 0; k < 4u; ++k) {
         t->z[k] = 0.0f;
     }
-    t->fe = t->dl = t->frac = 0.0f;
+    t->frac = 0.0f;
+    t->dl = 0.0f;
+    t->fe = 0.0f;
     t->sq = -1.0f;
-    t->per[0] = t->per[1] = t->per[2] = 400.0f;
+    t->per[2] = 400.0f;
+    t->per[1] = 400.0f;
+    t->per[0] = 400.0f;
     t->target = 1.0f / 400.0f;
     t->inv = 400.0f;
     t->count = 0;
@@ -70,7 +75,7 @@ static inline __attribute__((always_inline)) unsigned frost_nt_step(
     float hy;
     d = frost_nt_lp(t->z, d, b0, a1, a2);
     d = frost_nt_lp(t->z + 2, d, c0, c1, c2);
-    t->fe += (1.0f / (0.01f * FROST_FS)) * ((d < 0.0f ? -d : d) - t->fe);
+    t->fe += (1.0f / (0.01f * FROST_FS)) * (frost_absf(d) - t->fe);
     ++t->count;
     hy = FROST_NT_HYST * t->fe + FROST_NT_FLOOR;
     if (t->sq < 0.0f) {

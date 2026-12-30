@@ -10,11 +10,15 @@
  * needs mono, or is a stereo effect itself, the two stay in the middle (engine/chain.c
  * frost_side_route). The switch is a 23 ms crossfade; AMP A and AMP B are 0..150, 100 = unity. */
 #define FROST_SPLIT_STEP (1.0f / 1024.0f)
-#define FROST_SPLIT_PENDING                                                                        \
-    2u /* frost_line_used bit: path A waits in frost_split.a (bit 0: frost_line_tap) */
+/* frost_line_used bit: path A waits in frost_split.a (bit 0: frost_line_tap) */
+#define FROST_SPLIT_PENDING 2u
 typedef struct {
-    float a[64];          /* path A in this block, at its level */
-    float b0, b1, w0, w1; /* path B's level and the width, at the start and end of the block */
-    unsigned wide;        /* the route lets WIDTH work */
+    float a[64]; /* path A in this block, at its level */
+    /* path B's level and the width, at the start and end of the block */
+    float b0;
+    float b1;
+    float w0;
+    float w1;
+    unsigned wide; /* the route lets WIDTH work */
 } FrostSplit;
 #endif

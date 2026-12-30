@@ -59,18 +59,24 @@ static inline __attribute__((always_inline)) uint32_t st_next(uint32_t r)
 
 void frost_steps_reset(FrostSteps *s)
 {
-    s->loop[0] = s->loop[1] = 0;
+    s->loop[1] = 0;
+    s->loop[0] = 0;
     s->phase = 0;
     s->rng = 0x9E3779B9u;
     s->last = 16u;
     s->held = 0;
     s->pattern = ST_PATTERNS;
     s->tick = 0;
-    s->low = s->band = 0.0f;
+    s->band = 0.0f;
+    s->low = 0.0f;
     s->lev = 0.0f;
     s->f = 0.0f;
-    s->k_freq = s->k_reso = s->k_glide = 0.0f;
-    s->k_base = s->k_q = s->k_a = 0.0f;
+    s->k_glide = 0.0f;
+    s->k_reso = 0.0f;
+    s->k_freq = 0.0f;
+    s->k_a = 0.0f;
+    s->k_q = 0.0f;
+    s->k_base = 0.0f;
     s->k_valid = 0;
 }
 
@@ -82,10 +88,17 @@ FROST_HOT FROST_NOINLINE FROST_OVL(steps) void frost_steps_block(
 {
     FrostSteps *s = (FrostSteps *)state;
     unsigned i;
-    const unsigned len = p[0] < 0.5f ? 4u : p[0] < 1.5f ? 8u : 16u;
-    const unsigned pat = p[1] >= (float)(ST_PATTERNS - 1u) ? ST_PATTERNS - 1u
-                         : p[1] <= 0.0f                    ? 0u
-                                                           : (unsigned)(p[1] + 0.5f);
+    const unsigned len = p[0] < 0.5f   ? 4u /* STEPS 4 */
+                         : p[0] < 1.5f ? 8u /* STEPS 8 */
+                                       : 16u;
+    unsigned pat;
+    if (p[1] >= (float)(ST_PATTERNS - 1u)) {
+        pat = ST_PATTERNS - 1u;
+    } else if (p[1] <= 0.0f) {
+        pat = 0u;
+    } else {
+        pat = (unsigned)(p[1] + 0.5f);
+    }
     const unsigned bp = p[7] > 0.5f;
     const unsigned stride = (ST_CONTOURS >> pat) & 1u ? 16u / len : 1u;
     const uint32_t inc = (uint32_t)(frost_clampf(p[2], 0.25f, 10.0f) *
@@ -105,13 +118,19 @@ FROST_HOT FROST_NOINLINE FROST_OVL(steps) void frost_steps_block(
     const float base = s->k_base;
     const float q = s->k_q;
     const float a = s->k_a;
+    /* octaves per level */
     const float depth = frost_clampf(p[4], 0.0f, 100.0f) * (ST_OCTAVES / (100.0f * 15.0f));
-    const float /* octaves per level */
-        top = ST_TOP / base;
-    const float gain = bp ? ST_BP_MAKEUP * q : (q >= 0.7071068f ? 1.0f : q * 1.4142136f);
-    const float /* band-pass: peak gain 1.6;
-                                                                       low-pass: tamed resonance */
-        mix = frost_clampf(p[8], 0.0f, 100.0f) * 0.01f;
+    const float top = ST_TOP / base;
+    /* band-pass: peak gain 1.6; low-pass: tamed resonance */
+    float gain;
+    if (bp) {
+        gain = ST_BP_MAKEUP * q;
+    } else if (q >= 0.7071068f) {
+        gain = 1.0f;
+    } else {
+        gain = q * 1.4142136f;
+    }
+    const float mix = frost_clampf(p[8], 0.0f, 100.0f) * 0.01f;
     float low = s->low;
     float band = s->band;
     float lev = s->lev;
@@ -134,9 +153,13 @@ FROST_HOT FROST_NOINLINE FROST_OVL(steps) void frost_steps_block(
         s->loop[1] = (uint32_t)(l >> 32);
     }
     s->pattern = pat;
-    levels = pat == ST_RND_LOOP ? ((uint64_t)s->loop[1] << 32 | s->loop[0])
-             : pat == ST_RANDOM ? 0
-                                : st_patterns[pat];
+    if (pat == ST_RND_LOOP) {
+        levels = (uint64_t)s->loop[1] << 32 | s->loop[0];
+    } else if (pat == ST_RANDOM) {
+        levels = 0;
+    } else {
+        levels = st_patterns[pat];
+    }
     for (i = 0; i < n; ++i) {
         const unsigned six = phase >> 28;
         const unsigned step = (six & (len - 1u)) * stride;
@@ -165,10 +188,12 @@ FROST_HOT FROST_NOINLINE FROST_OVL(steps) void frost_steps_block(
             low += f * band;
             h = xi - low - q * band;
             band += f * h;
-            wet = gain * (bp ? band : low);
+            const float tap = bp ? band : low;
+            wet = gain * tap;
             y[i] = xi + mix * (wet - xi);
         }
-        if (!(++tick & 63u)) {
+        ++tick;
+        if (!(tick & 63u)) {
             low = st_flush(low);
             band = st_flush(band);
         }

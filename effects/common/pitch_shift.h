@@ -42,8 +42,10 @@
 typedef struct {
     int16_t pcm[FROST_PS_N];
     int16_t dec[FROST_PS_ND];
-    uint32_t pos, hold;
-    float acc, spare;
+    uint32_t pos;
+    uint32_t hold;
+    float acc;
+    float spare;
 } FrostPsHistory;
 #define FROST_PS_INLINE static inline __attribute__((always_inline))
 
@@ -73,7 +75,13 @@ FROST_PS_INLINE float frost_ps_rsqrt(float x)
  * E3..B3, so it stays at 2. */
 FROST_PS_INLINE unsigned frost_ps_up_every(float ratio)
 {
-    return ratio < 1.5f ? 8u : ratio < 1.75f ? 4u : 2u;
+    unsigned every = 2u;
+    if (ratio < 1.5f) {
+        every = 8u;
+    } else if (ratio < 1.75f) {
+        every = 4u;
+    }
+    return every;
 }
 FROST_PS_INLINE int16_t frost_ps_q(float v)
 #if defined(__arm__) && defined(GP5_FIRMWARE)
@@ -89,7 +97,11 @@ FROST_PS_INLINE int16_t frost_ps_q(float v)
 #else
 {
     v *= FROST_PS_SCALE;
-    v = v > 32767.0f ? 32767.0f : v < -32767.0f ? -32767.0f : v;
+    if (v > 32767.0f) {
+        v = 32767.0f;
+    } else if (v < -32767.0f) {
+        v = -32767.0f;
+    }
     return (int16_t)(v >= 0.0f ? v + 0.5f : v - 0.5f);
 }
 #endif
@@ -100,7 +112,8 @@ FROST_PS_INLINE float frost_ps_u2f(uint64_t u)
 }
 FROST_PS_INLINE float frost_ps_l2f(int64_t x)
 {
-    float f = frost_ps_u2f(x < 0 ? (uint64_t)0 - (uint64_t)x : (uint64_t)x);
+    const uint64_t magnitude = x < 0 ? (uint64_t)0 - (uint64_t)x : (uint64_t)x;
+    float f = frost_ps_u2f(magnitude);
     return x < 0 ? -f : f;
 }
 /* Zero n bytes (a multiple of 4) with one small loop: reset functions run
@@ -117,7 +130,10 @@ FROST_PS_INLINE void frost_ps_zero(void *p, unsigned n)
 /* Per-slot filter state; write positions live in the history (h->pos =
  * next full-rate write index, h->hold = onset hold-off, h->acc = decimation sum). */
 typedef struct {
-    float aa[2], lp[2], fast, slow;
+    float aa[2];
+    float lp[2];
+    float fast;
+    float slow;
 } FrostPsInput;
 FROST_PS_INLINE void frost_ps_input_reset(FrostPsInput *s, FrostPsHistory *h)
 {
@@ -128,39 +144,68 @@ FROST_PS_INLINE void frost_ps_input_reset(FrostPsInput *s, FrostPsHistory *h)
     for (i = 0; i < FROST_PS_ND; ++i) {
         h->dec[i] = 0;
     }
-    h->pos = h->hold = 0;
-    h->acc = h->spare = 0.0f;
-    s->aa[0] = s->aa[1] = s->lp[0] = s->lp[1] = s->fast = s->slow = 0.0f;
+    h->hold = 0;
+    h->pos = 0;
+    h->spare = 0.0f;
+    h->acc = 0.0f;
+    s->slow = 0.0f;
+    s->fast = 0.0f;
+    s->lp[1] = 0.0f;
+    s->lp[0] = 0.0f;
+    s->aa[1] = 0.0f;
+    s->aa[0] = 0.0f;
 }
 /* ---- splicer ---- */
 enum { FROST_PS_IDLE, FROST_PS_COARSE, FROST_PS_FINE };
 typedef struct {
-    float d, d_old, score, left, right,
-        last; /* score: best correlation while searching; last: the splice's during its fade */
-    uint16_t fade, fade_len, cand, best, lo, hi;
-    uint8_t state, right_pending;
+    float d;
+    float d_old;
+    float score;
+    float left;
+    float right;
+    /* score: best correlation while searching; last: the splice's during its fade */
+    float last;
+    uint16_t fade;
+    uint16_t fade_len;
+    uint16_t cand;
+    uint16_t best;
+    uint16_t lo;
+    uint16_t hi;
+    uint8_t state;
+    uint8_t right_pending;
     uint16_t resume; /* raising: the candidate a forced scan stopped at (the next scan goes on from
                         there); 0 none */
 } FrostPsSplicer;
 typedef struct {
-    float ratio;         /* read speed: < 1 lowers, > 1 raises the pitch */
-    float dmin, dmax;    /* head distance band (dmax <= N - window - 16) */
-    unsigned jmin, jmax; /* jump range in samples (multiples of 8) */
-    float good;          /* correlation taken as a clean splice */
-    unsigned every;      /* coarse candidates: one every `every` samples (power of 2) */
-    unsigned phase;      /* sample offset of this splicer's search slots (spreads two voices) */
-    unsigned refresh;    /* lowering: re-measure the best jump on every other search slot */
-    unsigned fade_min, fade_max;
+    float ratio; /* read speed: < 1 lowers, > 1 raises the pitch */
+    /* head distance band (dmax <= N - window - 16) */
+    float dmin;
+    float dmax;
+    /* jump range in samples (multiples of 8) */
+    unsigned jmin;
+    unsigned jmax;
+    float good;       /* correlation taken as a clean splice */
+    unsigned every;   /* coarse candidates: one every `every` samples (power of 2) */
+    unsigned phase;   /* sample offset of this splicer's search slots (spreads two voices) */
+    unsigned refresh; /* lowering: re-measure the best jump on every other search slot */
+    unsigned fade_min;
+    unsigned fade_max;
 } FrostPsConfig;
 FROST_PS_INLINE void frost_ps_splicer_reset(FrostPsSplicer *s, float d)
 {
     s->d = d;
     s->d_old = d;
     s->score = 1.0f;
-    s->left = s->right = s->last = 0.0f;
-    s->fade = s->fade_len = 0;
+    s->last = 0.0f;
+    s->right = 0.0f;
+    s->left = 0.0f;
+    s->fade_len = 0;
+    s->fade = 0;
     s->state = FROST_PS_IDLE;
-    s->cand = s->best = s->lo = s->hi = 0;
+    s->hi = 0;
+    s->lo = 0;
+    s->best = 0;
+    s->cand = 0;
     s->right_pending = 0;
     s->resume = 0;
 }
@@ -183,7 +228,8 @@ FROST_PS_INLINE void frost_ps_jump(FrostPsSplicer *s, float d, unsigned fade)
     s->d_old = s->d;
     s->d = d;
     s->last = 0.0f;
-    s->fade = s->fade_len = (uint16_t)fade;
+    s->fade_len = (uint16_t)fade;
+    s->fade = s->fade_len;
     s->state = FROST_PS_IDLE;
 }
 #endif

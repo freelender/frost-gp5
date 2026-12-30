@@ -10,7 +10,9 @@ void frost_acoustic_reset(FrostAcoustic *s)
 }
 /* Coefficients once a block; frost_svf's divide 1/(1+g(g+damping)) is one of them (h). */
 typedef struct {
-    float g, h, d;
+    float g;
+    float h;
+    float d;
 } AcSvf;
 static inline __attribute__((always_inline)) void ac_svf_set(AcSvf *c, float hz, float damping)
 {
@@ -44,13 +46,20 @@ FROST_HOT FROST_NOINLINE FROST_OVL(acoustic) void frost_acoustic_block(
     const float s_att = frost_time_ms(18.0f);
     const float s_rel = frost_time_ms(65.0f);
     const float body_gain = (0.15f + 1.25f * body) * (mode == 2 ? 0.28f : 1.0f);
-    const float low_gain = body_gain * (mode == 1 ? 0.85f : 0.65f) * 0.22f;
+    const float low_scale = mode == 1 ? 0.85f : 0.65f;
+    const float low_gain = body_gain * low_scale * 0.22f;
     const float wood_gain = body_gain * 0.65f * 0.28f;
-    const float box_gain = (mode == 2 ? 0.42f : 0.72f) * 1.1f;
+    const float box_scale = mode == 2 ? 0.42f : 0.72f;
+    const float box_gain = box_scale * 1.1f;
     const float edge_gain = 2.0f * top - 0.65f;
-    const float onset_gain = top * (mode == 3 ? 1.5f : 0.55f);
-    const float presence_gain = (mode == 2 ? 0.65f : mode == 3 ? 0.35f : 0.12f) * top * 0.8f;
-    const float excite_gain = top * (mode == 3 ? 0.45f : 0.25f);
+    const float onset_scale = mode == 3 ? 1.5f : 0.55f;
+    const float onset_gain = top * onset_scale;
+    const float presence_scale = mode == 2   ? 0.65f /* piezo */
+                                 : mode == 3 ? 0.35f /* enhance */
+                                             : 0.12f;
+    const float presence_gain = presence_scale * top * 0.8f;
+    const float excite_scale = mode == 3 ? 0.45f : 0.25f;
+    const float excite_gain = top * excite_scale;
     AcSvf low;
     AcSvf wood;
     AcSvf box;
@@ -75,10 +84,18 @@ FROST_HOT FROST_NOINLINE FROST_OVL(acoustic) void frost_acoustic_block(
     /* Body air/wood modes, driven in parallel. Normalize each band by its
      * damping so BODY changes resonance amount rather than runaway gain.
      * Moderate Q leaves a short woody decay, not a wah-like sustained peak. */
-    ac_svf_set(&low, mode == 1 ? 95.0f : mode == 2 ? 150.0f : 110.0f, 0.22f);
-    ac_svf_set(&wood, mode == 1 ? 190.0f : mode == 2 ? 310.0f : 235.0f, 0.28f);
-    ac_svf_set(&box, mode == 2 ? 1100.0f : 800.0f, 1.1f);
-    ac_svf_set(&pres, mode == 2 ? 2400.0f : 3200.0f, 0.8f);
+    const float low_hz = mode == 1   ? 95.0f  /* jumbo */
+                         : mode == 2 ? 150.0f /* piezo */
+                                     : 110.0f;
+    ac_svf_set(&low, low_hz, 0.22f);
+    const float wood_hz = mode == 1   ? 190.0f /* jumbo */
+                          : mode == 2 ? 310.0f /* piezo */
+                                      : 235.0f;
+    ac_svf_set(&wood, wood_hz, 0.28f);
+    const float box_hz = mode == 2 ? 1100.0f : 800.0f;
+    ac_svf_set(&box, box_hz, 1.1f);
+    const float pres_hz = mode == 2 ? 2400.0f : 3200.0f;
+    ac_svf_set(&pres, pres_hz, 0.8f);
     for (i = 0; i < n; ++i) {
         const float dry = in[i];
         float x = frost_hp(&hp, dry, frost_onepole(65.0f));

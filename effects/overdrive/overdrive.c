@@ -2,7 +2,9 @@
 #include "../../engine/hot_code.h"
 void frost_overdrive_reset(FrostOverdrive *s)
 {
-    s->previous = s->highpass = s->tone = 0.0f;
+    s->tone = 0.0f;
+    s->highpass = 0.0f;
+    s->previous = 0.0f;
 }
 FROST_HOT float frost_overdrive_sample(FrostOverdrive *s, float input, const float *p)
 {

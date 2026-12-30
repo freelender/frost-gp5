@@ -7,8 +7,8 @@ static inline __attribute__((always_inline)) float ba_flush(float v)
 {
     return (v < 1e-20f && v > -1e-20f) ? 0.0f : v;
 }
-#define BA_BIAS                                                                                    \
-    0.15f           /* clipper offset: the negative half is also 4.4 dB softer, so even harmonics */
+/* clipper offset: the negative half is also 4.4 dB softer, so even harmonics */
+#define BA_BIAS 0.15f
 #define BA_PRE 0.7f /* the lows below ~80 Hz go into the clipper 10.5 dB down ... */
 #ifndef BA_MAKEUP_A
 #define BA_MAKEUP_A -0.832f /* makeup dB = A + B*DRIVE + C*DRIVE^2 */
@@ -19,7 +19,13 @@ static inline __attribute__((always_inline)) float ba_flush(float v)
 void frost_bassamp_reset(FrostBassAmp *s)
 {
     unsigned i;
-    s->hp = s->pre = s->post = s->dcx = s->dcy = s->lp1 = s->lp2 = 0.0f;
+    s->lp2 = 0.0f;
+    s->lp1 = 0.0f;
+    s->dcy = 0.0f;
+    s->dcx = 0.0f;
+    s->post = 0.0f;
+    s->pre = 0.0f;
+    s->hp = 0.0f;
     s->aa = BA_BIAS; /* the clipper rests at its bias */
     for (i = 0; i < 6u; ++i) {
         s->z[i] = 0.0f;
@@ -88,20 +94,23 @@ FROST_HOT FROST_NOINLINE FROST_OVL(bassamp) void frost_bassamp_block(
     unsigned i;
     float c0;
     float zz = BA_BIAS;
-    const float drive = 1.5f * frost_exp2(p[0] * 0.06f), /* 1.5 .. 96 */
+    const float drive = 1.5f * frost_exp2(p[0] * 0.06f); /* 1.5 .. 96 */
 #ifdef BA_RAW
-        makeup = 1.0f,
+    const float makeup = 1.0f;
 #else
-        /* Loudness makeup, fitted on a synthetic finger and slap bass line and 41 / 82 Hz sines
-         * (2026-12-14; build with -DBA_RAW to refit): the wet path stays within about 3 dB of the
-         * dry one over DRIVE. */
-        makeup = frost_exp2(0.16609640f *
-                            (BA_MAKEUP_A + BA_MAKEUP_B * p[0] + BA_MAKEUP_C * p[0] * p[0])),
+    /* Loudness makeup, fitted on a synthetic finger and slap bass line and 41 / 82 Hz sines
+     * (2026-12-14; build with -DBA_RAW to refit): the wet path stays within about 3 dB of the
+     * dry one over DRIVE. */
+    const float makeup =
+        frost_exp2(0.16609640f * (BA_MAKEUP_A + BA_MAKEUP_B * p[0] + BA_MAKEUP_C * p[0] * p[0]));
 #endif
-                blend = p[1] * 0.01f, level = frost_level(p[5]), a_hp = frost_onepole(30.0f),
-                a_pre = frost_onepole(80.0f), a_lp = frost_onepole(6500.0f),
-                k_post = 1.0f / (1.0f - BA_PRE * a_pre),
-                k_prev = BA_PRE * (1.0f - a_pre); /* the exact inverse of the pre-emphasis */
+    const float blend = p[1] * 0.01f;
+    const float level = frost_level(p[5]);
+    const float a_hp = frost_onepole(30.0f);
+    const float a_pre = frost_onepole(80.0f);
+    const float a_lp = frost_onepole(6500.0f);
+    const float k_post = 1.0f / (1.0f - BA_PRE * a_pre);
+    const float k_prev = BA_PRE * (1.0f - a_pre); /* the exact inverse of the pre-emphasis */
     const unsigned on0 = p[2] != 50.0f;
     const unsigned on1 = p[3] != 50.0f;
     const unsigned on2 = p[4] != 50.0f;
@@ -157,13 +166,17 @@ FROST_HOT FROST_NOINLINE FROST_OVL(bassamp) void frost_bassamp_block(
         s->z[i] = ba_flush(s->z[i]);
     }
     if (!on0) {
-        s->z[0] = s->z[1] = 0.0f; /* a band back at 50 starts clean when it returns */
+        /* a band back at 50 starts clean when it returns */
+        s->z[1] = 0.0f;
+        s->z[0] = 0.0f;
     }
     if (!on1) {
-        s->z[2] = s->z[3] = 0.0f;
+        s->z[3] = 0.0f;
+        s->z[2] = 0.0f;
     }
     if (!on2) {
-        s->z[4] = s->z[5] = 0.0f;
+        s->z[5] = 0.0f;
+        s->z[4] = 0.0f;
     }
     s->hp = ba_flush(hp);
     s->pre = ba_flush(pre);

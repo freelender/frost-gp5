@@ -9,7 +9,8 @@
 typedef struct {
     int16_t *buf;
     unsigned wr;
-    float hp_z, lp_z;
+    float hp_z;
+    float lp_z;
     float aa;
     float env;
     int armed; /* HOLD has been seen off since the reset */

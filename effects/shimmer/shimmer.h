@@ -57,8 +57,24 @@
 typedef char FrostShimmerRingFits[(FROST_SHIMMER_WORDS <= FROST_DELAY_WORDS) ? 1 : -1];
 typedef struct {
     FrostDelay *ring;
-    float lp[18], lfo, dir, lfo2, dir2, uh, ol, pl, os, sl, sw, sv;
-    unsigned n, n2, ph, clear, hq, jit[3];
+    float lp[18];
+    float lfo;
+    float dir;
+    float lfo2;
+    float dir2;
+    float uh;
+    float ol;
+    float pl;
+    float os;
+    float sl;
+    float sw;
+    float sv;
+    unsigned n;
+    unsigned n2;
+    unsigned ph;
+    unsigned clear;
+    unsigned hq;
+    unsigned jit[3];
 } FrostShimmer;
 void frost_shimmer_reset(FrostShimmer *s);
 float frost_shimmer_sample(FrostShimmer *s, float x, const float *p);

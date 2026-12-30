@@ -45,7 +45,8 @@ FROST_XCODE_TAIL_APPEND FROST_COLD void frost_pad_reset(FrostPad *s)
     s->rng = 1u;
     s->armed = 1u;
     if (r) {
-        r->position = r->valid = 0;
+        r->valid = 0;
+        r->position = 0;
         frost_dr_reset(&r->rate);
     }
 }
@@ -115,15 +116,15 @@ FROST_HOT FROST_NOINLINE FROST_OVL(pad) void frost_pad_block(
     const float fall_s = 0.020f * frost_exp2(p[2] * 0.076439f);
     const float a_rise = 1.0f / (1.0f + rise_s * SPD_FS);
     const float a_fall = 1.0f / (1.0f + fall_s * SPD_FS);
+    /* 800 Hz .. 16 kHz at half rate (the doubled frequency) */
     const float a_tone = frost_onepole(1600.0f * frost_exp2(p[3] * 0.043219f));
-    const float /* 800 Hz .. 16 kHz at half rate (the doubled frequency) */
-        a_hp = frost_onepole(200.0f);
-    const float /* 100 Hz at half rate */
-        level = frost_clampf(p[4] * 0.01f, 0.0f, 1.0f);
+    /* 100 Hz at half rate */
+    const float a_hp = frost_onepole(200.0f);
+    const float level = frost_clampf(p[4] * 0.01f, 0.0f, 1.0f);
     const float o_rate = 1.0f / (frost_clampf(3.0f * rise_s, 0.05f, 0.25f) * SPD_FS);
-    const float /* SWEEP: the coefficient from SPD_SW_TOP down to 2^-(5 SWEEP) of it along a cube of
-                 * the LFO (close to exponential over five octaves); damping 1.3 .. 0.4 */
-        sweep = frost_clampf(p[8] * 0.01f, 0.0f, 1.0f);
+    /* SWEEP: the coefficient from SPD_SW_TOP down to 2^-(5 SWEEP) of it along a cube of the LFO
+     * (close to exponential over five octaves); damping 1.3 .. 0.4 */
+    const float sweep = frost_clampf(p[8] * 0.01f, 0.0f, 1.0f);
     const float sw_lo = SPD_SW_TOP * frost_exp2(-5.0f * sweep);
     const float sw_span = SPD_SW_TOP - sw_lo;
     const float sw_q = 1.3f - 0.9f * sweep;
@@ -163,8 +164,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(pad) void frost_pad_block(
     float sbp = s->sbp;
     float slfo = s->slfo;
     (void)p_start;
-    if (s->clear < SPD_CLEAR) { /* after a reset: clear the workspace in pieces, dry only (per
-                                   sample, so block == sample) */
+    /* after a reset: clear the workspace in pieces, dry only (per sample, so block == sample) */
+    if (s->clear < SPD_CLEAR) {
         uint32_t *w = (uint32_t *)(void *)b;
         unsigned k = SPD_CLEAR - s->clear;
         unsigned from;
@@ -216,7 +217,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(pad) void frost_pad_block(
             last = he;
             if (autoon) { /* a new pick attack captures again, unless HOLD keeps the pad */
                 const float a = __builtin_fabsf(u);
-                fast += (a > fast ? SPD_ATT : SPD_REL) * (a - fast);
+                const float follow = a > fast ? SPD_ATT : SPD_REL;
+                fast += follow * (a - fast);
                 slow += SPD_SLOW * (a - slow);
                 if (!armed) {
                     armed = fast <= 1.25f * slow;
@@ -226,8 +228,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(pad) void frost_pad_block(
                     armed = 0u;
                 }
             }
-            if (oenv ==
-                0.0f) { /* record into the other ring, unless the old pad still plays from it */
+            /* record into the other ring, unless the old pad still plays from it */
+            if (oenv == 0.0f) {
                 float in = stack ? u + SPD_STACK * fb : u;
                 spd_wr(b, ((play ^ 1u) * FROST_PAD_LEN) + rec, in);
                 ref += SPD_MS * (in * in - ref);
@@ -236,22 +238,26 @@ FROST_HOT FROST_NOINLINE FROST_OVL(pad) void frost_pad_block(
                 }
             }
             rec = (rec + 1u) & SPD_M;
-            if (pend && !--pend && fill >= FROST_PAD_LEN) {
-                if (env > SPD_QUIET) {
-                    oseam = seam;
-                    oenv = env * gain;
-                    ostep = oenv * o_rate;
+            if (pend) {
+                --pend;
+                if (!pend && fill >= FROST_PAD_LEN) {
+                    if (env > SPD_QUIET) {
+                        oseam = seam;
+                        oenv = env * gain;
+                        ostep = oenv * o_rate;
+                    }
+                    play ^= 1u;
+                    seam = rec;
+                    env = 0.0f;
+                    fill = 0u;
+                    want = ref;
+                    power = ref;
+                    aim = 1.0f;
+                    gain = 1.0f;
                 }
-                play ^= 1u;
-                seam = rec;
-                env = 0.0f;
-                fill = 0u;
-                want = ref;
-                power = ref;
-                gain = aim = 1.0f;
             }
-            on = he &&
-                 (autoon || !pend); /* AUTO keeps the pad sounding while the next capture waits */
+            /* AUTO keeps the pad sounding while the next capture waits */
+            on = he && (autoon || !pend);
             env += on ? a_rise * (1.0f - env) : -a_fall * env;
             if (!on && env < SPD_QUIET) {
                 env = 0.0f;
@@ -328,8 +334,15 @@ FROST_HOT FROST_NOINLINE FROST_OVL(pad) void frost_pad_block(
                 fb = 0.0f;
                 goto core_done;
             } /* no pad: nothing to add */
-            else if (!--tail) {
-                tone = hp = side = slp = sbp = 0.0f;
+            else {
+                --tail;
+                if (!tail) {
+                    sbp = 0.0f;
+                    slp = 0.0f;
+                    side = 0.0f;
+                    hp = 0.0f;
+                    tone = 0.0f;
+                }
             }
             fb = mid;
             lfo += SPD_LFO;
@@ -370,10 +383,12 @@ FROST_HOT FROST_NOINLINE FROST_OVL(pad) void frost_pad_block(
         }
     }
     if (!(tone > -8.0f && tone < 8.0f)) {
-        tone = hp = 0.0f;
+        hp = 0.0f;
+        tone = 0.0f;
     }
     if (!(slp > -8.0f && slp < 8.0f)) {
-        slp = sbp = 0.0f;
+        sbp = 0.0f;
+        slp = 0.0f;
     }
     s->rec = rec;
     s->play = play;

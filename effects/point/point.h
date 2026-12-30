@@ -26,8 +26,10 @@
  * reach further), LEVEL 0..100 (50 = unity).
  * No workspace. */
 typedef struct {
-    float nib[2], nob[2]; /* fast and slow followers, one per bank */
-    unsigned count;       /* samples processed: the bank and the flush */
+    /* fast and slow followers, one per bank */
+    float nib[2];
+    float nob[2];
+    unsigned count; /* samples processed: the bank and the flush */
 } FrostPoint;
 void frost_point_reset(FrostPoint *s);
 float frost_point_sample(FrostPoint *s, float x, const float *p);

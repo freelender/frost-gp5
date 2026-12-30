@@ -67,21 +67,22 @@ FROST_HOT FROST_NOINLINE FROST_OVL(octavia) void frost_octavia_block(
     void *state, const float *x, float *y, unsigned n, const float *p, const float *p_start)
 {
     FrostOctavia *s = (FrostOctavia *)state;
+    /* 6..45 dB */
     const float g = 2.0f * frost_exp2(p[0] * 0.065f);
-    const float /* 6..45 dB */
-        oct = p[1] * 0.01f;
+    const float oct = p[1] * 0.01f;
     const float dry = 0.66666667f * g * (1.0f - oct);
+    /* the octave of a rectified sine is 7 dB below it */
     const float wet = 0.66666667f * g * 2.0f * oct;
-    const float /* the octave of a rectified sine is 7 dB below it */
-        a_hp = frost_onepole(120.0f);
+    const float a_hp = frost_onepole(120.0f);
     const float a_lp = frost_onepole(1500.0f);
+    /* 100 Hz at the doubled rate */
     const float a_r = frost_onepole(50.0f);
-    const float /* 100 Hz at the doubled rate */
-        a_tone = frost_onepole(800.0f * frost_exp2(p[2] * 0.035f));
-    const float /* Loudness makeup in dB, fitted on guitar notes (2026-12-12): near the guitar's
-                 * level at DRIVE 0, about 8 dB over it at DRIVE 100, whatever OCTAVE is. 0.25: the
-                 * decimation filter's gain. */
-        out = 0.25f * frost_db_to_gain(-1.0f + p[0] * (0.0017f * p[0] - 0.32f)) * frost_level(p[3]);
+    const float a_tone = frost_onepole(800.0f * frost_exp2(p[2] * 0.035f));
+    /* Loudness makeup in dB, fitted on guitar notes (2026-12-12): near the guitar's level at
+     * DRIVE 0, about 8 dB over it at DRIVE 100, whatever OCTAVE is. 0.25: the decimation
+     * filter's gain. */
+    const float out =
+        0.25f * frost_db_to_gain(-1.0f + p[0] * (0.0017f * p[0] - 0.32f)) * frost_level(p[3]);
     float hp = s->hp;
     float lp = s->lp;
     float x1 = s->x1;

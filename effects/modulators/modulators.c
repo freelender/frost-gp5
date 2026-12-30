@@ -11,7 +11,10 @@ void frost_phase90_reset(FrostPhase90 *s)
     for (i = 0; i < 4; ++i) {
         s->ap[i] = 0.0f;
     }
-    s->fb = s->phase = s->c = s->blp = 0.0f;
+    s->blp = 0.0f;
+    s->c = 0.0f;
+    s->phase = 0.0f;
+    s->fb = 0.0f;
     s->n = 0;
 }
 /* Phase 90-style: four JFET-controlled first-order allpass stages swept
@@ -48,7 +51,9 @@ FROST_HOT FROST_NOINLINE FROST_OVL(phase90) void frost_phase90_block(
         float y;
         float in = xi;
         /* Break frequency updated at an 8-sample control rate (<= 10 Hz LFO). */
-        if (!(k++ & 7u)) {
+        const unsigned at = k;
+        ++k;
+        if (!(at & 7u)) {
             float u = 0.5f + 0.5f * frost_triangle01(phase);
             c = frost_allpass_coef(floor * frost_exp2(3.807f * u));
         }
@@ -87,9 +92,13 @@ void frost_univibe_reset(FrostUniVibe *s)
 {
     unsigned i;
     for (i = 0; i < 4; ++i) {
-        s->ap[i] = s->c[i] = 0.0f;
+        s->c[i] = 0.0f;
+        s->ap[i] = 0.0f;
     }
-    s->lamp = s->phase = s->lp = s->blp = 0.0f;
+    s->blp = 0.0f;
+    s->lp = 0.0f;
+    s->phase = 0.0f;
+    s->lamp = 0.0f;
     s->n = 0;
 }
 /* Uni-Vibe-style: an LFO drives a lamp whose thermal lag (fast heat, slower
@@ -148,8 +157,10 @@ FROST_HOT FROST_NOINLINE FROST_OVL(univibe) void frost_univibe_block(
             c3 = frost_allpass_coef(frost_clampf(VIBE_HZ(4.7e-9f) * e, 1.0f, 16000.0f));
             drive = 0.5f + 0.5f * frost_sin01(s->phase);
             target = drive * drive * depth;
-            s->lamp +=
-                (target - s->lamp) * (target > s->lamp ? VIBE_LAMP(0.0045f) : VIBE_LAMP(0.0009f));
+            {
+                const float lag = target > s->lamp ? VIBE_LAMP(0.0045f) : VIBE_LAMP(0.0009f);
+                s->lamp += (target - s->lamp) * lag;
+            }
             s->phase = frost_phase_advance(s->phase, (float)VIBE_STEP * p[0]);
         }
         end = i + VIBE_STEP - (k & (VIBE_STEP - 1u));
@@ -179,7 +190,10 @@ FROST_HOT FROST_NOINLINE FROST_OVL(univibe) void frost_univibe_block(
             y = frost_allpass1(&a2, y, c2);
             y = frost_allpass1(&a3, y, c3);
             y = frost_lp(&lp, y, frost_onepole(9000.0f));
-            out[i] = frost_rail(((bass ? blp + dry * in : dry * xi) + wet * y) * vol, 8.0f);
+            {
+                const float direct = bass ? blp + dry * in : dry * xi;
+                out[i] = frost_rail((direct + wet * y) * vol, 8.0f);
+            }
         }
     }
     s->ap[0] = a0;
@@ -244,11 +258,17 @@ float frost_tr2_sample(FrostTR2 *s, float x, const float *p)
 /* ---- ring-based bucket-brigade style models --------------------------- */
 void frost_modstate_reset(FrostModState *s)
 {
-    s->phase = s->distance = s->rise = s->fb = 0.0f;
-    s->lp[0] = s->lp[1] = 0.0f;
+    s->fb = 0.0f;
+    s->rise = 0.0f;
+    s->distance = 0.0f;
+    s->phase = 0.0f;
+    s->lp[1] = 0.0f;
+    s->lp[0] = 0.0f;
     if (s->ring) {
-        s->ring->position = s->ring->valid = 0;
-        s->ring->phase = s->ring->distance = 0.0f;
+        s->ring->valid = 0;
+        s->ring->position = 0;
+        s->ring->distance = 0.0f;
+        s->ring->phase = 0.0f;
     }
 }
 static float ring_tap(const FrostModulation *m, unsigned d)
@@ -284,7 +304,8 @@ FROST_LARGE_ONLY static void ring_write(FrostModState *s, float v)
 {
     FrostModulation *m = s->ring;
     m->line.samples[m->position] = frost_rail(v, 4.0f);
-    if (++m->position == FROST_MOD_SAMPLES) {
+    ++m->position;
+    if (m->position == FROST_MOD_SAMPLES) {
         m->position = 0;
     }
     if (m->valid < FROST_MOD_SAMPLES) {
@@ -330,8 +351,11 @@ frost_ce2_sample(FrostModState *s, float x, const float *p)
  * (bit-identical). */
 typedef struct {
     float *line;
-    unsigned pos, valid;
-    float distance, lp0, lp1;
+    unsigned pos;
+    unsigned valid;
+    float distance;
+    float lp0;
+    float lp1;
 } FrostModCursor;
 #define MOD_AI static inline __attribute__((always_inline))
 MOD_AI void mod_cursor_load(FrostModCursor *c, const FrostModState *s)
@@ -385,7 +409,8 @@ MOD_AI float mod_read(FrostModCursor *c, float desired)
 MOD_AI void mod_write(FrostModCursor *c, float v)
 {
     c->line[c->pos] = frost_rail(v, 4.0f);
-    if (++c->pos == FROST_MOD_SAMPLES) {
+    ++c->pos;
+    if (c->pos == FROST_MOD_SAMPLES) {
         c->pos = 0;
     }
     if (c->valid < FROST_MOD_SAMPLES) {
@@ -472,7 +497,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(m117) void frost_m117_block(
     for (i = 0; i < n; ++i) {
         const float xi = x[i];
         const float d = centre + width * frost_triangle01(phase);
-        float wet = mod_bbd(&c, mod_read(&c, MS(d < 0.1f ? 0.1f : d)), a);
+        const float delay_ms = d < 0.1f ? 0.1f : d;
+        float wet = mod_bbd(&c, mod_read(&c, MS(delay_ms)), a);
         float in = xi;
         if (bass) {
             in = frost_bass_split(&blp, xi, gx);

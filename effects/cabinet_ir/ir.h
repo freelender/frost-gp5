@@ -2,9 +2,8 @@
 #define FROST_IR_H
 #include <stdint.h>
 #ifndef FROST_IR_MAX
-#define FROST_IR_MAX                                                                               \
-    8u /* the controller plays the cabinet; host tests of these kernels set 512                    \
-        */
+/* the controller plays the cabinet; host tests of these kernels set 512 */
+#define FROST_IR_MAX 8u
 #endif
 #ifndef FROST_IR_LOCAL_TAPS
 #define FROST_IR_LOCAL_TAPS 8u /* stage 4: DSP fallback length with the IR link */
@@ -34,8 +33,11 @@ typedef struct {
                [FROST_IR_FFT_SIZE]; /* frequency-domain delay line of input windows */
     float frame[FROST_IR_FFT_SIZE]; /* [previous 64 inputs, current (partial) 64] */
     float scratch[FROST_IR_FFT_SIZE];
-    float twiddle[FROST_IR_FFT_SIZE];  /* W128^k = (cos, -sin), k = 0..63 */
-    unsigned parts, head, fill, dirty; /* dirty: FDL/frame hold data since the last clear */
+    float twiddle[FROST_IR_FFT_SIZE]; /* W128^k = (cos, -sin), k = 0..63 */
+    unsigned parts;
+    unsigned head;
+    unsigned fill;
+    unsigned dirty; /* dirty: FDL/frame hold data since the last clear */
 } FrostIRFFT;
 /* The IR-link release profile keeps full coefficients for the controller.
  * Its local convolution only needs the fallback history. */
@@ -45,8 +47,10 @@ typedef struct {
 #define FROST_IR_HISTORY FROST_IR_MAX
 #endif
 typedef struct {
-    float coefficients[FROST_IR_MAX], history[FROST_IR_HISTORY];
-    unsigned taps, position;
+    float coefficients[FROST_IR_MAX];
+    float history[FROST_IR_HISTORY];
+    unsigned taps;
+    unsigned position;
 } FrostIR;
 static inline unsigned frost_ir_history_taps(unsigned taps)
 {

@@ -5,9 +5,27 @@
 /* Seven original algorithmic voices, no captures, speaker filter or workspace.
  * The voice coefficients are copied on reset; all signal histories are local. */
 typedef struct {
-    float hp[3], low, mid, presence, bass, previous, aa[2], dc, envelope;
-    float input_hp, inter_hp, drive, stage_drive, power_drive, bias, sag, mid_voice;
-    float low_hz, high_hz, brightness, trim;
+    float hp[3];
+    float low;
+    float mid;
+    float presence;
+    float bass;
+    float previous;
+    float aa[2];
+    float dc;
+    float envelope;
+    float input_hp;
+    float inter_hp;
+    float drive;
+    float stage_drive;
+    float power_drive;
+    float bias;
+    float sag;
+    float mid_voice;
+    float low_hz;
+    float high_hz;
+    float brightness;
+    float trim;
     float power_last; /* 2026-12-08: lead voices, last power-clip input (ADAA); was clip_skew, now
                          per block */
     float tight;      /* second pre-clip high-pass, lead voices, base rate; was the stage count */

@@ -5,9 +5,8 @@
 #include "../../engine/overlay_far_on.h"
 #define FROST_PS_PREFIX pog
 #define FROST_PS_FN FROST_HOT FROST_NOINLINE FROST_OVL(pog) static
-#define FROST_PS_FN_SMALL                                                                          \
-    FROST_HOT FROST_NOINLINE FROST_OVL_OS(                                                         \
-        pog) static /* size-optimized (was FROST_PS_SMALL FROST_COLD) */
+/* size-optimized (was FROST_PS_SMALL FROST_COLD) */
+#define FROST_PS_FN_SMALL FROST_HOT FROST_NOINLINE FROST_OVL_OS(pog) static
 #define FROST_PS_LINEAR 1
 #ifndef FROST_OCT_COARSE_W
 #define FROST_OCT_COARSE_W 32u /* 256 samples: as good as 40 here (harness), cheaper */
@@ -26,8 +25,8 @@ typedef char frost_octave_state_fits[(sizeof(FrostOctave) <= 120u) ? 1 : -1];
 #ifndef FROST_OCT_UP_FADE
 #define FROST_OCT_UP_FADE 256u
 #endif
-#define FROST_OCT_UP_START                                                                         \
-    (FROST_OCT_UP_MIN + (float)FROST_OCT_UP_FADE + 536.0f) /* first grain: 12 ms */
+/* first grain: 12 ms */
+#define FROST_OCT_UP_START (FROST_OCT_UP_MIN + (float)FROST_OCT_UP_FADE + 536.0f)
 #ifndef FROST_OCT_UP_EVERY
 #define FROST_OCT_UP_EVERY 2u
 #endif
@@ -44,8 +43,10 @@ void frost_octave_reset(FrostOctave *s)
         frost_ps_zero(s->ring, sizeof(FrostPsHistory));
     }
     frost_ps_zero(&s->in, sizeof *s - offsetof(FrostOctave, in));
-    s->up.d = s->up.d_old = FROST_OCT_UP_START;
-    s->down.d = s->down.d_old = FROST_OCT_SUB_MIN;
+    s->up.d_old = FROST_OCT_UP_START;
+    s->up.d = FROST_OCT_UP_START;
+    s->down.d_old = FROST_OCT_SUB_MIN;
+    s->down.d = FROST_OCT_SUB_MIN;
 }
 /* sub: 0.5x, the head falls behind and jumps forward a whole number of
  * periods; up: 2x, the head approaches the input and jumps back. Built per

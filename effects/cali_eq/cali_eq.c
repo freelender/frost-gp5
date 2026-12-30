@@ -31,7 +31,8 @@ void frost_cali_eq_reset(FrostCaliEq *s)
 {
     unsigned i;
     for (i = 0; i < FROST_CALI_EQ_BANDS; ++i) {
-        s->s[i][0] = s->s[i][1] = 0.0f;
+        s->s[i][1] = 0.0f;
+        s->s[i][0] = 0.0f;
     }
     for (i = 0; i <= FROST_CALI_EQ_BANDS; ++i) {
         s->db[i] = 0.0f;

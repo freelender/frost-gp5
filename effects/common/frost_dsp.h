@@ -120,7 +120,8 @@ static inline float frost_absf(float x)
  * leftover bytes from another type cannot pass as a valid entry. */
 #define FROST_KNOB_TAG 0x9e3779b9u
 typedef struct {
-    uint32_t tag, key[4];
+    uint32_t tag;
+    uint32_t key[4];
 } FrostKnobCache;
 static inline __attribute__((always_inline)) int
 frost_knobs_changed(FrostKnobCache *c, const float *p, unsigned n)

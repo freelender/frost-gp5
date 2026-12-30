@@ -1,7 +1,12 @@
 #ifndef FROST_NS1X_H
 #define FROST_NS1X_H
 typedef struct {
-    float split[2], env[3], gain[3], thr, floor, release;
+    float split[2];
+    float env[3];
+    float gain[3];
+    float thr;
+    float floor;
+    float release;
     unsigned n;
 } FrostNS1X;
 void frost_ns1x_reset(FrostNS1X *s);

@@ -3,8 +3,8 @@
 #include "../common/filters.h"
 #include "../../engine/hot_code.h"
 #include "../../engine/overlay_far_on.h"
-#if FROST_RING_PARTS /* the pedal: from here to the small module, this is module tape_ring (see    \
-                        below) */
+/* the pedal: from here to the small module, this is module tape_ring (see below) */
+#if FROST_RING_PARTS
 #define TAPE_OVL FROST_OVL(tape_ring)
 #define frost_tape_block frost_tape_ring_block
 #define frost_tape_sample frost_tape_ring_sample
@@ -24,7 +24,8 @@ void frost_tape_reset(FrostTape *s)
     memset(s, 0, sizeof(*s));
     s->ring = r;
     if (r) {
-        r->position = r->valid = 0;
+        r->valid = 0;
+        r->position = 0;
         frost_dr_reset(&r->rate);
     }
 }
@@ -39,7 +40,20 @@ void frost_tape_reset(FrostTape *s)
  * samples; a: AGE pole (7 kHz .. 1.5 kHz) at the core rate; hpa: 80 Hz pole; fb: (0.95 F.BACK)
  * / 100; drive, idrive: tape compression and its inverse (no divide per sample). */
 typedef struct {
-    float desired, w, a, hpa, fb, drive, idrive, slew, slmax, maxd, wow, flut, ww, wf;
+    float desired;
+    float w;
+    float a;
+    float hpa;
+    float fb;
+    float drive;
+    float idrive;
+    float slew;
+    float slmax;
+    float maxd;
+    float wow;
+    float flut;
+    float ww;
+    float wf;
     unsigned poles;
 } TapeK;
 /* 2026-12-24: the wow/flutter sines and the tape clip inside the module (one copy each, a near
@@ -94,7 +108,8 @@ tape_echo(FrostTape *s, FrostRingRun *m, float u, const TapeK *k)
         float v = u + k->fb * echo;
         m->pcm[m->pos] = frost_pcm16(tape_part_clip(v * k->drive) * k->idrive);
     }
-    if (++m->pos == m->len) {
+    ++m->pos;
+    if (m->pos == m->len) {
         m->pos = 0;
     }
     if (m->valid < m->len) {
@@ -306,7 +321,8 @@ tape_echo_small(FrostTape *s, FrostDelay *m, float u, const TapeK *k)
         float v = u + k->fb * echo;
         m->line.pcm[m->position] = frost_pcm16(tape_small_clip(v * k->drive) * k->idrive);
     }
-    if (++m->position == FROST_DELAY_PCM) {
+    ++m->position;
+    if (m->position == FROST_DELAY_PCM) {
         m->position = 0;
     }
     if (m->valid < FROST_DELAY_PCM) {

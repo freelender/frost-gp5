@@ -13,7 +13,8 @@
  * Filter arithmetic, sample rate, lengths and parameters remain float/full-rate. */
 typedef struct {
     int16_t samples[FROST_REVERB_SAMPLES];
-    unsigned position[FROST_REVERB_LINES], valid[FROST_REVERB_LINES];
+    unsigned position[FROST_REVERB_LINES];
+    unsigned valid[FROST_REVERB_LINES];
     float damped[FROST_REVERB_COMBS];
     FrostReverbModelState model;
     float error[12];
@@ -34,7 +35,11 @@ frost_reverb16_quantize_fast(float value, float scale, float *error)
     union {
         float f;
         uint32_t u;
-    } q, half;
+    } q;
+    union {
+        float f;
+        uint32_t u;
+    } half;
     int n;
     q.f = value * scale;
     if ((q.u & 0x7fffffffu) < 0x3f800000u) {

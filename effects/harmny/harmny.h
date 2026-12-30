@@ -35,15 +35,17 @@ typedef struct {     /* note_track.h's detector, compact: 36 bytes */
     int16_t sq;      /* comparator, +1 / -1 */
 } FrostHarmnyTrack;
 typedef struct {
-    FrostModulation
-        *ring; /* history: FrostPsHistory, layout-compatible (first: the engine binds it) */
+    /* history: FrostPsHistory, layout-compatible (first: the engine binds it) */
+    FrostModulation *ring;
     FrostPsInput in;
     FrostPsSplicer head;
-    float ratio;             /* glided read speed */
-    FrostHarmnyTrack lo, hi; /* the 180 Hz and 700 Hz detectors */
-    float hp;                /* tracker high-pass */
-    uint8_t note;            /* current MIDI note, 0 = none yet */
-    uint8_t tick;            /* samples, for the note every 64 */
+    float ratio; /* glided read speed */
+    /* the 180 Hz and 700 Hz detectors */
+    FrostHarmnyTrack lo;
+    FrostHarmnyTrack hi;
+    float hp;      /* tracker high-pass */
+    uint8_t note;  /* current MIDI note, 0 = none yet */
+    uint8_t tick;  /* samples, for the note every 64 */
     uint16_t fade; /* samples since the first note, up to 882: the harmony fades in over 20 ms */
 } FrostHarmny;
 void frost_harmny_reset(FrostHarmny *s);

@@ -33,11 +33,12 @@ FROST_HOT FROST_NOINLINE FROST_OVL(exciter) void frost_exciter_block(
     FrostExciter *s = (FrostExciter *)state;
     unsigned i;
     const unsigned crisp = p[3] > 0.5f ? 1u : 0u;
+    /* TUNE: 2.5 .. 10 kHz */
     const float a_tune = frost_onepole(2500.0f * frost_exp2(p[0] * 0.02f));
-    const float /* TUNE: 2.5 .. 10 kHz */
-        a_dc = frost_onepole(20.0f);
+    const float a_dc = frost_onepole(20.0f);
     const float a_ceil = frost_onepole(14000.0f);
-    const float g = (1.0f + 0.06f * p[1]) * (crisp ? 1.35f : 1.0f);
+    const float crisp_drive = crisp ? 1.35f : 1.0f;
+    const float g = (1.0f + 0.06f * p[1]) * crisp_drive;
     const float wet = 0.0065f * p[2];
     const float bias = crisp ? 0.0f : 0.15f; /* AIR: asymmetric clip (even harmonics) */
     float zz = bias;
@@ -55,8 +56,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(exciter) void frost_exciter_block(
         }
         return;
     } /* MIX 0: the input, bit for bit */
-    rest =
-        FROST_FAR(frost_soft_clip_aa_call)(&zz, bias); /* the clipper's rest output at the bias */
+    /* the clipper's rest output at the bias */
+    rest = FROST_FAR(frost_soft_clip_aa_call)(&zz, bias);
     lp0 = s->z[0];
     lp1 = s->z[1];
     dc = s->z[2];

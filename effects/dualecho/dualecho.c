@@ -11,14 +11,15 @@ void frost_dualecho_reset(FrostDualEcho *s)
     memset(s, 0, sizeof(*s));
     s->ring = r;
     if (r) {
-        r->position = r->valid = 0;
+        r->valid = 0;
+        r->position = 0;
         frost_dr_reset(&r->rate);
     }
 }
 
 #define DE_CLEAR_STEP 8u /* 32-bit words cleared a sample */
-#define DE_CLEAR                                                                                   \
-    (DE_LINE_WORDS / DE_CLEAR_STEP) /* samples: both lines are DE_LINE_WORDS 32-bit words */
+/* samples: both lines are DE_LINE_WORDS 32-bit words */
+#define DE_CLEAR (DE_LINE_WORDS / DE_CLEAR_STEP)
 typedef char DeClearCovers[(DE_CLEAR * DE_CLEAR_STEP == DE_LINE_WORDS) ? 1 : -1];
 #define DE_MAX ((float)(DE_LINE_WORDS - 2u)) /* + the interpolation neighbour */
 #define DE_TINY 1.0e-7f
@@ -26,7 +27,10 @@ typedef char DeClearCovers[(DE_CLEAR * DE_CLEAR_STEP == DE_LINE_WORDS) ? 1 : -1]
 
 /* Knob-derived, once a block. want: TIME in core samples; fb: 0 .. 0.95; a: TONE pole. */
 typedef struct {
-    float want[2], fb[2], a, slmax;
+    float want[2];
+    float fb[2];
+    float a;
+    float slmax;
 } DeK;
 
 static inline __attribute__((always_inline)) float de_flush(float v)
@@ -86,7 +90,8 @@ de_step(FrostDualEcho *s, int16_t *b, float u, const DeK *k, float *mid, float *
     const float c = de_line(s, b + DE_LINE_WORDS, 1u, u, k);
     *mid = 0.5f * (a + c);
     *side = 0.5f * (a - c);
-    if (++s->pos == DE_LINE_WORDS) {
+    ++s->pos;
+    if (s->pos == DE_LINE_WORDS) {
         s->pos = 0;
     }
     if (s->valid < DE_LINE_WORDS) {
@@ -150,11 +155,14 @@ FROST_HOT FROST_NOINLINE FROST_OVL(dualecho) void frost_dualecho_block(
             s->dist[c] = want;
         }
     }
-    k.a = frost_onepole(1200.0f + (hq ? 78.0f : 33.0f) * p[4]);
+    const float tone_step = hq ? 78.0f : 33.0f; /* Hz per TONE step */
+    k.a = frost_onepole(1200.0f + tone_step * p[4]);
     k.a = hq ? FROST_DR_POLE(k.a) : DE_QPOLE(k.a);
     k.slmax = hq ? 2.0f : 1.0f;
     if (!stereo) {
-        m->rate.b[0] = m->rate.b[1] = m->rate.b[2] = 0.0f;
+        m->rate.b[2] = 0.0f;
+        m->rate.b[1] = 0.0f;
+        m->rate.b[0] = 0.0f;
         s->zi[1] = 0.0f;
     }
     {
@@ -202,9 +210,11 @@ FROST_HOT FROST_NOINLINE FROST_OVL(dualecho) void frost_dualecho_block(
                         s->uh = s->za[1];
                     }
                     s->ph ^= 1u;
-                    wet = s->zi[0] = de_flush(s->zi[0] + img * (wet - s->zi[0]));
+                    s->zi[0] = de_flush(s->zi[0] + img * (wet - s->zi[0]));
+                    wet = s->zi[0];
                     if (stereo) {
-                        side = s->zi[1] = de_flush(s->zi[1] + img * (side - s->zi[1]));
+                        s->zi[1] = de_flush(s->zi[1] + img * (side - s->zi[1]));
+                        side = s->zi[1];
                     }
                 }
                 wet = frost_dr_out(rt.a, wet, odd);

@@ -49,7 +49,9 @@ FROST_NOINLINE FROST_OVL(ns1x) void frost_ns1x_block(
     for (m = 0; m < n; ++m) {
         float b[3];
         float y = 0.0f;
-        if (!(k++ & 15u)) {
+        const unsigned at = k;
+        ++k;
+        if (!(at & 15u)) {
             thr = frost_db_to_gain(-90.0f + 0.7f * p[0]);
             floor = frost_db_to_gain(-0.8f * p[2]);
             release = frost_time_ms(5.0f + 14.95f * p[1]);
@@ -60,11 +62,18 @@ FROST_NOINLINE FROST_OVL(ns1x) void frost_ns1x_block(
             float a = frost_absf(b[i]);
             float v;
             float target;
-            env[i] += (a - env[i]) * (a > env[i] ? frost_time_ms(0.15f) : frost_time_ms(12.0f));
+            float smooth;
+            const float follow = a > env[i] ? frost_time_ms(0.15f) : frost_time_ms(12.0f);
+            env[i] += (a - env[i]) * follow;
             v = env[i] * ithr;
-            target = gate ? (v > 1.0f ? 1.0f : 0.0f) : frost_clampf(v * v, 0.0f, 1.0f);
+            if (gate) {
+                target = v > 1.0f ? 1.0f : 0.0f;
+            } else {
+                target = frost_clampf(v * v, 0.0f, 1.0f);
+            }
             target = floor + (1.0f - floor) * target;
-            gain[i] += (target - gain[i]) * (target > gain[i] ? frost_time_ms(0.2f) : release);
+            smooth = target > gain[i] ? frost_time_ms(0.2f) : release;
+            gain[i] += (target - gain[i]) * smooth;
             y += b[i] * gain[i];
         }
         out[m] = y;

@@ -6,7 +6,8 @@
  * identical result (equal floats differ only as +/-0, which both map to 1).
  * Per-sample callers with a settled knob (e.g. DS-1 DIST taper) hit it.
  * Initial key 0 -> exact exp2(0) = 1. NaN never compares equal. */
-static float frost_exp2_key = 0.0f, frost_exp2_value = 1.0f;
+static float frost_exp2_key = 0.0f;
+static float frost_exp2_value = 1.0f;
 FROST_HOT FROST_CORE FROST_NOINLINE FROST_AUDIO_RAM float frost_exp2(float x)
 {
     union {
@@ -174,8 +175,13 @@ FROST_LARGE_ONLY FROST_NOINLINE FROST_COLD float frost_soft_clip_aa_slow(float x
     if (d < 1e-3f && d > -1e-3f) {
         return frost_soft_mean_in(c0, c1); /* a tiny span across a knee */
     }
-    rails = ((x > 3.0f ? x : 3.0f) - (p > 3.0f ? p : 3.0f)) -
-            ((x < -3.0f ? x : -3.0f) - (p < -3.0f ? p : -3.0f));
+    {
+        const float upper_x = x > 3.0f ? x : 3.0f;
+        const float upper_p = p > 3.0f ? p : 3.0f;
+        const float lower_x = x < -3.0f ? x : -3.0f;
+        const float lower_p = p < -3.0f ? p : -3.0f;
+        rails = (upper_x - upper_p) - (lower_x - lower_p);
+    }
     if (c0 == -c1) {
         return rails / d; /* rail to rail: the odd curve's integral over [-3,3] is 0 */
     }

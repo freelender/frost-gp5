@@ -5,10 +5,10 @@
 #include "../../engine/overlay_far_on.h"
 
 #define TS_LEN FROST_DELAY_WORDS /* half-rate samples: one second */
-#define TS_LAG_MAX                                                                                 \
-    ((float)(2u * (FROST_DELAY_WORDS - 8u))) /* the read head never falls further behind */
-#define TS_IN (1.0f / 144.0f)                /* HOLD on: 3 ms */
-#define TS_OUT (1.0f / 240.0f)               /* back to the live guitar: 5 ms */
+/* the read head never falls further behind */
+#define TS_LAG_MAX ((float)(2u * (FROST_DELAY_WORDS - 8u)))
+#define TS_IN (1.0f / 144.0f)  /* HOLD on: 3 ms */
+#define TS_OUT (1.0f / 240.0f) /* back to the live guitar: 5 ms */
 
 /* Nothing is cleared: only samples recorded after the reset are ever read. */
 void frost_tapestop_reset(FrostTapeStop *s)
@@ -17,7 +17,8 @@ void frost_tapestop_reset(FrostTapeStop *s)
     memset(s, 0, sizeof(*s));
     s->ring = r;
     if (r) {
-        r->position = r->valid = 0;
+        r->valid = 0;
+        r->position = 0;
     }
 }
 
@@ -30,11 +31,11 @@ FROST_HOT FROST_NOINLINE FROST_OVL(tapestop) void frost_tapestop_block(
     const unsigned hold = p[0] >= 0.5f;
     const unsigned linear = p[4] >= 0.5f;
     const unsigned instant = p[2] < 39.5f;
+    /* STOP */
     const float du = 1.0f / (FROST_KHZ * frost_clampf(p[1], 40.0f, 1200.0f));
-    const float /* STOP */
-        ds = 1.0f / (FROST_KHZ * frost_clampf(p[2], 40.0f, 1000.0f));
-    const float /* START */
-        t = frost_clampf(p[3], 0.0f, 100.0f) * 0.01f;
+    /* START */
+    const float ds = 1.0f / (FROST_KHZ * frost_clampf(p[2], 40.0f, 1000.0f));
+    const float t = frost_clampf(p[3], 0.0f, 100.0f) * 0.01f;
     const float dark = t * (2.0f - t); /* TONE */
     float x1 = s->x1;
     float lag = s->lag;
@@ -110,14 +111,17 @@ FROST_HOT FROST_NOINLINE FROST_OVL(tapestop) void frost_tapestop_block(
             }
         }
         if (g == 0.0f) {
-            u = lag = z = 0.0f;
+            z = 0.0f;
+            lag = 0.0f;
+            u = 0.0f;
             y[i] = xi;
             continue;
         }
         v = 1.0f - u;
         r = linear ? v : v * v;
         /* read `lag` samples (and 4 more, for the recording's pair) behind */
-        d = 0.5f * (lag + (ph ? 2.5f : 3.5f));
+        const float pair = ph ? 2.5f : 3.5f;
+        d = 0.5f * (lag + pair);
         at = (int)d;
         f = d - (float)at;
         at = (int)w - 1 - at;

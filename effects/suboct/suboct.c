@@ -22,9 +22,19 @@ so_lp(float *z, float x, float b0, float a1, float a2)
 
 void frost_suboct_reset(FrostSubOct *s)
 {
-    s->hp = s->z[0] = s->z[1] = s->z[2] = s->z[3] = 0.0f;
-    s->sq = s->ff1 = s->ff2 = -1.0f;
-    s->env = s->dcx = s->dcy = s->t1 = s->t2 = 0.0f;
+    s->z[3] = 0.0f;
+    s->z[2] = 0.0f;
+    s->z[1] = 0.0f;
+    s->z[0] = 0.0f;
+    s->hp = 0.0f;
+    s->ff2 = -1.0f;
+    s->ff1 = -1.0f;
+    s->sq = -1.0f;
+    s->t2 = 0.0f;
+    s->t1 = 0.0f;
+    s->dcy = 0.0f;
+    s->dcx = 0.0f;
+    s->env = 0.0f;
 }
 /* One block: the knob-derived values are computed once. The per-sample entry
  * is a one-sample block, so both paths use the same arithmetic. */
@@ -36,9 +46,9 @@ FROST_HOT FROST_NOINLINE FROST_OVL(suboct) void frost_suboct_block(
     const float direct = p[0] * 0.01f;
     const float o1 = p[1] * 0.01f;
     const float o2 = p[2] * 0.01f;
+    /* 80 Hz .. 5.1 kHz */
     const float a_t = frost_onepole(80.0f * frost_exp2(p[3] * 0.06f));
-    const float /* 80 Hz .. 5.1 kHz */
-        a_hp = frost_onepole(25.0f);
+    const float a_hp = frost_onepole(25.0f);
     const float a_att = 1.0f / (0.003f * FROST_FS);
     const float a_rel = 1.0f / (0.040f * FROST_FS);
     float hp = s->hp;
@@ -63,6 +73,7 @@ FROST_HOT FROST_NOINLINE FROST_OVL(suboct) void frost_suboct_block(
         f = so_lp(z, f, 0.000167291672f, -1.95210428f, 0.95277345f);
         f = so_lp(z + 2, f, 0.000169638165f, -1.97948519f, 0.98016374f);
         if (sq < 0.0f) {
+            /* rising crossing: divide */
             if (f > SO_HYST) {
                 sq = 1.0f;
                 ff1 = -ff1;
@@ -70,12 +81,12 @@ FROST_HOT FROST_NOINLINE FROST_OVL(suboct) void frost_suboct_block(
                     ff2 = -ff2;
                 }
             }
-        } /* rising crossing: divide */
-        else if (f < -SO_HYST) {
+        } else if (f < -SO_HYST) {
             sq = -1.0f;
         }
         ax = __builtin_fabsf(xi);
-        env += (ax > env ? a_att : a_rel) * (ax - env);
+        const float env_coeff = ax > env ? a_att : a_rel;
+        env += env_coeff * (ax - env);
         o = (o1 * ff1 + o2 * ff2) * env;
         d = o - dcx + 0.999540616f * dcy;
         dcx = o;

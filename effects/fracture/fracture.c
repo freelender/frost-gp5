@@ -12,8 +12,8 @@
 #define FR_TWO_PI 6.28318531f
 #define FR_INV_TWO_PI 0.159154943f
 #define FR_UMAX 100.530965f /* 32 pi: the folded argument's limit */
-#define FR_MAKEUP                                                                                  \
-    0.28f /* wet makeup: LEVEL 50 near the dry guitar (tests/test_fracture.py prints it) */
+/* wet makeup: LEVEL 50 near the dry guitar (tests/test_fracture.py prints it) */
+#define FR_MAKEUP 0.28f
 
 static inline __attribute__((always_inline)) float fr_flush(float v)
 {
@@ -40,7 +40,8 @@ static inline __attribute__((always_inline)) void fr_sincos(float v, float *s, f
     float k = v * FR_INV_TWO_PI;
     float r;
     float rc;
-    int ki = (int)(k + (k >= 0.0f ? 0.5f : -0.5f));
+    const float half = k >= 0.0f ? 0.5f : -0.5f;
+    int ki = (int)(k + half);
     r = v - (float)ki * FR_TWO_PI;
     *s = fr_sin_pi(r);
     rc = r + FR_HALF_PI;
@@ -88,14 +89,19 @@ FROST_HOT FROST_NOINLINE FROST_OVL(fracture) void frost_fracture_block(
 {
     FrostFracture *s = (FrostFracture *)state;
     unsigned i;
-    const unsigned stages = p[1] >= 3.5f   ? 4u
-                            : p[1] >= 2.5f ? 3u
-                            : p[1] >= 1.5f ? 2u
-                            : p[1] >= 0.5f ? 1u
-                                           : 0u;
+    unsigned stages = 0u;
+    if (p[1] >= 3.5f) {
+        stages = 4u;
+    } else if (p[1] >= 2.5f) {
+        stages = 3u;
+    } else if (p[1] >= 1.5f) {
+        stages = 2u;
+    } else if (p[1] >= 0.5f) {
+        stages = 1u;
+    }
+    /* 1..64 (0..36 dB) */
     const float drive = frost_exp2(p[0] * 0.06f);
-    const float /* 1..64 (0..36 dB) */
-        thr = frost_clampf(p[2] * 0.01f, 0.0f, 1.0f);
+    const float thr = frost_clampf(p[2] * 0.01f, 0.0f, 1.0f);
     const float rest = 1.0f - thr;
     const float a_tone =
         frost_onepole(frost_clampf(1500.0f * frost_exp2(p[3] * 0.03f), 1500.0f, 12000.0f));
@@ -113,7 +119,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(fracture) void frost_fracture_block(
         float d;
         float w;
         for (k = 0; k < stages; ++k) {
-            u *= (u < 0.0f ? 1.0f - u : 1.0f + u);
+            const float grow = u < 0.0f ? 1.0f - u : 1.0f + u; /* |u| + 1 */
+            u *= grow;
             u = frost_rail(u, FR_UMAX);
         } /* the Fracture stages */
         u = frost_rail(u, FR_UMAX);
@@ -132,9 +139,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(fracture) void frost_fracture_block(
             w = fr_fold(0.5f * (u + u0), thr); /* close samples: the fold at the midpoint */
         }
         u0 = u;
-        tone = fr_flush(
-            tone +
-            a_tone * (w - tone)); /* per sample, so the block and sample entries stay identical */
+        /* per sample, so the block and sample entries stay identical */
+        tone = fr_flush(tone + a_tone * (w - tone));
         y[i] = gw * tone + gd * xi;
     }
     s->u = u0;

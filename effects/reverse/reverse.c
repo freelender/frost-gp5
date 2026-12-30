@@ -10,7 +10,8 @@ void frost_reverse_reset(FrostReverse *s)
     memset(s, 0, sizeof(*s));
     s->ring = r;
     if (r) {
-        r->position = r->valid = 0;
+        r->valid = 0;
+        r->position = 0;
         frost_dr_reset(&r->rate);
     }
 }
@@ -205,8 +206,14 @@ FROST_HOT FROST_NOINLINE REVERSE_OVL void frost_reverse_block(
         unsigned end;
         if (!s->clear) {
             frost_dr_reset(&m->rate);
-            s->n = s->ph = 0;
-            s->lp = s->za[0] = s->za[1] = s->uh = s->ol = s->zi = 0.0f;
+            s->ph = 0;
+            s->n = 0;
+            s->zi = 0.0f;
+            s->ol = 0.0f;
+            s->uh = 0.0f;
+            s->za[1] = 0.0f;
+            s->za[0] = 0.0f;
+            s->lp = 0.0f;
         }
         if (c > RV_CLEAR) {
             c = RV_CLEAR;
@@ -392,8 +399,14 @@ FROST_HOT FROST_NOINLINE FROST_OVL(reverse) void frost_reverse_block(
         unsigned end;
         if (!s->clear) {
             frost_dr_reset(&m->rate);
-            s->n = s->ph = 0;
-            s->lp = s->za[0] = s->za[1] = s->uh = s->ol = s->zi = 0.0f;
+            s->ph = 0;
+            s->n = 0;
+            s->zi = 0.0f;
+            s->ol = 0.0f;
+            s->uh = 0.0f;
+            s->za[1] = 0.0f;
+            s->za[0] = 0.0f;
+            s->lp = 0.0f;
         }
         if (c > RV_CLEAR) {
             c = RV_CLEAR;

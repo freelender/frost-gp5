@@ -64,14 +64,13 @@ typedef char CcClearCovers[(CC_CLEAR * CC_CLEAR_STEP * 2u >= FROST_CLEARCOAT_WOR
                                ? 1
                                : -1]; /* CC_N is odd: the last word clears one more */
 #define CC_FADE 64u                   /* SELECT change: wet fade-out (samples) before the clear */
-#define CC_SCALE                                                                                   \
-    8192.0f /* int16 at +/- 4.0 full scale: the tank runs in these units (+/- 8192 = +/- 1.0) */
+/* int16 at +/- 4.0 full scale: the tank runs in these units (+/- 8192 = +/- 1.0) */
+#define CC_SCALE 8192.0f
 #define CC_UNSCALE (1.0f / 8192.0f)
-#define CC_FB                                                                                      \
-    (2.0f / 3.0f) /* original 1/24 feedback x 16 (four unnormalized mixes, gain 2 each)            \
-                   */
-#define CC_SUB                                                                                     \
-    0.000745005088f /* SubTight input (original subRate at 44.1 kHz; its 0.0625 x 16 fold to 1) */
+/* original 1/24 feedback x 16 (four unnormalized mixes, gain 2 each) */
+#define CC_FB (2.0f / 3.0f)
+/* SubTight input (original subRate at 44.1 kHz; its 0.0625 x 16 fold to 1) */
+#define CC_SUB 0.000745005088f
 #define CC_SUBP 0.767737114f
 #define CC_QUIET 1.0e-20f
 /* QUALITY STD: the same network at 24,000 Hz (frost_dr_in / frost_dr_out, as REVERB STD): every
@@ -117,7 +116,8 @@ void frost_clearcoat_reset(FrostClearcoat *s)
     s->ring = r;
     s->sel = 0xFFu;
     if (r) {
-        r->position = r->valid = 0;
+        r->valid = 0;
+        r->position = 0;
         frost_dr_reset(&r->rate);
     }
 }
@@ -143,14 +143,17 @@ static inline __attribute__((always_inline)) void cc_wr(int16_t *b, unsigned at,
  * position: the effective delay is exactly the table's sample count. A line here is three ring
  * indices: where it writes next, its end and its start (two loads and one compare a step). */
 typedef struct {
-    unsigned short at, end, start;
+    unsigned short at;
+    unsigned short end;
+    unsigned short start;
 } CcLine;
 static inline __attribute__((always_inline)) float cc_line(int16_t *b, CcLine *l, float in)
 {
     unsigned q = l->at;
     const unsigned end = l->end;
     cc_wr(b, q, in);
-    if (++q >= end) {
+    ++q;
+    if (q >= end) {
         q = l->start;
     }
     l->at = (unsigned short)q;
@@ -176,7 +179,14 @@ static inline __attribute__((always_inline)) float cc_line(int16_t *b, CcLine *l
  * and pm. */
 #define CC_TANK(LN, in)                                                                            \
     do {                                                                                           \
-        float a0, a1, a2, a3, c0, c1, c2, c3;                                                      \
+        float a0;                                                                                  \
+        float a1;                                                                                  \
+        float a2;                                                                                  \
+        float a3;                                                                                  \
+        float c0;                                                                                  \
+        float c1;                                                                                  \
+        float c2;                                                                                  \
+        float c3;                                                                                  \
         a0 = LN(0, (in) + fb0);                                                                    \
         a1 = LN(1, (in) + fb1);                                                                    \
         a2 = LN(2, (in) + fb2);                                                                    \
@@ -268,7 +278,7 @@ cc_block(void *state, const float *x, float *y, unsigned n, const float *p, cons
             from = s->clear * CC_CLEAR_STEP;
             to = (s->clear + k) * CC_CLEAR_STEP;
             {
-                const unsigned most = (small || s->hq ? CC_N + 1u : CC_W) / 2u;
+                const unsigned most = small || s->hq ? (CC_N + 1u) / 2u : CC_W / 2u;
                 if (to > most) {
                     to = most;
                 }
@@ -277,11 +287,12 @@ cc_block(void *state, const float *x, float *y, unsigned n, const float *p, cons
                 w[j] = 0u;
             }
             s->clear += k;
-            for (j = 0; j < k; ++j, ++i) {
+            for (j = 0; j < k; ++j) {
                 y[i] = x[i] - mix * x[i];
                 if (st) {
                     frost_side_write(0.0f);
                 }
+                ++i;
             }
             continue;
         }
@@ -357,7 +368,8 @@ cc_block(void *state, const float *x, float *y, unsigned n, const float *p, cons
                             ++t;
                         } else {
                             CC_TANK(CC_LS, in);
-                            if (++t == CC_W) {
+                            ++t;
+                            if (t == CC_W) {
                                 t = 0;
                             }
                         }
@@ -391,7 +403,7 @@ cc_block(void *state, const float *x, float *y, unsigned n, const float *p, cons
                 float s1 = s->st[1];
                 float s2 = s->st[2];
                 float s3 = s->st[3];
-                for (k = 0; k < c; ++k, ++i) {
+                for (k = 0; k < c; ++k) {
                     float xi = x[i];
                     float wet = y[i] * CC_UNSCALE;
                     float g = 1.0f;
@@ -418,6 +430,7 @@ cc_block(void *state, const float *x, float *y, unsigned n, const float *p, cons
                         *q = mix * g * (*q) * CC_UNSCALE;
                         ++sq;
                     }
+                    ++i;
                 }
                 if (i >= n || (fade0 && !fade)) { /* the end of the call's network run: SubTight
                                                      under 1e-20 to zero, as before */

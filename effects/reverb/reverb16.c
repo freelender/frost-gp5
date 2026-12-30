@@ -20,7 +20,8 @@
 static inline __attribute__((always_inline)) float
 rv6_back(const int16_t *b, unsigned w, unsigned d)
 {
-    return frost_rv16f_get(b[(w > d ? w : w + RV6_PRE_WORDS) - d - 1u]);
+    const unsigned end = w > d ? w : w + RV6_PRE_WORDS;
+    return frost_rv16f_get(b[end - d - 1u]);
 }
 R16_PRE_PLACE FROST_NOINLINE void r16_rv6_predelay(FrostReverb16 *s, float *u, unsigned n)
 {
@@ -39,7 +40,7 @@ R16_PRE_PLACE FROST_NOINLINE void r16_rv6_predelay(FrostReverb16 *s, float *u, u
         now = want;
     } /* after a reset: the stored PREDELAY from the first note on */
     dry = now | want | fade;
-    for (; n; --n, ++u) {
+    while (n) {
         b[w - 1u] = frost_rv16f_put(*u, 0);
         if (dry) {
             float x = rv6_back(b, w, now);
@@ -49,16 +50,20 @@ R16_PRE_PLACE FROST_NOINLINE void r16_rv6_predelay(FrostReverb16 *s, float *u, u
             }
             if (fade) {
                 x += (float)fade * (1.0f / 256.0f) * (rv6_back(b, w, c->next) - x);
-                if (++fade == 256u) {
+                ++fade;
+                if (fade == 256u) {
                     fade = 0;
                     now = c->next;
                 }
             }
             *u = x;
         }
-        if (++w > RV6_PRE_WORDS) {
+        ++w;
+        if (w > RV6_PRE_WORDS) {
             w = 1u;
         }
+        --n;
+        ++u;
     }
     c->pos = w;
     c->now = now;
@@ -103,7 +108,8 @@ FROST_LARGE_ONLY int16_t frost_reverb16_quantize(float v, float scale, float *er
         *error = 0.0f;
         return frost_reverb16_store(q, 1.0f);
     }
-    n = frost_reverb16_store(q + (q >= 0.0f ? 0.5f : -0.5f), 1.0f);
+    const float rounding = q >= 0.0f ? 0.5f : -0.5f;
+    n = frost_reverb16_store(q + rounding, 1.0f);
     *error = q - (float)n;
     return n;
 }
@@ -137,7 +143,8 @@ void frost_reverb16_reset(FrostReverb16 *s)
 {
     unsigned i;
     for (i = 0; i < FROST_REVERB_LINES; ++i) {
-        s->position[i] = s->valid[i] = 0;
+        s->valid[i] = 0;
+        s->position[i] = 0;
     }
     for (i = 0; i < FROST_REVERB_COMBS; ++i) {
         s->damped[i] = 0.0f;
@@ -170,7 +177,8 @@ reverb16_write(FrostReverb16 *s, unsigned line, unsigned offset, float value)
     unsigned length = frost_reverb_lengths[line];
     s->samples[offset + s->position[line]] =
         frost_rv16f_put(reverb16_limit(value), &s->error[line]);
-    if (++s->position[line] == length) {
+    ++s->position[line];
+    if (s->position[line] == length) {
         s->position[line] = 0;
     }
     if (s->valid[line] < length) {
@@ -328,7 +336,14 @@ frost_reverb16_sample(FrostReverb16 *s, float input, const float *p)
  * and the half-rate ones of effects/reverb/voicing.h. */
 typedef struct {
     unsigned short len[FROST_REVERB_LINES];
-    float tap0, tap2, mod_step, mod_depth, send, shelf, a, mix;
+    float tap0;
+    float tap2;
+    float mod_step;
+    float mod_depth;
+    float send;
+    float shelf;
+    float a;
+    float mix;
     const float *g;
 } R16Net;
 FROST_VOICE_INLINE uint32_t r16_bits(float v)
@@ -514,7 +529,7 @@ FROST_HOT R16_NET_PLACE R16_NET_OPT FROST_NOINLINE void r16_net_steady(FrostReve
             const unsigned q2 = position[2];
             const unsigned n0 = len[0];
             const unsigned n2 = len[2];
-            for (j = 0; j < n; ++j, ++k) {
+            for (j = 0; j < n; ++j) {
                 float dry = x[k];
                 float input = dry;
                 float wet;
@@ -557,6 +572,7 @@ FROST_HOT R16_NET_PLACE R16_NET_OPT FROST_NOINLINE void r16_net_steady(FrostReve
                 wet = 0.25f * (fb[0] - fb[1] + fb[2] - fb[3]);
                 wet = reverb16_limit_inline(wet);
                 y[k] = dry + mix * (wet - dry);
+                ++k;
             }
         }
         for (i = 0; i < FROST_REVERB_LINES; ++i) {
@@ -616,7 +632,8 @@ FROST_HOT R16_TRY_PLACE R16_NET_SETUP FROST_NOINLINE int r16_std_try(FrostReverb
                                                                      float shelf)
 {
     R16Net c;
-    const float *q = p[s->model.z[24] != 0.0f ? 0u : 1u];
+    const unsigned pi = s->model.z[24] != 0.0f ? 0u : 1u;
+    const float *q = p[pi];
     r16_net_lengths(&c, 1u);
     if (!r16_steady(valid, c.len, p, n) || !r16_gains_settled(&s->model.z[6], q[0]) ||
         !r16_gains_settled(&s->model.z[13], q[0])) {
@@ -765,7 +782,8 @@ reverb16_block_half(FrostReverb16 *s, const float *in, float *out, unsigned n, c
                     float o = d - ap_gain[j] * input;
                     line[ap][position[ap]] = frost_rv16f_put(
                         reverb16_limit_inline(input + ap_gain[j] * o), &s->error[ap]);
-                    if (++position[ap] == length) {
+                    ++position[ap];
+                    if (position[ap] == length) {
                         position[ap] = 0;
                     }
                     if (valid[ap] < length) {
@@ -798,7 +816,8 @@ reverb16_block_half(FrostReverb16 *s, const float *in, float *out, unsigned n, c
             for (i = 0; i < FROST_REVERB_COMBS; ++i) {
                 unsigned length = frost_reverb_half_lengths[i];
                 line[i][position[i]] = frost_rv16f_put(reverb16_limit_inline(f[i]), &s->error[i]);
-                if (++position[i] == length) {
+                ++position[i];
+                if (position[i] == length) {
                     position[i] = 0;
                 }
                 if (valid[i] < length) {
@@ -912,7 +931,8 @@ reverb16_block_hq(FrostReverb16 *s, const float *in, float *out, unsigned n, con
                 float o = d - ap_gain[j] * input;
                 line[ap][position[ap]] =
                     frost_rv16f_put(reverb16_limit_inline(input + ap_gain[j] * o), &s->error[ap]);
-                if (++position[ap] == length) {
+                ++position[ap];
+                if (position[ap] == length) {
                     position[ap] = 0;
                 }
                 if (valid[ap] < length) {
@@ -944,7 +964,8 @@ reverb16_block_hq(FrostReverb16 *s, const float *in, float *out, unsigned n, con
         for (i = 0; i < FROST_REVERB_COMBS; ++i) {
             unsigned length = frost_reverb_lengths[i];
             line[i][position[i]] = frost_rv16f_put(reverb16_limit_inline(f[i]), &s->error[i]);
-            if (++position[i] == length) {
+            ++position[i];
+            if (position[i] == length) {
                 position[i] = 0;
             }
             if (valid[i] < length) {

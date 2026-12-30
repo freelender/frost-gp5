@@ -7,7 +7,8 @@
 #define FROST_PINGPONG_MAX_TIME 400.0f /* two hops must fit the 800 ms ring */
 typedef struct {
     FrostDelay *ring;
-    float distance, lp[2];
+    float distance;
+    float lp[2];
     FrostRingView v;
 } FrostPingPong; /* v: as a tail delay (delay.h, 2026-12-20) */
 void frost_pingpong_reset(FrostPingPong *s);

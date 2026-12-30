@@ -6,19 +6,18 @@
 
 #define SY_TOP 8000.0f  /* no cutoff above this */
 #define SY_OCTAVES 5.0f /* ENV 100 */
-#define SY_ENVGAIN                                                                                 \
-    0.8f /* voice level against the guitar envelope (host-calibrated, tests/test_synth.py) */
+/* voice level against the guitar envelope (host-calibrated, tests/test_synth.py) */
+#define SY_ENVGAIN 0.8f
 /* Each wave scaled to the RMS of the saw, so WAVE does not change the level: SQR 1, PULSE (25 %,
  * centred) 0.866, SINE 0.7071, TRI the saw's. */
 #define SY_SQR 0.57735f
 #define SY_PULSE 0.66667f
-#define SY_SINE                                                                                    \
-    0.81650f          /* sine: RMS 0.7071 -> the saw's 0.5774 (TRI's RMS is the saw's already)     \
-                       */
+/* sine: RMS 0.7071 -> the saw's 0.5774 (TRI's RMS is the saw's already) */
+#define SY_SINE 0.81650f
 #define SY_TOUCH 4.0f /* an envelope of 0.25 opens the filter all the way (ENV) */
 
-static inline __attribute__((always_inline)) float
-sy_exp2(float x) /* 2^x, x in [-20, 20], inline (as STEPS) */
+/* 2^x, x in [-20, 20], inline (as STEPS) */
+static inline __attribute__((always_inline)) float sy_exp2(float x)
 {
     union {
         float f;
@@ -61,11 +60,14 @@ void frost_synth_reset(FrostSynth *s)
     frost_nt_reset(&s->lo);
     frost_nt_reset(&s->hi);
     s->hp = 0.0f;
-    s->ff1 = s->ff2 = -1.0f;
+    s->ff2 = -1.0f;
+    s->ff1 = -1.0f;
     s->inc = 1.0f / 435.0f;
     s->phase = 0.0f;
     s->env = 0.0f;
-    s->low = s->band = s->f = 0.0f;
+    s->f = 0.0f;
+    s->band = 0.0f;
+    s->low = 0.0f;
     s->tick = 0;
 }
 
@@ -77,34 +79,43 @@ FROST_HOT FROST_NOINLINE FROST_OVL(synth) void frost_synth_block(
 {
     FrostSynth *s = (FrostSynth *)state;
     unsigned i;
+    /* SQR SAW PULSE SINE TRI */
     const unsigned wave = p[0] < 0.5f   ? 0u
                           : p[0] < 1.5f ? 1u
                           : p[0] < 2.5f ? 2u
                           : p[0] < 3.5f ? 3u
                                         : 4u;
-    const unsigned /* SQR SAW PULSE SINE TRI */
-        oct = p[1] < 0.5f   ? 0u
-              : p[1] < 1.5f ? 1u
-              : p[1] < 2.5f ? 2u
-                            : 3u; /* -2 -1 0 +1 */
-    const float mult = oct == 0u ? 0.25f : oct == 1u ? 0.5f : oct == 2u ? 1.0f : 2.0f;
+    /* -2 -1 0 +1 */
+    const unsigned oct = p[1] < 0.5f   ? 0u  /* -2 */
+                         : p[1] < 1.5f ? 1u  /* -1 */
+                         : p[1] < 2.5f ? 2u  /* 0 */
+                                       : 3u; /* +1 */
+    float mult;
+    if (oct == 0u) {
+        mult = 0.25f;
+    } else if (oct == 1u) {
+        mult = 0.5f;
+    } else if (oct == 2u) {
+        mult = 1.0f;
+    } else {
+        mult = 2.0f;
+    }
+    /* 100 Hz .. 8 kHz */
     const float base = 100.0f * sy_exp2(frost_clampf(p[2], 0.0f, 100.0f) * 0.0643856f);
-    const float /* 100 Hz .. 8 kHz */
-        q = 1.4142136f * sy_exp2(frost_clampf(p[3], 0.0f, 100.0f) * -0.045f);
-    const float /* damping 1.41 .. 0.062 */
-        envoct = frost_clampf(p[4], 0.0f, 100.0f) * (SY_OCTAVES / 100.0f);
+    /* damping 1.41 .. 0.062 */
+    const float q = 1.4142136f * sy_exp2(frost_clampf(p[3], 0.0f, 100.0f) * -0.045f);
+    const float envoct = frost_clampf(p[4], 0.0f, 100.0f) * (SY_OCTAVES / 100.0f);
     const float a_att = 1.0f / (0.002f * FROST_FS);
+    /* 20 .. 2000 ms */
     const float a_rel =
         1.0f / (0.02f * sy_exp2(frost_clampf(p[5], 0.0f, 100.0f) * 0.0664386f) * FROST_FS);
-    const float /* 20 .. 2000 ms */
-        gl = 0.003f * FROST_FS * frost_clampf(p[6], 0.0f, 100.0f);
-    const float /* 0 .. 300 ms, in samples */
-        a_gl = gl <= 1.0f ? 1.0f : 1.0f / gl;
-    const float /* never over 1: a knob on its way to 0 passes tiny
-                                                 values, and the slide ran away */
-        gain = q >= 0.7071068f ? 1.0f : q * 1.4142136f;
-    const float /* tamed resonance, as STEPS */
-        mix = frost_clampf(p[7], 0.0f, 100.0f) * 0.01f;
+    /* 0 .. 300 ms, in samples */
+    const float gl = 0.003f * FROST_FS * frost_clampf(p[6], 0.0f, 100.0f);
+    /* never over 1: a knob on its way to 0 passes tiny values, and the slide ran away */
+    const float a_gl = gl <= 1.0f ? 1.0f : 1.0f / gl;
+    /* tamed resonance, as STEPS */
+    const float gain = q >= 0.7071068f ? 1.0f : q * 1.4142136f;
+    const float mix = frost_clampf(p[7], 0.0f, 100.0f) * 0.01f;
     const float level = frost_clampf(p[8], 0.0f, 100.0f) * 0.02f;
     const float a_hp = 0.00326181807f; /* frost_onepole(25 Hz) */
     float hp = s->hp;
@@ -156,7 +167,15 @@ FROST_HOT FROST_NOINLINE FROST_OVL(synth) void frost_synth_block(
         }
         {
             if (wave == 0u && oct != 3u && !hi) {
-                v = SY_SQR * (oct == 2u ? s->lo.sq : oct == 1u ? ff1 : ff2);
+                float square;
+                if (oct == 2u) {
+                    square = s->lo.sq;
+                } else if (oct == 1u) {
+                    square = ff1;
+                } else {
+                    square = ff2;
+                }
+                v = SY_SQR * square;
             } else if (wave == 1u) {
                 v = 2.0f * phase - 1.0f;
                 v -= sy_blep(phase, dt);
@@ -184,11 +203,13 @@ FROST_HOT FROST_NOINLINE FROST_OVL(synth) void frost_synth_block(
                 v = 4.0f * t * (1.0f - __builtin_fabsf(t));
                 v = SY_SINE * (v + 0.225f * (v * __builtin_fabsf(v) - v));
             } else {
+                /* triangle: no step, so no PolyBLEP */
                 v = 1.0f - 4.0f * __builtin_fabsf(phase - 0.5f);
             }
-        } /* triangle: no step, so no PolyBLEP */
+        }
         /* envelope, filter */
-        env += (ax > env ? a_att : a_rel) * (ax - env);
+        const float env_coeff = ax > env ? a_att : a_rel;
+        env += env_coeff * (ax - env);
         if (!(tick & 7u)) {
             float o = env * SY_TOUCH;
             if (o > 1.0f) {
@@ -211,7 +232,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(synth) void frost_synth_block(
         band += f * h;
         wet = gain * low;
         y[i] = level * (xi + mix * (wet - xi));
-        if (!(++tick & 63u)) {
+        ++tick;
+        if (!(tick & 63u)) {
             hp = sy_flush(hp);
             frost_nt_flush_all(&s->lo);
             frost_nt_flush_all(&s->hi);

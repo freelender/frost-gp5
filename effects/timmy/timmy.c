@@ -62,27 +62,42 @@ FROST_HOT FROST_NOINLINE FROST_OVL(timmy) void frost_timmy_block(
     void *state, const float *x, float *y, unsigned n, const float *p, const float *p_start)
 {
     FrostDrive *s = (FrostDrive *)state;
-    const unsigned mode = p[4] > 1.5f ? 2u : p[4] > 0.5f ? 1u : 0u; /* 0 CLEAR, 1 ASYM, 2 RAY */
+    /* 0 CLEAR, 1 ASYM, 2 RAY */
+    unsigned mode;
+    if (p[4] > 1.5f) {
+        mode = 2u;
+    } else if (p[4] > 0.5f) {
+        mode = 1u;
+    } else {
+        mode = 0u;
+    }
     const float t = p[0] * 0.01f;
-    const float g_in = (1.5f + 45.0f * t * t) * (mode == 2u ? 1.25f : 1.0f);
-    const float bass_mix = (0.15f + 0.85f * p[1] * 0.01f) * (mode == 2u ? 1.19f : 1.0f);
+    const float drive_scale = mode == 2u ? 1.25f : 1.0f;
+    const float g_in = (1.5f + 45.0f * t * t) * drive_scale;
+    const float bass_scale = mode == 2u ? 1.19f : 1.0f;
+    const float bass_mix = (0.15f + 0.85f * p[1] * 0.01f) * bass_scale;
     const float a_bass = frost_onepole(180.0f);
     const float a_pre = frost_onepole(7500.0f);
     const float a20 = frost_onepole(20.0f);
-    const float fc = 1200.0f * frost_exp2((mode == 2u ? 3.0589f : 3.5443f) * p[2] * 0.01f);
-    const float /* top 14 kHz (RAY 10 kHz) */
-        a_treb = frost_onepole(fc);
-    const float clip = mode == 0u ? 0.85f : mode == 1u ? 0.75f : 0.80f;
+    /* top 14 kHz (RAY 10 kHz) */
+    const float treble_octaves = mode == 2u ? 3.0589f : 3.5443f;
+    const float fc = 1200.0f * frost_exp2(treble_octaves * p[2] * 0.01f);
+    const float a_treb = frost_onepole(fc);
+    /* per-mode loudness makeup: each mode matches BREAK (defaults) within 0.1 dB on a 220.5 Hz
+     * sine at 0.3, defaults elsewhere */
+    const float clip = mode == 0u   ? 0.85f  /* CLEAR */
+                       : mode == 1u ? 0.75f  /* ASYM */
+                                    : 0.80f; /* RAY */
     const float inv_clip = mode == 0u   ? (1.0f / 0.85f)
                            : mode == 1u ? (1.0f / 0.75f)
                                         : (1.0f / 0.80f);
-    const float comp = mode == 0u ? 0.6617f : mode == 1u ? 0.7223f : 0.6675f;
-    const float /* per-mode loudness makeup: each mode matches BREAK (defaults)
-                                      within 0.1 dB on a 220.5 Hz sine at 0.3, defaults elsewhere */
-        bias_in = mode == 1u ? 0.25f : 0.0f;
+    const float comp = mode == 0u   ? 0.6617f  /* CLEAR */
+                       : mode == 1u ? 0.7223f  /* ASYM */
+                                    : 0.6675f; /* RAY */
+    const float bias_in = mode == 1u ? 0.25f : 0.0f;
+    /* the clipper's static output at the bias */
     const float bias_out = mode == 1u ? frost_soft_clip(0.25f) : 0.0f;
-    const float /* the clipper's static output at the bias */
-        out = comp * frost_level(p[3]);
+    const float out = comp * frost_level(p[3]);
     float lp_b = s->z[0];
     float pre = s->z[1];
     float treb = s->z[2];

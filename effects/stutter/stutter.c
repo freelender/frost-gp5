@@ -8,7 +8,9 @@
 
 void frost_stutter_reset(FrostStutter *s)
 {
-    s->phase = s->ramp = s->g = 0.0f;
+    s->g = 0.0f;
+    s->ramp = 0.0f;
+    s->phase = 0.0f;
     s->env = 1.0f;
     s->armed = 0u;
 }
@@ -20,16 +22,19 @@ FROST_HOT FROST_NOINLINE FROST_OVL(stutter) void frost_stutter_block(
     unsigned i;
     const unsigned hold = p[0] >= 0.5f;
     const unsigned mode = (unsigned)(p[4] + 0.5f);
+    /* RATE: 2 .. 32 Hz */
     const float inc =
         2.0f * frost_exp2(frost_clampf(p[1], 0.0f, 100.0f) * 0.04f) * (1.0f / FROST_FS);
-    const float /* RATE: 2 .. 32 Hz */
-        duty = frost_clampf(p[2], 0.0f, 100.0f) * 0.01f;
+    const float duty = frost_clampf(p[2], 0.0f, 100.0f) * 0.01f;
+    /* SLEW: 0.5 .. 15 ms */
     const float step = 1.0f / (FROST_HALF_KHZ + 6.96f * frost_clampf(p[3], 0.0f, 100.0f));
-    const float /* SLEW: 0.5 .. 15 ms */
-        m0 = mode == 1u   ? 0.5f
-             : mode == 2u ? 2.0f
-                          : 1.0f;
-    const float dm = (mode == 1u ? 2.5f : mode == 2u ? 0.35f : 1.0f) - m0;
+    const float m0 = mode == 1u   ? 0.5f /* RAMP UP */
+                     : mode == 2u ? 2.0f /* RAMP DN */
+                                  : 1.0f;
+    const float m1 = mode == 1u   ? 2.5f  /* RAMP UP */
+                     : mode == 2u ? 0.35f /* RAMP DN */
+                                  : 1.0f;
+    const float dm = m1 - m0;
     float phase = s->phase;
     float ramp = s->ramp;
     float env = s->env;
@@ -43,7 +48,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(stutter) void frost_stutter_block(
         float target;
         if (on) {
             if (g == 0.0f) {
-                phase = ramp = 0.0f;
+                ramp = 0.0f;
+                phase = 0.0f;
             } /* every press starts a new cycle, open */
             g += ST_EDGE;
             if (g > 1.0f) {

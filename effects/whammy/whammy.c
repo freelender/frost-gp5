@@ -7,9 +7,8 @@
 #include "../../engine/overlay_far_on.h"
 #define FROST_PS_PREFIX whammy
 #define FROST_PS_FN FROST_HOT FROST_NOINLINE FROST_OVL(whammy) static
-#define FROST_PS_FN_SMALL                                                                          \
-    FROST_HOT FROST_NOINLINE FROST_OVL_OS(                                                         \
-        whammy) static /* size-optimized (was FROST_PS_SMALL FROST_COLD) */
+/* size-optimized (was FROST_PS_SMALL FROST_COLD) */
+#define FROST_PS_FN_SMALL FROST_HOT FROST_NOINLINE FROST_OVL_OS(whammy) static
 #include "../common/pitch_shift_impl.h"
 #undef FROST_PS_PREFIX
 #undef FROST_PS_FN
@@ -70,7 +69,8 @@ void frost_whammy_reset(FrostWhammy *s)
         frost_ps_zero(s->ring, sizeof(FrostPsHistory));
     }
     frost_ps_zero(&s->in, sizeof *s - offsetof(FrostWhammy, in));
-    s->head.d = s->head.d_old = WH_DOWN_MIN;
+    s->head.d_old = WH_DOWN_MIN;
+    s->head.d = WH_DOWN_MIN;
     s->ratio = 1.0f;
 }
 /* 2026-12-24: speed-optimized (was FROST_OVL_OS). Under Os GCC used VMLA (3 cycles on the M4) where
@@ -83,7 +83,14 @@ FROST_HOT FROST_NOINLINE FROST_OVL(whammy) void frost_whammy_block(
     FrostPsConfig down;
     FrostPsConfig up;
     unsigned i;
-    const unsigned k = p[0] <= 0.0f ? 0u : p[0] >= 6.0f ? 6u : (unsigned)(p[0] + 0.5f);
+    unsigned k;
+    if (p[0] <= 0.0f) {
+        k = 0u;
+    } else if (p[0] >= 6.0f) {
+        k = 6u;
+    } else {
+        k = (unsigned)(p[0] + 0.5f);
+    }
     const uint32_t q = frost_expression_q;
     const float pedal = p[2] >= 0.5f && q ? (float)(q - 1u) * (1.0f / 127.0f)
                                           : frost_clampf(p[1], 0.0f, 100.0f) * 0.01f;

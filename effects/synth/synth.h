@@ -37,14 +37,21 @@
 #include <stdint.h>
 #include "../common/note_track.h"
 typedef struct {
-    FrostNoteTrack lo, hi; /* the 180 Hz and 700 Hz detectors (lo also drives SQR's comparator) */
-    float hp;              /* detector high-pass */
-    float ff1, ff2;        /* the two flip-flops on lo's comparator (+1 / -1) */
-    float inc;             /* glided oscillator step at OCTAVE 0 */
-    float phase;           /* oscillator, 0..1 */
-    float env;             /* guitar envelope */
-    float low, band, f;    /* the state-variable filter and its coefficient */
-    unsigned tick;         /* samples: the coefficient refresh and the 64-sample flush */
+    /* the 180 Hz and 700 Hz detectors (lo also drives SQR's comparator) */
+    FrostNoteTrack lo;
+    FrostNoteTrack hi;
+    float hp; /* detector high-pass */
+    /* the two flip-flops on lo's comparator (+1 / -1) */
+    float ff1;
+    float ff2;
+    float inc;   /* glided oscillator step at OCTAVE 0 */
+    float phase; /* oscillator, 0..1 */
+    float env;   /* guitar envelope */
+    /* the state-variable filter and its coefficient */
+    float low;
+    float band;
+    float f;
+    unsigned tick; /* samples: the coefficient refresh and the 64-sample flush */
 } FrostSynth;
 void frost_synth_reset(FrostSynth *s);
 float frost_synth_sample(FrostSynth *s, float x, const float *p);

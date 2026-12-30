@@ -10,11 +10,11 @@
 #include "../../engine/hot_code.h"
 #include "../../engine/stereo.h"
 #include "../../engine/overlay_far_on.h"
-#if FROST_RING_PARTS /* the pedal: from here to the small module, this is module verbity2_ring     \
-                        (see below) */
+/* the pedal: from here to the small module, this is module verbity2_ring (see below) */
+#if FROST_RING_PARTS
 #define VERBITY2_OVL FROST_OVL(verbity2_ring)
-#define VERBITY2_OVL_OS                                                                            \
-    FROST_OVL_OS(verbity2_ring) /* size-optimized, one optimize attribute (engine/hot_code.h) */
+/* size-optimized, one optimize attribute (engine/hot_code.h) */
+#define VERBITY2_OVL_OS FROST_OVL_OS(verbity2_ring)
 #define frost_verbity2_block frost_verbity2_ring_block
 #define frost_verbity2_sample frost_verbity2_ring_sample
 #else
@@ -51,7 +51,8 @@ void frost_verbity2_reset(FrostVerbity2 *s)
     memset(s, 0, sizeof(*s));
     s->ring = r;
     if (r) {
-        r->position = r->valid = 0;
+        r->valid = 0;
+        r->position = 0;
         frost_dr_reset(&r->rate);
     }
 }
@@ -91,14 +92,17 @@ static inline __attribute__((always_inline)) float vb_rd(const int16_t *b, unsig
  * length in core steps. A line here is three ring indices: where it writes
  * next, its end and its start (two loads and one compare a step). */
 typedef struct {
-    unsigned short at, end, start;
+    unsigned short at;
+    unsigned short end;
+    unsigned short start;
 } VbLine;
 static inline __attribute__((always_inline)) float vb_line(int16_t *b, VbLine *l, float in)
 {
     unsigned q = l->at;
     const unsigned end = l->end;
     vb_wr(b, q, in);
-    if (++q >= end) {
+    ++q;
+    if (q >= end) {
         q = l->start;
     }
     l->at = (unsigned short)q;
@@ -121,8 +125,8 @@ static inline __attribute__((always_inline)) float vb_line(int16_t *b, VbLine *l
     }
 static inline __attribute__((always_inline)) float vb_abs(float x)
 {
-#if defined(GP5_FIRMWARE) && defined(__ARM_ARCH) /* asm: GCC folds fabsf into the product before   \
-                                                    it and fuses that (other rounding) */
+/* asm: GCC folds fabsf into the product before it and fuses that (other rounding) */
+#if defined(GP5_FIRMWARE) && defined(__ARM_ARCH)
     float y;
     __asm__("vabs.f32 %0, %1" : "=t"(y) : "t"(x));
     return y;
@@ -148,14 +152,13 @@ static inline __attribute__((always_inline)) float vb_abs(float x)
     }
 #define VB_REGEN 1.0f /* 0.00032 x 5^5: the original's regeneration with the matrix normalized */
 #ifndef VB_IN
-#define VB_IN                                                                                      \
-    0.5f /* into the tank at half level: a loud chord at DECAY 100 stays under +/- 4.0             \
-          */
+/* into the tank at half level: a loud chord at DECAY 100 stays under +/- 4.0 */
+#define VB_IN 0.5f
 #endif
 #ifndef VB_OUT_HQ
-#define VB_OUT_HQ                                                                                  \
-    0.50f /* the original's 0.0016 x 5^4 / VB_IN = 2.0, 12 dB down: the tail about as loud as the  \
-             guitar (as LOFI) */
+/* the original's 0.0016 x 5^4 / VB_IN = 2.0, 12 dB down: the tail about as loud as the guitar
+ * (as LOFI) */
+#define VB_OUT_HQ 0.50f
 #endif
 #ifndef VB_OUT_STD
 #define VB_OUT_STD 0.76f /* STD sits 3.7 dB under HQ at the same gain */
@@ -167,13 +170,13 @@ static inline __attribute__((always_inline)) float vb_abs(float x)
 #define VB_STD_G 3u
 #endif
 #ifndef VB_STD_AA2
-#define VB_STD_AA2                                                                                 \
-    1 /* two anti-alias poles before the pair mean (0: one; saves 53 instructions a block, +3 dB   \
-         of images) */
+/* two anti-alias poles before the pair mean (0: one; saves 53 instructions a block, +3 dB of
+ * images) */
+#define VB_STD_AA2 1
 #endif
 #ifndef VB_STD_IMG
-#define VB_STD_IMG                                                                                 \
-    1 /* the linear interpolation's image pole (0: none; saves 76, +5 dB of images over 6 kHz) */
+/* the linear interpolation's image pole (0: none; saves 76, +5 dB of images over 6 kHz) */
+#define VB_STD_IMG 1
 #endif
 /* 2026-12-20: the STD window is the 8,736 words its 15 lines need (was a masked 16,384), so a tail
  * delay fits after it (engine/metadata.h FROST_RING_VB_STD). The pointer wraps by compare instead
@@ -207,10 +210,15 @@ vb_wipe(FrostVerbity2 *s, int16_t *b, unsigned n)
     unsigned to;
     if (!s->clear) { /* first clear block: fresh filter/feedback state */
         frost_dr_reset(&s->ring->rate);
-        s->hp = s->lp = s->sl = 0.0f;
-        s->uh = s->ol = s->zi = 0.0f;
+        s->sl = 0.0f;
+        s->lp = 0.0f;
+        s->hp = 0.0f;
+        s->zi = 0.0f;
+        s->ol = 0.0f;
+        s->uh = 0.0f;
         s->ph = 0;
-        s->za[0] = s->za[1] = 0.0f;
+        s->za[1] = 0.0f;
+        s->za[0] = 0.0f;
         for (i = 0; i < 5u; ++i) {
             s->fb[i] = s->pv[i] = 0.0f;
         }
@@ -246,23 +254,22 @@ FROST_HOT FROST_NOINLINE VERBITY2_OVL void frost_verbity2_block(
     const float dec01 = p[1] * 0.01f;
     const float tone01 = p[2] * 0.01f;
     const float mix = p[3] * 0.01f;
-    const float size = frost_clampf(
-        0.108843537f + 0.979591837f * size01 * size01, 0.0f, 1.0f); /* original: pow(p,2)*0.9+0.1 */
+    /* original: pow(p,2)*0.9+0.1 */
+    const float size = frost_clampf(0.108843537f + 0.979591837f * size01 * size01, 0.0f, 1.0f);
     const float regen = (1.0f - (1.0f - dec01) * (1.0f - dec01) * (1.0f - dec01)) * VB_REGEN;
     const float mulch = 1.0f - tone01; /* Frost TONE: 0 dark .. 100 bright */
-    const float a_lp0 =
-        1.0f - mulch * 0.75f; /* original lowpass at its 2x undersample (HQ core rate) */
+    /* original lowpass at its 2x undersample (HQ core rate) */
+    const float a_lp0 = 1.0f - mulch * 0.75f;
     const float a_hp0 = 0.00645f + mulch * 0.0203f; /* original highpass */
     const float interp = 0.07f + mulch * 0.4f;      /* feedback softening (was random fpd) */
     const float rate_scale = hq ? 1.0f : 0.5f;      /* STD lengths halve (same times) */
-    const float a_hp =
-        hq ? a_hp0 : 1.0f - (1.0f - a_hp0) * (1.0f - a_hp0); /* input HP: once per core step */
+    /* input HP: once per core step */
+    const float a_hp = hq ? a_hp0 : 1.0f - (1.0f - a_hp0) * (1.0f - a_hp0);
     const float out_lp = a_lp0; /* output LP: every full-rate sample in both modes */
-    const float side_lp_q =
-        FROST_DR_POLE(a_lp0); /* side LP at the STD core rate (HQ uses out_lp there) */
-    const float soft =
-        hq ? interp
-           : 1.0f - (1.0f - interp) * (1.0f - interp); /* feedback softening: once per core step */
+    /* side LP at the STD core rate (HQ uses out_lp there) */
+    const float side_lp_q = FROST_DR_POLE(a_lp0);
+    /* feedback softening: once per core step */
+    const float soft = hq ? interp : 1.0f - (1.0f - interp) * (1.0f - interp);
     (void)p_start;
     if (hq != s->hq) {
         s->hq = hq;
@@ -314,8 +321,8 @@ FROST_HOT FROST_NOINLINE VERBITY2_OVL void frost_verbity2_block(
             pv[j] = s->pv[j];
         }
         if (lines) {
-            for (j = 0; j < 25u; ++j) { /* HQ: the line's ring indices; STD: where it writes (less
-                                           t) and its length */
+            /* HQ: the line's ring indices; STD: where it writes (less t) and its length */
+            for (j = 0; j < 25u; ++j) {
                 const unsigned most = hq ? vb_len[j] : vb_len[j] / 2u;
                 unsigned L = (unsigned)(size * rate_scale * (float)vb_len[j]);
                 unsigned at = s->pos[j];
@@ -413,7 +420,8 @@ FROST_HOT FROST_NOINLINE VERBITY2_OVL void frost_verbity2_block(
                             VB_H5(c, r, sum)
                             l += 5;
                         } while (l != ln + VB_STD_G * 5u);
-                        if (++t == VB_W) {
+                        ++t;
+                        if (t == VB_W) {
                             t = 0;
                         }
                         {
@@ -515,12 +523,18 @@ FROST_HOT FROST_NOINLINE FROST_OVL_OS(verbity2) static void vb_wipe_small(FrostV
     unsigned to;
     if (!s->clear) { /* first clear block: fresh filter/feedback state */
         frost_dr_reset(&s->ring->rate);
-        s->hp = s->lp = s->sl = 0.0f;
-        s->uh = s->ol = s->zi = 0.0f;
+        s->sl = 0.0f;
+        s->lp = 0.0f;
+        s->hp = 0.0f;
+        s->zi = 0.0f;
+        s->ol = 0.0f;
+        s->uh = 0.0f;
         s->ph = 0;
-        s->za[0] = s->za[1] = 0.0f;
+        s->za[1] = 0.0f;
+        s->za[0] = 0.0f;
         for (i = 0; i < 5u; ++i) {
-            s->fb[i] = s->pv[i] = 0.0f;
+            s->pv[i] = 0.0f;
+            s->fb[i] = 0.0f;
         }
         for (i = 0; i < 25u; ++i) {
             s->pos[i] = 0;
@@ -551,23 +565,22 @@ FROST_HOT FROST_NOINLINE FROST_OVL(verbity2) void frost_verbity2_block(
     const float dec01 = p[1] * 0.01f;
     const float tone01 = p[2] * 0.01f;
     const float mix = p[3] * 0.01f;
-    const float size = frost_clampf(
-        0.108843537f + 0.979591837f * size01 * size01, 0.0f, 1.0f); /* original: pow(p,2)*0.9+0.1 */
+    /* original: pow(p,2)*0.9+0.1 */
+    const float size = frost_clampf(0.108843537f + 0.979591837f * size01 * size01, 0.0f, 1.0f);
     const float regen = (1.0f - (1.0f - dec01) * (1.0f - dec01) * (1.0f - dec01)) * VB_REGEN;
     const float mulch = 1.0f - tone01; /* Frost TONE: 0 dark .. 100 bright */
-    const float a_lp0 =
-        1.0f - mulch * 0.75f; /* original lowpass at its 2x undersample (HQ core rate) */
+    /* original lowpass at its 2x undersample (HQ core rate) */
+    const float a_lp0 = 1.0f - mulch * 0.75f;
     const float a_hp0 = 0.00645f + mulch * 0.0203f; /* original highpass */
     const float interp = 0.07f + mulch * 0.4f;      /* feedback softening (was random fpd) */
     const float rate_scale = hq ? 1.0f : 0.5f;      /* STD lengths halve (same times) */
-    const float a_hp =
-        hq ? a_hp0 : 1.0f - (1.0f - a_hp0) * (1.0f - a_hp0); /* input HP: once per core step */
+    /* input HP: once per core step */
+    const float a_hp = hq ? a_hp0 : 1.0f - (1.0f - a_hp0) * (1.0f - a_hp0);
     const float out_lp = a_lp0; /* output LP: every full-rate sample in both modes */
-    const float side_lp_q =
-        FROST_DR_POLE(a_lp0); /* side LP at the STD core rate (HQ uses out_lp there) */
-    const float soft =
-        hq ? interp
-           : 1.0f - (1.0f - interp) * (1.0f - interp); /* feedback softening: once per core step */
+    /* side LP at the STD core rate (HQ uses out_lp there) */
+    const float side_lp_q = FROST_DR_POLE(a_lp0);
+    /* feedback softening: once per core step */
+    const float soft = hq ? interp : 1.0f - (1.0f - interp) * (1.0f - interp);
     (void)p_start;
     if (hq != s->hq) {
         s->hq = hq;
@@ -616,8 +629,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(verbity2) void frost_verbity2_block(
             pv[j] = s->pv[j];
         }
         if (lines) {
-            for (j = 0; j < 25u; ++j) { /* HQ: the line's ring indices; STD: where it writes (less
-                                           t) and its length */
+            /* HQ: the line's ring indices; STD: where it writes (less t) and its length */
+            for (j = 0; j < 25u; ++j) {
                 const unsigned most = hq ? vb_len[j] : vb_len[j] / 2u;
                 unsigned L = (unsigned)(size * rate_scale * (float)vb_len[j]);
                 unsigned at = s->pos[j];

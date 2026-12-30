@@ -9,7 +9,8 @@ void frost_multiband_reset(FrostMultiband *s)
     unsigned i;
     memset(s, 0, sizeof(*s));
     for (i = 0; i < 3; ++i) {
-        s->gain[i] = s->target[i] = 1.0f;
+        s->target[i] = 1.0f;
+        s->gain[i] = 1.0f;
     }
 }
 /* One call a block (2026-12-15): the state in locals, MIX and LEVEL once, the 16-sample control
@@ -42,7 +43,9 @@ FROST_NOINLINE FROST_OVL(multiband) void frost_multiband_block(
         const float xm = x[m];
         float b[3];
         float y = 0.0f;
-        const unsigned update = !(k++ & 15u);
+        const unsigned at = k;
+        ++k;
+        const unsigned update = !(at & 15u);
         if (update) {
             attack = frost_time_ms(p[4]);
             release = frost_time_ms(p[5]);
@@ -50,7 +53,8 @@ FROST_NOINLINE FROST_OVL(multiband) void frost_multiband_block(
         frost_split3(split, xm, b);
         for (i = 0; i < 3; ++i) {
             float a = frost_absf(b[i]);
-            env[i] += (a - env[i]) * (a > env[i] ? attack : release);
+            const float coef = a > env[i] ? attack : release;
+            env[i] += (a - env[i]) * coef;
             if (update) {
                 float over = frost_gain_to_db(env[i]) - p[i];
                 float db = over > 0.0f ? over * (1.0f / p[3] - 1.0f) : 0.0f;

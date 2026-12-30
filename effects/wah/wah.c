@@ -76,8 +76,11 @@ FROST_HOT FROST_NOINLINE FROST_OVL(wah) void frost_wah_block(
         return;
     }
     if (z[3] == 0.0f) {
-        z[2] = z[4] = z[7] = t;
-        z[5] = z[6] = 0.0f;
+        z[7] = t;
+        z[4] = t;
+        z[2] = t;
+        z[6] = 0.0f;
+        z[5] = 0.0f;
         z[3] = 1.0f;
     }
     if (t != z[7]) {
@@ -166,7 +169,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(wah) void frost_wah_block(
         }
     }
     if (!(c1 > -16.0f && c1 < 16.0f && c2 > -16.0f && c2 < 16.0f)) {
-        c1 = c2 = 0.0f;
+        c2 = 0.0f;
+        c1 = 0.0f;
     } /* never keep a runaway state */
     z[0] = c1;
     z[1] = c2;

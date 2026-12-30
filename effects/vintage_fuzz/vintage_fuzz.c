@@ -33,8 +33,8 @@ static inline __attribute__((always_inline)) float face_step(float xi,
     const float dv = 1.0f + frost_absf(v);
     const float r = 1.0f / (du * dv);
     float y;
-    y = frost_germanium_clip_aa(aa, u * dv * r * 3.0f - shift) +
-        rest; /* 32d: ADAA1, output curve */
+    /* 32d: ADAA1, output curve */
+    y = frost_germanium_clip_aa(aa, u * dv * r * 3.0f - shift) + rest;
     *lp += 0.38f * (y - *lp);
     y = frost_germanium_clip_aa(aa, v * du * r * 3.0f - shift) + rest;
     *lp += 0.38f * (y - *lp);

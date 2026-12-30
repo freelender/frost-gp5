@@ -10,13 +10,22 @@
  */
 typedef struct {
     FrostDelay *ring;
-    float distance, lp[2], hold_length, hold_position;
+    float distance;
+    float lp[2];
+    float hold_length;
+    float hold_position;
     unsigned holding;
     FrostRingView v;
 } FrostDD3;
 typedef struct {
     FrostDelay *ring;
-    float distance, lp[2], hp, phase, pole, wob, dwob;
+    float distance;
+    float lp[2];
+    float hp;
+    float phase;
+    float pole;
+    float wob;
+    float dwob;
     FrostRingView v;
 } FrostDM2;
 void frost_dd3_reset(FrostDD3 *s);

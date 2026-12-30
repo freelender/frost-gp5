@@ -47,9 +47,9 @@ FROST_HOT FROST_NOINLINE FROST_OVL(autopan) void frost_autopan_block(
     FrostAutopan *s = (FrostAutopan *)state;
     unsigned i;
     const unsigned st = frost_side_on();
+    /* phase steps a sample at the nominal speed */
     const float base = frost_clampf(p[0], 0.05f, 10.0f) * (4294967296.0f / FROST_FS);
-    const float /* phase steps a sample at the nominal speed */
-        depth = frost_clampf(p[1] * 0.01f, 0.0f, 1.0f);
+    const float depth = frost_clampf(p[1] * 0.01f, 0.0f, 1.0f);
     const float half = 0.5f * depth;
     const float drift = frost_clampf(p[3] * 0.01f, 0.0f, 1.0f);
     const float lo = 1.0f - drift * (1.0f - AP_LO);

@@ -80,7 +80,9 @@ FROST_HOT FROST_NOINLINE FROST_OVL(havoc) void frost_havoc_block(
         float raw;
         float loopv;
         unsigned rd;
-        env += (hold ? a_att : a_rel) * ((hold ? 1.0f : 0.0f) - env);
+        const float coef = hold ? a_att : a_rel;
+        const float goal = hold ? 1.0f : 0.0f;
+        env += coef * (goal - env);
         rd = (wr - delay_samp) & HV_MASK;
         tap = frost_unpcm16(buf[rd]);
         hp_z += a_hp * (tap - hp_z);

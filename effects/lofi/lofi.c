@@ -16,7 +16,8 @@ void frost_lofi_reset(FrostLofi *s)
     s->lfo[3] = -1.0f;
     s->rng = 0x2545F491u;
     if (r) {
-        r->position = r->valid = 0;
+        r->valid = 0;
+        r->position = 0;
         frost_dr_reset(&r->rate);
     }
 }
@@ -45,8 +46,8 @@ typedef char LfTankFits[(LB_END <= FROST_LOFI_WORDS) ? 1 : -1];
 typedef char LfClearCovers[(LF_CLEAR * LF_CLEAR_STEP * 2u >= FROST_LOFI_WORDS) ? 1 : -1];
 #define LF_WOW 17.4f    /* wow excursion at WEAR 100, samples */
 #define LF_FLUT 3.2653f /* flutter excursion at WEAR 100, samples */
-typedef char LfModFits[(18u * 6u / 5u + 4u < LF_MODX - 2u) ? 1 : -1]; /* LF_WOW x 1.2 + LF_FLUT,
-                                                                         rounded up */
+/* LF_WOW x 1.2 + LF_FLUT, rounded up */
+typedef char LfModFits[(18u * 6u / 5u + 4u < LF_MODX - 2u) ? 1 : -1];
 #define LF_WOW_STEP (4.0f * 0.43f / FROST_QUARTER_FS)
 #define LF_FLUT_STEP (4.0f * 4.7f / FROST_QUARTER_FS)
 #define LF_WALK 0.000459384333f /* the wow's random walk: noise low-passed at ~0.9 Hz */
@@ -137,7 +138,10 @@ static inline __attribute__((always_inline)) float lf_tri(float *lfo, float *dir
         *dir = -*dir;
     }
     *lfo = l;
-    return l * (2.0f - (l < 0.0f ? -l : l));
+    {
+        const float mag = l < 0.0f ? -l : l;
+        return l * (2.0f - mag);
+    }
 }
 static inline __attribute__((always_inline)) float lf_flush(float v)
 {
@@ -155,7 +159,17 @@ static inline __attribute__((always_inline)) unsigned lf_xs(unsigned *r)
 
 /* Knob-derived, once per block. */
 typedef struct {
-    float dec, damp, tone, hpc, pre, post, asym, wow, flut, hiss, len[4];
+    float dec;
+    float damp;
+    float tone;
+    float hpc;
+    float pre;
+    float post;
+    float asym;
+    float wow;
+    float flut;
+    float hiss;
+    float len[4];
 } LfK;
 /* The tape saturator: clipped cubic plus a little even part, back to unity for small signals. */
 static inline __attribute__((always_inline)) float lf_sat(float v, const LfK *k)
@@ -206,10 +220,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(lofi) void frost_lofi_block(
     const unsigned cut = p[6] > 0.5f ? LF_HQ_CUTS : LF_STD_CUTS; /* QUALITY: 0 STD, 1 HQ */
     const unsigned c1 = cut & LF_C1;
     const unsigned c2 = cut & LF_C2;
-    const unsigned c3 =
-        (LF_STD_CUTS & LF_HQ_CUTS & LF_C3)
-            ? 1u
-            : cut & LF_C3; /* both qualities step the LFOs: the per-step path compiles out */
+    /* both qualities step the LFOs: the per-step path compiles out */
+    const unsigned c3 = (LF_STD_CUTS & LF_HQ_CUTS & LF_C3) ? 1u : cut & LF_C3;
     const float ain = LF_HPOLE(frost_onepole(3800.0f));
     const float img = LF_HPOLE(frost_onepole(5000.0f));
     const float hhz = LF_QPOLE(frost_onepole(3000.0f));
@@ -316,8 +328,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(lofi) void frost_lofi_block(
                         float os;
                         /* wow (wandering) and flutter */
                         if (c3) {
-                            if (!(t &
-                                  15u)) { /* C3: where the LFOs will be 16 steps on; ramp there */
+                            /* C3: where the LFOs will be 16 steps on; ramp there */
+                            if (!(t & 15u)) {
                                 float tw = lf_tri(&s->lfo[0], &s->lfo[1], 16.0f * LF_WOW_STEP);
                                 float tf = lf_tri(&s->lfo[2], &s->lfo[3], 16.0f * LF_FLUT_STEP);
                                 walk += LF_WALK16 *
@@ -379,7 +391,10 @@ FROST_HOT FROST_NOINLINE FROST_OVL(lofi) void frost_lofi_block(
                         ts += k.tone * (LF_OUTG * 0.25f * (a - c) - ts);
                         os = ts; /* d0 + d1 - d2 - d3 */
                         /* hiss: filtered noise under the tail's own level, nothing in silence */
-                        env += LF_ENV * ((o < 0.0f ? -o : o) - env);
+                        {
+                            const float mag = o < 0.0f ? -o : o;
+                            env += LF_ENV * (mag - env);
+                        }
                         hz += hhz * ((float)(int32_t)lf_xs(&r) * (1.0f / 2147483648.0f) - hz);
                         if (env > LF_QUIET) {
                             o += k.hiss * env * hz;

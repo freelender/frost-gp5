@@ -1,7 +1,12 @@
 #ifndef FROST_MULTIBAND_H
 #define FROST_MULTIBAND_H
 typedef struct {
-    float split[2], env[3], gain[3], target[3], attack, release;
+    float split[2];
+    float env[3];
+    float gain[3];
+    float target[3];
+    float attack;
+    float release;
     unsigned n;
 } FrostMultiband;
 void frost_multiband_reset(FrostMultiband *s);

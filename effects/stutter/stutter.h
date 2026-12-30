@@ -9,9 +9,13 @@
  * controller only). As FREEZE, a preset loaded with HOLD already ON does nothing until HOLD goes
  * OFF and ON again. */
 typedef struct {
-    float phase, ramp; /* position in the gate cycle, and in the 1.2 s rate ramp */
-    float env, g;      /* the gate (1 open) and the effect's crossfade */
-    unsigned armed;    /* HOLD has been seen off since the reset */
+    /* position in the gate cycle, and in the 1.2 s rate ramp */
+    float phase;
+    float ramp;
+    /* the gate (1 open) and the effect's crossfade */
+    float env;
+    float g;
+    unsigned armed; /* HOLD has been seen off since the reset */
 } FrostStutter;
 void frost_stutter_reset(FrostStutter *s);
 float frost_stutter_sample(FrostStutter *s, float x, const float *p);

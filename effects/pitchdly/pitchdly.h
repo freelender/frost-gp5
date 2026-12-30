@@ -38,7 +38,9 @@ typedef struct {
     float prev;       /* last sample written (the interpolation's start) */
     float regen;      /* sin of the last taps' sum */
     float phase;      /* the taps' sweep, 0..1 */
-    float rz[2], oz[2]; /* feedback and output band-pass states */
+    /* feedback and output band-pass states */
+    float rz[2];
+    float oz[2];
 } FrostPitchdly;
 void frost_pitchdly_reset(FrostPitchdly *s);
 float frost_pitchdly_sample(FrostPitchdly *s, float x, const float *p);

@@ -11,7 +11,9 @@ static inline __attribute__((always_inline)) float ds_flush(float v)
 
 void frost_deess_reset(FrostDeess *s)
 {
-    s->z0 = s->z1 = s->env = 0.0f;
+    s->env = 0.0f;
+    s->z1 = 0.0f;
+    s->z0 = 0.0f;
 }
 /* One block: the knob-derived values are computed once (the only division
  * and the only frost_exp2 / frost_onepole calls live here). The per-sample
@@ -22,16 +24,16 @@ FROST_HOT FROST_NOINLINE FROST_OVL(deess) void frost_deess_block(
 {
     FrostDeess *s = (FrostDeess *)state;
     unsigned i;
+    /* FREQ: 4 .. 10 kHz */
     const float fc = 4000.0f * frost_exp2(1.32193f * frost_clampf(p[0], 0.0f, 100.0f) * 0.01f);
-    const float /* FREQ: 4 .. 10 kHz */
-        a_det = frost_onepole(fc);
+    const float a_det = frost_onepole(fc);
     const float a_split = frost_onepole(0.5f * fc);
+    /* THRESH: -10 .. -50 dBFS */
     const float thr = frost_exp2((-10.0f - 0.4f * frost_clampf(p[1], 0.0f, 100.0f)) * 0.16609640f);
-    const float /* THRESH: -10 .. -50 dBFS */
-        max_cut = 0.75f * frost_clampf(p[2], 0.0f, 100.0f) * 0.01f;
+    const float max_cut = 0.75f * frost_clampf(p[2], 0.0f, 100.0f) * 0.01f;
+    /* a full cut 6 dB over the threshold */
     const float slope = max_cut / thr;
-    const float /* a full cut 6 dB over the threshold */
-        att = 1.0f / (0.0015f * FROST_FS);
+    const float att = 1.0f / (0.0015f * FROST_FS);
     const float rel = 1.0f / (0.035f * FROST_FS); /* 1.5 ms attack, 35 ms release at 48 kHz */
     const unsigned wide = p[3] > 0.5f;            /* MODE: 0 SPLIT, 1 WIDE */
     float z0 = s->z0;
@@ -47,7 +49,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(deess) void frost_deess_block(
         z0 += a_det * (xi - z0);
         det = xi - z0;
         e = __builtin_fabsf(det);
-        env += (e - env) * (e > env ? att : rel);
+        const float env_coeff = e > env ? att : rel;
+        env += (e - env) * env_coeff;
         gr = frost_clampf((env - thr) * slope, 0.0f, max_cut);
         z1 += a_split * (xi - z1);
         hi = xi - z1; /* the split filter runs in both modes, so MODE changes do not click */

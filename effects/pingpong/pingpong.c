@@ -3,8 +3,8 @@
 #include "../../engine/hot_code.h"
 #include "../../engine/stereo.h"
 #include "../../engine/overlay_far_on.h"
-#if FROST_RING_PARTS /* the pedal: from here to the small module, this is module pingpong_ring     \
-                        (see below) */
+/* the pedal: from here to the small module, this is module pingpong_ring (see below) */
+#if FROST_RING_PARTS
 #define PINGPONG_OVL FROST_OVL(pingpong_ring)
 #define frost_pingpong_sample frost_pingpong_ring_sample
 #define frost_pingpong_block frost_pingpong_ring_block
@@ -41,9 +41,11 @@ FROST_RING_VIEW_FN(pingpong, FROST_PINGPONG) /* the tail delay's ring view (dela
 void frost_pingpong_reset(FrostPingPong *s)
 {
     s->distance = 0.0f;
-    s->lp[0] = s->lp[1] = 0.0f;
+    s->lp[1] = 0.0f;
+    s->lp[0] = 0.0f;
     if (s->ring) {
-        s->ring->position = s->ring->valid = 0;
+        s->ring->valid = 0;
+        s->ring->position = 0;
         s->ring->distance = 0.0f;
         frost_dr_reset(&s->ring->rate);
     }
@@ -89,8 +91,8 @@ FROST_HOT FROST_NOINLINE PINGPONG_OVL void frost_pingpong_block(
         r.valid = m->valid;
         r.len = FROST_DELAY_PCM;
         rate = &m->rate;
-    } else if (frost_ring_owner) { /* 2026-12-20: a tail delay beside a ring owner (delay.h); one
-                                      hop holds half */
+    } else if (frost_ring_owner) {
+        /* 2026-12-20: a tail delay beside a ring owner (delay.h); one hop holds half */
         r.pcm = frost_ring_view_pingpong(&s->v, s->distance == 0.0f, &r.len);
         r.pos = s->v.pos;
         r.valid = s->v.valid;
@@ -129,14 +131,21 @@ FROST_HOT FROST_NOINLINE PINGPONG_OVL void frost_pingpong_block(
             } else {
                 float step = d * 0.00179457607f;
                 if (step < 0.25f && step > -0.25f) {
-                    step = d > 0.25f ? 0.25f : d < -0.25f ? -0.25f : d;
+                    if (d > 0.25f) {
+                        step = 0.25f;
+                    } else if (d < -0.25f) {
+                        step = -0.25f;
+                    } else {
+                        step = d;
+                    }
                 }
                 s->distance += step;
             }
             ea = frost_lp(&s->lp[0], pp_tap(&r, s->distance), PP_AH);
             eb = fb * frost_lp(&s->lp[1], pp_tap(&r, 2.0f * s->distance), PP_AH);
             r.pcm[r.pos] = frost_pcm16(u + fb * eb);
-            if (++r.pos == r.len) {
+            ++r.pos;
+            if (r.pos == r.len) {
                 r.pos = 0;
             }
             if (r.valid < r.len) {
@@ -227,14 +236,21 @@ FROST_HOT FROST_NOINLINE FROST_OVL(pingpong) void frost_pingpong_block(
             } else {
                 float step = d * 0.00179457607f;
                 if (step < 0.25f && step > -0.25f) {
-                    step = d > 0.25f ? 0.25f : d < -0.25f ? -0.25f : d;
+                    if (d > 0.25f) {
+                        step = 0.25f;
+                    } else if (d < -0.25f) {
+                        step = -0.25f;
+                    } else {
+                        step = d;
+                    }
                 }
                 s->distance += step;
             }
             ea = frost_lp(&s->lp[0], pp_tap_small(m, s->distance), PP_AH);
             eb = fb * frost_lp(&s->lp[1], pp_tap_small(m, 2.0f * s->distance), PP_AH);
             m->line.pcm[m->position] = frost_pcm16(u + fb * eb);
-            if (++m->position == FROST_DELAY_PCM) {
+            ++m->position;
+            if (m->position == FROST_DELAY_PCM) {
                 m->position = 0;
             }
             if (m->valid < FROST_DELAY_PCM) {

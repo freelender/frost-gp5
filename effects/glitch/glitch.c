@@ -15,7 +15,8 @@ void frost_glitch_reset(FrostGlitch *s)
     memset(s, 0, sizeof(*s));
     s->ring = r;
     if (r) {
-        r->position = r->valid = 0;
+        r->valid = 0;
+        r->position = 0;
     }
 }
 
@@ -26,15 +27,20 @@ FROST_HOT FROST_NOINLINE FROST_OVL(glitch) void frost_glitch_block(
     int16_t *b = s->ring->line.pcm;
     unsigned i;
     const unsigned hold = p[0] >= 0.5f;
-    const unsigned size = (unsigned)(FROST_HALF_KHZ * frost_clampf(p[1], 8.0f, 90.0f) +
-                                     0.5f); /* SIZE in half-rate samples */
+    /* SIZE in half-rate samples */
+    const unsigned size = (unsigned)(FROST_HALF_KHZ * frost_clampf(p[1], 8.0f, 90.0f) + 0.5f);
     const float v = frost_clampf(p[2], 0.0f, 100.0f);
-    const float step = 0.5f * (v < 48.0f   ? frost_exp2((v - 48.0f) * (1.0f / 48.0f))
-                               : v > 52.0f ? frost_exp2((v - 52.0f) * (1.0f / 48.0f))
-                                           : 1.0f);
-    const float /* PITCH */
-        mix = frost_clampf(p[4], 0.0f, 100.0f) * 0.01f;
-    const float ramp = 1.0f / (size < 288u ? 0.25f * (float)size : 72.0f); /* the window's edges */
+    /* PITCH */
+    float speed = 1.0f;
+    if (v < 48.0f) {
+        speed = frost_exp2((v - 48.0f) * (1.0f / 48.0f));
+    } else if (v > 52.0f) {
+        speed = frost_exp2((v - 52.0f) * (1.0f / 48.0f));
+    }
+    const float step = 0.5f * speed;
+    const float mix = frost_clampf(p[4], 0.0f, 100.0f) * 0.01f;
+    const float edge_len = size < 288u ? 0.25f * (float)size : 72.0f;
+    const float ramp = 1.0f / edge_len; /* the window's edges */
     const int move =
         (int)(frost_clampf(p[3], 0.0f, 100.0f) * 0.0025f * (float)size); /* SLIP, a pass */
     float x1 = s->x1;

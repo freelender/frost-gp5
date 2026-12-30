@@ -15,11 +15,14 @@ void frost_doubler_reset(FrostDoubler *s)
     memset(s, 0, sizeof(*s));
     s->ring = r;
     s->rng = 0x9E3779B9u;
-    s->dl = s->tdl = 0.012f * FROST_FS;
-    s->g = s->tg = 1.0f;
+    s->tdl = 0.012f * FROST_FS;
+    s->dl = s->tdl;
+    s->tg = 1.0f;
+    s->g = 1.0f;
     if (r) {
         memset(r->line.pcm, 0, sizeof(r->line.pcm));
-        r->position = r->valid = 0;
+        r->valid = 0;
+        r->position = 0;
     }
 }
 static inline __attribute__((always_inline)) unsigned db_xs(unsigned *r)
@@ -52,18 +55,19 @@ FROST_HOT FROST_NOINLINE FROST_OVL(doubler) void frost_doubler_block(
     const float m = p[2] * 0.01f;
     const float width = p[3] * 0.01f;
     const float lo = 0.010f * FROST_FS;
+    /* 10..16 ms (tight) .. 10..40 ms (loose) */
     const float span = (0.006f + 0.024f * tight) * FROST_FS;
-    const float /* 10..16 ms (tight) .. 10..40 ms (loose) */
-        maxr = 0.0006f + 0.0042f * det;
-    const float /* samples a sample: about 1..8 cents */
-        a_hp = frost_onepole(180.0f);
+    /* samples a sample: about 1..8 cents */
+    const float maxr = 0.0006f + 0.0042f * det;
+    const float a_hp = frost_onepole(180.0f);
     const float dry = 1.0f - m;
     const float wet = m;
+    /* constant power over MIX (VSQRT, once a block) */
     const float norm = 1.0f / __builtin_sqrtf(dry * dry + wet * wet);
-    const float /* constant power over MIX (VSQRT, once a block) */
-        gd = dry * norm;
+    const float gd = dry * norm;
     const float gw = wet * norm;
-    const float sw = width * (st ? 1.0f : 0.0f);
+    const float side_on = st ? 1.0f : 0.0f;
+    const float sw = width * side_on;
     unsigned w = s->w;
     unsigned cnt = s->cnt;
     unsigned r = s->rng;
@@ -115,7 +119,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(doubler) void frost_doubler_block(
         hp += a_hp * (d - hp);
         d -= hp; /* wet-only 180 Hz high-pass: no low comb thump in the sum */
         d *= g;
-        if (++w >= DB_LEN) {
+        ++w;
+        if (w >= DB_LEN) {
             w = 0;
         }
         v = gd * xi + gw * d;

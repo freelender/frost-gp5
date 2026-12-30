@@ -11,7 +11,8 @@ FROST_HOT void frost_gainboost_block(
 {
     FrostGainBoost *s = (FrostGainBoost *)state;
     unsigned i;
-    const float g0 = frost_db_to_gain(p_start ? p_start[0] : p[0]);
+    const float start_db = p_start ? p_start[0] : p[0];
+    const float g0 = frost_db_to_gain(start_db);
     const float g1 = frost_db_to_gain(p[0]);
     const float step = n ? (g1 - g0) / (float)n : 0.0f;
     const float bright = frost_gainboost_brightness(p[1]);

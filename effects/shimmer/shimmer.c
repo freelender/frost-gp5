@@ -16,7 +16,8 @@ void frost_shimmer_reset(FrostShimmer *s)
     s->dir2 = -1.0f;
     s->jit[0] = 0x9E3779B9u;
     if (r) {
-        r->position = r->valid = 0;
+        r->valid = 0;
+        r->position = 0;
         frost_dr_reset(&r->rate);
     }
 }
@@ -197,8 +198,26 @@ static inline __attribute__((always_inline)) float sh_tri(float *lfo, float *dir
 #define SH_NTAP 4
 #endif
 typedef struct {
-    float dec, sh, air, tko, damp, ain, lo, hit, hia, pre, img, dc, exc, gi1, gi2;
-    unsigned la1, la2, lb1, lb2, tp[14];
+    float dec;
+    float sh;
+    float air;
+    float tko;
+    float damp;
+    float ain;
+    float lo;
+    float hit;
+    float hia;
+    float pre;
+    float img;
+    float dc;
+    float exc;
+    float gi1;
+    float gi2;
+    unsigned la1;
+    unsigned la2;
+    unsigned lb1;
+    unsigned lb2;
+    unsigned tp[14];
 } ShimK;
 static inline __attribute__((always_inline)) float sh_tap(const int16_t *b, unsigned bd, unsigned t)
 {
@@ -317,7 +336,8 @@ sh_hq_grains_r(const int16_t *h, unsigned t2, float *pa, float *pb)
 {
     unsigned ga = t2 & (SH_GRAIN_HQ - 1u);
     unsigned gb = (ga + SH_GRAIN_HQ / 2u) & (SH_GRAIN_HQ - 1u);
-    float x = (float)(ga < SH_GRAIN_HQ / 2u ? ga : SH_GRAIN_HQ - ga) * (2.0f / (float)SH_GRAIN_HQ);
+    const unsigned rise = ga < SH_GRAIN_HQ / 2u ? ga : SH_GRAIN_HQ - ga;
+    float x = (float)rise * (2.0f / (float)SH_GRAIN_HQ);
     *pa = x * (1.8284f - 0.8284f * x) * sh_rd(h, H_P, t2, SH_GRAIN_HQ - ga);
     *pb = (1.0f - x) * (1.0f + 0.8284f * x) * sh_rd(h, H_P, t2, SH_GRAIN_HQ - gb);
 }
@@ -374,8 +394,8 @@ static inline __attribute__((always_inline)) float shimmer_oct_r(int16_t *h,
             jt[0] = jt[0] * 1664525u + 1013904223u;
             jt[ga ? 2 : 1] = jt[0] >> SH_JITS;
         }
-        x = (float)(ga < FROST_SHIMMER_GRAIN / 2u ? ga : FROST_SHIMMER_GRAIN - ga) *
-            (2.0f / (float)FROST_SHIMMER_GRAIN);
+        const unsigned rise = ga < FROST_SHIMMER_GRAIN / 2u ? ga : FROST_SHIMMER_GRAIN - ga;
+        x = (float)rise * (2.0f / (float)FROST_SHIMMER_GRAIN);
         wa = x * (1.8284f - 0.8284f * x);
         wb = (1.0f - x) * (1.0f + 0.8284f * x);
         pa = wa * sh_rdm(h, sh_pi(FROST_SHIMMER_GRAIN - ga + jt[1], q), 0u, 0u, 0xFFFFu);
@@ -431,7 +451,8 @@ FROST_HOT FROST_NOINLINE SHIMMER_OVL void frost_shimmer_block(
     k.gi1 = 0.7f;
     k.gi2 = 0.625f;
     if (cl) {
-        k.sh = k.air = 0.0f;
+        k.air = 0.0f;
+        k.sh = 0.0f;
         k.tko = SH_TAPG;
         k.exc = (float)SH_CEX0 + (float)SH_CEXK * shr;
         k.gi1 = 0.75f;
@@ -591,7 +612,8 @@ FROST_HOT FROST_NOINLINE SHIMMER_OVL void frost_shimmer_block(
                         shimmer_oct_r(h, hd, hq, zo, t2, pin, &k, &os, st, &sv, sh_par(lfo[2]), jt);
                     sv += sw;
                 }
-                if (++t2 >= SH_T2W) {
+                ++t2;
+                if (t2 >= SH_T2W) {
                     t2 = 0u; /* wraps where every ring position does (8,192, 5,120, 4,096, 2,048) */
                 }
             }
@@ -665,7 +687,8 @@ FROST_OVL(shimmer) void sh_hq_grains(const int16_t *h, unsigned t2, float *pa, f
 {
     unsigned ga = t2 & (SH_GRAIN_HQ - 1u);
     unsigned gb = (ga + SH_GRAIN_HQ / 2u) & (SH_GRAIN_HQ - 1u);
-    float x = (float)(ga < SH_GRAIN_HQ / 2u ? ga : SH_GRAIN_HQ - ga) * (2.0f / (float)SH_GRAIN_HQ);
+    const unsigned rise = ga < SH_GRAIN_HQ / 2u ? ga : SH_GRAIN_HQ - ga;
+    float x = (float)rise * (2.0f / (float)SH_GRAIN_HQ);
     *pa = x * (1.8284f - 0.8284f * x) * sh_rd(h, H_P, t2, SH_GRAIN_HQ - ga);
     *pb = (1.0f - x) * (1.0f + 0.8284f * x) * sh_rd(h, H_P, t2, SH_GRAIN_HQ - gb);
 }
@@ -710,8 +733,8 @@ static inline __attribute__((always_inline)) float shimmer_oct(int16_t *h,
             jt[0] = jt[0] * 1664525u + 1013904223u;
             jt[ga ? 2 : 1] = jt[0] >> SH_JITS;
         }
-        x = (float)(ga < FROST_SHIMMER_GRAIN / 2u ? ga : FROST_SHIMMER_GRAIN - ga) *
-            (2.0f / (float)FROST_SHIMMER_GRAIN);
+        const unsigned rise = ga < FROST_SHIMMER_GRAIN / 2u ? ga : FROST_SHIMMER_GRAIN - ga;
+        x = (float)rise * (2.0f / (float)FROST_SHIMMER_GRAIN);
         wa = x * (1.8284f - 0.8284f * x);
         wb = (1.0f - x) * (1.0f + 0.8284f * x);
         pa = wa * sh_rd(h, H_P, t2, FROST_SHIMMER_GRAIN - ga + jt[1]);
@@ -810,7 +833,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(shimmer) void frost_shimmer_block(
     k.gi1 = 0.7f;
     k.gi2 = 0.625f;
     if (cl) {
-        k.sh = k.air = 0.0f;
+        k.air = 0.0f;
+        k.sh = 0.0f;
         k.tko = SH_TAPG;
         k.exc = (float)SH_CEX0 + (float)SH_CEXK * shr;
         k.gi1 = 0.75f;

@@ -155,9 +155,12 @@ FROST_AMP_CLIP_OPT static float frost_head_mean_slow(float t0, float t1)
         return m; /* inside, or a tiny span */
     }
     l = c1 - c0;
-    return (l * m + ((t1 > 3.0f ? t1 : 3.0f) - (t0 > 3.0f ? t0 : 3.0f)) -
-            ((t1 < -3.0f ? t1 : -3.0f) - (t0 < -3.0f ? t0 : -3.0f))) /
-           d;
+    /* the flat rails: how far the span reaches beyond each knee */
+    const float upper1 = t1 > 3.0f ? t1 : 3.0f;
+    const float upper0 = t0 > 3.0f ? t0 : 3.0f;
+    const float lower1 = t1 < -3.0f ? t1 : -3.0f;
+    const float lower0 = t0 < -3.0f ? t0 : -3.0f;
+    return (l * m + (upper1 - upper0) - (lower1 - lower0)) / d;
 }
 /* *last: this clip's previous input; b: bias; cb: the mean at t = b. */
 FROST_FINLINE FROST_AMP_CLIP_OPT void

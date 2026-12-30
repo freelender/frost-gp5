@@ -7,7 +7,8 @@
 void frost_hlpf_reset(FrostHlpf *s)
 {
     memset(s, 0, sizeof(*s));
-    s->hp.last[0] = s->lp.last[0] = -1.0f;
+    s->lp.last[0] = -1.0f;
+    s->hp.last[0] = -1.0f;
 }
 /* Same Chamberlin coefficients as effects/highpass + effects/lowpass. */
 static inline void hlpf_coeff(float *c, const float *p)
@@ -25,9 +26,14 @@ FROST_HOT FROST_NOINLINE FROST_OVL(hlpf) void frost_hlpf_block(
     FrostHlpf *s = (FrostHlpf *)state;
     unsigned i;
     unsigned k;
-    const unsigned nhp = p[0] > 20.5f ? (p[4] > 0.5f ? 2u : 1u) : 0u;
-    const unsigned                                            /* HP FREQ at the 20 Hz stop = OFF */
-        nlp = p[2] < 17999.0f ? (p[5] > 0.5f ? 2u : 1u) : 0u; /* LP FREQ at the 18 kHz stop = OFF */
+    unsigned nhp = 0u; /* HP FREQ at the 20 Hz stop = OFF */
+    if (p[0] > 20.5f) {
+        nhp = p[4] > 0.5f ? 2u : 1u;
+    }
+    unsigned nlp = 0u; /* LP FREQ at the 18 kHz stop = OFF */
+    if (p[2] < 17999.0f) {
+        nlp = p[5] > 0.5f ? 2u : 1u;
+    }
     float hz[4] = {s->hp.z[0], s->hp.z[1], s->hp.z[2], s->hp.z[3]};
     float lz[4] = {s->lp.z[0], s->lp.z[1], s->lp.z[2], s->lp.z[3]};
     float hc0 = 0.0f;

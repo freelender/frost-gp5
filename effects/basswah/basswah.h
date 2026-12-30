@@ -11,8 +11,10 @@
  * a little as Q rises. BLEND mixes the low-pass with the dry bass (0 dry, 100 filter).
  * No workspace, no libm in the audio path. */
 typedef struct {
-    float env;    /* envelope */
-    float lp, bp; /* state-variable filter */
+    float env; /* envelope */
+    /* state-variable filter */
+    float lp;
+    float bp;
 } FrostBassWah;
 void frost_basswah_reset(FrostBassWah *s);
 float frost_basswah_sample(FrostBassWah *s, float x, const float *p);

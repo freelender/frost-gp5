@@ -50,10 +50,12 @@ FROST_NOINLINE FROST_OVL(autowah) void frost_autowah_block(
         if (mode == 4) {
             sweep = 0.5f + 0.5f * frost_triangle01(phase);
         }
-        if (!(k++ & 7u)) {
+        const int control_tick = !(k & 7u);
+        ++k;
+        if (control_tick) {
             float f;
-            if (mode ==
-                3) { /* Public vowel formant targets, A E I O U; no tables in relocated code. */
+            /* Public vowel formant targets, A E I O U; no tables in relocated code. */
+            if (mode == 3) {
                 int v1 = (int)p[4];
                 int v2 = (int)p[5];
                 float lo1 = v1 == 0   ? 800.0f

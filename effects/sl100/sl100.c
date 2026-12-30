@@ -25,7 +25,19 @@
  * defaults and CLEAN sits ~2 dB below (host chord, tests/test_sl100.py).
  * Not a measured match, manufacturer implementation or endorsement. */
 typedef struct {
-    float in, inter, drive, stage, power, bias, sag, mids, lowc, highc, pres, depth, trim;
+    float in;
+    float inter;
+    float drive;
+    float stage;
+    float power;
+    float bias;
+    float sag;
+    float mids;
+    float lowc;
+    float highc;
+    float pres;
+    float depth;
+    float trim;
     unsigned stages;
 } Sl100Voice;
 static const Sl100Voice sl100_voice[3] = {
@@ -107,7 +119,14 @@ FROST_AMP_CLIP_OPT void frost_sl100_block(
 {
     FrostSl100 *s = (FrostSl100 *)state;
     unsigned mode = (unsigned)(p[0] + .5f);
-    unsigned ch = mode < 2u ? 0u : mode < 4u ? 1u : 2u;
+    unsigned ch;
+    if (mode < 2u) {
+        ch = 0u;
+    } else if (mode < 4u) {
+        ch = 1u;
+    } else {
+        ch = 2u;
+    }
     unsigned bright = mode == 1u || mode == 3u;
     unsigned i;
     unsigned j;

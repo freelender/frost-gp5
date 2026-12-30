@@ -4,22 +4,34 @@
  * state only (no workspace). Parameters in library human units. */
 #define FROST_GE9_BANDS 9u
 typedef struct {
-    float env, lp, sc, sm;
+    float env;
+    float lp;
+    float sc;
+    float sm;
 } FrostDynaComp; /* sc, sm: INSTR BASS detector high-pass and smoothing */
 typedef struct {
-    float env, tone, gain, shelf;
+    float env;
+    float tone;
+    float gain;
+    float shelf;
     unsigned n;
     float sc;
 } FrostCompPlus; /* sc: PICKUP BASS detector high-pass */
 #include "../common/frost_dsp.h"
 typedef struct {
-    float s[FROST_GE9_BANDS][2], k[FROST_GE9_BANDS], db[FROST_GE9_BANDS];
+    float s[FROST_GE9_BANDS][2];
+    float k[FROST_GE9_BANDS];
+    float db[FROST_GE9_BANDS];
 } FrostGE9;
 typedef struct {
-    float hp, env, gain;
+    float hp;
+    float env;
+    float gain;
     unsigned open;
     FrostKnobCache kc;
-    float thr, close, rel;
+    float thr;
+    float close;
+    float rel;
 } FrostNS2; /* kc..rel: 9-slot knob cache */
 void frost_dynacomp_reset(FrostDynaComp *s);
 void frost_compplus_reset(FrostCompPlus *s);

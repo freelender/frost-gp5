@@ -74,10 +74,18 @@
 typedef char FrostVerbity2RingFits[(FROST_VERBITY2_WORDS <= FROST_DELAY_WORDS) ? 1 : -1];
 typedef struct {
     FrostDelay *ring; /* the delay workspace (first member: engine/effect.c sets it like TAPE's) */
-    float hp, lp, sl; /* input high-pass, output low-pass and side low-pass states */
-    float fb[5], pv[5]; /* softened feedbacks and their previous values */
-    float za[2], uh, ol,
-        zi; /* STD: input anti-alias, first half of the pair, last output, image pole */
+    /* input high-pass, output low-pass and side low-pass states */
+    float hp;
+    float lp;
+    float sl;
+    /* softened feedbacks and their previous values */
+    float fb[5];
+    float pv[5];
+    /* STD: input anti-alias, first half of the pair, last output, image pole */
+    float za[2];
+    float uh;
+    float ol;
+    float zi;
     unsigned short pos[25]; /* per-line write positions (core steps) */
     unsigned clear;         /* samples of the reset clear done (1,024 = ready) */
     unsigned hq;            /* QUALITY the ring was cleared for (1 = HQ) */

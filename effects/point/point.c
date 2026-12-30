@@ -11,7 +11,10 @@
 
 void frost_point_reset(FrostPoint *s)
 {
-    s->nib[0] = s->nib[1] = s->nob[0] = s->nob[1] = 0.0f;
+    s->nob[1] = 0.0f;
+    s->nob[0] = 0.0f;
+    s->nib[1] = 0.0f;
+    s->nib[0] = 0.0f;
     s->count = 0u;
 }
 
@@ -50,9 +53,9 @@ FROST_HOT FROST_NOINLINE FROST_OVL(point) void frost_point_block(
     const float q = C + 0.2f;
     const float q2 = q * q;
     const float q7 = 0.91875f * q2 * q2 * q2 * q;
+    /* nobDiv / nibDiv (per block) */
     const float m = pt > 0.0f ? 1.0f / (1.001f - pt) : 1.001f - 0.5625f * pt * pt;
-    const float /* nobDiv / nibDiv (per block) */
-        c_nib = q7 / (1.0f + q7);
+    const float c_nib = q7 / (1.0f + q7);
     const float c_nob = q7 / (m + q7);
     (void)p_start;
     for (i = 0; i < n; ++i) {
@@ -64,12 +67,16 @@ FROST_HOT FROST_NOINLINE FROST_OVL(point) void frost_point_block(
         float g;
         nib += c_nib * (a - nib);
         nob += c_nob * (a - nob);
-        g = nib * pt_rcp(nob > 1e-12f ? nob : 1e-12f);
+        {
+            const float divisor = nob > 1e-12f ? nob : 1e-12f;
+            g = nib * pt_rcp(divisor);
+        }
         g = g > 8.0f ? 8.0f : g;
         s->nib[b] = nib;
         s->nob[b] = nob;
         y[i] = level * g * xi;
-        if (!(++cnt & 63u)) {
+        ++cnt;
+        if (!(cnt & 63u)) {
             s->nib[0] = pt_flush(s->nib[0]);
             s->nib[1] = pt_flush(s->nib[1]);
             s->nob[0] = pt_flush(s->nob[0]);

@@ -8,8 +8,8 @@
 #define FM_XFADE 0.004f   /* ENGAGE edge, seconds */
 #define FM_ATTACK 0.0113f /* TOUCH envelope attack, about 2 ms */
 #define FM_TOUCH 4.0f     /* TOUCH: an envelope of 0.25 (-12 dBFS) reaches TARGET */
-#define FM_MAKEUP                                                                                  \
-    1.85f /* the filter's level with LEVEL 50, MIX 100 (host-calibrated, tests/test_formant.py) */
+/* the filter's level with LEVEL 50, MIX 100 (host-calibrated, tests/test_formant.py) */
+#define FM_MAKEUP 1.85f
 #define FM_TOP 8000.0f /* no formant above this, whatever SHIFT */
 
 /* A, E, I, O, U: F1, F2, F3 in Hz, then their levels. Rounded from published averages of adult
@@ -52,7 +52,12 @@ void frost_formant_reset(FrostFormant *s)
     s->env = 0.0f;
     s->tick = 0u;
     s->armed = 0;
-    s->k_res = s->k_shift = s->k_glide = s->k_e = s->k_scale = s->k_rstep = 0.0f;
+    s->k_rstep = 0.0f;
+    s->k_scale = 0.0f;
+    s->k_e = 0.0f;
+    s->k_glide = 0.0f;
+    s->k_shift = 0.0f;
+    s->k_res = 0.0f;
     s->k_valid = 0u;
 }
 /* One block. Everything that depends only on the knobs is computed once a call; the formant
@@ -74,8 +79,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(formant) void frost_formant_block(
         mode = 2;
     }
     /* the same values as before, recomputed only when their knob changed (k_* in formant.h) */
-    if (!s->k_valid || p[3] != s->k_res || p[6] != s->k_shift ||
-        p[2] != s->k_glide) { /* one check: any of the three moved */
+    /* one check: any of the three moved */
+    if (!s->k_valid || p[3] != s->k_res || p[6] != s->k_shift || p[2] != s->k_glide) {
         s->k_res = p[3];
         s->k_shift = p[6];
         s->k_glide = p[2];
@@ -85,18 +90,18 @@ FROST_HOT FROST_NOINLINE FROST_OVL(formant) void frost_formant_block(
                      (0.5f / (2.0f * FROST_FS));
         s->k_rstep = 1.0f / (frost_clampf(p[2], 10.0f, 2000.0f) * 0.001f * FROST_FS);
     }
+    /* 0..4 */
     const float vowel = frost_clampf(p[0], 0.0f, 100.0f) * 0.04f;
-    const float /* 0..4 */
-        span = frost_clampf(p[1], 0.0f, 100.0f) * 0.04f - vowel;
+    const float span = frost_clampf(p[1], 0.0f, 100.0f) * 0.04f - vowel;
+    /* 1 .. 0.42 */
     const float e = s->k_e;
-    const float /* 1 .. 0.42 */
-        q = 0.33f * e * e;
-    const float /* damping 0.33 .. 0.058 (Q 3 .. 17) */
-        mk = FM_MAKEUP * 0.574456f * e;
-    const float /* q x 1/sqrt(q) x makeup */
-        scale = s->k_scale;
-    const float /* Hz -> sin01 phase at 88.2 kHz */
-        rstep = s->k_rstep;
+    /* damping 0.33 .. 0.058 (Q 3 .. 17) */
+    const float q = 0.33f * e * e;
+    /* q x 1/sqrt(q) x makeup */
+    const float mk = FM_MAKEUP * 0.574456f * e;
+    /* Hz -> sin01 phase at 88.2 kHz */
+    const float scale = s->k_scale;
+    const float rstep = s->k_rstep;
     const float rel = 2.0f * rstep;
     const float xstep = 1.0f / (FM_XFADE * FROST_FS);
     const float mix = frost_clampf(p[8], 0.0f, 100.0f) * 0.01f;
@@ -180,7 +185,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(formant) void frost_formant_block(
         h = xi - l2 - q * b2;
         b2 += f2 * h;
         wet = g0 * b0 + g1 * b1 + g2 * b2;
-        if (!(++tick & 63u)) {
+        ++tick;
+        if (!(tick & 63u)) {
             l0 = fm_flush(l0);
             l1 = fm_flush(l1);
             l2 = fm_flush(l2);
@@ -214,7 +220,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(formant) void frost_formant_block(
         }
         if (mode == 2) {
             const float a = xi < 0.0f ? -xi : xi;
-            env += (a - env) * (a > env ? FM_ATTACK : rel);
+            const float coef = a > env ? FM_ATTACK : rel;
+            env += (a - env) * coef;
         }
     }
     s->low[0] = l0;

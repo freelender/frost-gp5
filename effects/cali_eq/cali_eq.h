@@ -6,7 +6,9 @@
  * 400, 1000 and 4000 Hz). Parameters are in dB. State fits FrostEffectState. */
 #define FROST_CALI_EQ_BANDS 5u
 typedef struct {
-    float s[FROST_CALI_EQ_BANDS][2], k[FROST_CALI_EQ_BANDS + 1], db[FROST_CALI_EQ_BANDS + 1];
+    float s[FROST_CALI_EQ_BANDS][2];
+    float k[FROST_CALI_EQ_BANDS + 1];
+    float db[FROST_CALI_EQ_BANDS + 1];
 } FrostCaliEq;
 extern const float frost_cali_eq_centres[FROST_CALI_EQ_BANDS];
 void frost_cali_eq_reset(FrostCaliEq *s);

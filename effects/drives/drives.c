@@ -63,7 +63,15 @@ static float drive_out(float y)
  * call; the block entry runs a whole settled block with them (bit-identical to
  * the per-sample entry, which keeps the same order of operations). */
 typedef struct {
-    float g, a720, afc, a723, a9k, a20, k, lv, f9;
+    float g;
+    float a720;
+    float afc;
+    float a723;
+    float a9k;
+    float a20;
+    float k;
+    float lv;
+    float f9;
     unsigned ts9;
 } FrostTsCoef;
 static inline __attribute__((always_inline)) void ts_coef(FrostTsCoef *c, const float *p)
@@ -83,7 +91,8 @@ static inline __attribute__((always_inline)) void ts_coef(FrostTsCoef *c, const 
     c->a723 = frost_onepole(723.0f);
     c->a9k = frost_onepole(9000.0f);
     c->a20 = frost_onepole(20.0f);
-    c->k = 0.12f + (c->ts9 ? 1.2f : 1.0f) * tone;
+    const float tone_range = c->ts9 ? 1.2f : 1.0f;
+    c->k = 0.12f + tone_range * tone;
     c->lv = frost_level(p[2]);
     c->f9 = c->ts9 ? 1.12f : 1.0f;
 }
@@ -219,7 +228,11 @@ float frost_bd2_sample(FrostDrive *s, float x, const float *p)
  * dirty path while reducing clean blend. 18 V rails: generous headroom.
  * TREBLE is an active high shelf (cut..boost). */
 typedef struct {
-    float drive, clean, dirty, tone, level;
+    float drive;
+    float clean;
+    float dirty;
+    float tone;
+    float level;
 } FrostKlonCoef;
 static inline __attribute__((always_inline)) void klon_coef(FrostKlonCoef *c, const float *p)
 {
@@ -283,7 +296,12 @@ float frost_klon_sample(FrostDrive *s, float x, const float *p)
  * feedback loop (higher, softer threshold than TS), flat low end (no 720 Hz
  * pre-filter), then a passive tilt TONE and recovery stage. */
 typedef struct {
-    float drive, tone, level, clip, inv, out;
+    float drive;
+    float tone;
+    float level;
+    float clip;
+    float inv;
+    float out;
     unsigned dist;
 } FrostBbCoef;
 /* MODE (p[3]): 0 OD is the original sound bit for bit, 1 BOOST clips later
@@ -382,7 +400,8 @@ ocd_knobs(FrostDrive *s, const float *p, unsigned hp_mode)
     if (frost_knobs_changed(&s->kc, p, 4u)) { /* 9-slot work: knob-derived values */
         float t = p[0] * 0.01f;
         float fc;
-        s->c[0] = 1.0f + (hp_mode ? 180.0f : 120.0f) * t * t;
+        const float gain_range = hp_mode ? 180.0f : 120.0f;
+        s->c[0] = 1.0f + gain_range * t * t;
         s->c[1] = 4.0f * frost_soft_clip(0.02f);
         fc = 700.0f * frost_exp2(3.585f * p[1] * 0.01f) * (hp_mode ? 1.0f : 0.7f);
         s->c[2] = frost_onepole(fc);

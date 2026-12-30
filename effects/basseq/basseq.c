@@ -22,7 +22,8 @@ void frost_basseq_reset(FrostBassEq *s)
 {
     unsigned i;
     for (i = 0; i < FROST_BASSEQ_BANDS; ++i) {
-        s->s[i][0] = s->s[i][1] = 0.0f;
+        s->s[i][1] = 0.0f;
+        s->s[i][0] = 0.0f;
         s->db[i] = 0.0f;
         s->k[i] = 1.0f;
     }
@@ -38,10 +39,12 @@ FROST_HOT FROST_NOINLINE FROST_OVL(basseq) void frost_basseq_block(
     unsigned f;
     (void)p_start;
     for (i = 0; i < FROST_BASSEQ_BANDS; ++i) {
-        union {
+        union float_bits {
             float f;
             uint32_t u;
-        } a, b;
+        };
+        union float_bits a;
+        union float_bits b;
         a.f = p[i];
         b.f = s->db[i];
         if (a.u != b.u) {

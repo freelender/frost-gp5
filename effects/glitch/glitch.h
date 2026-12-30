@@ -13,11 +13,20 @@
 typedef struct {
     FrostModulation *ring; /* a modulation workspace (first member, as the modulators') */
     float x1;              /* the first sample of the pair being recorded */
-    float pos, g;          /* place in the loop (half-rate samples) and the effect's crossfade */
-    int off, dir; /* SLIP: the loop's distance back from the newest sample, and its direction */
-    unsigned w, ph, fill,
-        end; /* write position, half of the pair, samples recorded, the frozen write position */
-    unsigned frozen, armed; /* looping; HOLD has been seen off since the reset */
+    /* place in the loop (half-rate samples) and the effect's crossfade */
+    float pos;
+    float g;
+    /* SLIP: the loop's distance back from the newest sample, and its direction */
+    int off;
+    int dir;
+    /* write position, half of the pair, samples recorded, the frozen write position */
+    unsigned w;
+    unsigned ph;
+    unsigned fill;
+    unsigned end;
+    /* looping; HOLD has been seen off since the reset */
+    unsigned frozen;
+    unsigned armed;
 } FrostGlitch;
 void frost_glitch_reset(FrostGlitch *s);
 float frost_glitch_sample(FrostGlitch *s, float x, const float *p);

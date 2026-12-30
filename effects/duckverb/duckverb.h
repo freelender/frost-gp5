@@ -31,7 +31,8 @@ typedef struct {
     FrostDelay *ring; /* the delay workspace (first member: engine/effect.c sets it like TAPE's) */
     unsigned n;       /* tank pointer (half-rate steps) */
     unsigned clear;   /* samples of the reset clear done (512 = ready) */
-    float lfo, dir;   /* the taps' LFO: phase and direction */
+    float lfo;        /* the taps' LFO: phase */
+    float dir;        /* and direction */
     float hp[2];      /* input high-pass */
     float lp[4];      /* per line: TONE damping */
     float env;        /* the dry input's peak follower */

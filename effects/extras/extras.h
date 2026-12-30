@@ -6,7 +6,12 @@
 #include "../common/frost_dsp.h"
 #define FROST_ROTARY_LINE 16u
 typedef struct {
-    float horn_phase, drum_phase, horn_rate, drum_rate, split, tone;
+    float horn_phase;
+    float drum_phase;
+    float horn_rate;
+    float drum_rate;
+    float split;
+    float tone;
     float line[FROST_ROTARY_LINE];
     unsigned pos;
     float sub; /* INSTR BASS: the steady lows under the drum */
@@ -15,17 +20,28 @@ typedef struct {
     float phase;
 } FrostRingMod;
 typedef struct {
-    float held, acc;
+    float held;
+    float acc;
 } FrostCrusher;
 typedef struct {
-    float phase, lo1, lo2, gl, gh;
+    float phase;
+    float lo1;
+    float lo2;
+    float gl;
+    float gh;
 } FrostHarmTrem;
 typedef struct {
-    float in_hp, mid_lp, out_hp, tone_lp, tone_hp, aa[4];
+    float in_hp;
+    float mid_lp;
+    float out_hp;
+    float tone_lp;
+    float tone_hp;
+    float aa[4];
     FrostBassSplit bass;
 } FrostMuff;
 typedef struct {
-    float env, gain;
+    float env;
+    float gain;
 } FrostSwell;
 void frost_rotary_reset(FrostRotary *s);
 float frost_rotary_sample(FrostRotary *s, float x, const float *p);

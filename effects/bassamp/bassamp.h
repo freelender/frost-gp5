@@ -17,12 +17,16 @@
  * moves; a band at 50 is skipped. No workspace, no libm in the audio path. */
 #include "../common/frost_dsp.h"
 typedef struct {
-    float hp;          /* dry subsonic high-pass */
-    float pre;         /* pre-emphasis low-pass (the shelved lows) */
-    float aa;          /* ADAA1 previous clipper input */
-    float post;        /* low restore after the clipper */
-    float dcx, dcy;    /* DC blocker */
-    float lp1, lp2;    /* soft high cut */
+    float hp;   /* dry subsonic high-pass */
+    float pre;  /* pre-emphasis low-pass (the shelved lows) */
+    float aa;   /* ADAA1 previous clipper input */
+    float post; /* low restore after the clipper */
+    /* DC blocker */
+    float dcx;
+    float dcy;
+    /* soft high cut */
+    float lp1;
+    float lp2;
     float z[6];        /* EQ biquads: BASS, MID, TREBLE */
     float c[15];       /* their coefficients b0 b1 b2 a1 a2 */
     FrostKnobCache eq; /* BASS, MID, TREBLE that c[] was computed for */

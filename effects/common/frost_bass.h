@@ -13,7 +13,9 @@
  * reset clears them: free slots of a shared z[] array, or a FrostBassSplit inside a struct whose
  * reset zeroes it all. */
 typedef struct {
-    float lp, sub, aux;
+    float lp;
+    float sub;
+    float aux;
 } FrostBassSplit;
 static inline __attribute__((always_inline)) unsigned frost_bass_on(float v)
 {
@@ -40,13 +42,19 @@ static inline __attribute__((always_inline)) float frost_bass_split(float *lp, f
     do {                                                                                           \
         unsigned i_;                                                                               \
         const unsigned b_ = (bass);                                                                \
-        float *lp_p = (LP), *sub_p = (SUB), *aux_p = (AUX), lp_ = *lp_p, sub_ = *sub_p,            \
-              aux_ = *aux_p;                                                                       \
-        const float gx_ = frost_onepole(xover),                                                    \
-                    gs_ = frost_onepole((subhz) > 0.0f ? (subhz) : 1.0f),                          \
-                    gl_ = frost_onepole((lpf) > 0.0f ? (lpf) : 1.0f);                              \
+        float *lp_p = (LP);                                                                        \
+        float *sub_p = (SUB);                                                                      \
+        float *aux_p = (AUX);                                                                      \
+        float lp_ = *lp_p;                                                                         \
+        float sub_ = *sub_p;                                                                       \
+        float aux_ = *aux_p;                                                                       \
+        const float gx_ = frost_onepole(xover);                                                    \
+        const float gs_ = frost_onepole((subhz) > 0.0f ? (subhz) : 1.0f);                          \
+        const float gl_ = frost_onepole((lpf) > 0.0f ? (lpf) : 1.0f);                              \
         for (i_ = 0; i_ < (n); ++i_) {                                                             \
-            float h_ = (x)[i_], w_, l_;                                                            \
+            float h_ = (x)[i_];                                                                    \
+            float w_;                                                                              \
+            float l_;                                                                              \
             if (b_) {                                                                              \
                 lp_ += gx_ * (h_ - lp_);                                                           \
                 h_ -= lp_;                                                                         \

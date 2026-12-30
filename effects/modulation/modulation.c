@@ -2,8 +2,10 @@
 #include "../../engine/hot_code.h"
 void frost_modulation_reset(FrostModulation *s)
 {
-    s->position = s->valid = 0;
-    s->phase = s->distance = 0.0f;
+    s->valid = 0;
+    s->position = 0;
+    s->distance = 0.0f;
+    s->phase = 0.0f;
 }
 FROST_HOT static float modulation_tap(const FrostModulation *s, unsigned distance)
 {
@@ -22,7 +24,8 @@ frost_modulation_sample(FrostModulation *s, float input, const float *p, unsigne
      * Rate Hz [.05,5], depth [0,1]. Chorus p2=mix[0,1], flanger p2=regen[-.9,.9]. */
     float triangle = s->phase < 0.5f ? 4.0f * s->phase - 1.0f : 3.0f - 4.0f * s->phase;
     float lfo = triangle * (1.5f - 0.5f * triangle * triangle);
-    float desired = (flanger ? 3.0f + 2.5f * p[1] * lfo : 13.95f + 10.0f * p[1] * lfo) * 48.0f;
+    float delay_ms = flanger ? 3.0f + 2.5f * p[1] * lfo : 13.95f + 10.0f * p[1] * lfo;
+    float desired = delay_ms * 48.0f;
     float fraction;
     float near;
     float far;
@@ -44,14 +47,18 @@ frost_modulation_sample(FrostModulation *s, float input, const float *p, unsigne
     near = modulation_tap(s, distance);
     far = modulation_tap(s, distance + 1u);
     echo = near + fraction * (far - near);
-    write = input + (flanger ? p[2] * echo : 0.0f);
+    {
+        const float regen = flanger ? p[2] * echo : 0.0f;
+        write = input + regen;
+    }
     if (write > 16.0f) {
         write = 16.0f;
     } else if (write < -16.0f) {
         write = -16.0f;
     }
     s->line.samples[s->position] = write;
-    if (++s->position == FROST_MOD_SAMPLES) {
+    ++s->position;
+    if (s->position == FROST_MOD_SAMPLES) {
         s->position = 0;
     }
     if (s->valid < FROST_MOD_SAMPLES) {
@@ -83,8 +90,8 @@ FROST_HOT FROST_LARGE_ONLY void frost_modulation_block(
         float input = x[i];
         float triangle = phase < 0.5f ? 4.0f * phase - 1.0f : 3.0f - 4.0f * phase;
         float lfo = triangle * (1.5f - 0.5f * triangle * triangle);
-        float desired =
-            (flanger ? 3.0f + 2.5f * depth * lfo : 13.95f + 10.0f * depth * lfo) * 48.0f;
+        float delay_ms = flanger ? 3.0f + 2.5f * depth * lfo : 13.95f + 10.0f * depth * lfo;
+        float desired = delay_ms * 48.0f;
         float fraction;
         float near;
         float far;
@@ -118,14 +125,18 @@ FROST_HOT FROST_LARGE_ONLY void frost_modulation_block(
             far = line[k];
         }
         echo = near + fraction * (far - near);
-        write = input + (flanger ? p2 * echo : 0.0f);
+        {
+            const float regen = flanger ? p2 * echo : 0.0f;
+            write = input + regen;
+        }
         if (write > 16.0f) {
             write = 16.0f;
         } else if (write < -16.0f) {
             write = -16.0f;
         }
         line[position] = write;
-        if (++position == FROST_MOD_SAMPLES) {
+        ++position;
+        if (position == FROST_MOD_SAMPLES) {
             position = 0;
         }
         if (valid < FROST_MOD_SAMPLES) {

@@ -18,7 +18,9 @@
 #define FROST_NAM_CONTROLS 9u
 typedef struct {
     FrostModulation *ring;
-    float tone[2], cut[FROST_IR_CUT_STATE], wet;
+    float tone[2];
+    float cut[FROST_IR_CUT_STATE];
+    float wet;
 } FrostNam;
 /* p: parameters at the end of the block, then (p[FROST_PARAMETERS]) whether the block is on.
  * p_start (0 = none): parameters at its start; GAIN and LEVEL then ramp. */

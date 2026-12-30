@@ -7,21 +7,33 @@
  * bucket-brigade-style delay line; their per-instance filter/LFO state lives
  * in FrostModState. Mono only: no stereo outputs are claimed. */
 typedef struct {
-    float ap[4], fb, phase, c;
+    float ap[4];
+    float fb;
+    float phase;
+    float c;
     unsigned n;
     float blp;
 } FrostPhase90; /* blp: INSTR BASS split */
 typedef struct {
-    float ap[4], lamp, phase, lp, c[4];
+    float ap[4];
+    float lamp;
+    float phase;
+    float lp;
+    float c[4];
     unsigned n;
     float blp;
 } FrostUniVibe; /* blp: INSTR BASS split */
 typedef struct {
-    float phase, gain;
+    float phase;
+    float gain;
 } FrostTR2;
 typedef struct {
     FrostModulation *ring;
-    float phase, distance, lp[2], rise, fb;
+    float phase;
+    float distance;
+    float lp[2];
+    float rise;
+    float fb;
 } FrostModState;
 void frost_phase90_reset(FrostPhase90 *s);
 float frost_phase90_sample(FrostPhase90 *s, float x, const float *p);

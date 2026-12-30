@@ -16,9 +16,14 @@ typedef struct {
     float x1;         /* the first sample of the pair being recorded */
     float lag;        /* how far the read head is behind, samples */
     float u;          /* braking: 0 full speed .. 1 stopped */
-    float g, z;       /* the effect's crossfade and TONE's low-pass */
-    unsigned w, ph, count; /* write position, half of the pair, samples recorded */
-    unsigned armed;        /* HOLD has been seen off since the reset */
+    /* the effect's crossfade and TONE's low-pass */
+    float g;
+    float z;
+    /* write position, half of the pair, samples recorded */
+    unsigned w;
+    unsigned ph;
+    unsigned count;
+    unsigned armed; /* HOLD has been seen off since the reset */
 } FrostTapeStop;
 void frost_tapestop_reset(FrostTapeStop *s);
 float frost_tapestop_sample(FrostTapeStop *s, float x, const float *p);
