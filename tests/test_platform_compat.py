@@ -20,6 +20,9 @@ class FirmwareCompatTests(unittest.TestCase):
         patched=patch_slot_editor(source)
         self.assertIn('void fw_para_down(void){fw_para_push();}',patched)
         self.assertIn('void fw_para_up(void){fw_para_release();}',patched)
+        self.assertIn('void fw_foot_down(void){fw_foot();}',patched)
+        self.assertIn('void fw_foot_up(void){fw_foot_release();}',patched)
+        self.assertIn('gp5_level_set(fw_level());gp5_led(fw_active());',patched)
         self.assertIn('int fw_draw(int force)\n{',patched)
         with self.assertRaises(ValueError):
             patch_slot_editor(source.replace('unsigned knob,',''))
@@ -64,13 +67,16 @@ class PlatformCompatTests(unittest.TestCase):
             s=patch_main(self.original,profile)
             self.assertIn('0x36, 1, 0xA8',s)
             self.assertIn('return (uint16_t)(((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3));',s)
-            self.assertNotIn('gp5_flash_',s)
+            for raw in ('gp5_flash_id(','gp5_flash_read_cmd(','gp5_flash_erase(','gp5_flash_program('):
+                self.assertNotIn(raw,s)
             self.assertNotIn('gp5_store_save(',s)
+            # The boot-time claim would erase Frost's presets and settings.
+            self.assertNotIn('gp5_storage_claim();',s)
             self.assertIn('proto_req[1] == 0x0D',s)
             self.assertIn('proto_req[1] == 0x16',s)
             self.assertEqual(s.count('#include "bank_host.inc"'),int(profile=='generic'))
-            self.assertIn('else fw_foot_release();',s)
-            self.assertIn('else fw_para_release();',s)
+            self.assertIn('else fw_foot_up();',s)
+            self.assertIn('fw_para_up();',s)
     def test_changed_flash_panel_and_transport_fail_closed(self):
         for old,new in [('proto_req[1] == 0x09','proto_req[1] == 0x0B'),('0x36, 1, 0xA0','0x36, 1, 0xA1'),
                         ('uint32_t id, val;','uint32_t changed_id, val;')]:

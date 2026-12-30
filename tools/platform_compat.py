@@ -8,6 +8,15 @@ def patch_slot_editor(text):
 void fw_para_release(void);
 void fw_para_down(void){fw_para_push();}
 void fw_para_up(void){fw_para_release();}
+void fw_foot(void);
+void fw_foot_release(void);
+void fw_foot_down(void){fw_foot();}
+void fw_foot_up(void){fw_foot_release();}
+void fw_knob(unsigned knob);
+unsigned fw_level(void);
+unsigned fw_active(void);
+/* Platform 1.x no longer polls the level and LED: hand them over every tick. */
+void fw_tick(void){fw_knob(gp5_knob());gp5_level_own(1);gp5_level_set(fw_level());gp5_led(fw_active());}
 int fw_draw(int force)
 {''')
 
@@ -40,6 +49,13 @@ def patch_main(text,controller):
     if any(marker not in block for marker in required):
         raise ValueError('Pinned flash dispatch mismatch')
     text=text[:start]+text[end:]
+    # Frost keeps presets and settings in run A. The upstream claim erases that
+    # area at every boot if another firmware's mark is left in the store, which
+    # Frost's flash ranges cannot replace.
+    claim='    gp5_storage_claim();                             /* gp5_files.c: storage belongs to this firmware (0.5) */\n'
+    if text.count(claim)!=1 or text.count('gp5_storage_claim();')!=1:
+        raise ValueError('Pinned storage claim mismatch')
+    text=text.replace(claim,'')
     patches={
         'if (!gfx && dsp_ctl_step == DSP_CTL_DONE)':'if (!gfx) /* Frost muted diagnostic */',
         'return (uint16_t)(((b >> 3) << 11) | ((g >> 2) << 5) | (r >> 3));':'return (uint16_t)(((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3));',
