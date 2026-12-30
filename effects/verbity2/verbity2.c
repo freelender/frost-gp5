@@ -220,7 +220,8 @@ vb_wipe(FrostVerbity2 *s, int16_t *b, unsigned n)
         s->za[1] = 0.0f;
         s->za[0] = 0.0f;
         for (i = 0; i < 5u; ++i) {
-            s->fb[i] = s->pv[i] = 0.0f;
+            s->pv[i] = 0.0f;
+            s->fb[i] = s->pv[i];
         }
         for (i = 0; i < 25u; ++i) {
             s->pos[i] = 0;

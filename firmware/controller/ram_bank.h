@@ -7,7 +7,9 @@
 /* Each entry holds a full preset body (versions 1, 2 or 4); word 0 selects
  * the length and unused tail words stay zero. */
 typedef struct {
-    uint32_t words[FROST_BANK_COUNT][FROST_PRESET_MAX_WORDS], valid, epoch;
+    uint32_t words[FROST_BANK_COUNT][FROST_PRESET_MAX_WORDS];
+    uint32_t valid;
+    uint32_t epoch;
 } FrostRamBank;
 static FrostRamBank ram_bank;
 static void ram_bank_init(void)

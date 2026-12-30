@@ -369,7 +369,9 @@ FROST_HOT FROST_CORE FROST_NOINLINE FROST_DSP_RAM_NOFMA void r16_rv6_steady(int1
 /* One pole, one zero: the full-rate one-pole low-pass (coefficient a) at the half rate, within 0.02
  * dB up to 5 kHz (the bare mapped pole is 0.5 dB too bright there, at every pass of the loop). */
 typedef struct {
-    float b0, b1, p;
+    float b0;
+    float b1;
+    float p;
 } SpringLp;
 R16_FINLINE SpringLp spring_lp(float a, float zero)
 {
