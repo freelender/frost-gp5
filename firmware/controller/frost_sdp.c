@@ -213,15 +213,18 @@ static int wanted(const uint8_t *list, uint32_t len, uint16_t id)
  * one stream */
 typedef struct {
     uint8_t *out;
-    uint32_t pos, from, to;
+    uint32_t pos;
+    uint32_t from;
+    uint32_t to;
 } window;
 static void w_put(window *w, const uint8_t *p, uint32_t n)
 {
     uint32_t i;
-    for (i = 0; i < n; i++, w->pos++) {
+    for (i = 0; i < n; i++) {
         if (w->pos >= w->from && w->pos < w->to) {
             w->out[w->pos - w->from] = p[i];
         }
+        w->pos++;
     }
 }
 static void w_seq(window *w, uint32_t dl)
@@ -239,7 +242,8 @@ static void w_seq(window *w, uint32_t dl)
 }
 static uint32_t seq_size(uint32_t dl)
 {
-    return (dl <= 0xFF ? 2u : 3u) + dl;
+    uint32_t header = dl <= 0xFF ? 2u : 3u;
+    return header + dl;
 }
 static uint32_t list_dl(const record *r, const uint8_t *ids, uint32_t idlen)
 {

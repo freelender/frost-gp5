@@ -18,24 +18,30 @@ extern int frost_bts_play(int); /* usb_audio.c: 1 when the playback is Bluetooth
 extern void frost_bts_rate(uint32_t);
 #define PRING 2048u /* decoded frames: some 43 ms for a busy main loop */
 #define QBYTES 8192u
-#define BTS_LOW                                                                                    \
-    __attribute__((                                                                                \
-        section(".lowram"))) /* 0x20000000..0x20003000: free here, not cleared at start-up */
+/* 0x20000000..0x20003000: free here, not cleared at start-up */
+#define BTS_LOW __attribute__((section(".lowram")))
 static BTS_LOW uint32_t bts_q[QBYTES / 4u];
 static BTS_LOW struct sbc bts_sbc;
 #ifdef FROST_BTC_HOST
 static uint32_t bts_ring[PRING];
 #else
-#define bts_ring                                                                                   \
-    ((uint32_t *)0x80004000u) /* 8 KB past what the radio uses of its exchange memory */
+/* 8 KB past what the radio uses of its exchange memory */
+#define bts_ring ((uint32_t *)0x80004000u)
 #endif
-static volatile uint32_t bts_head, bts_tail, bts_queued; /* bts_queued: frames still packed */
-static volatile uint8_t bts_flow;                        /* the link's handler takes frames */
-static uint32_t q_in, q_out, q_used;                     /* words; main loop only */
-static uint32_t q_at, q_left; /* the packet being decoded: bytes done, frames left */
-static volatile uint32_t bts_rate, bts_step, bts_aim; /* frames a second; a block (Q16); in 80 ms */
-static void
-set_rate(uint32_t rate) /* worked out here: the handler runs from RAM, far from the division */
+static volatile uint32_t bts_head;
+static volatile uint32_t bts_tail;
+static volatile uint32_t bts_queued; /* bts_queued: frames still packed */
+static volatile uint8_t bts_flow;    /* the link's handler takes frames */
+static uint32_t q_in;                /* words; main loop only */
+static uint32_t q_out;
+static uint32_t q_used;
+static uint32_t q_at; /* the packet being decoded: bytes done, frames left */
+static uint32_t q_left;
+static volatile uint32_t bts_rate; /* frames a second; a block (Q16); in 80 ms */
+static volatile uint32_t bts_step;
+static volatile uint32_t bts_aim;
+/* worked out here: the handler runs from RAM, far from the division */
+static void set_rate(uint32_t rate)
 {
     bts_step = (uint32_t)((uint64_t)rate * (64u * 65536u) / GP5_SAMPLE_RATE);
     bts_aim = rate * 8u / 100u;
@@ -43,7 +49,14 @@ set_rate(uint32_t rate) /* worked out here: the handler runs from RAM, far from 
     frost_bts_rate(rate);
 }
 static struct {
-    uint32_t frames, errors, dropped, dry, cycles_max, cycles_min, cycles, ring_min;
+    uint32_t frames;
+    uint32_t errors;
+    uint32_t dropped;
+    uint32_t dry;
+    uint32_t cycles_max;
+    uint32_t cycles_min;
+    uint32_t cycles;
+    uint32_t ring_min;
 } au;
 
 static void audio_reset(void)
@@ -51,8 +64,14 @@ static void audio_reset(void)
     bts_flow = 0;
     frost_bts_play(0);
     bts_sbc.form = 0; /* the decoder clears the rest at its first frame */
-    bts_head = bts_tail = bts_queued = 0;
-    q_in = q_out = q_used = q_at = q_left = 0;
+    bts_queued = 0;
+    bts_tail = 0;
+    bts_head = 0;
+    q_left = 0;
+    q_at = 0;
+    q_used = 0;
+    q_out = 0;
+    q_in = 0;
     au.ring_min = PRING;
     if (!bts_rate) {
         set_rate(44100u); /* until the first frame says */
@@ -112,7 +131,11 @@ static void audio_service(void) /* main loop */
         bts_flow = 0;
         bts_tail = bts_head;
         bts_queued = 0;
-        q_in = q_out = q_used = q_at = q_left = 0;
+        q_left = 0;
+        q_at = 0;
+        q_used = 0;
+        q_out = 0;
+        q_in = 0;
     }
     if (bts_flow && bts_head - bts_tail < au.ring_min) {
         au.ring_min = bts_head - bts_tail;
@@ -185,7 +208,11 @@ static void audio_service(void) /* main loop */
         } else {
             bts_tail = bts_head;
             bts_queued = 0;
-            q_in = q_out = q_used = q_at = q_left = 0;
+            q_left = 0;
+            q_at = 0;
+            q_used = 0;
+            q_out = 0;
+            q_in = 0;
         }
     }
 }
@@ -233,10 +260,11 @@ unsigned frost_bts_pull(uint32_t *out, unsigned max)
     bts_tail = t + n;
     return n;
 }
+/* main loop, all three */
 void frost_btc_music_reset(void)
 {
     audio_reset();
-} /* main loop, all three */
+}
 void frost_btc_music_frame(const uint8_t *b, unsigned n)
 {
     audio_packet(b, n);

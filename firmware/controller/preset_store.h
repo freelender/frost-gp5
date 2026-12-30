@@ -15,6 +15,7 @@
 #include "firmware/protocol/ir_wire.h"
 #define FROST_PST_FIRM 0x54535046u /* "FPST" */
 #define FROST_PRESETS 60u
+#define STORE_AT_MOST(x, top) ((x) < (top) ? (x) : (top))
 #define FROST_PST_NAME 16u
 /* Record version 1 (six slots, 264 bytes): 'FP' 1 0 | name[16] | pre @20 | order[6] @21 |
  * CTL mask @27 | 0 @28..31 | six 36-byte slots @32 | IR refs u16[2] @248 | 0 | CRC32 @260.
@@ -85,7 +86,8 @@ static void store_group_name(char out[8], char a, char b, char c, unsigned g)
     out[3] = '-';
     out[4] = (char)('0' + g);
     out[5] = 0;
-    out[6] = out[7] = 0;
+    out[7] = 0;
+    out[6] = 0;
 }
 /* Data address of the newest intact group file, 0 if none. */
 static uint32_t store_group(uint32_t firm, const char *name, unsigned bytes)
@@ -109,7 +111,7 @@ static uint32_t store_crc_ram(const uint8_t *b, unsigned n)
 {
     uint32_t c = 0xffffffffu;
     unsigned k;
-    while (n--) {
+    for (; n != 0; --n) {
         c ^= *b++;
         for (k = 0; k < 8u; ++k) {
             c = (c >> 1) ^ (0xedb88320u & (0u - (c & 1u)));
@@ -138,12 +140,16 @@ static int store_sector_blank(unsigned s)
 #define FROST_STORE_SLICE_US 2000u
 enum { STORE_IDLE, STORE_CLEAR, STORE_DATA, STORE_HEADER, STORE_CHECK, STORE_FORGET };
 static struct {
-    unsigned step, bytes, at, sector;
-    uint32_t firm, seq;
+    unsigned step;
+    unsigned bytes;
+    unsigned at;
+    unsigned sector;
+    uint32_t firm;
+    uint32_t seq;
     char name[8];
 } store_job;
-static uint32_t
-    store_job_failed; /* the owner (firm) of a write that failed, until it is reported */
+/* the owner (firm) of a write that failed, until it is reported */
+static uint32_t store_job_failed;
 static uint32_t store_job_page[16];
 /* 1 = started, 0 = refused: a write is running or no sector is free. */
 static int store_write_group(uint32_t firm, const char *name, unsigned bytes)
@@ -162,7 +168,8 @@ static int store_write_group(uint32_t firm, const char *name, unsigned bytes)
         covered[s] = 0;
     }
     for (s = 0; s < FROST_FILES_SECTORS; ++s) {
-        if ((h = files_header(s))) {
+        h = files_header(s);
+        if (h) {
             unsigned n = files_word(h + 20) & 0xffffu;
             if (files_word(h + 4) > store_job.seq) {
                 store_job.seq = files_word(h + 4);
@@ -275,8 +282,11 @@ static void store_job_tick(void)
     } else { /* every older copy: a power cut can leave two */
         files_busy = FROST_FILES_SECTORS;
         for (s = 0; s < FROST_FILES_SECTORS; ++s) {
-            if (s != store_job.sector && (h = files_header(s)) &&
-                files_word(h + 8) == store_job.firm && files_name_is(h, store_job.name)) {
+            if (s == store_job.sector) {
+                continue;
+            }
+            h = files_header(s);
+            if (h && files_word(h + 8) == store_job.firm && files_name_is(h, store_job.name)) {
                 files_busy = s;
                 if (gp5_flash_erase_begin(h, FROST_STORE_SLICE_US) < 0) {
                     store_job_end(0);
@@ -298,7 +308,8 @@ static uint32_t store_preset(unsigned i)
         return 0;
     }
     store_group_name(name, 'p', 's', FROST_PST_LETTER, i / FROST_PST_SLOTS);
-    if (!(d = store_group(FROST_PST_FIRM, name, FROST_PST_SLOTS * FROST_PST_BYTES))) {
+    d = store_group(FROST_PST_FIRM, name, FROST_PST_SLOTS * FROST_PST_BYTES);
+    if (!d) {
         return 0;
     }
     r = d + (i % FROST_PST_SLOTS) * FROST_PST_BYTES;
@@ -384,7 +395,10 @@ static unsigned store_first(const uint8_t *rec, unsigned type)
 }
 /* The cabs of the last converted record, numbered as in ir_cabs, and the IR block made from a NAM's
  * own cab. */
-static unsigned store_nam_cab, store_ir_cab, store_nam_slot, store_ir_made;
+static unsigned store_nam_cab;
+static unsigned store_ir_cab;
+static unsigned store_nam_slot;
+static unsigned store_ir_made;
 static float store_word_float(uint32_t u)
 {
     union {
@@ -409,9 +423,11 @@ static void store_read_cabs(const uint8_t *rec, uint32_t *w)
     }
     store_nam_slot = nam;
     store_ir_made = FROST_SLOT_COUNT;
-    store_nam_cab = store_ir_cab = 0;
+    store_ir_cab = 0;
+    store_nam_cab = 0;
     if (ir < FROST_SLOT_COUNT) {
-        unsigned r = ref[v4 && nam < FROST_SLOT_COUNT ? 1 : 0];
+        unsigned which = v4 && nam < FROST_SLOT_COUNT ? 1 : 0; /* the second of a v4 record */
+        unsigned r = ref[which];
         store_ir_cab = r < FROST_IR_SLOTS ? r + 1u : 0u;
     } else if (v4 && nam < FROST_SLOT_COUNT) {
         store_nam_cab = ref[0] ? 1u : 0u;
@@ -438,7 +454,8 @@ static void store_read_cabs(const uint8_t *rec, uint32_t *w)
                 more[1] = v.u;
                 v.f = 20000.0f;
                 more[2] = v.u;
-                store_ir_cab = store_nam_cab = 0;
+                store_nam_cab = 0;
+                store_ir_cab = 0;
                 store_ir_made = i;
                 break;
             }
@@ -467,7 +484,8 @@ static void store_write_cabs(const uint32_t *w, unsigned nam_cab, unsigned ir_ca
             ir = 1;
         }
     }
-    refs[0] = refs[1] = 0xffffu;
+    refs[1] = 0xffffu;
+    refs[0] = 0xffffu;
     if (ir) {
         refs[nam] = ir_cab ? (uint16_t)(ir_cab - 1u) : 0xffffu;
     }
@@ -487,12 +505,14 @@ static int store_type_here(unsigned type)
 }
 /* What the last converted record of regular Frost lost: effects this build does not have, and an
  * FCM turned into a NAM. */
-static unsigned store_left_out, store_was_fcm;
+static unsigned store_left_out;
+static unsigned store_was_fcm;
 static int store_record_to_words(const uint8_t *rec, uint32_t *w)
 {
     const unsigned nam_slot = store_first(rec, FROST_NAM);
     const unsigned ir_slot = store_first(rec, FROST_IR);
-    store_left_out = store_was_fcm = 0;
+    store_was_fcm = 0;
+    store_left_out = 0;
     unsigned i;
     unsigned j;
     unsigned slots = store_rec_slots(rec);
@@ -563,7 +583,8 @@ static int store_record_to_words(const uint8_t *rec, uint32_t *w)
             }
         }
         if (type == FROST_NAM || type == FROST_IR) {
-            if (i != (type == FROST_NAM ? nam_slot : ir_slot)) {
+            unsigned first = type == FROST_NAM ? nam_slot : ir_slot; /* the one that stays */
+            if (i != first) {
                 type = FROST_EMPTY;
             } else if (type == FROST_NAM && rec[2] < 4u) {
                 mn = 1;
@@ -652,10 +673,8 @@ store_words_to_record(const uint32_t *w, const char *name, const uint16_t *ir_re
         s[0] = (uint8_t)type;
         s[1] = (uint8_t)w[FROST_PW_ENABLED + i];
         s[2] = (uint8_t)w[FROST_PW_BYPASS + i];
-        s[3] = (uint8_t)(d ? (d->count < (store_rec_stride(rec) - 4u) / 4u
-                                  ? d->count
-                                  : (store_rec_stride(rec) - 4u) / 4u)
-                           : 0);
+        /* as many values as the effect has and the record has room for */
+        s[3] = (uint8_t)(d ? STORE_AT_MOST(d->count, (store_rec_stride(rec) - 4u) / 4u) : 0);
         for (j = 0; d && j < d->count && j < (store_rec_stride(rec) - 4u) / 4u; ++j) {
             frost_wire_put32(s + 4 + 4 * j,
                              j < 3 ? w[FROST_PW_PARAMS + 3 * i + j]
@@ -733,17 +752,23 @@ static __attribute__((unused)) int store_convert_record(const uint8_t *src, uint
  * version 3, as Frost 0.3.0 and web/store.js convertPreset make them. */
 #define FROST_OLD_GROUPS 10u /* psn-0..5, then pst-0..3 */
 #define FROST_UPGRADE_TRIES 12u
-#define FROST_UPGRADE_WAIT_MS                                                                      \
-    20000u /* a flash that never gets done must not hold the pedal at its start */
-static unsigned store_upgrade_at, store_upgrade_tries, store_upgrade_waiting;
+/* a flash that never gets done must not hold the pedal at its start */
+#define FROST_UPGRADE_WAIT_MS 20000u
+static unsigned store_upgrade_at;
+static unsigned store_upgrade_tries;
+static unsigned store_upgrade_waiting;
 static uint32_t store_upgrade_since;
 static void store_upgrade_init(void)
 {
-    store_upgrade_at = store_upgrade_tries = store_upgrade_waiting = 0;
+    store_upgrade_waiting = 0;
+    store_upgrade_tries = 0;
+    store_upgrade_at = 0;
 }
 static uint32_t store_old_group(unsigned k, char name[8])
 {
-    store_group_name(name, 'p', 's', k < 6u ? 'n' : 't', k < 6u ? k : k - 6u);
+    char letter = k < 6u ? 'n' : 't'; /* pst-0..3: Frost 0.1 */
+    unsigned group = k < 6u ? k : k - 6u;
+    store_group_name(name, 'p', 's', letter, group);
     return store_group(FROST_PST_FIRM, name, k < 6u ? 11u * 364u : 15u * 264u);
 }
 static uint32_t store_old_preset(unsigned i)
@@ -755,7 +780,9 @@ static uint32_t store_old_preset(unsigned i)
     for (v = 2u; v; --v) {
         const unsigned n = v == 2u ? 11u : 15u;
         const unsigned bytes = v == 2u ? 364u : 264u;
-        if (!(d = store_old_group(v == 2u ? i / n : 6u + i / n, name))) {
+        const unsigned group = v == 2u ? i / n : 6u + i / n;
+        d = store_old_group(group, name);
+        if (!d) {
             continue;
         }
         r = d + (i % n) * bytes;
@@ -845,7 +872,10 @@ static int store_upgrade_tick(uint32_t now)
         return 0;
     }
     store_upgrade_waiting = 0;
-    for (k = 0; k < FROST_OLD_GROUPS && !store_old_group(k, name); ++k) {
+    for (k = 0; k < FROST_OLD_GROUPS; ++k) {
+        if (store_old_group(k, name)) {
+            break;
+        }
     }
     if (k == FROST_OLD_GROUPS || ++store_upgrade_tries > FROST_UPGRADE_TRIES) {
         store_upgrade_at = FROST_PST_FILES;
@@ -853,16 +883,21 @@ static int store_upgrade_tick(uint32_t now)
     }
     store_group_name(name, 'p', 's', FROST_PST_LETTER, store_upgrade_at);
     d = store_group(FROST_PST_FIRM, name, FROST_PST_SLOTS * FROST_PST_BYTES);
+    /* an unreadable group is not overwritten */
     if (!d && files_find(FROST_PST_FIRM, name)) {
         store_upgrade_at = FROST_PST_FILES;
         return 0;
-    } /* an unreadable group is not overwritten */
+    }
     for (k = 0; k < FROST_PST_SLOTS * FROST_PST_BYTES; ++k) {
         store_buf[k] = d ? FROST_FILE_AT(d)[k] : 0;
     }
     for (k = 0; k < FROST_PST_SLOTS && (i = store_upgrade_at * FROST_PST_SLOTS + k) < FROST_PRESETS;
          ++k) {
-        if (!store_preset(i) && (r = store_old_preset(i))) {
+        if (store_preset(i)) {
+            continue;
+        }
+        r = store_old_preset(i);
+        if (r) {
             store_upgrade_record(r, store_buf + k * FROST_PST_BYTES);
             changed = 1;
         }
@@ -879,7 +914,9 @@ static int store_upgrade_tick(uint32_t now)
             name[2] = '-';
             name[3] = (char)('0' + k / 10u);
             name[4] = (char)('0' + k % 10u);
-            name[5] = name[6] = name[7] = 0;
+            name[7] = 0;
+            name[6] = 0;
+            name[5] = 0;
             if (files_find(FROST_IR_FIRM, name)) {
                 store_forget_group(FROST_IR_FIRM, name);
                 return 1;
@@ -899,7 +936,8 @@ static int store_upgrade_tick(uint32_t now)
         }
     }
     store_upgrade_tries = 0;
-    return ++store_upgrade_at < FROST_PST_FILES;
+    ++store_upgrade_at;
+    return store_upgrade_at < FROST_PST_FILES;
 }
 #endif
 /* The automatic name of preset i: "PRESET NN" (NN = i+1). A save with no name and no stored name
@@ -935,7 +973,8 @@ static int store_rename_preset(unsigned i, const char *label, uint32_t now)
         return 0;
     }
     store_group_name(name, 'p', 's', FROST_PST_LETTER, i / FROST_PST_SLOTS);
-    if (!(d = store_group(FROST_PST_FIRM, name, FROST_PST_SLOTS * FROST_PST_BYTES))) {
+    d = store_group(FROST_PST_FIRM, name, FROST_PST_SLOTS * FROST_PST_BYTES);
+    if (!d) {
         return 0;
     }
     for (k = 0; k < FROST_PST_SLOTS * FROST_PST_BYTES; ++k) {
@@ -1022,14 +1061,15 @@ static uint32_t store_ir_record(unsigned index, uint32_t *crc)
     }
     name[3] = (char)('0' + g / 10);
     name[4] = (char)('0' + g % 10);
-    if (!(d = store_group(FROST_IR_FIRM, name, 3u * FROST_IR_RECORD_BYTES))) {
+    d = store_group(FROST_IR_FIRM, name, 3u * FROST_IR_RECORD_BYTES);
+    if (!d) {
         return 0;
     }
     a = d + (index % 3u) * FROST_IR_RECORD_BYTES;
     if (files_crc(a, 1044) != files_word(a + 1044)) {
         return 0;
     }
-    {
+    { /* no converter writes another; also not a number */
         union {
             uint32_t u;
             float f;
@@ -1038,7 +1078,7 @@ static uint32_t store_ir_record(unsigned index, uint32_t *crc)
         if (!(scale.f > 0.0f && scale.f <= 8.0f / 32767.0f)) {
             return 0;
         }
-    } /* no converter writes another; also not a number */
+    }
     *crc = files_word(a + 1044);
     return a;
 }

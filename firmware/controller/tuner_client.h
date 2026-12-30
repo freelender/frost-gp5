@@ -8,9 +8,16 @@
 #include "firmware/protocol/tuner_wire.h"
 #define TUNER_POLL_MS 90u
 typedef struct {
-    unsigned want, awaiting, dsp_active, known, retries, op;
-    uint32_t seq, next_poll;
-    float freq, clarity;
+    unsigned want;
+    unsigned awaiting;
+    unsigned dsp_active;
+    unsigned known;
+    unsigned retries;
+    unsigned op;
+    uint32_t seq;
+    uint32_t next_poll;
+    float freq;
+    float clarity;
     /* display state */
     int note;
     float cents;
@@ -19,10 +26,16 @@ typedef struct {
 } FrostTunerClient;
 static void tuner_client_init(FrostTunerClient *c, uint32_t now)
 {
-    c->want = c->awaiting = c->dsp_active = c->known = c->retries = c->op = 0;
+    c->op = 0;
+    c->retries = 0;
+    c->known = 0;
+    c->dsp_active = 0;
+    c->awaiting = 0;
+    c->want = 0;
     c->seq = 0;
     c->next_poll = now;
-    c->freq = c->clarity = 0.0f;
+    c->clarity = 0.0f;
+    c->freq = 0.0f;
     c->note = 0;
     c->cents = 0.0f;
     c->have = 0;
@@ -36,7 +49,11 @@ static unsigned tuner_client_next(FrostTunerClient *c, FrostEditor *e, uint8_t *
 {
     uint32_t token;
     unsigned i;
-    if (c->awaiting || !(token = editor_token(e))) {
+    if (c->awaiting) {
+        return 0;
+    }
+    token = editor_token(e);
+    if (!token) {
         return 0;
     }
     c->op = !c->known                  ? FROST_TUNER_READ
@@ -80,13 +97,15 @@ static void tuner_client_update(FrostTunerClient *c, unsigned ref_hz)
 {
     float n;
     float c_new;
+    float half;
     int note;
     if (c->freq < 20.0f || c->clarity < 0.5f) {
         c->have = 0;
         return;
     }
     n = 12.0f * tuner_log2(c->freq / (float)ref_hz) + 69.0f;
-    note = (int)(n + (n >= 0.0f ? 0.5f : -0.5f));
+    half = n >= 0.0f ? 0.5f : -0.5f; /* rounds to the nearest note */
+    note = (int)(n + half);
     c_new = 100.0f * (n - (float)note);
     if (!c->have || note != c->note || c_new - c->cents > 30.0f || c->cents - c_new > 30.0f) {
         c->cents = c_new; /* new note: jump */
@@ -99,10 +118,12 @@ static void tuner_client_update(FrostTunerClient *c, unsigned ref_hz)
 /* 1 = the display changed. */
 static int tuner_client_reply(FrostTunerClient *c, const uint8_t *p, unsigned n, unsigned ref_hz)
 {
-    union {
+    union tuner_word {
         uint32_t u;
         float f;
-    } fq, cl;
+    };
+    union tuner_word fq;
+    union tuner_word cl;
     uint32_t seq;
     c->awaiting = 0;
     if (!p || n != FROST_TUNER_REPLY_BYTES || p[0] != 0x4b || p[1] != 0x7f || p[2] != n || p[3] ||

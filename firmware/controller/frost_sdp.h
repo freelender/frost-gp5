@@ -60,7 +60,8 @@ typedef struct {
     uint8_t features_el[3];
     frost_sdp_attr sink[7];
     uint8_t rsp[FROST_SDP_RSP_MAX];
-    uint16_t requests, errors;
+    uint16_t requests;
+    uint16_t errors;
 } frost_sdp;
 
 /* Registers PSM 0x0001 on l2. Returns 0 when L2CAP has no room for the service. */

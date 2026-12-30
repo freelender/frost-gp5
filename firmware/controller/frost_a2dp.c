@@ -120,6 +120,8 @@ frost_a2dp_sbc_frame_length(const frost_a2dp_sbc *sbc, const uint8_t *p, uint16_
     unsigned ch;
     unsigned len;
     unsigned side;
+    unsigned join; /* one join bit a subband, joint stereo only */
+    unsigned per_subband;
     if (n < 4 || p[0] != 0x9C) {
         return 0;
     }
@@ -138,18 +140,22 @@ frost_a2dp_sbc_frame_length(const frost_a2dp_sbc *sbc, const uint8_t *p, uint16_
         return 0;
     }
     ch = mode == 0 ? 1u : 2u;
-    if (bp > (mode < 2 ? 16u : 32u) * sb) {
+    per_subband = mode < 2 ? 16u : 32u;
+    if (bp > per_subband * sb) {
         return 0; /* B.5.1 */
     }
     if (mode < 2) {
         len = 4u + (4u * sb * ch) / 8u + (blocks * ch * bp + 7u) / 8u;
     } else {
-        len = 4u + (4u * sb * ch) / 8u + ((mode == 3 ? sb : 0u) + blocks * bp + 7u) / 8u;
+        len = (4u * sb * ch) / 8u; /* scale factors */
+        join = mode == 3 ? sb : 0u;
+        len = 4u + len + (join + blocks * bp + 7u) / 8u;
     }
     if (len > n) {
         return 0;
     }
-    side = (mode == 3 ? sb : 0u) + 4u * sb * ch; /* join bits + scale factors */
+    join = mode == 3 ? sb : 0u;
+    side = join + 4u * sb * ch; /* join bits + scale factors */
     if (crc_ok) {
         *crc_ok = a2_crc_bits(a2_crc_bits(0x0F, p + 1, 16), p + 4, side) == p[3];
     }
@@ -217,8 +223,10 @@ unsigned frost_a2dp_media(frost_a2dp_rx *rx,
     f.count = (uint8_t)count;
     pos = hdr + 1u;
     if (p[hdr] & 0x80u) { /* one fragment of a frame (4.3.4 (b)) */
-        f.flags = (uint8_t)(FROST_A2DP_FRAGMENT | (p[hdr] & 0x40u ? FROST_A2DP_FRAGMENT_START : 0) |
-                            (p[hdr] & 0x20u ? FROST_A2DP_FRAGMENT_LAST : 0));
+        uint8_t first =
+            p[hdr] & 0x40u ? FROST_A2DP_FRAGMENT | FROST_A2DP_FRAGMENT_START : FROST_A2DP_FRAGMENT;
+        uint8_t last = p[hdr] & 0x20u ? FROST_A2DP_FRAGMENT_LAST : 0;
+        f.flags = (uint8_t)(first | last);
         f.data = p + pos;
         f.len = (uint16_t)(end - pos);
         rx->fragments++;

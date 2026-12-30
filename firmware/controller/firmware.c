@@ -22,13 +22,16 @@
 #define WIRE COLOR(79, 113, 158)
 #ifdef FROST_BOOT_SPLASH
 #include "boot_logo.h"
-static unsigned boot_band, boot_complete, boot_waiting;
+static unsigned boot_band;
+static unsigned boot_complete;
+static unsigned boot_waiting;
 static uint32_t boot_mark;
 #endif
 enum { CHAIN, PARAMETERS, VALUE };
 typedef FrostControlParameter Parameter;
 typedef struct {
-    const char *short_name, *name;
+    const char *short_name;
+    const char *name;
     unsigned count;
     Parameter p[3];
 } Effect;
@@ -88,9 +91,19 @@ static const Effect effects[6] = {
 };
 #ifdef FROST_CHAIN_BENCH
 static uint32_t pending;
-static uint32_t sync_revision, sync_token, sync_route_token, sync_setting_token, sync_id, sync_sent,
-    sync_expected_revision, sync_next_poll;
-static unsigned sync_state, sync_error, sync_kind, sync_retry, sync_resync;
+static uint32_t sync_revision;
+static uint32_t sync_token;
+static uint32_t sync_route_token;
+static uint32_t sync_setting_token;
+static uint32_t sync_id;
+static uint32_t sync_sent;
+static uint32_t sync_expected_revision;
+static uint32_t sync_next_poll;
+static unsigned sync_state;
+static unsigned sync_error;
+static unsigned sync_kind;
+static unsigned sync_retry;
+static unsigned sync_resync;
 static void queue_effect(unsigned effect)
 {
     unsigned i;
@@ -110,20 +123,36 @@ void fw_retry(uint32_t id)
     }
 }
 #endif
-static unsigned selected, view, parameter, enabled[6], changed, generation, draw_generation, band;
+static unsigned selected;
+static unsigned view;
+static unsigned parameter;
+static unsigned enabled[6];
+static unsigned changed;
+static unsigned generation;
+static unsigned draw_generation;
+static unsigned band;
 static int values[6][3];
-static uint32_t last_foot, last_para;
+static uint32_t last_foot;
+static uint32_t last_para;
 static uint16_t framebuffer[160 * 80];
 
 #include "draw.h"
 #ifdef FROST_CHAIN_BENCH
 static const char *sync_message(void)
 {
-    return sync_state == FROST_SYNC_BUSY                  ? "SYNC BUSY"
-           : sync_state == FROST_SYNC_LAYOUT              ? "SYNC ROUTE"
-           : sync_state == FROST_SYNC_ERROR || sync_error ? "DSP ERROR"
-           : sync_state == FROST_SYNC_UNKNOWN             ? "SYNC WAIT"
-                                                          : 0;
+    if (sync_state == FROST_SYNC_BUSY) {
+        return "SYNC BUSY";
+    }
+    if (sync_state == FROST_SYNC_LAYOUT) {
+        return "SYNC ROUTE";
+    }
+    if (sync_state == FROST_SYNC_ERROR || sync_error) {
+        return "DSP ERROR";
+    }
+    if (sync_state == FROST_SYNC_UNKNOWN) {
+        return "SYNC WAIT";
+    }
+    return 0;
 }
 #endif
 static void render(void)
@@ -140,7 +169,11 @@ static void render(void)
         }
         count[0] = (char)('0' + on);
 #ifdef FROST_CHAIN_BENCH
-        text(5, 3, sync_message() ? sync_message() : changed ? "MUTED FX*" : "MUTED FX", INK);
+        const char *title = sync_message();
+        if (!title) {
+            title = changed ? "MUTED FX*" : "MUTED FX";
+        }
+        text(5, 3, title, INK);
 #else
         text(5, 3, changed ? "FROST DEMO*" : "FROST DEMO", INK);
 #endif
@@ -206,12 +239,11 @@ static void render(void)
             }
         }
 #ifdef FROST_CHAIN_BENCH
-        text(5,
-             72,
-             sync_message()  ? sync_message()
-             : view == VALUE ? "PRESS TO CONFIRM"
-                             : "PARA: SELECT / EDIT",
-             INK);
+        const char *hint = sync_message();
+        if (!hint) {
+            hint = view == VALUE ? "PRESS TO CONFIRM" : "PARA: SELECT / EDIT";
+        }
+        text(5, 72, hint, INK);
 #else
         text(5, 72, view == VALUE ? "PRESS TO CONFIRM" : "PARA: SELECT / EDIT", INK);
 #endif
@@ -245,17 +277,28 @@ void fw_init(void)
         }
     }
     pending = FROST_SETTINGS_PENDING;
-    sync_revision = sync_token = sync_route_token = sync_setting_token = sync_id = sync_sent =
-        sync_expected_revision = 0;
+    sync_expected_revision = 0;
+    sync_sent = 0;
+    sync_id = 0;
+    sync_setting_token = 0;
+    sync_route_token = 0;
+    sync_token = 0;
+    sync_revision = 0;
     sync_state = FROST_SYNC_UNKNOWN;
-    sync_error = sync_kind = sync_retry = sync_resync = 0;
+    sync_resync = 0;
+    sync_retry = 0;
+    sync_kind = 0;
+    sync_error = 0;
     sync_next_poll = gp5_ms();
 #endif
 #ifdef FROST_BOOT_SPLASH
-    boot_band = boot_complete = boot_waiting = 0;
+    boot_waiting = 0;
+    boot_complete = 0;
+    boot_band = 0;
     boot_mark = 0;
 #endif
-    last_foot = last_para = gp5_ms() - 50u;
+    last_para = gp5_ms() - 50u;
+    last_foot = last_para;
 }
 void fw_dsp_ready(void)
 {
@@ -263,7 +306,9 @@ void fw_dsp_ready(void)
 #ifdef FROST_CHAIN_BENCH
     pending = FROST_SETTINGS_PENDING;
     sync_state = FROST_SYNC_UNKNOWN;
-    sync_kind = sync_retry = sync_resync = 0;
+    sync_resync = 0;
+    sync_retry = 0;
+    sync_kind = 0;
     sync_next_poll = gp5_ms();
 #endif
 }
@@ -292,8 +337,10 @@ int fw_take(uint32_t *id, uint32_t *value)
         return 0;
     }
     for (j = 0; j < FROST_SETTING_COUNT; ++j) {
-        i = sync_retry && sync_id < FROST_SETTING_COUNT && (pending & (1u << sync_id)) ? sync_id
-                                                                                       : j;
+        i = j;
+        if (sync_retry && sync_id < FROST_SETTING_COUNT && (pending & (1u << sync_id))) {
+            i = sync_id; /* a retry goes first */
+        }
         if (pending & (1u << i)) {
             const FrostSetting *d = &frost_settings[i];
             pending &= ~(1u << i);
@@ -335,7 +382,11 @@ static uint32_t sync_next_token(void)
 }
 unsigned fw_sync_route_request(uint8_t *p)
 {
-    if (sync_kind || !(sync_route_token = sync_next_token())) {
+    if (sync_kind) {
+        return 0;
+    }
+    sync_route_token = sync_next_token();
+    if (!sync_route_token) {
         return 0;
     }
     p[0] = 0x41;
@@ -386,10 +437,15 @@ int fw_sync_route_reply(const uint8_t *p, unsigned n)
         }
     }
     sync_revision = frost_wire_get32(p + 16);
-    sync_state = sync_revision == UINT32_MAX ? FROST_SYNC_ERROR
-                 : phase                     ? FROST_SYNC_BUSY
-                 : layout                    ? FROST_SYNC_READY
-                                             : FROST_SYNC_LAYOUT;
+    if (sync_revision == UINT32_MAX) {
+        sync_state = FROST_SYNC_ERROR;
+    } else if (phase) {
+        sync_state = FROST_SYNC_BUSY;
+    } else if (layout) {
+        sync_state = FROST_SYNC_READY;
+    } else {
+        sync_state = FROST_SYNC_LAYOUT;
+    }
     if (sync_state == FROST_SYNC_BUSY || sync_state == FROST_SYNC_LAYOUT) {
         sync_resync = 1;
     }

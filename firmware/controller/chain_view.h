@@ -10,16 +10,21 @@
 enum { FROST_CHAIN_SMALL, FROST_CHAIN_MEDIUM, FROST_CHAIN_LARGE, FROST_CHAIN_SIZES };
 #define FROST_CHAIN_VIEW_MAX 9u
 typedef struct {
-    const uint8_t *types, *enabled, *order; /* per stable slot id; order[position] = slot id */
-    unsigned count, selected;               /* blocks, selected slot id */
+    const uint8_t *types; /* per stable slot id; order[position] = slot id */
+    const uint8_t *enabled;
+    const uint8_t *order;
+    unsigned count; /* blocks, selected slot id */
+    unsigned selected;
     unsigned head; /* LARGE: the preset (the block before the first effect) is selected */
-    const char *preset, *dsp; /* LARGE: the preset's name and the DSP load ("DSP 42%"), 0 = none */
+    /* LARGE: the preset's name and the DSP load ("DSP 42%"), 0 = none */
+    const char *preset;
+    const char *dsp;
     unsigned only; /* LARGE: a mask of the slots shown (CTL mode: the CTL blocks), 0 = all */
 } FrostChainShow;
 static void text_big(int x, int y, const char *str, uint16_t color, int scale)
 {
-    for (; *str; ++str, x += 6 * scale) {
-        unsigned c = (unsigned char)*str;
+    for (; *str; x += 6 * scale) {
+        unsigned c = (unsigned char)*str++;
         unsigned col;
         unsigned row;
         int a;
@@ -45,8 +50,8 @@ static void text_big(int x, int y, const char *str, uint16_t color, int scale)
 }
 static void text_bold(int x, int y, const char *str, uint16_t color)
 {
-    for (; *str; ++str, x += 7) {
-        unsigned c = (unsigned char)*str;
+    for (; *str; x += 7) {
+        unsigned c = (unsigned char)*str++;
         unsigned col;
         unsigned row;
         if (c >= 'a' && c <= 'z') {
@@ -82,7 +87,8 @@ static void round_fill(int x, int y, int w, int h, int r, uint16_t color)
 {
     int j;
     for (j = 0; j < h; ++j) {
-        int k = chain_inset(j < h - 1 - j ? j : h - 1 - j, r);
+        int from_edge = j < h - 1 - j ? j : h - 1 - j;
+        int k = chain_inset(from_edge, r);
         rect(x + k, y + j, w - 2 * k, 1, color);
     }
 }
@@ -218,8 +224,8 @@ static const char *screen_name(unsigned type)
  * margin. */
 static void text_tag(int x, int y, const char *str, uint16_t color)
 {
-    for (; *str; ++str, x += 11) {
-        unsigned c = (unsigned char)*str;
+    for (; *str; x += 11) {
+        unsigned c = (unsigned char)*str++;
         unsigned col;
         unsigned row;
         if (c >= 'a' && c <= 'z') {
@@ -245,7 +251,12 @@ static void chain_grid_block(const FrostChainShow *v, unsigned slot, int x, int 
     unsigned empty = type == FROST_EMPTY;
     unsigned on = !empty && v->enabled[slot];
     uint16_t color = empty ? WIRE : effect_color(type);
-    uint16_t ink = on ? effect_ink(type) : empty ? MUTED : INK;
+    uint16_t ink;
+    if (on) {
+        ink = effect_ink(type);
+    } else {
+        ink = empty ? MUTED : INK;
+    }
     const char *name = chain_slot_tag(v, slot); /* off: white tag in the outline */
     int n = (int)length(name);
     if (slot == v->selected) {
@@ -272,8 +283,8 @@ static void chain_grid_block(const FrostChainShow *v, unsigned slot, int x, int 
         int gw = big ? 13 : narrow ? 10 : 11;
         int tx = x + (w - ((n - 1) * adv + gw)) / 2;
         int ty = y + (h - lh) / 2;
-        for (; *s; ++s, tx += adv) {
-            unsigned c = (unsigned char)*s;
+        for (; *s; tx += adv) {
+            unsigned c = (unsigned char)*s++;
             unsigned col;
             unsigned row;
             if (c < 32 || c > 90) {
@@ -367,8 +378,8 @@ static void text_tall_w(int cx, int y, const char *str, uint16_t color, int bold
     int n = (int)length(str);
     int adv = bold ? 7 : 6;
     int x = cx - (n * adv - 1) / 2;
-    for (; *str; ++str, x += adv) {
-        unsigned c = (unsigned char)*str;
+    for (; *str; x += adv) {
+        unsigned c = (unsigned char)*str++;
         unsigned col;
         unsigned row;
         if (c >= 'a' && c <= 'z') {
@@ -566,7 +577,12 @@ static void fit_name(int cx, int cy, const char *name, uint16_t c, int w, int bi
         m = fit;
     }
     if (!l2[0]) {
-        int h = big && m * 19 - 1 <= w ? 21 : m * 7 - 1 <= w ? 14 : 7;
+        int h = 7;
+        if (big && m * 19 - 1 <= w) {
+            h = 21;
+        } else if (m * 7 - 1 <= w) {
+            h = 14;
+        }
         fit_word_n(cx, cy - h / 2, l1, c, w, big, m);
     } else {
         fit_word_n(cx, cy - 16, l1, c, w, 0, m);
@@ -587,8 +603,8 @@ static void __attribute__((unused)) bold_line(int cx, int y, const char *s, uint
 {
     int n = (int)length(s);
     int x = cx - (n * 10 - 1) / 2;
-    for (; *s; ++s, x += 10) {
-        unsigned ch = (unsigned char)*s;
+    for (; *s; x += 10) {
+        unsigned ch = (unsigned char)*s++;
         unsigned col;
         unsigned row;
         if (ch >= 'a' && ch <= 'z') {
@@ -617,14 +633,8 @@ static void two_pedal(int x, unsigned type, unsigned lit)
     round_box(x, 3, 76, 74, 4, lit ? color : BG, color);
     (void)l1;
     (void)l2;
-    fit_name(
-        x + 38,
-        40,
-        screen_name(type),
-        ink,
-        72,
-        0,
-        0); /* 2026-12-06: no pictogram; every name in the heavy font, as in the block editor */
+    /* 2026-12-06: no pictogram; every name in the heavy font, as in the block editor */
+    fit_name(x + 38, 40, screen_name(type), ink, 72, 0, 0);
 }
 static void two_word(int x, const char *word, uint16_t fill, uint16_t edge, uint16_t ink)
 {
@@ -668,8 +678,8 @@ static void __attribute__((unused)) tag_fill(int x, int y, int w, int h, const c
     ty = h / 14; /* a letter is lw+tx wide */
     x += (w - (n * (lw + tx) + (n - 1) * gap)) / 2;
     h -= ty;
-    for (i = 0; i < n; ++i, x += lw + tx + gap) {
-        unsigned ch = (unsigned char)s[i];
+    for (i = 0; i < n; x += lw + tx + gap) {
+        unsigned ch = (unsigned char)s[i++];
         unsigned col;
         unsigned row;
         if (ch >= 'a' && ch <= 'z') {
@@ -698,7 +708,12 @@ static void tag_pedal(int x, unsigned type, unsigned lit, const char *tag)
 {
     unsigned empty = type == FROST_EMPTY;
     uint16_t color = empty ? WIRE : effect_color(type);
-    uint16_t ink = lit && !empty ? effect_ink(type) : empty ? MUTED : INK;
+    uint16_t ink;
+    if (lit && !empty) {
+        ink = effect_ink(type);
+    } else {
+        ink = empty ? MUTED : INK;
+    }
     round_box(x, 3, 50, 74, 4, lit && !empty ? color : BG, color);
     if (empty) {
         text_heavy(x + 25 - (13 - 1) / 2, 33, "+", ink, 2);
@@ -715,7 +730,13 @@ static unsigned two_first(unsigned pos, unsigned total)
 /* The window of three over `total` positions keeping `pos` in the middle where it can. */
 static unsigned big_first(unsigned pos, unsigned total)
 {
-    return total <= 3u || pos == 0u ? 0u : pos + 1u >= total ? total - 3u : pos - 1u;
+    if (total <= 3u || pos == 0u) {
+        return 0u;
+    }
+    if (pos + 1u >= total) {
+        return total - 3u;
+    }
+    return pos - 1u;
 }
 static void chain_large(const FrostChainShow *v)
 {

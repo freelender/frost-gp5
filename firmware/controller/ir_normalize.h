@@ -3,7 +3,8 @@
 /* Main-loop-only cabinet calibration. 1024-point zero-padded FFT estimates
  * the 512-tap response peak. Separate scratch does not touch IRQ convolution
  * histories. No allocation, flash writes or audio-callback work. */
-static float ir_norm_re[1024], ir_norm_im[1024];
+static float ir_norm_re[1024];
+static float ir_norm_im[1024];
 static float ir_norm_sqrt(float x)
 {
     union {
@@ -54,7 +55,8 @@ static __attribute__((unused)) float ir_record_normal_scale(uint32_t address)
         float h = 0.0f;
         if (i < 512u) {
             uint32_t w = files_word(address + 20u + (i & ~1u) * 2u);
-            int q = (int)(int16_t)(i & 1u ? w >> 16 : w);
+            int16_t half = (int16_t)(i & 1u ? w >> 16 : w);
+            int q = half;
             h = (float)q * scale.f;
         }
         ir_norm_re[i] = h;
@@ -78,7 +80,8 @@ static __attribute__((unused)) float ir_record_normal_scale(uint32_t address)
             ir_norm_re[j] = t;
         }
     }
-    for (n = 2u, stage = 0; n <= 1024u; n <<= 1, ++stage) {
+    stage = 0;
+    for (n = 2u; n <= 1024u; ++stage) {
         for (i = 0; i < 1024u; i += n) {
             float wr = 1.0f;
             float wi = 0.0f;
@@ -101,6 +104,7 @@ static __attribute__((unused)) float ir_record_normal_scale(uint32_t address)
                 wr = next;
             }
         }
+        n <<= 1;
     }
     for (i = 0; i <= 512u; ++i) {
         float e = ir_norm_re[i] * ir_norm_re[i] + ir_norm_im[i] * ir_norm_im[i];

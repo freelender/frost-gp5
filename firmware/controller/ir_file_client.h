@@ -8,9 +8,25 @@
  * block keeps 1, built in (preset_store.h). */
 static uint16_t ir_cabs[FROST_SLOT_COUNT];
 typedef struct {
-    unsigned state, awaiting, slot, next, count, op, recover, retries, dsp_state;
-    uint32_t crc, record, next_check, epoch, held_crc[FROST_SLOT_COUNT], source_crc, normal_scale;
-    unsigned held_cab[FROST_SLOT_COUNT], types[FROST_SLOT_COUNT], error[FROST_SLOT_COUNT];
+    unsigned state;
+    unsigned awaiting;
+    unsigned slot;
+    unsigned next;
+    unsigned count;
+    unsigned op;
+    unsigned recover;
+    unsigned retries;
+    unsigned dsp_state;
+    uint32_t crc;
+    uint32_t record;
+    uint32_t next_check;
+    uint32_t epoch;
+    uint32_t held_crc[FROST_SLOT_COUNT];
+    uint32_t source_crc;
+    uint32_t normal_scale;
+    unsigned held_cab[FROST_SLOT_COUNT];
+    unsigned types[FROST_SLOT_COUNT];
+    unsigned error[FROST_SLOT_COUNT];
     uint8_t saved[112];
     unsigned bytes;
 } FrostIrFileClient;
@@ -19,7 +35,9 @@ static void ir_file_client_init(const FrostEditor *e)
 {
     unsigned i;
     FrostIrFileClient *c = &ir_file_client;
-    c->state = c->awaiting = c->next_check = 0;
+    c->next_check = 0;
+    c->awaiting = 0;
+    c->state = 0;
     c->recover = 1;
     c->retries = 0;
     c->dsp_state = FROST_IR_IDLE;
@@ -38,7 +56,8 @@ static int ir_file_cancel(FrostEditor *e)
 }
 static unsigned nam_model_wanted;
 #ifdef FROST_IR_LINK
-static volatile unsigned nam_ir_on, nam_ir_block;
+static volatile unsigned nam_ir_on;
+static volatile unsigned nam_ir_block;
 static void nam_service(unsigned model, unsigned cab, uint32_t record, uint32_t record_crc);
 #endif
 static unsigned ir_file_next(FrostEditor *e, uint8_t *p, uint32_t now)

@@ -40,26 +40,51 @@ enum { EDITOR_ROUTE_READ, EDITOR_SLOT_READ, EDITOR_READY };
  * 3..5 and 6..7 use version-2 windowed frames (firmware/protocol/slot_wire.h). */
 #define EDITOR_DIRTY_ENABLE (1u << FROST_PARAMETERS)
 typedef struct {
-    uint8_t types[FROST_SLOT_COUNT], order[FROST_SLOT_COUNT], enabled[FROST_SLOT_COUNT],
-        desired_enabled[FROST_SLOT_COUNT];
+    uint8_t types[FROST_SLOT_COUNT];
+    uint8_t order[FROST_SLOT_COUNT];
+    uint8_t enabled[FROST_SLOT_COUNT];
+    uint8_t desired_enabled[FROST_SLOT_COUNT];
     uint16_t dirty[FROST_SLOT_COUNT];
-    uint32_t current[FROST_SLOT_COUNT][FROST_PARAMETERS],
-        desired[FROST_SLOT_COUNT][FROST_PARAMETERS];
-    uint8_t stage_types[FROST_SLOT_COUNT], stage_order[FROST_SLOT_COUNT],
-        stage_enabled[FROST_SLOT_COUNT];
-    uint32_t stage_values[FROST_SLOT_COUNT][FROST_PARAMETERS], stage_revision;
-    unsigned pre, stage_pre, scan, slot, window, ready, initialized, busy, error;
-    uint32_t revision, token, wait_token, next_poll, next_write;
-    unsigned awaiting, kind, recover, retry_ready, mask_pending;
+    uint32_t current[FROST_SLOT_COUNT][FROST_PARAMETERS];
+    uint32_t desired[FROST_SLOT_COUNT][FROST_PARAMETERS];
+    uint8_t stage_types[FROST_SLOT_COUNT];
+    uint8_t stage_order[FROST_SLOT_COUNT];
+    uint8_t stage_enabled[FROST_SLOT_COUNT];
+    uint32_t stage_values[FROST_SLOT_COUNT][FROST_PARAMETERS];
+    uint32_t stage_revision;
+    unsigned pre;
+    unsigned stage_pre;
+    unsigned scan;
+    unsigned slot;
+    unsigned window;
+    unsigned ready;
+    unsigned initialized;
+    unsigned busy;
+    unsigned error;
+    uint32_t revision;
+    uint32_t token;
+    uint32_t wait_token;
+    uint32_t next_poll;
+    uint32_t next_write;
+    unsigned awaiting;
+    unsigned kind;
+    unsigned recover;
+    unsigned retry_ready;
+    unsigned mask_pending;
     uint8_t saved[FROST_ROUTE_WRITE_REQUEST_BYTES > 36u ? FROST_ROUTE_WRITE_REQUEST_BYTES : 36u];
     unsigned saved_len;
-    uint8_t route_types[FROST_SLOT_COUNT], route_order[FROST_SLOT_COUNT],
-        basis_types[FROST_SLOT_COUNT], basis_order[FROST_SLOT_COUNT];
-    unsigned route_pre, basis_pre, route_state;
-    unsigned
-        refusals; /* 32i: chains refused for memory/DSP load (popup trigger); survives reconnect */
-    unsigned clash; /* error 6: the type of the block that holds the memory the new block needs (the
-                       popup names it) */
+    uint8_t route_types[FROST_SLOT_COUNT];
+    uint8_t route_order[FROST_SLOT_COUNT];
+    uint8_t basis_types[FROST_SLOT_COUNT];
+    uint8_t basis_order[FROST_SLOT_COUNT];
+    unsigned route_pre;
+    unsigned basis_pre;
+    unsigned route_state;
+    /* 32i: chains refused for memory/DSP load (popup trigger); survives reconnect */
+    unsigned refusals;
+    /* error 6: the type of the block that holds the memory the new block needs (the popup names
+     * it) */
+    unsigned clash;
     uint32_t route_revision;
 } FrostEditor;
 static uint32_t editor_bits(float value)
@@ -101,18 +126,34 @@ static void editor_init(FrostEditor *e, uint32_t now)
     for (i = 0; i < FROST_SLOT_COUNT; ++i) {
         e->types[i] = FROST_EMPTY;
         e->order[i] = (uint8_t)i;
-        e->enabled[i] = e->desired_enabled[i] = e->dirty[i] = 0;
+        e->dirty[i] = 0;
+        e->desired_enabled[i] = 0;
+        e->enabled[i] = 0;
         for (j = 0; j < FROST_PARAMETERS; ++j) {
-            e->current[i][j] = e->desired[i][j] = 0;
+            e->desired[i][j] = 0;
+            e->current[i][j] = 0;
         }
     }
     e->pre = 3;
     e->scan = EDITOR_ROUTE_READ;
-    e->slot = e->window = e->ready = e->initialized = e->busy = e->error = 0;
-    e->revision = e->token = e->wait_token = 0;
-    e->next_poll = e->next_write = now;
-    e->awaiting = e->kind = e->recover = e->retry_ready = e->saved_len = e->route_state =
-        e->mask_pending = 0;
+    e->error = 0;
+    e->busy = 0;
+    e->initialized = 0;
+    e->ready = 0;
+    e->window = 0;
+    e->slot = 0;
+    e->wait_token = 0;
+    e->token = 0;
+    e->revision = 0;
+    e->next_write = now;
+    e->next_poll = now;
+    e->mask_pending = 0;
+    e->route_state = 0;
+    e->saved_len = 0;
+    e->retry_ready = 0;
+    e->recover = 0;
+    e->kind = 0;
+    e->awaiting = 0;
     e->refusals = 0;
 }
 static void editor_reconnect(FrostEditor *e, uint32_t now)
@@ -192,7 +233,8 @@ static void editor_adopt(FrostEditor *e)
     }
     e->pre = e->stage_pre;
     e->revision = e->stage_revision;
-    e->initialized = e->ready = 1;
+    e->ready = 1;
+    e->initialized = 1;
     e->busy = 0;
     e->scan = EDITOR_READY;
     if (e->error == 1) {
@@ -213,9 +255,11 @@ static int editor_queue_raw(FrostEditor *e, unsigned slot, unsigned p, uint32_t 
 static int editor_queue_parameter(FrostEditor *e, unsigned slot, unsigned p, int value)
 {
     const FrostControlEffect *d;
-    if (!editor_editable(e) || slot >= FROST_SLOT_COUNT ||
-        !(d = frost_control_find(e->types[slot])) || p >= d->count || value < d->p[p].minimum ||
-        value > d->p[p].maximum) {
+    if (!editor_editable(e) || slot >= FROST_SLOT_COUNT) {
+        return 0;
+    }
+    d = frost_control_find(e->types[slot]);
+    if (!d || p >= d->count || value < d->p[p].minimum || value > d->p[p].maximum) {
         return 0;
     }
     return editor_queue_raw(
@@ -265,8 +309,8 @@ static unsigned editor_holder(const FrostEditor *e, const uint8_t *types)
             st = frost_ring_step(st, types[i]);
         }
     }
-    st = frost_ring_front(st) ==
-         4u; /* 2026-12-24 (option A): PITCHDLY and LOFI side by side hold the reverb memory too */
+    /* 2026-12-24 (option A): PITCHDLY and LOFI side by side hold the reverb memory too */
+    st = frost_ring_front(st) == 4u;
     if (c == FROST_WORKSPACE_IR || c == FROST_WORKSPACE_MODULATION) {
         return FROST_EMPTY;
     }
@@ -283,8 +327,8 @@ static unsigned editor_holder(const FrostEditor *e, const uint8_t *types)
                 (u == FROST_DUCKVERB || u == FROST_HAVOC || u == FROST_ANTDLY ||
                  (st && (u == FROST_PITCHDLY || u == FROST_LOFI))) &&
                 alt == FROST_EMPTY) {
-                alt = u; /* option 2 (2026-12-24: HAVOC, ANT DELAY): it plays from the reverb memory
-                          */
+                /* option 2 (2026-12-24: HAVOC, ANT DELAY): it plays from the reverb memory */
+                alt = u;
             }
             continue;
         }
@@ -331,20 +375,32 @@ editor_queue_route(FrostEditor *e, const uint8_t *types, const uint8_t *order, u
             return 0;
         }
         mask |= 1u << order[i];
-        if (types[i] == FROST_IR && ++irs > 2) {
-            return editor_refuse_route(e, types);
+        if (types[i] == FROST_IR) {
+            ++irs;
+            if (irs > 2) {
+                return editor_refuse_route(e, types);
+            }
         }
-        if (frost_type_is_delay(types[i]) && ++delays > FROST_DELAY_WORKSPACES) {
-            return editor_refuse_route(e, types);
+        if (frost_type_is_delay(types[i])) {
+            ++delays;
+            if (delays > FROST_DELAY_WORKSPACES) {
+                return editor_refuse_route(e, types);
+            }
         }
-        if (frost_type_is_modulation(types[i]) && ++mods > FROST_MOD_WORKSPACES) {
-            return editor_refuse_route(e, types);
+        if (frost_type_is_modulation(types[i])) {
+            ++mods;
+            if (mods > FROST_MOD_WORKSPACES) {
+                return editor_refuse_route(e, types);
+            }
         }
-        if (frost_type_is_reverb(types[i]) && ++reverbs > FROST_REVERB_WORKSPACES) {
-            return editor_refuse_route(e, types);
+        if (frost_type_is_reverb(types[i])) {
+            ++reverbs;
+            if (reverbs > FROST_REVERB_WORKSPACES) {
+                return editor_refuse_route(e, types);
+            }
         }
-        ants = frost_ring_step(
-            ants, types[i]); /* ANT DELAY's and the tail delays' pairing (engine/metadata.h) */
+        /* ANT DELAY's and the tail delays' pairing (engine/metadata.h) */
+        ants = frost_ring_step(ants, types[i]);
     }
     if (!frost_ring_admits(ants)) {
         return editor_refuse_route(e, types);
@@ -567,7 +623,13 @@ static int editor_slot_values(
     }
     for (i = 0; i < FROST_SLOT_WINDOW; ++i) {
         uint32_t value = frost_wire_get32(p + 36 + 4 * i);
-        if (base + i < d->count ? !editor_raw_valid(type, base + i, value) : value != 0) {
+        int invalid;
+        if (base + i < d->count) {
+            invalid = !editor_raw_valid(type, base + i, value);
+        } else {
+            invalid = value != 0; /* past the effect's parameters */
+        }
+        if (invalid) {
             return 0;
         }
         if (base + i < FROST_PARAMETERS) {
@@ -582,11 +644,17 @@ static int editor_reply(FrostEditor *e, const uint8_t *p, unsigned n, uint32_t n
     unsigned j;
     unsigned kind = e->kind;
     unsigned status;
-    unsigned cmd = e->kind == 1   ? FROST_ROUTE_STATUS_COMMAND
-                   : e->kind == 2 ? FROST_SLOT_COMMAND
-                                  : (unsigned)e->saved[0] | ((unsigned)e->saved[1] << 8);
-    unsigned expected = cmd == FROST_SLOT_COMMAND ? 48 : FROST_ROUTE_STATUS_REPLY_BYTES;
+    unsigned cmd;
+    unsigned expected;
     uint32_t revision;
+    if (e->kind == 1) {
+        cmd = FROST_ROUTE_STATUS_COMMAND;
+    } else if (e->kind == 2) {
+        cmd = FROST_SLOT_COMMAND;
+    } else {
+        cmd = (unsigned)e->saved[0] | ((unsigned)e->saved[1] << 8); /* of the request sent */
+    }
+    expected = cmd == FROST_SLOT_COMMAND ? 48 : FROST_ROUTE_STATUS_REPLY_BYTES;
     if (!e->awaiting) {
         return 0;
     }
@@ -651,9 +719,11 @@ static int editor_reply(FrostEditor *e, const uint8_t *p, unsigned n, uint32_t n
         }
         e->stage_pre = pre;
         e->stage_revision = revision;
-        e->slot = e->window = 0;
+        e->window = 0;
+        e->slot = 0;
         e->scan = EDITOR_SLOT_READ;
-        e->ready = e->busy = 0;
+        e->busy = 0;
+        e->ready = 0;
         return 1;
     }
     if (kind == 2) {
@@ -678,7 +748,8 @@ static int editor_reply(FrostEditor *e, const uint8_t *p, unsigned n, uint32_t n
         e->window += FROST_SLOT_WINDOW;
         if (e->window >= d->count || e->window >= FROST_PARAMETERS) {
             e->window = 0;
-            if (++e->slot == FROST_SLOT_COUNT) {
+            ++e->slot;
+            if (e->slot == FROST_SLOT_COUNT) {
                 editor_adopt(e);
             }
         }

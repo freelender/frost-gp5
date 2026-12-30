@@ -94,15 +94,24 @@ typedef struct {
     frost_l2cap *l2;
     frost_avdtp_config cfg;
     frost_avdtp_ops ops;
-    uint8_t sig_ch, media_ch, media_up; /* channel index, 0xFF = none */
-    uint8_t state, int_seid;
+    uint8_t sig_ch; /* channel index, 0xFF = none */
+    uint8_t media_ch;
+    uint8_t media_up;
+    uint8_t state;
+    uint8_t int_seid;
     frost_a2dp_sbc sbc;
     frost_a2dp_rx rx;
-    uint32_t now, release_at;
+    uint32_t now;
+    uint32_t release_at;
     uint32_t dropped_media;
     /* reassembly of a fragmented command */
-    uint8_t frag_on, frag_label, frag_sig, frag_nosp, frag_got;
-    uint16_t frag_size, frag_len;
+    uint8_t frag_on;
+    uint8_t frag_label;
+    uint8_t frag_sig;
+    uint8_t frag_nosp;
+    uint8_t frag_got;
+    uint16_t frag_size;
+    uint16_t frag_len;
     uint8_t frag[FROST_AVDTP_SIG_MAX];
 } frost_avdtp;
 

@@ -19,11 +19,24 @@ enum {
 };
 typedef struct {
     uint8_t saved[FROST_QUICK_MAX_BYTES];
-    uint32_t session, revision, next, crc, checksum, total;
-    unsigned state, profile, awaiting, pending, error;
+    uint32_t session;
+    uint32_t revision;
+    uint32_t next;
+    uint32_t crc;
+    uint32_t checksum;
+    uint32_t total;
+    unsigned state;
+    unsigned profile;
+    unsigned awaiting;
+    unsigned pending;
+    unsigned error;
     const uint32_t *snapshot;
     uint32_t fence;
-    unsigned quick_bytes, quick_failures, quick, quick_known, quick_caps;
+    unsigned quick_bytes;
+    unsigned quick_failures;
+    unsigned quick;
+    unsigned quick_known;
+    unsigned quick_caps;
 } FrostPresetClient;
 static uint32_t client_crc_word(uint32_t crc, uint32_t value)
 {
@@ -40,9 +53,19 @@ static uint32_t client_crc_word(uint32_t crc, uint32_t value)
 static void preset_client_init(FrostPresetClient *c)
 {
     c->state = PRESET_IDLE;
-    c->quick_bytes = c->quick_failures = c->quick = c->quick_known = c->quick_caps = 0;
-    c->profile = c->awaiting = c->pending = c->error = 0;
-    c->session = c->revision = c->next = c->checksum = 0;
+    c->quick_caps = 0;
+    c->quick_known = 0;
+    c->quick = 0;
+    c->quick_failures = 0;
+    c->quick_bytes = 0;
+    c->error = 0;
+    c->pending = 0;
+    c->awaiting = 0;
+    c->profile = 0;
+    c->checksum = 0;
+    c->next = 0;
+    c->revision = 0;
+    c->session = 0;
     c->crc = UINT32_MAX;
     c->snapshot = 0;
     c->fence = 0;
@@ -78,7 +101,9 @@ static int preset_client_begin(FrostPresetClient *c,
     c->crc = UINT32_MAX;
     c->next = 0;
     c->state = PRESET_DISCOVER;
-    c->pending = c->awaiting = c->error = 0;
+    c->error = 0;
+    c->awaiting = 0;
+    c->pending = 0;
     e->ready = 0;
     return 1;
 }
@@ -195,11 +220,14 @@ preset_client_quick_adopt(FrostPresetClient *c, FrostEditor *e, uint32_t revisio
     editor_adopt(e);
     e->next_poll = now + FROST_EDITOR_POLL_MS;
     c->state = PRESET_IDLE;
-    c->pending = c->awaiting = c->error = 0;
+    c->error = 0;
+    c->awaiting = 0;
+    c->pending = 0;
 }
 static void preset_client_finish(FrostPresetClient *c, FrostEditor *e, uint32_t now, unsigned error)
 {
-    c->pending = c->awaiting = 0;
+    c->awaiting = 0;
+    c->pending = 0;
     c->error = error;
     c->state = PRESET_REFRESH;
     if (error == 2u || error == 3u) {
@@ -215,9 +243,12 @@ static unsigned preset_client_next(FrostPresetClient *c, FrostEditor *e, uint8_t
     uint32_t token;
     if (c->state == PRESET_QUICK || c->state == PRESET_QUICK_WAIT ||
         c->state == PRESET_QUICK_PROBE || c->state == PRESET_QUICK_PREPARE) {
-        unsigned n = c->state == PRESET_QUICK           ? c->quick_bytes
-                     : c->state == PRESET_QUICK_PREPARE ? 16u
-                                                        : 12u;
+        unsigned n;
+        if (c->state == PRESET_QUICK) {
+            n = c->quick_bytes;
+        } else {
+            n = c->state == PRESET_QUICK_PREPARE ? 16u : 12u;
+        }
         if (c->awaiting) {
             return 0;
         }
@@ -255,11 +286,17 @@ static unsigned preset_client_next(FrostPresetClient *c, FrostEditor *e, uint8_t
             c->saved[i] = 0;
         }
         editor_header(c->saved, FROST_PRESET_COMMAND, 48, token);
-        op = c->state == PRESET_DISCOVER || c->state == PRESET_WAITING ? FROST_PRESET_STATUS
-             : c->state == PRESET_ABORTING                             ? FROST_PRESET_ABORT
-             : c->state == PRESET_BEGINNING                            ? FROST_PRESET_BEGIN
-             : c->state == PRESET_WRITING                              ? FROST_PRESET_WRITE
-                                                                       : FROST_PRESET_COMMIT;
+        if (c->state == PRESET_DISCOVER || c->state == PRESET_WAITING) {
+            op = FROST_PRESET_STATUS;
+        } else if (c->state == PRESET_ABORTING) {
+            op = FROST_PRESET_ABORT;
+        } else if (c->state == PRESET_BEGINNING) {
+            op = FROST_PRESET_BEGIN;
+        } else if (c->state == PRESET_WRITING) {
+            op = FROST_PRESET_WRITE;
+        } else {
+            op = FROST_PRESET_COMMIT;
+        }
         frost_wire_put32(c->saved + 12, op);
         if (op != FROST_PRESET_STATUS || c->state == PRESET_WAITING) {
             frost_wire_put32(c->saved + 16, c->session);
@@ -376,12 +413,13 @@ static int preset_client_reply(
         if ((status != FROST_SLOT_ACCEPTED && status != FROST_SLOT_REPLAYED) ||
             revision != c->revision + 1u ||
             phase > ((c->quick_caps & FROST_QUICK_CAP_QUIET) ? 5u : 3u)) {
-            preset_client_finish(c,
-                                 e,
-                                 now,
-                                 status == FROST_SLOT_CHAIN_FULL  ? 2u
-                                 : status == FROST_SLOT_DSP_LIMIT ? 3u
-                                                                  : 1u);
+            unsigned error = 1u;
+            if (status == FROST_SLOT_CHAIN_FULL) {
+                error = 2u;
+            } else if (status == FROST_SLOT_DSP_LIMIT) {
+                error = 3u;
+            }
+            preset_client_finish(c, e, now, error);
             return 0;
         }
         if (!phase) {
@@ -414,13 +452,14 @@ static int preset_client_reply(
     }
     if (status != FROST_SLOT_APPLIED && status != FROST_SLOT_REPLAYED &&
         status != FROST_SLOT_ACCEPTED) {
-        preset_client_finish(c,
-                             e,
-                             now,
-                             status == FROST_SLOT_CHAIN_FULL  ? 2u
-                             : status == FROST_SLOT_DSP_LIMIT ? 3u
-                                                              : 1u);
-        return 0; /* 2 CHAIN TOO BIG, 3 DSP LIMIT */
+        unsigned error = 1u; /* 2 CHAIN TOO BIG, 3 DSP LIMIT */
+        if (status == FROST_SLOT_CHAIN_FULL) {
+            error = 2u;
+        } else if (status == FROST_SLOT_DSP_LIMIT) {
+            error = 3u;
+        }
+        preset_client_finish(c, e, now, error);
+        return 0;
     }
     if (c->state == PRESET_DISCOVER) {
         if (status != FROST_SLOT_APPLIED) {

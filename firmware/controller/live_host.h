@@ -79,7 +79,14 @@ static unsigned live_host(const uint8_t *q, unsigned n, uint8_t *pl, unsigned ma
         return 25;
     }
     if (q[1] == 0x1a && n == 4 && editor.types[slot] == FROST_NAM) {
-        if ((ir_cabs[slot] ? q[3] <= 1u : !q[3]) && fw_editor_ready() && editor_editable(&editor)) {
+        /* with a cab of its own: 0 none, 1 built in; without one only 0 */
+        int takes;
+        if (ir_cabs[slot]) {
+            takes = q[3] <= 1u;
+        } else {
+            takes = !q[3];
+        }
+        if (takes && fw_editor_ready() && editor_editable(&editor)) {
             ir_cabs[slot] = q[3];
             ir_file_client.held_cab[slot] = 64;
             ir_file_client.next_check = 0;

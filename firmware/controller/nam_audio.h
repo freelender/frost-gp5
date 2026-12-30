@@ -24,19 +24,29 @@
 #define NAM_WARM 108u /* blocks until the history holds only the guitar */
 #define NAM_CAB_WARM 8u
 enum { NAM_PLAYING, NAM_FADING, NAM_LOADING };
-static a2r_capture_t nam_capture, nam_incoming;
+static a2r_capture_t nam_capture;
+static a2r_capture_t nam_incoming;
 static a2r_state_t nam_state;
 static cabq_t nam_cab;
-static int32_t nam_history[36657]; /* exact for the one accepted shape; a2r_bind_range refuses
-                                      anything larger */
+/* exact for the one accepted shape; a2r_bind_range refuses anything larger */
+static int32_t nam_history[36657];
 static uint32_t nam_file[1152];
 static float nam_taps[512];
-static volatile unsigned nam_stage, nam_warm;
+static volatile unsigned nam_stage;
+static volatile unsigned nam_warm;
 static int32_t nam_level = 65536;
-static uint32_t nam_playing, nam_refused, nam_cab_key = 1;
-static unsigned nam_changing, nam_ready, nam_have, nam_stale, nam_cab_off, nam_cab_off_next;
-static volatile unsigned nam_ir_on,
-    nam_ir_block; /* the IR block after the NAM: on, there (else the cab is the NAM's own) */
+static uint32_t nam_playing;
+static uint32_t nam_refused;
+static uint32_t nam_cab_key = 1;
+static unsigned nam_changing;
+static unsigned nam_ready;
+static unsigned nam_have;
+static unsigned nam_stale;
+static unsigned nam_cab_off;
+static unsigned nam_cab_off_next;
+/* the IR block after the NAM: on, there (else the cab is the NAM's own) */
+static volatile unsigned nam_ir_on;
+static volatile unsigned nam_ir_block;
 static void irl_work(const int32_t *rx, int32_t *tx)
 {
     static int32_t dry[64];
@@ -148,9 +158,8 @@ static void irl_work(const int32_t *rx, int32_t *tx)
 #ifdef FROST_USB_AUDIO
     out[67] = (int32_t)dsp_ctl_direct_off;
 #endif
-    out[66] = nam_cab_off || nam_ir_block
-                  ? 1
-                  : 0; /* the NAM has no cab of its own: the DSP leaves those controls out */
+    /* the NAM has no cab of its own: the DSP leaves those controls out */
+    out[66] = nam_cab_off || nam_ir_block ? 1 : 0;
     t = IRL_CYCLES() - t0;
     irl.cycles = t;
     if (irl.blocks > 64u && t > irl.worst) {
@@ -233,7 +242,8 @@ static void nam_read_ir(uint32_t record)
             }
             {
                 uint32_t w = files_word(record + 20u + ((unsigned)s & ~1u) * 2u);
-                int q = (int)(int16_t)(s & 1 ? w >> 16 : w);
+                int16_t half = (int16_t)(s & 1 ? w >> 16 : w);
+                int q = half;
                 sum += (float)q * ((float)rs_table[frac][k] +
                                    (float)(rs_table[frac + 1u][k] - rs_table[frac][k]) *
                                        (float)part * (1.0f / 64.0f));

@@ -3,8 +3,8 @@
  * A local OFF drops a connection; the phone will observe link loss. */
 #ifdef FROST_BT_OWN
 #include "frost_btc.h"
-static uint8_t
-    frost_btc_used; /* its memory lies over BLE's: no BLE again until the pedal is switched off */
+/* its memory lies over BLE's: no BLE again until the pedal is switched off */
+static uint8_t frost_btc_used;
 #endif
 #ifdef FROST_BLE_BESIDE
 /* BLE beside the own classic link (frost_bt_share.h): its memory is moved off the link's
@@ -43,9 +43,12 @@ void gp5_bt_set_enabled(int on)
     }
     ble.state = BLE_OFF;
     tx_reset();
-    portq_head = portq_n = 0;
-    sxn = in_sx = 0;
-    cccd[0] = cccd[1] = 0;
+    portq_n = 0;
+    portq_head = 0;
+    in_sx = 0;
+    sxn = 0;
+    cccd[1] = 0;
+    cccd[0] = 0;
     ble.midi_notify = 0;
     if (on) {
         core_setup();
@@ -84,8 +87,8 @@ static void frost_ble_core_reset(void)
         R32(BLE + keep[i]) = v[i];
     }
 }
-static void
-frost_ble_around(int on) /* a reset of the core: BLE off before, and on after if it was */
+/* a reset of the core: BLE off before, and on after if it was */
+static void frost_ble_around(int on)
 {
     static uint8_t was;
     if (!on) {
@@ -157,7 +160,8 @@ void frost_btc_request(int on) /* main loop: bt_keys.h */
  * 15 ms, or 15..15 ms), so an iPhone rejects 7.5..15 ms: after a rejection the pedal asks once more
  * for 15..15 ms (frost_ble_upd_retry). Android keeps the first answer. At most two requests a
  * connection. Main loop only. */
-static uint32_t frost_ble_upd_conn = 0xFFFFFFFFu, frost_ble_upd_since;
+static uint32_t frost_ble_upd_conn = 0xFFFFFFFFu;
+static uint32_t frost_ble_upd_since;
 uint8_t frost_ble_upd_result; /* 0 not answered (yet); 0x80 accepted; 0x81 rejected */
 uint8_t frost_ble_upd_asked;  /* requests sent (wraps) */
 uint8_t frost_ble_upd_retry;  /* 1: the 15 ms request went out on this connection */
@@ -239,8 +243,8 @@ static void frost_ble_ask_interval(uint32_t now)
         }
         return;
     }
-    if (frost_ble_upd_conn !=
-        ble.connects + 0x80000000u) { /* a new connection: start its 1.5 s wait */
+    /* a new connection: start its 1.5 s wait */
+    if (frost_ble_upd_conn != ble.connects + 0x80000000u) {
         frost_ble_upd_conn = ble.connects + 0x80000000u;
         frost_ble_upd_since = now;
         frost_ble_upd_result = 0;
@@ -251,9 +255,9 @@ static void frost_ble_ask_interval(uint32_t now)
         return;
     }
     if (ble.interval && ble.interval <= 24u) {
-        frost_ble_upd_conn = ble.connects;
+        frost_ble_upd_conn = ble.connects; /* already <= 15 ms */
         return;
-    } /* already <= 15 ms */
+    }
     l2cap_send(5, req, sizeof req);
     frost_ble_upd_conn = ble.connects;
     frost_ble_upd_asked++;
@@ -280,6 +284,8 @@ static int frost_ble_no_answer(const uint8_t *m, unsigned n)
 static void frost_ble_conn_fresh(void)
 {
     oxn = 0;
-    sxn = in_sx = 0;
-    ch_n = ch_status = 0;
+    in_sx = 0;
+    sxn = 0;
+    ch_status = 0;
+    ch_n = 0;
 }

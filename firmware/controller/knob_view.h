@@ -20,16 +20,25 @@ static int knob_sin(int d) /* d in degrees, any value */
     if (d < 0) {
         d += 360;
     }
-    return d <= 90    ? knob_sin_q10[d]
-           : d <= 180 ? knob_sin_q10[180 - d]
-           : d <= 270 ? -(int)knob_sin_q10[d - 180]
-                      : -(int)knob_sin_q10[360 - d];
+    if (d <= 90) {
+        return knob_sin_q10[d];
+    }
+    if (d <= 180) {
+        return knob_sin_q10[180 - d];
+    }
+    if (d <= 270) {
+        return -(int)knob_sin_q10[d - 180];
+    }
+    return -(int)knob_sin_q10[360 - d];
 }
 /* The point at angle `a` (0 = straight up, clockwise) and radius r around (cx, cy). */
 static void knob_point(int cx, int cy, int a, int r, int *x, int *y)
 {
-    *x = cx + (knob_sin(a) * r + (knob_sin(a) >= 0 ? 512 : -512)) / 1024;
-    *y = cy - (knob_sin(a + 90) * r + (knob_sin(a + 90) >= 0 ? 512 : -512)) / 1024;
+    int s = knob_sin(a);
+    int c;
+    *x = cx + (s * r + (s >= 0 ? 512 : -512)) / 1024; /* rounds to the nearest pixel */
+    c = knob_sin(a + 90);
+    *y = cy - (c * r + (c >= 0 ? 512 : -512)) / 1024;
 }
 static void knob_disc(int cx, int cy, int r, uint16_t color)
 {
@@ -62,8 +71,12 @@ static void knob_draw(int cx, int cy, unsigned permille, uint16_t color, uint16_
     int r;
     int x;
     int y;
-    int at = -135 + (int)(permille > 1000u ? 1000u : permille) * 270 / 1000;
+    int at;
     int body = R * 2 / 3;
+    if (permille > 1000u) {
+        permille = 1000u;
+    }
+    at = -135 + (int)permille * 270 / 1000;
     for (a = -135; a <= 135; a += 2) {
         for (r = R - 2; r <= R; ++r) {
             knob_point(cx, cy, a, r, &x, &y);
@@ -153,7 +166,8 @@ pos_dial(int cx, int cy, unsigned shown, unsigned count, const uint16_t *colors,
     int y;
     char num[3] = {0, 0, 0};
     for (i = 0; i < count; ++i) {
-        int a = -135 + (int)(count > 1u ? i * 270u / (count - 1u) : 0u);
+        unsigned swept = count > 1u ? i * 270u / (count - 1u) : 0u;
+        int a = -135 + (int)swept;
         knob_point(cx, cy, a, 20, &x, &y);
         if (i == shown) {
             knob_disc(x, y, 4, INK);

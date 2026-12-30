@@ -151,22 +151,28 @@ typedef struct {
 
 typedef struct {
     uint8_t local_addr[6];
-    const char *name;             /* UTF-8, up to 248 octets; NULL = "Frost Audio" */
-    uint8_t version;              /* LMP version (Assigned Numbers); 0 = 0x04, 2.1 + EDR */
-    uint16_t company, subversion; /* 0 = 0xFFFF ("no valid number") */
-    uint8_t drift_ppm, jitter_us; /* 0 = worst case 250 ppm and 10 us */
-    uint8_t max_slots;            /* 1, 3 or 5; 0 = 5. Also sets the 3/5-slot feature bits */
-    uint8_t rate; /* what the Central is asked to send (LMP_preferred_rate, Part C 4.1.7): bit 0 no
-                     FEC, bits 1 and 2: 3 = 5-slot packets; 0: it isn't asked */
-    uint8_t edr;  /* 1: take 2 Mb/s packets, if set_packet_table is there */
+    const char *name; /* UTF-8, up to 248 octets; NULL = "Frost Audio" */
+    uint8_t version;  /* LMP version (Assigned Numbers); 0 = 0x04, 2.1 + EDR */
+    uint16_t company; /* 0 = 0xFFFF ("no valid number") */
+    uint16_t subversion;
+    uint8_t drift_ppm; /* 0 = worst case 250 ppm and 10 us */
+    uint8_t jitter_us;
+    uint8_t max_slots; /* 1, 3 or 5; 0 = 5. Also sets the 3/5-slot feature bits */
+    /* what the Central is asked to send (LMP_preferred_rate, Part C 4.1.7): bit 0 no FEC, bits 1
+     * and 2: 3 = 5-slot packets; 0: it isn't asked */
+    uint8_t rate;
+    uint8_t edr;          /* 1: take 2 Mb/s packets, if set_packet_table is there */
     uint8_t min_key_size; /* 7..16; 0 = 7 */
     uint32_t ecc_limit;   /* 32-bit multiplications per poll; 0 = 36 */
 } frost_lmp_config;
 
 typedef struct {
-    volatile uint8_t head, tail;
+    volatile uint8_t head;
+    volatile uint8_t tail;
     struct {
-        uint8_t kind, len, data[FROST_LMP_MAX_PDU];
+        uint8_t kind;
+        uint8_t len;
+        uint8_t data[FROST_LMP_MAX_PDU];
     } slot[FROST_LMP_RX_SLOTS];
 } frost_lmp_rxq;
 
@@ -175,38 +181,75 @@ typedef struct {
     frost_lmp_ops ops;
     frost_lmp_rxq rxq;
     volatile uint8_t overflow;
-    uint32_t now, up_ms, last_rx, backoff_until, backoff_mark;
+    uint32_t now;
+    uint32_t up_ms;
+    uint32_t last_rx;
+    uint32_t backoff_until;
+    uint32_t backoff_mark;
     uint32_t central_clock;
     /* link: kept or set again when a link starts */
-    uint8_t peer[6], clock_offset_lo, clock_offset_hi;
-    uint8_t allow_pairing, drop_reason, backoff_fails, backoff_peer[6];
-    uint8_t max_slots_tx, max_slots_rx, own_auth_tid;
+    uint8_t peer[6];
+    uint8_t clock_offset_lo;
+    uint8_t clock_offset_hi;
+    uint8_t allow_pairing;
+    uint8_t drop_reason;
+    uint8_t backoff_fails;
+    uint8_t backoff_peer[6];
+    uint8_t max_slots_tx;
+    uint8_t max_slots_rx;
+    uint8_t own_auth_tid;
     uint16_t poll_slots;
-    uint8_t enc_tid, ssp_tid, ssp_tid_payload, ssp_bond;
-    uint8_t io_peer[3], io_own[3];
+    uint8_t enc_tid;
+    uint8_t ssp_tid;
+    uint8_t ssp_tid_payload;
+    uint8_t ssp_bond;
+    uint8_t io_peer[3];
+    uint8_t io_own[3];
     /* From here to the end: cleared when a link starts or ends */
-    uint32_t wait_deadline, drop_at;
-    uint8_t tx_head, tx_count;
+    uint32_t wait_deadline;
+    uint32_t drop_at;
+    uint8_t tx_head;
+    uint8_t tx_count;
     uint8_t tx_len[FROST_LMP_TX_SLOTS];
     uint8_t tx[FROST_LMP_TX_SLOTS][FROST_LMP_MAX_PDU];
-    uint8_t up, flags, peer_features[8];
-    uint8_t louder, loudest;
+    uint8_t up;
+    uint8_t flags;
+    uint8_t peer_features[8];
+    /* more power wanted; the Central has no more; asked so far; not before */
+    uint8_t louder;
+    uint8_t loudest;
     uint16_t louder_n;
-    uint32_t louder_ms; /* more power wanted; the Central has no more; asked so far; not before */
+    uint32_t louder_ms;
     uint8_t rate_due;
     uint32_t rate_ms; /* the preferred rate is to be sent, from then on */
-    uint8_t class_on, class_sent[10];
-    uint32_t class_ms, class_every; /* the reports of the channels the Central asked for */
+    uint8_t class_on;
+    uint8_t class_sent[10];
+    uint32_t class_ms; /* the reports of the channels the Central asked for */
+    uint32_t class_every;
     /* keys and authentication */
-    uint8_t key[16], aco[12], au_rand[16], sres[4];
-    uint8_t key_state, own_auth, own_auth_tries;
+    uint8_t key[16];
+    uint8_t aco[12];
+    uint8_t au_rand[16];
+    uint8_t sres[4];
+    uint8_t key_state;
+    uint8_t own_auth;
+    uint8_t own_auth_tries;
     /* encryption */
-    uint8_t enc, key_size, pending_size;
+    uint8_t enc;
+    uint8_t key_size;
+    uint8_t pending_size;
     /* Secure Simple Pairing. From ssp to the end: cleared when a pairing ends too */
-    uint8_t ssp, encap_count, ecc_task;
-    uint8_t na[16], nb[16];
-    uint8_t priv[24], pk_own[48], pk_peer[48], dhkey[24];
-    uint8_t held[FROST_LMP_MAX_PDU], held_len;
+    uint8_t ssp;
+    uint8_t encap_count;
+    uint8_t ecc_task;
+    uint8_t na[16];
+    uint8_t nb[16];
+    uint8_t priv[24];
+    uint8_t pk_own[48];
+    uint8_t pk_peer[48];
+    uint8_t dhkey[24];
+    uint8_t held[FROST_LMP_MAX_PDU];
+    uint8_t held_len;
     frost_ecc_job ecc;
     frost_p192_check check;
 } frost_lmp;

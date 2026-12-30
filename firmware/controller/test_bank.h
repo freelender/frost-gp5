@@ -8,7 +8,9 @@
 #define FROST_TEST_PRESETS 3u
 typedef struct {
     const char *name;
-    uint8_t types[6], pre, cut;
+    uint8_t types[6];
+    uint8_t pre;
+    uint8_t cut;
 } FrostTestPreset;
 static const FrostTestPreset frost_test_bank[FROST_TEST_PRESETS] = {
     {"CLEAN TEST", {FROST_GAIN, FROST_GATE, FROST_EQ, FROST_IR, FROST_EMPTY, FROST_EMPTY}, 3, 0},

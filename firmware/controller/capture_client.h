@@ -6,9 +6,20 @@ enum { CAPTURE_IDLE, CAPTURE_DESCRIBE, CAPTURE_READ, CAPTURE_VERIFY, CAPTURE_REF
 typedef struct {
     uint32_t words[FROST_PRESET_MAX_WORDS];
     uint8_t saved[24];
-    uint32_t revision, next, crc, checksum, total;
-    unsigned state, profile, awaiting, pending, error, buffer_only, compact;
-    unsigned retries, reason;
+    uint32_t revision;
+    uint32_t next;
+    uint32_t crc;
+    uint32_t checksum;
+    uint32_t total;
+    unsigned state;
+    unsigned profile;
+    unsigned awaiting;
+    unsigned pending;
+    unsigned error;
+    unsigned buffer_only;
+    unsigned compact;
+    unsigned retries;
+    unsigned reason;
     uint32_t retry_at; /* 32q: capture restarts and the last failure reason */
 } FrostCaptureClient;
 /* 32q: a capture whose DSP read-back is interrupted (chain transition -> BUSY,
@@ -37,11 +48,20 @@ enum {
 static int capture_client_store(unsigned profile, const uint32_t *words);
 static void capture_client_init(FrostCaptureClient *c)
 {
-    c->state = c->profile = c->awaiting = c->pending = c->error = c->buffer_only = c->compact = 0;
-    c->revision = c->next = c->checksum = 0;
+    c->compact = 0;
+    c->buffer_only = 0;
+    c->error = 0;
+    c->pending = 0;
+    c->awaiting = 0;
+    c->profile = 0;
+    c->state = 0;
+    c->checksum = 0;
+    c->next = 0;
+    c->revision = 0;
     c->total = FROST_PRESET_WORDS;
     c->crc = UINT32_MAX;
-    c->retries = c->reason = 0;
+    c->reason = 0;
+    c->retries = 0;
     c->retry_at = 0;
 }
 /* Caller serializes with preset client; no other owner may start while busy. */
@@ -53,12 +73,17 @@ static int capture_client_start(FrostCaptureClient *c, FrostEditor *e, unsigned 
     }
     c->profile = profile;
     c->revision = e->revision;
-    c->next = c->checksum = 0;
+    c->checksum = 0;
+    c->next = 0;
     c->crc = UINT32_MAX;
-    c->buffer_only = c->compact = 0;
+    c->compact = 0;
+    c->buffer_only = 0;
     c->state = CAPTURE_DESCRIBE;
-    c->pending = c->awaiting = c->error = 0;
-    c->retries = c->reason = 0;
+    c->error = 0;
+    c->awaiting = 0;
+    c->pending = 0;
+    c->reason = 0;
+    c->retries = 0;
     c->retry_at = 0;
     e->ready = 0;
     return 1;
@@ -77,7 +102,8 @@ static int capture_client_start_compact(FrostCaptureClient *c, FrostEditor *e, u
 static void
 capture_client_finish(FrostCaptureClient *c, FrostEditor *e, uint32_t now, unsigned error)
 {
-    c->pending = c->awaiting = 0;
+    c->awaiting = 0;
+    c->pending = 0;
     c->error = error;
     if (error && !c->reason) {
         c->reason = CAPTURE_REASON_OTHER;
@@ -97,7 +123,8 @@ static int capture_client_retry(
     }
     ++c->retries;
     c->state = CAPTURE_DESCRIBE;
-    c->next = c->checksum = 0;
+    c->checksum = 0;
+    c->next = 0;
     c->crc = UINT32_MAX;
     c->pending = 0;
     c->state = CAPTURE_READ;
@@ -211,10 +238,17 @@ static int capture_client_reply(
         }
         c->crc = crc;
         c->next += count;
-        if (c->next == 1 && (c->compact ? c->words[0] != FROST_PRESET_VERSION_COMPACT
-                                        : frost_preset_words(c->words[0]) != c->total)) {
-            capture_client_finish(c, e, now, 1);
-            return 0;
+        if (c->next == 1) { /* the first word says what kind of body follows */
+            int wrong_kind;
+            if (c->compact) {
+                wrong_kind = c->words[0] != FROST_PRESET_VERSION_COMPACT;
+            } else {
+                wrong_kind = frost_preset_words(c->words[0]) != c->total;
+            }
+            if (wrong_kind) {
+                capture_client_finish(c, e, now, 1);
+                return 0;
+            }
         }
         if (c->next == c->total) {
             if (c->compact && c->state == CAPTURE_VERIFY) { /* both passes agree */

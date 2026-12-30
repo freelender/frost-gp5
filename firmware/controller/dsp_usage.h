@@ -3,8 +3,13 @@
 #include <stdint.h>
 #include "firmware/protocol/dsp_usage_wire.h"
 typedef struct {
-    uint32_t peak, last_report, mark;
-    unsigned pending, available, valid, percent;
+    uint32_t peak;
+    uint32_t last_report;
+    uint32_t mark;
+    unsigned pending;
+    unsigned available;
+    unsigned valid;
+    unsigned percent;
 } FrostDSPUsage;
 void frost_dsp_usage_init(FrostDSPUsage *s, uint32_t now);
 void frost_dsp_usage_report(FrostDSPUsage *s, const uint8_t *p, unsigned n, uint32_t now);

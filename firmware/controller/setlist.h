@@ -6,19 +6,31 @@
 #define FROST_SET_BYTES (FROST_GLOBAL_GROUP_BYTES - 64u)
 #define FROST_SET_MAX_SONGS 64u
 #define FROST_SET_MAX_PARTS 16u
-static uint32_t set_addr, set_epoch, set_crc;
+static uint32_t set_addr;
+static uint32_t set_epoch;
+static uint32_t set_crc;
 static uint16_t set_songs[64];
-static unsigned set_count, set_order, set_part, set_loaded, set_pending, set_prev_order,
-    set_prev_part, set_error;
+static unsigned set_count;
+static unsigned set_order;
+static unsigned set_part;
+static unsigned set_loaded;
+static unsigned set_pending;
+static unsigned set_prev_order;
+static unsigned set_prev_part;
+static unsigned set_error;
 /* PARA on the song card picks a song without loading it (set_picking, set_pick: its place in the
  * order); a tap or a PARA press starts it. set_pick_error: the picked song's first preset is
  * missing. */
-static unsigned set_picking, set_pick, set_pick_error;
+static unsigned set_picking;
+static unsigned set_pick;
+static unsigned set_pick_error;
 /* The song and part MIDI asked for (midi_control.h), until it can load: latest wins. 255 = none. */
-static unsigned set_want_order = 255u, set_want_part;
+static unsigned set_want_order = 255u;
+static unsigned set_want_part;
 static void setlist_unpick(void)
 {
-    set_picking = set_pick_error = 0;
+    set_pick_error = 0;
+    set_picking = 0;
 }
 static int setlist_updating(void)
 {
@@ -54,8 +66,11 @@ static void setlist_refresh(void)
      * Leave the epoch invalid so the idle transition is retried without reboot. */
     if (setlist_updating()) {
         set_epoch = UINT32_MAX;
-        set_addr = set_crc = 0;
-        set_count = set_loaded = set_pending = 0;
+        set_crc = 0;
+        set_addr = 0;
+        set_pending = 0;
+        set_loaded = 0;
+        set_count = 0;
         setlist_unpick();
         set_want_order = 255u;
         return;
@@ -106,7 +121,11 @@ static void setlist_refresh(void)
         }
     }
     if (!set_addr || crc != set_crc) {
-        set_order = set_part = set_loaded = set_pending = set_error = 0;
+        set_error = 0;
+        set_pending = 0;
+        set_loaded = 0;
+        set_part = 0;
+        set_order = 0;
         setlist_unpick();
         set_want_order = 255u;
     }
@@ -118,8 +137,11 @@ static void setlist_refresh(void)
     }
     return;
 invalid:
-    set_addr = set_crc = 0;
-    set_count = set_loaded = set_pending = 0;
+    set_crc = 0;
+    set_addr = 0;
+    set_pending = 0;
+    set_loaded = 0;
+    set_count = 0;
     setlist_unpick();
     set_want_order = 255u;
 }
@@ -155,8 +177,14 @@ static void setlist_name(uint32_t a, char out[17])
 static void setlist_init(void)
 {
     set_epoch = UINT32_MAX;
-    set_addr = set_crc = 0;
-    set_count = set_order = set_part = set_loaded = set_pending = set_error = 0;
+    set_crc = 0;
+    set_addr = 0;
+    set_error = 0;
+    set_pending = 0;
+    set_loaded = 0;
+    set_part = 0;
+    set_order = 0;
+    set_count = 0;
     setlist_unpick();
     set_want_order = 255u;
     setlist_refresh();

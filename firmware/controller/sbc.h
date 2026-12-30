@@ -23,6 +23,7 @@
     ((r) + (int16_t)(a) * (int16_t)(b) + (int16_t)((a) >> 16) * (int16_t)((b) >> 16))
 #define SBC_CLIP(x) ((x) > 32767 ? 32767 : (x) < -32768 ? -32768 : (x))
 #endif
+#define SBC_AT_MOST(x, top) ((x) > (top) ? (top) : (x))
 #define SBC_WORDS 5u
 #define SBC_PAST 8u /* slots back a window reaches, and one half-filled ahead */
 struct sbc {
@@ -30,7 +31,8 @@ struct sbc {
     int32_t S[2][8]; /* work space, here to spare the stack */
     struct {
         uint32_t inv;
-        uint8_t bits, down;
+        uint8_t bits;
+        uint8_t down;
     } q[16]; /* in the order of the bits: channel 0's, channel 1's */
     uint8_t form;
 };
@@ -171,7 +173,7 @@ static void sbc_bits(const int8_t *need, uint8_t *bits, unsigned n, int pool)
     }
     for (i = 0; i < n; i++) {
         const int d = need[i] - level;
-        bits[i] = (uint8_t)(d < 2 ? 0 : d > 16 ? 16 : d);
+        bits[i] = (uint8_t)(d < 2 ? 0 : SBC_AT_MOST(d, 16));
     }
     for (i = 0; i < n && count < pool; i++) {
         if (bits[i] >= 2 && bits[i] < 16) {
@@ -191,8 +193,10 @@ static void sbc_bits(const int8_t *need, uint8_t *bits, unsigned n, int pool)
 }
 static uint8_t sbc_crc(uint8_t c, unsigned v, unsigned n) /* the top n bits of v's low byte */
 {
-    for (v <<= 24; n--; v <<= 1) {
+    v <<= 24;
+    while (n--) {
         c = (uint8_t)(c << 1 ^ (((c >> 7) ^ (v >> 31)) & 1u ? 0x1Du : 0u));
+        v <<= 1;
     }
     return c;
 }
@@ -338,7 +342,7 @@ static int sbc_decode(struct sbc *s, const uint8_t *b, unsigned n, unsigned *use
         memset(s->w, 0, sizeof s->w);
         s->form = (uint8_t)(1u | M | ch << 1);
     }
-    for (blk = 0; blk < B; blk++, out += M) {
+    for (blk = 0; blk < B; blk++) {
         for (c = 0; c < ch; c++) {
             for (i = 0; i < M; i++) {
                 const unsigned k = c * M
@@ -381,6 +385,7 @@ static int sbc_decode(struct sbc *s, const uint8_t *b, unsigned n, unsigned *use
                 out[i] = (out[i] & 0xFFFFu) * 0x10001u;
             }
         }
+        out += M;
     }
     for (c = 0; c < ch; c++) {
         memmove(s->w[c][0], s->w[c][B], (SBC_PAST + 1u) * sizeof s->w[c][0]);

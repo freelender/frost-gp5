@@ -33,7 +33,8 @@
 /* SHA-256 */
 typedef struct {
     uint32_t h[8];
-    uint32_t total_lo, total_hi; /* bytes so far */
+    uint32_t total_lo; /* bytes so far */
+    uint32_t total_hi;
     uint8_t buf[64];
     uint8_t fill;
 } frost_sha256_ctx;
@@ -76,7 +77,8 @@ void frost_ssp_f3(const uint8_t w[24],
                   uint8_t out[16]);
 
 /* NIST P-192 */
-extern const uint8_t frost_p192_gx[24], frost_p192_gy[24];
+extern const uint8_t frost_p192_gx[24];
+extern const uint8_t frost_p192_gy[24];
 int frost_p192_on_curve(const uint8_t x[24], const uint8_t y[24]); /* 1: a valid point, 0: not */
 int frost_p192_private_ok(const uint8_t d[24]);                    /* 1: 0 < d < n */
 
@@ -84,8 +86,12 @@ int frost_p192_private_ok(const uint8_t d[24]);                    /* 1: 0 < d <
  * frost_p192_check_run returns FROST_ECC_BUSY, FROST_ECC_DONE (on the curve) or
  * FROST_ECC_FAILED (not a valid point). */
 typedef struct {
-    uint32_t x[FROST_P192_LIMBS], y[FROST_P192_LIMBS], l[FROST_P192_LIMBS], r[FROST_P192_LIMBS];
-    uint8_t step, state;
+    uint32_t x[FROST_P192_LIMBS];
+    uint32_t y[FROST_P192_LIMBS];
+    uint32_t l[FROST_P192_LIMBS];
+    uint32_t r[FROST_P192_LIMBS];
+    uint8_t step;
+    uint8_t state;
 } frost_p192_check;
 void frost_p192_check_start(frost_p192_check *c, const uint8_t x[24], const uint8_t y[24]);
 int frost_p192_check_run(frost_p192_check *c, uint32_t limit_mul32);
@@ -96,7 +102,10 @@ typedef struct {
     uint32_t reg[FROST_ECC_REGS][FROST_P192_LIMBS];
     uint32_t k[FROST_P192_LIMBS];
     int16_t bit; /* scalar bit being processed, or exponent bit while inverting */
-    uint8_t phase, pc, state, curve;
+    uint8_t phase;
+    uint8_t pc;
+    uint8_t state;
+    uint8_t curve;
 } frost_ecc_job;
 /* Starts k*P. P must be on the curve and 0 < k < n (the caller checks). */
 void frost_ecc_start(frost_ecc_job *j,

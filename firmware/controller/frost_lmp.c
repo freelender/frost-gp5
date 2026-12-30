@@ -115,7 +115,10 @@ enum {
 #define K (4u << 2)
 #define T (5u << 2)
 typedef struct {
-    uint8_t op, ext, len, flags;
+    uint8_t op;
+    uint8_t ext;
+    uint8_t len;
+    uint8_t flags;
 } pdu_info;
 static const pdu_info pdu_table[] = {{OP_NAME_REQ, 0, 2, R},
                                      {OP_NAME_RES, 0, 17, 0},
@@ -453,9 +456,11 @@ static LMP_ONE_COPY void wipe_pairing(frost_lmp *l)
 static void link_reset(frost_lmp *l)
 {
     frost_ssp_wipe(&l->wait_deadline, sizeof *l - offsetof(frost_lmp, wait_deadline));
-    l->own_auth_tid = 1;                   /* the pedal's own challenge is its own transaction */
-    l->max_slots_tx = l->max_slots_rx = 1; /* Part C 4.1.10: 1 slot after a new connection */
-    l->poll_slots = 40;                    /* Part C 5.4 default */
+    l->own_auth_tid = 1; /* the pedal's own challenge is its own transaction */
+    /* Part C 4.1.10: 1 slot after a new connection */
+    l->max_slots_rx = 1;
+    l->max_slots_tx = 1;
+    l->poll_slots = 40; /* Part C 5.4 default */
 }
 
 static void encryption_off(frost_lmp *l)
@@ -843,7 +848,8 @@ static uint8_t on_encap_payload(frost_lmp *l, uint8_t tid, const uint8_t *p)
         l->pk_peer[pk_at(l->encap_count * 16u + i)] = p[i];
     }
     arm_wait(l);
-    if (++l->encap_count < 3) {
+    ++l->encap_count;
+    if (l->encap_count < 3) {
         return ACK;
     }
     /* Part H 7.6: the key must be on the curve. The check runs in slices in poll; the
@@ -975,8 +981,8 @@ static uint8_t on_start_encryption(frost_lmp *l, const uint8_t *rand)
     c.key_size = l->key_size;
     frost_e3(l->key, rand, l->aco, c.key); /* K_enc = E3(K, EN_RAND, ACO) */
     memcpy(c.central_addr, l->peer, 6);
-    c.central_clock =
-        l->central_clock + ms / 5u * 16u + ms % 5u * 16u / 5u; /* 3.2 CLK ticks per ms */
+    /* 3.2 CLK ticks per ms */
+    c.central_clock = l->central_clock + ms / 5u * 16u + ms % 5u * 16u / 5u;
     if (l->ops.set_encryption) {
         l->ops.set_encryption(l->ops.ctx, &c); /* before the answer, which goes encrypted */
     }
@@ -1050,7 +1056,8 @@ static void on_accepted(frost_lmp *l, uint8_t op)
         send_chunk(l);
         arm_wait(l);
     } else if (op == OP_ENCAP_PAYLOAD && l->ssp == SSP_OWN_PAYLOAD_ACK) {
-        if (++l->encap_count < 3) {
+        ++l->encap_count;
+        if (l->encap_count < 3) {
             send_chunk(l);
         } else {
             uint8_t cb[16];
@@ -1096,15 +1103,16 @@ static void on_not_accepted(frost_lmp *l, uint8_t op, uint8_t err)
     }
     if (op == OP_ENCAP_HEADER || op == OP_ENCAP_PAYLOAD || op == OP_SP_CONFIRM ||
         op == OP_SP_NUMBER || op == OP_DHKEY_CHECK) {
-        ssp_fail(
-            l, err, err == FROST_ERR_AUTH_FAILURE); /* ssp_fail does nothing outside a pairing */
+        /* ssp_fail does nothing outside a pairing */
+        ssp_fail(l, err, err == FROST_ERR_AUTH_FAILURE);
     }
 }
 
+/* 1, 3 or 5 */
 static int slots_ok(uint8_t n)
 {
     return (n & 1u) && n <= 5;
-} /* 1, 3 or 5 */
+}
 
 /* Returns 0, ACK or the error to refuse the PDU with */
 static uint8_t
@@ -1133,8 +1141,8 @@ dispatch(frost_lmp *l, uint8_t tid, uint8_t op, uint8_t ext, const uint8_t *p, u
         l->wait_deadline = 0;
         notify(l, FROST_LMP_EV_DETACHED, p[0]);
         l->drop_reason = p[0];
-        l->drop_at =
-            deadline(l->now, 3u * tpoll_ms(l)); /* Part C 4.1.2: Peripheral waits 3*Tpoll */
+        /* Part C 4.1.2: Peripheral waits 3*Tpoll */
+        l->drop_at = deadline(l->now, 3u * tpoll_ms(l));
         break;
     case OP_AU_RAND:
         return on_au_rand(l, tid, p);
@@ -1294,7 +1302,13 @@ static void handle_pdu(frost_lmp *l, const uint8_t *pdu, uint8_t len)
         }
         ext = pdu[1];
     }
-    info = op == OP_ESCAPE ? pdu_lookup(op, ext) : (op >= 124 ? 0 : pdu_lookup(op, 0));
+    if (op == OP_ESCAPE) {
+        info = pdu_lookup(op, ext);
+    } else if (op >= 124) {
+        info = 0; /* the other escape opcodes are unknown */
+    } else {
+        info = pdu_lookup(op, 0);
+    }
     if (!info) {
         err = FROST_ERR_UNKNOWN_LMP_PDU; /* Part C 2.5 */
     } else if (len < info->len) {        /* too short: Part C 2.5 */
@@ -1306,7 +1320,8 @@ static void handle_pdu(frost_lmp *l, const uint8_t *pdu, uint8_t len)
     } else if (info->flags >> 2) { /* refused when it wants an answer, else ignored */
         err = (info->flags & 1u) ? refusal[info->flags >> 2] : 0;
     } else {
-        err = dispatch(l, tid, op, ext, pdu + (op >= 124 ? 2 : 1), len);
+        int header = op >= 124 ? 2 : 1; /* opcode bytes */
+        err = dispatch(l, tid, op, ext, pdu + header, len);
     }
     if (err) {
         answer(l, tid, op, ext, err);
@@ -1459,7 +1474,8 @@ static void take_input(frost_lmp *l)
         l->clock_offset_lo = data[10];
         l->clock_offset_hi = data[11];
         l->up = 1;
-        l->up_ms = l->last_rx = l->now;
+        l->last_rx = l->now;
+        l->up_ms = l->now;
         notify(l, FROST_LMP_EV_LINK_UP, 0);
         break;
     case K_DOWN:
@@ -1555,10 +1571,8 @@ void frost_lmp_poll(frost_lmp *l, uint32_t now_ms)
             advance_ecc(l);
             advance_ssp(l);
             if ((l->flags & F_HOSTCONN) && !(l->flags & F_SETUP_SENT) && tx_free(l) >= 1) {
-                send_pdu(l,
-                         PDU(1, OP_SETUP_COMPLETE),
-                         0,
-                         0); /* the pedal starts no security procedure itself */
+                /* the pedal starts no security procedure itself */
+                send_pdu(l, PDU(1, OP_SETUP_COMPLETE), 0, 0);
                 l->flags |= F_SETUP_SENT;
             }
             if ((l->flags & (F_SETUP_SENT | F_SETUP_RCVD | F_CONNECTED)) ==

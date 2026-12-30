@@ -64,7 +64,7 @@ static uint32_t files_crc(uint32_t a, uint32_t n)
     uint32_t c = 0xffffffffu;
     unsigned k;
     const volatile uint8_t *p = FROST_FILE_AT(a);
-    while (n--) {
+    for (; n != 0; --n) {
         c ^= *p++;
         for (k = 0; k < 8u; ++k) {
             c = (c >> 1) ^ (0xedb88320u & (0u - (c & 1u)));
@@ -113,7 +113,8 @@ static uint32_t files_find(uint32_t firm, const char *name)
     uint32_t a;
     unsigned s;
     for (s = 0; s < FROST_FILES_SECTORS; ++s) {
-        if ((a = files_header(s)) && files_word(a + 8) == firm && files_name_is(a, name) &&
+        a = files_header(s);
+        if (a && files_word(a + 8) == firm && files_name_is(a, name) &&
             (!best || files_word(a + 4) > seq)) {
             best = a;
             seq = files_word(a + 4);

@@ -25,34 +25,37 @@ extern uint8_t frost_btc_slots;     /* frost_btc_link.c: the longest packets the
 struct frost_bt_share_count frost_bt_share_count;
 void (*frost_bt_share_rearm)(void);
 void (*frost_bt_share_ble)(int on);
-static const uint8_t rest[2] = {
-    3, 1};                 /* frost_bt_share_skip: with nothing said lately, with traffic */
+/* frost_bt_share_skip: with nothing said lately, with traffic */
+static const uint8_t rest[2] = {3, 1};
 #define MUSIC_INTERVAL 45u /* frost_bt_share_ask: ms, while music plays */
 static struct {
-    uint32_t from, to;
+    uint32_t from;
+    uint32_t to;
     uint8_t on;  /* BLE's claim: slots from .. to - 1 */
     int8_t held; /* the entry BLE wrote, until its event's end; -1: none */
-    uint32_t long_from, long_to;
-    uint8_t long_on;            /* the classic link's last long window */
-    uint32_t every;             /* slots between BLE's last two events */
-    uint32_t withheld, refused; /* the last slots counted, not to count one twice */
+    uint32_t long_from;
+    uint32_t long_to;
+    uint8_t long_on; /* the classic link's last long window */
+    uint32_t every;  /* slots between BLE's last two events */
+    /* the last slots counted, not to count one twice */
+    uint32_t withheld;
+    uint32_t refused;
 } sh = {0, 0, 0, -1, 0, 0, 0, SLOTS, SLOTS, SLOTS};
 
 static int32_t apart(uint32_t a, uint32_t b)
 {
     return (int32_t)((a - b) << 5) >> 5;
 }
-static int meets(uint32_t a,
-                 uint32_t an,
-                 uint32_t b,
-                 uint32_t bn) /* a .. a + an - 1 and b .. b + bn - 1 have a slot in common */
+/* a .. a + an - 1 and b .. b + bn - 1 have a slot in common */
+static int meets(uint32_t a, uint32_t an, uint32_t b, uint32_t bn)
 {
     return apart(a + an, b) > 0 && apart(b + bn, a) > 0;
 }
+/* the caller's packet and our answer */
 static uint32_t turn(void)
 {
     return (frost_btc_slots ? frost_btc_slots : 1u) + 1u;
-} /* the caller's packet and our answer */
+}
 static uint32_t claimed(void)
 {
     return (sh.to - sh.from) & SLOTS;
@@ -182,8 +185,13 @@ unsigned frost_bt_share_skip(int music, int traffic)
 unsigned frost_bt_share_ask(int linked, int music, unsigned interval, uint32_t ms)
 {
     static struct {
-        uint32_t linked, changed, asked;
-        uint8_t on, music, tries, slower;
+        uint32_t linked;
+        uint32_t changed;
+        uint32_t asked;
+        uint8_t on;
+        uint8_t music;
+        uint8_t tries;
+        uint8_t slower;
     } a;
     const unsigned want = MUSIC_INTERVAL;
     if (!linked) {
@@ -192,18 +200,21 @@ unsigned frost_bt_share_ask(int linked, int music, unsigned interval, uint32_t m
     }
     if (!a.on) {
         a.on = 1;
-        a.linked = a.changed = ms;
+        a.changed = ms;
+        a.linked = ms;
         a.music = music != 0;
-        a.tries = a.slower = 0;
+        a.slower = 0;
+        a.tries = 0;
     }
     if (a.music != (music != 0)) {
         a.music = music != 0;
         a.changed = ms;
         a.tries = 0;
     }
+    /* the first seconds are the central's, fewer with music, which its short interval breaks; a
+     * short pause changes nothing */
     if (ms - a.linked < (music ? 2000u : 4000u) || ms - a.changed < (music ? 1000u : 3000u)) {
-        return 0; /* the first seconds are the central's, fewer with music, which its short interval
-                     breaks; a short pause changes nothing */
+        return 0;
     }
     if (music ? interval * 5u / 8u + 15u >= want : !a.slower || interval <= 24u) {
         return 0;

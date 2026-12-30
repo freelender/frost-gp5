@@ -21,7 +21,7 @@ uint32_t frost_ssp_mul32_count;
 void frost_ssp_wipe(void *p, uint32_t n)
 {
     volatile uint8_t *v = (volatile uint8_t *)p;
-    while (n--) {
+    for (; n != 0; --n) {
         *v++ = 0;
     }
 }
@@ -107,7 +107,8 @@ void frost_sha256_init(frost_sha256_ctx *c)
                                    0x1f83d9abu,
                                    0x5be0cd19u};
     memcpy(c->h, iv, sizeof iv);
-    c->total_lo = c->total_hi = 0;
+    c->total_hi = 0;
+    c->total_lo = 0;
     c->fill = 0;
 }
 
@@ -122,7 +123,8 @@ void frost_sha256_update(frost_sha256_ctx *c, const uint8_t *p, uint32_t n)
         c->fill = (uint8_t)(c->fill + take);
         p += take;
         n -= take;
-        if ((c->total_lo += take) < take) {
+        c->total_lo += take;
+        if (c->total_lo < take) { /* carried */
             c->total_hi++;
         }
         if (c->fill == 64) {
@@ -382,7 +384,8 @@ static void fe_fold(fe r, uint32_t carry)
 {
     while (carry) {
         fe c = {0, 0, 0, 0, 0, 0};
-        c[0] = c[2] = carry;
+        c[2] = carry;
+        c[0] = carry;
         carry = add192(r, r, c);
     }
     if (fe_cmp(r, P192) >= 0) {
@@ -502,7 +505,10 @@ int frost_p192_private_ok(const uint8_t d[24])
 enum { X1, Y1, Z1, X2, Y2, Z2, PX, PY, T0, T1, T2, T3, T4, ZI };
 enum { OP_MUL, OP_ADD, OP_SUB, OP_SEL, OP_NOP };
 typedef struct {
-    uint8_t op, d, a, b;
+    uint8_t op;
+    uint8_t d;
+    uint8_t a;
+    uint8_t b;
 } instr;
 static const instr prog[] = {
     /* R = 2R (dbl-2001-b): 3M + 5S */
@@ -649,9 +655,11 @@ int frost_ecc_run(frost_ecc_job *j, uint32_t limit_mul32)
             select_sum(j);
         }
         if (j->phase == PH_LADDER) {
-            if (++j->pc == LADDER_LEN) {
+            ++j->pc;
+            if (j->pc == LADDER_LEN) {
                 j->pc = 0;
-                if (--j->bit < 0) {
+                --j->bit;
+                if (j->bit < 0) {
                     start_invert(j, 190); /* from the top bit (set): acc = Z */
                 }
             }
@@ -660,15 +668,19 @@ int frost_ecc_run(frost_ecc_job *j, uint32_t limit_mul32)
                 j->pc = pm2_bit(j->bit) ? INV_MUL : INV_SKIP;
             } else {
                 j->pc = INV_SQUARE;
-                if (--j->bit < 0) {
+                --j->bit;
+                if (j->bit < 0) {
                     j->phase = PH_FINISH;
                     j->pc = FINISH;
                 }
             }
-        } else if (++j->pc == PROG_LEN) {
-            frost_ssp_wipe(j->k, sizeof j->k);
-            j->state = FROST_ECC_DONE;
-            return j->state;
+        } else {
+            ++j->pc;
+            if (j->pc == PROG_LEN) {
+                frost_ssp_wipe(j->k, sizeof j->k);
+                j->state = FROST_ECC_DONE;
+                return j->state;
+            }
         }
     }
 }
@@ -689,7 +701,8 @@ void frost_ecc_take(frost_ecc_job *j, uint8_t x[24], uint8_t y[24])
 /* ---------------------------------------------------------------- SAFER+, E1 and E3 (Part H 6)
  * Octet arrays are indexed as the specification indexes them; octet 0 is the first
  * octet LMP sends. */
-static uint8_t exp45[256], log45[256];
+static uint8_t exp45[256];
+static uint8_t log45[256];
 
 static void safer_tables(void)
 {

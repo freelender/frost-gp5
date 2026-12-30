@@ -251,7 +251,8 @@ static void av_command(frost_avdtp *s, uint8_t label, uint8_t sig, const uint8_t
             av_reject1(s, label, sig, FROST_AVDTP_BAD_LENGTH);
             return;
         }
-        out[0] = (uint8_t)(FROST_AVDTP_SEID << 2 | (s->state != FROST_AVDTP_IDLE ? 2u : 0u));
+        out[0] = s->state != FROST_AVDTP_IDLE ? FROST_AVDTP_SEID << 2 | 2u /* in use */
+                                              : FROST_AVDTP_SEID << 2;
         out[1] = MEDIA_AUDIO << 4 | 1u << 3; /* audio, Sink */
         av_answer(s, label, sig, MT_ACCEPT, out, 2);
         return;
@@ -418,14 +419,12 @@ static void av_command(frost_avdtp *s, uint8_t label, uint8_t sig, const uint8_t
             av_reject1(s, label, sig, FROST_AVDTP_BAD_STATE);
             return;
         }
-        av_reject1(s,
-                   label,
-                   sig,
-                   FROST_AVDTP_NOT_SUPPORTED_COMMAND); /* no content protection configured */
+        /* no content protection configured */
+        av_reject1(s, label, sig, FROST_AVDTP_NOT_SUPPORTED_COMMAND);
         return;
     case SIG_DELAYREPORT:
-        av_reject1(
-            s, label, sig, FROST_AVDTP_NOT_SUPPORTED_COMMAND); /* delay reporting not offered */
+        /* delay reporting not offered */
+        av_reject1(s, label, sig, FROST_AVDTP_NOT_SUPPORTED_COMMAND);
         return;
     default:
         av_answer(s, label, sig, MT_GENERAL_REJECT, 0, 0); /* 8.18 */
@@ -602,7 +601,8 @@ int frost_avdtp_init(frost_avdtp *s,
     if (ops) {
         s->ops = *ops;
     }
-    s->sig_ch = s->media_ch = AV_NONE;
+    s->media_ch = AV_NONE;
+    s->sig_ch = AV_NONE;
     memset(&svc, 0, sizeof svc);
     svc.psm = FROST_L2CAP_PSM_AVDTP;
     svc.accept = av_on_accept;

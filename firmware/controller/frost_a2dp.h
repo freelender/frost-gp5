@@ -58,10 +58,12 @@ enum {
 typedef struct {
     const uint8_t *data; /* one SBC frame (or one fragment), valid during the call */
     uint16_t len;
-    uint16_t seq;         /* media packet sequence number */
-    uint32_t timestamp;   /* media packet timestamp, in samples */
-    uint16_t lost;        /* packets missing just before this one (first frame only) */
-    uint8_t index, count; /* frame index in its packet and the count the header gives */
+    uint16_t seq;       /* media packet sequence number */
+    uint32_t timestamp; /* media packet timestamp, in samples */
+    uint16_t lost;      /* packets missing just before this one (first frame only) */
+    /* frame index in its packet and the count the header gives */
+    uint8_t index;
+    uint8_t count;
     uint8_t flags;
     uint8_t payload_type; /* RTP payload type (A2DP: dynamic range) */
 } frost_a2dp_frame;
@@ -72,15 +74,27 @@ typedef void (*frost_a2dp_output)(void *ctx, const frost_a2dp_frame *f);
 typedef struct {
     uint8_t info[4];
     uint8_t freq_code; /* frame header code: 0 16k, 1 32k, 2 44.1k, 3 48k */
-    uint8_t blocks, subbands, channels, mode, alloc; /* mode: 0 mono, 1 dual, 2 stereo, 3 joint */
-    uint8_t min_bitpool, max_bitpool;
+    uint8_t blocks;
+    uint8_t subbands;
+    uint8_t channels;
+    uint8_t mode; /* mode: 0 mono, 1 dual, 2 stereo, 3 joint */
+    uint8_t alloc;
+    uint8_t min_bitpool;
+    uint8_t max_bitpool;
     uint32_t rate_hz;
 } frost_a2dp_sbc;
 
 typedef struct {
     uint8_t have_seq;
     uint16_t next_seq;
-    uint32_t packets, lost, late, bad_packets, frames, bad_frames, crc_errors, fragments;
+    uint32_t packets;
+    uint32_t lost;
+    uint32_t late;
+    uint32_t bad_packets;
+    uint32_t frames;
+    uint32_t bad_frames;
+    uint32_t crc_errors;
+    uint32_t fragments;
 } frost_a2dp_rx;
 
 /* Capabilities the pedal offers (A2DP 4.3.2): 4 octets. max_bitpool 0 = 53. */

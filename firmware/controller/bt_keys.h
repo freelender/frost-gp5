@@ -16,11 +16,18 @@
 #define FROST_BTC_TURN_MS 600u    /* the knob may pass over ON and OFF */
 #define FROST_BTC_AGAIN_MS 10000u /* after too many errors */
 static struct {
-    unsigned loaded, seen, due, writing;
+    unsigned loaded;
+    unsigned seen;
+    unsigned due;
+    unsigned writing;
     uint32_t next;
 } bt_keys;
 static struct {
-    unsigned known, want, on, pair, boot;
+    unsigned known;
+    unsigned want;
+    unsigned on;
+    unsigned pair;
+    unsigned boot;
     uint32_t at;
 } bt_classic;
 static void bt_keys_load(void)
@@ -67,7 +74,8 @@ static void bt_keys_service(uint32_t now) /* after the other savers */
         return;
     }
     if (bt_keys.writing) {
-        bt_keys.writing = files_keys_job = 0;
+        files_keys_job = 0;
+        bt_keys.writing = 0;
         for (i = 0; i < FROST_BTK_BYTES; ++i) {
             store_buf[i] = 0;
         }

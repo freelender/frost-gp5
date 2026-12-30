@@ -54,12 +54,13 @@ static uint64_t frost_btc_parity34(uint32_t lap)
 static void frost_btc_bits(uint8_t *p, unsigned *at, uint64_t v, unsigned n)
 {
     unsigned i;
-    for (i = 0; i < n; ++i, ++*at) {
+    for (i = 0; i < n; ++i) {
         if ((v >> i) & 1u) {
             p[*at >> 3] |= (uint8_t)(1u << (*at & 7u));
         } else {
             p[*at >> 3] &= (uint8_t) ~(1u << (*at & 7u));
         }
+        ++*at;
     }
 }
 /* FHS payload: the pedal's address (LAP, UAP, NAP), Class of Device, clock bits 27..2 at the time

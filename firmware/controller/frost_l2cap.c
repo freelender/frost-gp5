@@ -115,10 +115,12 @@ static uint16_t ring_largest(uint16_t head, uint16_t tail, uint16_t size)
 {
     uint16_t a;
     uint16_t b;
+    int unused;
     if (head < tail) {
         return (uint16_t)(tail - head - 1);
     }
-    a = (uint16_t)(size - head - (tail == 0 ? 1 : 0));
+    unused = tail == 0 ? 1 : 0; /* the head must not wrap onto the tail */
+    a = (uint16_t)(size - head - unused);
     b = tail ? (uint16_t)(tail - 1) : 0;
     return a > b ? a : b;
 }
@@ -195,7 +197,8 @@ static uint8_t *tx_alloc(frost_l2cap *l, uint16_t max, uint16_t *at)
         return 0;
     }
     if (l->tx_head == l->tx_tail) {
-        l->tx_head = l->tx_tail = 0; /* empty: the whole ring is free */
+        l->tx_tail = 0; /* empty: the whole ring is free */
+        l->tx_head = 0;
     }
     if (!ring_reserve(l->tx_head, l->tx_tail, FROST_L2CAP_TX_RING, (uint16_t)need, at)) {
         return 0;
@@ -221,7 +224,11 @@ tx_put(frost_l2cap *l, uint16_t cid, const uint8_t *h, uint16_t hl, const uint8_
 {
     uint16_t at;
     uint8_t *p;
-    if ((uint32_t)hl + bl > 0xFFF0u || !(p = tx_alloc(l, (uint16_t)(hl + bl), &at))) {
+    if ((uint32_t)hl + bl > 0xFFF0u) {
+        return 0;
+    }
+    p = tx_alloc(l, (uint16_t)(hl + bl), &at);
+    if (!p) {
         return 0;
     }
     if (hl) {
@@ -300,7 +307,8 @@ static void sig_reject(frost_l2cap *l, uint8_t ident, uint16_t reason, uint16_t 
 }
 static uint8_t new_ident(frost_l2cap *l)
 {
-    if (++l->next_ident == 0) {
+    ++l->next_ident;
+    if (l->next_ident == 0) {
         l->next_ident = 1;
     }
     return l->next_ident;
@@ -524,7 +532,8 @@ static int on_conf_req(frost_l2cap *l, uint8_t ident, const uint8_t *d, uint16_t
     c = &l->ch[i];
     dup = c->cfg_ident == ident;
     /* the answer is never longer than the request plus an MTU option; built in the send ring */
-    if (!(out = tx_alloc(l, (uint16_t)(4u + 2u + len + 4u), &at))) {
+    out = tx_alloc(l, (uint16_t)(4u + 2u + len + 4u), &at);
+    if (!out) {
         return 1;
     }
     rsp = out + 4;
@@ -852,8 +861,13 @@ static void link_reset(frost_l2cap *l)
         channel_free(l, i);
     }
     l->pdu_state = 0;
-    l->pdu_have = l->pdu_want = l->pdu_seen = l->sig_off = 0;
-    l->tx_head = l->tx_tail = l->tx_sent = 0;
+    l->sig_off = 0;
+    l->pdu_seen = 0;
+    l->pdu_want = 0;
+    l->pdu_have = 0;
+    l->tx_sent = 0;
+    l->tx_tail = 0;
+    l->tx_head = 0;
     l->encrypted = 0;
     memset(&l->last_disc, 0, sizeof l->last_disc);
 }
@@ -874,8 +888,8 @@ static int dispatch(frost_l2cap *l)
     i = find_local(l, cid);
     if (i < 0 || !(l->ch[i].state == CH_OPEN ||
                    (l->ch[i].state == CH_CONFIG && l->ch[i].flags & F_WAS_OPEN))) {
-        notify(
-            l, FROST_L2CAP_EV_BAD_PDU, cid); /* no such channel (or a fixed one we lack): ignored */
+        /* no such channel (or a fixed one we lack): ignored */
+        notify(l, FROST_L2CAP_EV_BAD_PDU, cid);
         return 1;
     }
     if (len > l->ch[i].rx_mtu) {
@@ -973,7 +987,9 @@ static void rx_record(frost_l2cap *l, unsigned kind, int lost, const uint8_t *p,
             notify(l, FROST_L2CAP_EV_BAD_PDU, l->pdu_seen >= 4 ? get16(l->pdu + 2) : 0);
         }
         l->pdu_state = 1;
-        l->pdu_have = l->pdu_seen = l->pdu_want = 0;
+        l->pdu_want = 0;
+        l->pdu_seen = 0;
+        l->pdu_have = 0;
     } else if (lost || l->pdu_state != 1) {
         if (l->pdu_state == 1) {
             notify(l, FROST_L2CAP_EV_BAD_PDU, 0);

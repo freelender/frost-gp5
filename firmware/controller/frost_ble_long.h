@@ -7,27 +7,33 @@
 #define FROST_BLE_LONG_H
 #include <stdint.h>
 #define FROST_BLE_MTU 152u /* 149 bytes a notification: the longest answer is 141 */
-#define FROST_BLE_PDU                                                                              \
-    (FROST_BLE_MTU + 4u) /* with the L2CAP header, whole in one packet: 1.36 ms                    \
-                          */
-#define FROST_BLE_AIR(n)                                                                           \
-    (((n) + 14u) * 8u)      /* us of a packet of n bytes at 1 Mb/s, room for a MIC */
+/* with the L2CAP header, whole in one packet: 1.36 ms */
+#define FROST_BLE_PDU (FROST_BLE_MTU + 4u)
+/* us of a packet of n bytes at 1 Mb/s, room for a MIC */
+#define FROST_BLE_AIR(n) (((n) + 14u) * 8u)
 #define FROST_BLE_RING 928u /* bytes waiting to be sent: 32 short packets */
 
 typedef struct {
     uint8_t ring[FROST_BLE_RING];
-    uint16_t head, used, n; /* packets as length, LLID, bytes */
-    uint16_t pdu, mtu;      /* what this connection takes: 27.., 23.. */
+    uint16_t head; /* packets as length, LLID, bytes */
+    uint16_t used;
+    uint16_t n;
+    uint16_t pdu; /* what this connection takes: 27.., 23.. */
+    uint16_t mtu;
     uint8_t in[FROST_BLE_PDU];
-    uint16_t got, want; /* an L2CAP message in pieces */
+    uint16_t got; /* an L2CAP message in pieces */
+    uint16_t want;
 } frost_ble_long;
 
 static inline void frost_ble_long_reset(frost_ble_long *q)
 {
-    q->head = q->used = q->n = 0;
+    q->n = 0;
+    q->used = 0;
+    q->head = 0;
     q->pdu = 27;
     q->mtu = 23;
-    q->got = q->want = 0;
+    q->want = 0;
+    q->got = 0;
 }
 static inline unsigned frost_ble_long_at(const frost_ble_long *q, unsigned k)
 {
@@ -70,8 +76,9 @@ frost_ble_long_message(frost_ble_long *q, uint16_t cid, const uint8_t *d, unsign
         unsigned n = all - at < q->pdu ? all - at : q->pdu;
         frost_ble_long_put(q, (uint8_t)n);
         frost_ble_long_put(q, at ? 1u : 2u);
-        for (k = 0; k < n; k++, at++) {
+        for (k = 0; k < n; k++) {
             frost_ble_long_put(q, at < 4u ? head[at] : d[at - 4u]);
+            at++;
         }
         q->n++;
     }
@@ -130,7 +137,8 @@ frost_ble_long_in(frost_ble_long *q, unsigned llid, const uint8_t *p, unsigned l
 {
     unsigned k;
     if (llid == 2u) {
-        q->got = q->want = 0;
+        q->want = 0;
+        q->got = 0;
         if (len < 4u) {
             return 0;
         }
@@ -147,7 +155,8 @@ frost_ble_long_in(frost_ble_long *q, unsigned llid, const uint8_t *p, unsigned l
         return 0;
     }
     if (q->got + len > q->want) {
-        q->got = q->want = 0;
+        q->want = 0;
+        q->got = 0;
         return 0;
     }
     for (k = 0; k < len; k++) {
@@ -157,7 +166,8 @@ frost_ble_long_in(frost_ble_long *q, unsigned llid, const uint8_t *p, unsigned l
         return 0;
     }
     *n = q->want;
-    q->got = q->want = 0;
+    q->want = 0;
+    q->got = 0;
     return q->in;
 }
 #endif

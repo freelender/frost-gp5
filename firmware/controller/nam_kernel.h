@@ -5,16 +5,16 @@
  * tests/native_frost/kernel.c compares the two. */
 #include <stddef.h>
 #if defined(__NDS32_EXT_DSP__)
-#define NAM_SHIFT(a, s)                                                                            \
-    ((int32_t)__nds32__kslraw_u(                                                                   \
-        (a), (s))) /* a << s, or >> -s rounded; sra.u rounds a shift of 0 wrongly */
+/* a << s, or >> -s rounded; sra.u rounds a shift of 0 wrongly */
+#define NAM_SHIFT(a, s) ((int32_t)__nds32__kslraw_u((a), (s)))
 /* Four samples of a layer's sum over K taps (a multiple of 3): twelve sums, each touched once in
  * twelve multiplies, and every weight loaded once. In assembler because the compiler runs out of
  * registers. The order within a sum is conv32's. */
 typedef struct {
     const int32_t *x;
     const uint32_t *w;
-    int stride, thirds;
+    int stride;
+    int thirds;
     const int32_t *u;
     int32_t *z;
     int left;

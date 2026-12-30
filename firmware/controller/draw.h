@@ -89,8 +89,8 @@ static void arrow(int x, int y, int end_x, int end_y)
 }
 static void text(int x, int y, const char *s, uint16_t color)
 {
-    for (; *s; ++s, x += 6) {
-        unsigned c = (unsigned char)*s;
+    for (; *s; x += 6) {
+        unsigned c = (unsigned char)*s++;
         unsigned col;
         unsigned row;
         if (c < 32 || c > 90) {

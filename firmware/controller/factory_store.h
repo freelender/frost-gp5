@@ -7,11 +7,17 @@
 #define FROST_FACTORY_GROUPS ((FROST_FACTORY_COUNT + FROST_PST_SLOTS - 1u) / FROST_PST_SLOTS)
 #define FROST_FACTORY_WAIT_MS                                                                      \
     20000u /* a write that never gets done must not hold the pedal at its start */
-static unsigned factory_error, factory_checked, factory_writes, factory_waiting;
+static unsigned factory_error;
+static unsigned factory_checked;
+static unsigned factory_writes;
+static unsigned factory_waiting;
 static uint32_t factory_since;
 static void factory_store_init(void)
 {
-    factory_error = factory_checked = factory_writes = factory_waiting = 0;
+    factory_waiting = 0;
+    factory_writes = 0;
+    factory_checked = 0;
+    factory_error = 0;
 }
 /* 1 = not done yet. The background writer (save_service) writes one file at a time out of
  * store_buf. */
@@ -99,7 +105,9 @@ static int factory_store_tick(uint32_t now)
             changed = 1;
         }
         if (changed) {
-            if (factory_writes++ >= FROST_FACTORY_GROUPS ||
+            unsigned writes_before = factory_writes;
+            factory_writes++;
+            if (writes_before >= FROST_FACTORY_GROUPS ||
                 !store_write_group(FROST_PST_FIRM, name, FROST_PST_SLOTS * FROST_PST_BYTES)) {
                 factory_error = 1;
                 return 0;

@@ -108,14 +108,14 @@ enum {
 }; /* 9: waits for a search, and answers it */
 #define POWER 19u /* 0 dBm, as BLE */
 #define CLK 0x07FFFFFFu
-#define AHEAD                                                                                      \
-    1 /* slots from now(), which rounds up: a window is placed 312 us or more                      \
-       * before it starts; the core reads it 230 us before (PREFETCH) */
+/* slots from now(), which rounds up: a window is placed 312 us or more before it starts; the core
+ * reads it 230 us before (PREFETCH) */
+#define AHEAD 1
 #define SCAN_AHEAD 2u
 #define SCAN_SLOTS 18u
-#define SCAN_REST                                                                                  \
-    480u                /* between windows beside a BLE connection: they are longer than what is   \
-                           free between two of its events. Callers allow 1.28 s */
+/* between windows beside a BLE connection: they are longer than what is free between two of its
+ * events. Callers allow 1.28 s */
+#define SCAN_REST 480u
 #define FIRST_SLOTS 32u /* the caller's first POLL comes within these (Core spec) */
 #define STUCK 64u       /* a window that hasn't ended this much after its time */
 #define LOST 3200u      /* 2 s without a packet: over */
@@ -128,30 +128,47 @@ struct frost_btc_count frost_btc_count;
 struct frost_btc_data frost_btc_data;
 #define CIPHER_KEY (LINK + 0x2Eu) /* where the core takes the key, low byte first, and the bits */
 #define CIPHER_ON 0x101u /* of L_OPTIONS that switch it on: measured on the pedal, 2026-12-24 */
-static uint8_t ciphered,
-    key_in; /* key_in: the last key is still in the memory, also after its link */
+static uint8_t ciphered;
+static uint8_t key_in; /* key_in: the last key is still in the memory, also after its link */
 uint32_t frost_btc_after[12];
 uint8_t frost_btc_afters = 255;
 static struct {
     volatile uint8_t state;
-    uint8_t addr[6], lt, rx, tx, armed, resets;
+    uint8_t addr[6];
+    uint8_t lt;
+    uint8_t rx;
+    uint8_t tx;
+    uint8_t armed;
+    uint8_t resets;
     uint8_t pend; /* bit n: TXD(n) holds a message the PC hasn't taken */
-    uint8_t peer[6], data, again, head[2][2];
+    /* the caller; the start of each message in TXD(n) */
+    uint8_t peer[6];
+    uint8_t data;
+    uint8_t again;
+    uint8_t head[2][2];
     uint32_t sum;
-    uint8_t hit, steady;            /* the last window had a packet; windows in every turn */
-                                    /* the caller; the start of each message in TXD(n) */
-    uint32_t slot, until;           /* the placed window; when it must have ended */
-    uint32_t off, fine;             /* the caller's clock minus ours; our place in its slot */
-    uint32_t seen, began, began_ms; /* our slot at the last packet, at the link's start */
-    uint32_t used_off;              /* the difference the placed window was made with */
-    uint32_t saved[6], skips;
-    uint32_t scan_at, scan_try;
-    uint8_t scanned;       /* the last window that waited for a call or a search */
-    uint8_t redo, ran;     /* beside BLE: the main loop is to reset the core; it was on before */
-    uint8_t shown, search; /* a search finds us; this window waits for one */
+    uint8_t hit; /* the last window had a packet; windows in every turn */
+    uint8_t steady;
+    uint32_t slot; /* the placed window; when it must have ended */
+    uint32_t until;
+    uint32_t off; /* the caller's clock minus ours; our place in its slot */
+    uint32_t fine;
+    uint32_t seen; /* our slot at the last packet, at the link's start */
+    uint32_t began;
+    uint32_t began_ms;
+    uint32_t used_off; /* the difference the placed window was made with */
+    uint32_t saved[6];
+    uint32_t skips;
+    uint32_t scan_at;
+    uint32_t scan_try;
+    uint8_t scanned; /* the last window that waited for a call or a search */
+    uint8_t redo;    /* beside BLE: the main loop is to reset the core; it was on before */
+    uint8_t ran;
+    uint8_t shown; /* a search finds us; this window waits for one */
+    uint8_t search;
     uint32_t afh_at;
-    uint8_t afh,
-        map[10]; /* 1: the caller changes channels at that slot of its clock; the new ones */
+    uint8_t afh; /* 1: the caller changes channels at that slot of its clock; the new ones */
+    uint8_t map[10];
 } s;
 #ifdef FROST_BLE_BESIDE
 static uint32_t given[16]; /* the slot each entry of ours was written for */
@@ -161,16 +178,17 @@ static const uint8_t keep[6] = {0x28, 0x70, 0x74, 0x78, 0x7C, 0x80};
 
 static uint32_t now(void)
 {
-    unsigned n = 0;
+    unsigned n;
     SETREG(CLOCK, REG(CLOCK) | 1u << 31);
-    while ((REG(CLOCK) & 1u << 31) && ++n < 10000u) {
+    for (n = 1; (REG(CLOCK) & 1u << 31) && n < 10000u; n++) {
     }
     return (((REG(CLOCK) & 0x0FFFFFFFu) + 1u) >> 1) & CLK;
 }
+/* a - b, 27 bits */
 static int32_t apart(uint32_t a, uint32_t b)
 {
     return (int32_t)((a - b) << 5) >> 5;
-} /* a - b, 27 bits */
+}
 static void bits(uint32_t reg, uint32_t mask, uint32_t v)
 {
     SETREG(reg, (REG(reg) & ~mask) | v);
@@ -194,7 +212,8 @@ void frost_btc_sync(uint32_t clk, uint32_t at, uint32_t fine, uint32_t *off, uin
 /* The window's length and how much before the packet it opens, in us. Measured on the pedal,
  * 2026-12-25: opened 5 to 13 us before, every packet is heard; 0 to 3 loses some; from 14 on it
  * hears less and less, from 16 nothing. How long it stays open is no matter. */
-static uint8_t span = SPAN, opens = OPENS;
+static uint8_t span = SPAN;
+static uint8_t opens = OPENS;
 /* 2 Mb/s packets: bit 11 of L_ID, set while the caller uses them. Found on the pedal, 2026-12-25:
  * without it every such packet is broken. */
 #define EDR_ON 0x800u
@@ -372,8 +391,8 @@ static void keep_windows(void)
     if (!s.steady || off != s.used_off) { /* other slots of ours */
         for (k = 2; k < 16u; k++) {
             if (frost_bt_share_ours(4u * ((n + k) & 15u))) {
-                SETMEM(4u * ((n + k) & 15u),
-                       0); /* not this slot's nor the next one's: the core may be reading them */
+                /* not this slot's nor the next one's: the core may be reading them */
+                SETMEM(4u * ((n + k) & 15u), 0);
             }
         }
         s.used_off = off;
@@ -408,8 +427,8 @@ static void keep_windows(void)
         given[at & 15u] = at & CLK;
 #endif
     }
-    hop((n + off + ((n + off) & 1u)) & CLK); /* our clock reads the next slot from the middle of
-                                                this one: n's window can still be to come */
+    /* our clock reads the next slot from the middle of this one: n's window can still be to come */
+    hop((n + off + ((n + off) & 1u)) & CLK);
     s.until = (n + STUCK) & CLK;
     s.armed = 1;
     frost_btc_count.windows++;
@@ -507,10 +526,11 @@ static void wait_search(void)
     SETMEM(LINK + L_TRIES, 0x0101u);
     SETMEM(LINK + L_PRIO, 0x2505u);
 }
+/* from the next window on */
 void frost_btc_show(int on)
 {
     s.shown = (uint8_t)(on != 0);
-} /* from the next window on */
+}
 static void scan(void)
 {
     unsigned i;
@@ -532,7 +552,10 @@ static void scan(void)
     s.state = FROST_BTC_SCAN;
     if (s.search) {
         wait_search();
-        for (i = 0; i < 4u && !place(now() + SCAN_AHEAD, SCAN_SLOTS); i++) {
+        for (i = 0; i < 4u; i++) {
+            if (place(now() + SCAN_AHEAD, SCAN_SLOTS)) {
+                break;
+            }
         }
         if (s.armed) {
             s.scan_at = now();
@@ -554,7 +577,10 @@ static void scan(void)
     SETMEM(LINK + L_TRIES, 0x0104u);
     SETMEM(LINK + L_PRIO, 0x2808u);
     s.state = FROST_BTC_SCAN;
-    for (i = 0; i < 4u && !place(now() + SCAN_AHEAD, SCAN_SLOTS); i++) {
+    for (i = 0; i < 4u; i++) {
+        if (place(now() + SCAN_AHEAD, SCAN_SLOTS)) {
+            break;
+        }
     }
     if (s.armed) {
         s.scan_at = now();
@@ -613,8 +639,8 @@ static int came_twice(unsigned h, uint32_t sum)
     s.sum = sum;
     return 0;
 }
-static uint32_t
-fetch(unsigned at, unsigned n, unsigned head, uint8_t *p) /* from the exchange memory; its sum */
+/* from the exchange memory; its sum */
+static uint32_t fetch(unsigned at, unsigned n, unsigned head, uint8_t *p)
 {
     uint32_t sum = 2166136261u ^ head;
     unsigned i;
@@ -635,7 +661,8 @@ fetch(unsigned at, unsigned n, unsigned head, uint8_t *p) /* from the exchange m
  * since the one before, in eights, 7 at most. Which of a music packet's pieces is missing. */
 static struct {
     uint16_t p[32];
-    uint32_t n, at;
+    uint32_t n;
+    uint32_t at;
 } trail;
 static void note_piece(unsigned n, unsigned h, unsigned head, unsigned twice)
 {
@@ -647,8 +674,8 @@ static void note_piece(unsigned n, unsigned h, unsigned head, unsigned twice)
         (uint16_t)(n | ((head & 3u) == 2u ? 1u << 10 : 0u) | (h >> 9 & 1u) << 11 | twice << 12 |
                    (gap > 63u ? 7u : gap / 8u) << 13);
 }
-static void heard(unsigned h,
-                  unsigned head) /* an LMP message; h: the packet's header, head: its payload's */
+/* an LMP message; h: the packet's header, head: its payload's */
+static void heard(unsigned h, unsigned head)
 {
     uint8_t p[18];
     uint8_t op;
@@ -707,12 +734,13 @@ static struct {
 #define PLACE_ENOUGH 16u
 #define PLACE_REST_MS 60000u
 static struct {
-    uint8_t n[PLACES][2], is[PLACES];
+    uint8_t n[PLACES][2];
+    uint8_t is[PLACES];
     uint32_t since[PLACES];
     uint8_t times[PLACES];
 } chan;
-uint8_t
-    frost_btc_classified[2]; /* how often the caller was given an answer; bad places in the last */
+/* how often the caller was given an answer; bad places in the last */
+uint8_t frost_btc_classified[2];
 void frost_btc_classify(uint8_t map[10], uint32_t ms) /* main loop */
 {
     unsigned i;
@@ -732,7 +760,8 @@ void frost_btc_classify(uint8_t map[10], uint32_t ms) /* main loop */
         good = chan.n[i][0];
         broken = chan.n[i][1];
         if (good + broken >= PLACE_ENOUGH) {
-            chan.n[i][0] = chan.n[i][1] = 0;
+            chan.n[i][1] = 0;
+            chan.n[i][0] = 0;
             if (g) {
                 gp5_irq_global(1);
             }
@@ -878,7 +907,8 @@ static void called(const uint8_t *fhs) /* to the caller's channel */
     frost_btc_sync(clk, at, MEM(LINK + L_AT_FINE), &s.off, &s.fine);
     frost_btc_count.offset = s.off;
     frost_btc_count.fine_lt = s.fine | (uint32_t)s.lt << 16;
-    s.seen = s.began = at;
+    s.began = at;
+    s.seen = at;
     SETMEM(LINK + L_MODE, M_LINK);
     SETMEM(LINK + L_ID, 3u | (unsigned)s.lt << 8);
     memcpy(s.peer, a, 6);
@@ -1078,7 +1108,8 @@ static void recover(uint32_t why) /* after an error, or a window that never ende
         s.shown = 0; /* an error answering a search: calls go on without it */
     }
     off();
-    if (++s.resets > RESETS) {
+    ++s.resets;
+    if (s.resets > RESETS) {
         s.state = FROST_BTC_GAVE_UP;
         return;
     }
@@ -1096,7 +1127,8 @@ int frost_btc_start(const uint8_t addr[6])
 {
     unsigned i;
     memset(&chan, 0, sizeof chan);
-    frost_btc_classified[0] = frost_btc_classified[1] = 0;
+    frost_btc_classified[1] = 0;
+    frost_btc_classified[0] = 0;
     memset(&frost_btc_count, 0, sizeof frost_btc_count);
     memset(&frost_btc_data, 0, sizeof frost_btc_data);
     for (i = 0; i < 6u; i++) {
@@ -1327,14 +1359,13 @@ void frost_btc_poll(void)
     }
     frost_btc_refill();
 #endif
-    if (!s.armed) {
+    if (!s.armed) { /* four tries came too late */
         if (s.state == FROST_BTC_LINK) {
             lost();
         } else {
             scan();
         }
-    } /* four tries came too late */
-    else if (apart(now(), s.until) > 0) {
+    } else if (apart(now(), s.until) > 0) {
         if (s.state == FROST_BTC_SCAN && (MEM(LINK + L_MODE) & 31u) == M_ANSWER) {
             frost_btc_count.calls++;
             frost_btc_count.unfinished++;
@@ -1456,8 +1487,18 @@ unsigned frost_btc_report(uint8_t *p, unsigned max, unsigned page)
     }
     if (page > 2u) {
         for (i = 0; i < 64u; i += 2u) {
-            unsigned at = page == 3u ? LINK + i : i < 40u ? LINK + 64u + i : TXD(0) + i - 40u;
-            unsigned w = !key_in && (i < 60u || page == 3u) ? MEM(at) : 0; /* never a key */
+            unsigned at;
+            unsigned w = 0; /* never a key */
+            if (page == 3u) {
+                at = LINK + i;
+            } else if (i < 40u) {
+                at = LINK + 64u + i;
+            } else {
+                at = TXD(0) + i - 40u;
+            }
+            if (!key_in && (i < 60u || page == 3u)) {
+                w = MEM(at);
+            }
             p[8u + i] = (uint8_t)w;
             p[9u + i] = (uint8_t)(w >> 8);
         }

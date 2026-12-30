@@ -11,7 +11,8 @@
 #endif
 volatile uint8_t dsp_ctl_direct_off;
 /* BLE timing compensation uses the actual Frost link-handler interval. */
-volatile uint32_t gp5_link_t_in, gp5_link_t_out;
+volatile uint32_t gp5_link_t_in;
+volatile uint32_t gp5_link_t_out;
 unsigned fw_media_host(const uint8_t *q, unsigned n, uint8_t *p, unsigned max)
 {
     unsigned i;
@@ -24,7 +25,10 @@ unsigned fw_media_host(const uint8_t *q, unsigned n, uint8_t *p, unsigned max)
      * bit 5 the 15 ms retry went out), then u32: events, missed, late, errors, rx_ok, rx_err,
      * connects, disconnects, interval (slots), tx_ok, tx_drop, port_drop, stalls. */
     if ((n == 2 || n == 3) && q[0] == 0x7e && q[1] == 0x5a && max >= 64) {
-        extern unsigned frost_bt_trim, frost_bt_trim_boot, frost_bt_trim_src, frost_bt_trim_raw;
+        extern unsigned frost_bt_trim;
+        extern unsigned frost_bt_trim_boot;
+        extern unsigned frost_bt_trim_src;
+        extern unsigned frost_bt_trim_raw;
         volatile uint32_t *reg = (volatile uint32_t *)0x40021070u;
         if (n == 3) {
             if (q[2] < 0x05u || q[2] > 0x1du) {
@@ -45,7 +49,8 @@ unsigned fw_media_host(const uint8_t *q, unsigned n, uint8_t *p, unsigned max)
         p[9] = (uint8_t)ble.state;
         p[10] = ble.last_reason;
         {
-            extern uint8_t frost_ble_upd_result, frost_ble_upd_retry;
+            extern uint8_t frost_ble_upd_result;
+            extern uint8_t frost_ble_upd_retry;
             p[11] = (uint8_t)(frost_ble_upd_result | (ble.updates ? 0x40u : 0u) |
                               (frost_ble_upd_retry ? 0x20u : 0u));
         }
@@ -82,8 +87,8 @@ unsigned fw_media_host(const uint8_t *q, unsigned n, uint8_t *p, unsigned max)
             return 32;
         }
         frost_wire_put32(p + 32, frost_btc_quiet.times);
-        frost_wire_put32(
-            p + 36, frost_btc_quiet.stuck | frost_btc_quiet.missed << 8); /* stuck: at most 5 */
+        /* stuck: at most 5 */
+        frost_wire_put32(p + 36, frost_btc_quiet.stuck | frost_btc_quiet.missed << 8);
         for (i = 0; i < 16u; ++i) {
             p[40 + i] = frost_btc_quiet.table[i];
             p[56 + i] = (uint8_t)frost_btc_quiet.age[i];

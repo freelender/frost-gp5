@@ -1,9 +1,13 @@
 #include "dsp_usage.h"
 void frost_dsp_usage_init(FrostDSPUsage *s, uint32_t now)
 {
-    s->peak = s->last_report = 0;
+    s->last_report = 0;
+    s->peak = 0;
     s->mark = now;
-    s->pending = s->available = s->valid = s->percent = 0;
+    s->percent = 0;
+    s->valid = 0;
+    s->available = 0;
+    s->pending = 0;
 }
 void frost_dsp_usage_report(FrostDSPUsage *s, const uint8_t *p, unsigned n, uint32_t now)
 {
@@ -15,7 +19,8 @@ void frost_dsp_usage_report(FrostDSPUsage *s, const uint8_t *p, unsigned n, uint
     }
     if (n == 28 && p[2] == 28 && !p[3] && p[4] == 'F' && p[5] == 'L' && p[6] == 'T' &&
         p[7] == '1') {
-        s->available = s->pending = 0;
+        s->pending = 0;
+        s->available = 0;
         s->peak = 0;
         return;
     }
@@ -27,7 +32,8 @@ void frost_dsp_usage_report(FrostDSPUsage *s, const uint8_t *p, unsigned n, uint
     code = (word >> FROST_DSP_USAGE_SHIFT) << 7;
     code |= p[20] & 127u;
     if (!code) {
-        s->available = s->pending = 0;
+        s->pending = 0;
+        s->available = 0;
         s->peak = 0;
         return;
     }
@@ -35,7 +41,8 @@ void frost_dsp_usage_report(FrostDSPUsage *s, const uint8_t *p, unsigned n, uint
     if (!s->pending || cycles > s->peak) {
         s->peak = cycles;
     }
-    s->pending = s->available = 1;
+    s->available = 1;
+    s->pending = 1;
     s->last_report = now;
 }
 unsigned frost_dsp_usage_tick(FrostDSPUsage *s, uint32_t now)

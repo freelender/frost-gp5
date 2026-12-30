@@ -121,9 +121,20 @@ typedef struct {
 } frost_l2cap_config;
 
 typedef struct {
-    uint8_t state, svc, flags, req_code, req_ident, conn_ident, cfg_ident, cfg_result;
-    uint16_t local_cid, remote_cid, peer_mtu, rx_mtu;
-    uint32_t req_deadline, cfg_deadline;
+    uint8_t state;
+    uint8_t svc;
+    uint8_t flags;
+    uint8_t req_code;
+    uint8_t req_ident;
+    uint8_t conn_ident;
+    uint8_t cfg_ident;
+    uint8_t cfg_result;
+    uint16_t local_cid;
+    uint16_t remote_cid;
+    uint16_t peer_mtu;
+    uint16_t rx_mtu;
+    uint32_t req_deadline;
+    uint32_t cfg_deadline;
 } frost_l2cap_channel;
 
 typedef struct {
@@ -132,23 +143,33 @@ typedef struct {
     frost_l2cap_service svc[FROST_L2CAP_SERVICES];
     uint8_t svc_count;
     /* interrupt -> main loop */
-    volatile uint16_t rx_head, rx_tail;
-    volatile uint8_t rx_lost, down_req;
+    volatile uint16_t rx_head;
+    volatile uint16_t rx_tail;
+    volatile uint8_t rx_lost;
+    volatile uint8_t down_req;
     uint8_t down_seen;
     uint8_t rx_ring[FROST_L2CAP_RX_RING];
     /* recombination */
     uint8_t pdu[4 + FROST_L2CAP_MTU_MAX];
-    uint16_t pdu_have, pdu_want, pdu_seen, sig_off;
+    uint16_t pdu_have;
+    uint16_t pdu_want;
+    uint16_t pdu_seen;
+    uint16_t sig_off;
     uint8_t pdu_state; /* 0 none, 1 collecting, 2 complete (waiting to dispatch) */
     /* sending */
-    uint16_t tx_head, tx_tail, tx_sent;
+    uint16_t tx_head;
+    uint16_t tx_tail;
+    uint16_t tx_sent;
     uint8_t tx_ring[FROST_L2CAP_TX_RING];
     /* link */
-    uint8_t up, encrypted, next_ident;
+    uint8_t up;
+    uint8_t encrypted;
+    uint8_t next_ident;
     uint32_t now;
     struct {
         uint8_t ident;
-        uint16_t dcid, scid;
+        uint16_t dcid;
+        uint16_t scid;
     } last_disc;
     frost_l2cap_channel ch[FROST_L2CAP_CHANNELS];
 } frost_l2cap;

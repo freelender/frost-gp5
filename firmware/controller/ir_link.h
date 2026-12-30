@@ -21,18 +21,29 @@
 #define FROST_IRL_WORDS 264u
 #define FROST_IRL_BYTES (4u + FROST_IRL_WORDS * 4u + FROST_IRL_PAD)
 #define FROST_IRL_W_TAG 65u
-#define IRL_BUFW                                                                                   \
-    (((FROST_IRL_BYTES + 31u) / 32u) * 8u + 8u) /* whole cache lines + search slack                \
-                                                 */
+/* whole cache lines + search slack */
+#define IRL_BUFW (((FROST_IRL_BYTES + 31u) / 32u) * 8u + 8u)
 #ifndef FROST_IRL_PRIORITY
 #define FROST_IRL_PRIORITY 3u /* 0 = highest .. 3 = lowest; see the order in irl_start() */
 #endif
 typedef struct {
     volatile uint32_t loud;
-    volatile uint32_t blocks, refused, lost, cycles, worst, remote, streams, failed, started, dsp;
-    volatile uint32_t notdone, waiting_max, disables;
-    /* 31y11 diagnostics (7E 13) */ /* dsp: DSP link cycles (window max) */
-    unsigned cur, waiting;
+    volatile uint32_t blocks;
+    volatile uint32_t refused;
+    volatile uint32_t lost;
+    volatile uint32_t cycles;
+    volatile uint32_t worst;
+    volatile uint32_t remote;
+    volatile uint32_t streams;
+    volatile uint32_t failed;
+    volatile uint32_t started;
+    volatile uint32_t dsp; /* dsp: DSP link cycles (window max) */
+    /* 31y11 diagnostics (7E 13) */
+    volatile uint32_t notdone;
+    volatile uint32_t waiting_max;
+    volatile uint32_t disables;
+    unsigned cur;
+    unsigned waiting;
 } FrostIrLink;
 static FrostIrLink irl;
 static int32_t irl_rx[2][IRL_BUFW] __attribute__((aligned(32)));
@@ -222,7 +233,8 @@ static const int32_t *irl_find(const int32_t *raw)
 #ifdef FROST_USB_AUDIO
 #include "usb_audio.h"
 extern volatile uint8_t dsp_ctl_direct_off;
-extern volatile uint32_t gp5_link_t_in, gp5_link_t_out;
+extern volatile uint32_t gp5_link_t_in;
+extern volatile uint32_t gp5_link_t_out;
 volatile uint32_t gp5_link_blocks;
 #endif
 #include "nam_audio.h"
@@ -230,7 +242,8 @@ volatile uint32_t gp5_link_blocks;
 void gp5_link_irq(void);
 void gp5_link_irq(void)
 {
-    unsigned k = irl.cur, n = k ^ 1u;
+    unsigned k = irl.cur;
+    unsigned n = k ^ 1u;
 #ifdef FROST_USB_AUDIO
     gp5_link_t_in = IRL_CYCLES();
 #endif
@@ -239,7 +252,8 @@ void gp5_link_irq(void)
          * the main loop (and its re-arm). 31y10 used 100000 and never reset the
          * count, so after one failure every later re-arm died at once. */
         ++irl.notdone;
-        if (++irl.waiting > irl.waiting_max) {
+        ++irl.waiting;
+        if (irl.waiting > irl.waiting_max) {
             irl.waiting_max = irl.waiting;
         }
         if (irl.waiting > 2000u) {
@@ -269,13 +283,23 @@ static void irl_start(void)
 {
     unsigned i;
     for (i = 0; i < IRL_BUFW; ++i) {
-        irl_rx[0][i] = irl_rx[1][i] = 0;
-        irl_tx[0][i] = irl_tx[1][i] = 0;
+        irl_rx[1][i] = 0;
+        irl_rx[0][i] = 0;
+        irl_tx[1][i] = 0;
+        irl_tx[0][i] = 0;
     }
-    irl_tx[0][0] = irl_tx[1][0] = (int32_t)FROST_IRL_SYNC_N;
-    irl_tx[0][1 + FROST_IRL_W_TAG] = irl_tx[1][1 + FROST_IRL_W_TAG] = -1;
-    irl.blocks = irl.refused = irl.lost = irl.cycles = irl.worst = irl.remote = irl.streams =
-        irl.failed = 0;
+    irl_tx[1][0] = (int32_t)FROST_IRL_SYNC_N;
+    irl_tx[0][0] = (int32_t)FROST_IRL_SYNC_N;
+    irl_tx[1][1 + FROST_IRL_W_TAG] = -1;
+    irl_tx[0][1 + FROST_IRL_W_TAG] = -1;
+    irl.failed = 0;
+    irl.streams = 0;
+    irl.remote = 0;
+    irl.worst = 0;
+    irl.cycles = 0;
+    irl.lost = 0;
+    irl.refused = 0;
+    irl.blocks = 0;
     irl.cur = 0;
     irl.waiting = 0;
 #ifndef FROST_IRL_HOST
@@ -318,10 +342,13 @@ int frost_irl_running(void)
 /* Acknowledged main-loop hand-off. Never called from the audio IRQ. A failed
  * pause must not permit a flash write while the master is still clocking. */
 #ifdef FROST_IRL_HOST
-static unsigned irl_host_pause_fail, irl_host_resume_fail, irl_host_controls,
-    irl_host_pause_misses; /* misses: transient (32q) */
+static unsigned irl_host_pause_fail;
+static unsigned irl_host_resume_fail;
+static unsigned irl_host_controls;
+static unsigned irl_host_pause_misses; /* misses: transient (32q) */
 static int irl_master_control(unsigned op)
 {
+    unsigned quiet;
     ++irl_host_controls;
     if (op == FROST_IRL_FLASH_PAUSE && irl_host_pause_misses) {
         --irl_host_pause_misses;
@@ -332,13 +359,16 @@ static int irl_master_control(unsigned op)
         return 0;
     }
     frost_irl_flash_control(op);
-    return FROST_IRL->quiet == (op == FROST_IRL_FLASH_PAUSE ? 2u : 0u);
+    quiet = op == FROST_IRL_FLASH_PAUSE ? 2u : 0u;
+    return FROST_IRL->quiet == quiet;
 }
 #else
 unsigned dsp_link_raw(const uint8_t *, unsigned, uint8_t *, unsigned, unsigned, uint8_t *);
 static int irl_master_control(unsigned op)
 {
-    uint8_t q[12] = {0x4e, 0x7f, 12, 0, 1, 0, 0, 0, 0, 0, 0, 0}, r[76], status = 0;
+    uint8_t q[12] = {0x4e, 0x7f, 12, 0, 1, 0, 0, 0, 0, 0, 0, 0};
+    uint8_t r[76];
+    uint8_t status = 0;
     unsigned n;
     q[8] = (uint8_t)op;
     n = dsp_link_raw(q, sizeof q, r, sizeof r, 50, &status);
@@ -350,7 +380,10 @@ static int irl_master_control(unsigned op)
 /* Main loop, about every 10 ms: a link that went quiet for 20 ms (no DSP
  * exchanges, e.g. after a flash erase stalled this processor mid-exchange) is
  * re-armed from scratch so the next exchange starts aligned. */
-static uint32_t irl_seen_blocks, irl_quiet_since, irl_local_pending, irl_local_rearms;
+static uint32_t irl_seen_blocks;
+static uint32_t irl_quiet_since;
+static uint32_t irl_local_pending;
+static uint32_t irl_local_rearms;
 static void __attribute__((unused)) irl_poll(uint32_t now)
 {
     if (!irl.started) {
@@ -448,7 +481,9 @@ static unsigned __attribute__((unused)) irl_host_status(uint8_t *pl, unsigned ma
     v[12] = irl.remote;
     v[13] = irl.dsp;
 #ifdef FROST_IRL_HOST
-    v[14] = v[15] = v[16] = 0;
+    v[16] = 0;
+    v[15] = 0;
+    v[14] = 0;
 #else
     v[14] = IRL_W(IRL_CH(IRL_CH_RX) + 0x1Cu);
     v[15] = IRL_W(IRL_CH(IRL_CH_TX) + 0x1Cu);

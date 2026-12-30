@@ -33,10 +33,14 @@ typedef char l2_fits[sizeof(frost_l2cap) <= 0x2000u ? 1 : -1];
 static frost_sdp sdp;
 static frost_avdtp av;
 static struct {
-    uint8_t used, addr[6], key[16];
+    uint8_t used;
+    uint8_t addr[6];
+    uint8_t key[16];
 } keys[KEYS];
 static uint32_t pair_until;
-static uint8_t pairing, pair_waits, oldest;
+static uint8_t pairing;
+static uint8_t pair_waits;
+static uint8_t oldest;
 static volatile uint8_t keys_changed;
 struct frost_btc_events frost_btc_events;
 uint8_t frost_btc_slots = 1;
@@ -56,8 +60,13 @@ uint8_t frost_btc_slots = 1;
 #define RANDOM_NEED (RANDOM_BITS * RANDOM_PER_BIT)
 #define RANDOM_STUCK 160u /* as SP 800-90B 4.4.1: 1 + 20 / (1/8) */
 static struct {
-    uint32_t pool[8], gap[16], last;
-    uint8_t at, stale, waiting, restarts;
+    uint32_t pool[8];
+    uint32_t gap[16];
+    uint32_t last;
+    uint8_t at;
+    uint8_t stale;
+    uint8_t waiting;
+    uint8_t restarts;
     uint16_t count;
 } noise;                        /* the interrupt's */
 static uint8_t secret[32];      /* the main loop's */
@@ -84,11 +93,14 @@ void frost_btc_stir(uint32_t v) /* the radio's interrupt, or with interrupts off
         if (noise.count < RANDOM_NEED) {
             noise.count++;
         }
-    } else if (++noise.stale >= RANDOM_STUCK) {
-        noise.stale = 0;
-        noise.count = 0;
-        if (noise.restarts < 255u) {
-            noise.restarts++;
+    } else {
+        ++noise.stale;
+        if (noise.stale >= RANDOM_STUCK) {
+            noise.stale = 0;
+            noise.count = 0;
+            if (noise.restarts < 255u) {
+                noise.restarts++;
+            }
         }
     }
 }
@@ -100,8 +112,8 @@ uint32_t frost_btc_random_state(void)
 {
     return noise.count | (uint32_t)noise.restarts << 16 | (uint32_t)random_ready() << 24;
 }
-static void random_absorb(const uint8_t *more,
-                          unsigned n) /* main loop: the pool, and more, into the secret state */
+/* main loop: the pool, and more, into the secret state */
+static void random_absorb(const uint8_t *more, unsigned n)
 {
     static const uint8_t tag = 1;
     frost_sha256_ctx h;
@@ -123,8 +135,8 @@ static void random_absorb(const uint8_t *more,
     frost_sha256_final(&h, secret);
     frost_ssp_wipe(in, sizeof in);
 }
-static int
-random_bytes(void *ctx, uint8_t *out, uint8_t n) /* main loop; 0: not yet, and out is left alone */
+/* main loop; 0: not yet, and out is left alone */
+static int random_bytes(void *ctx, uint8_t *out, uint8_t n)
 {
     uint8_t in[33];
     uint8_t h[32];
@@ -254,7 +266,10 @@ static void set_encryption(void *ctx, const frost_lmp_crypt *c)
 }
 static void note(unsigned ev, uint32_t v)
 {
-    frost_btc_events.log[frost_btc_events.n++ & 31u] = (uint16_t)(ev | (v > 255u ? 255u : v) << 8);
+    uint16_t *slot = &frost_btc_events.log[frost_btc_events.n++ & 31u];
+    uint16_t low = (uint16_t)ev;
+    uint16_t high = (uint16_t)(v > 255u ? 255u << 8 : v << 8); /* the log keeps a byte of v */
+    *slot = low | high;
 }
 static int l2_send(void *ctx, int start, const uint8_t *p, uint16_t n)
 {
@@ -373,7 +388,8 @@ void frost_btc_link_start(const uint8_t addr[6]) /* before the radio starts */
 }
 void frost_btc_pair(int on)
 {
-    pairing = pair_waits = (uint8_t)(on != 0);
+    pair_waits = (uint8_t)(on != 0);
+    pairing = pair_waits;
     pair_until = gp5_ms() + PAIRING_MS;
 }
 /* From the radio, in its interrupt or with interrupts off */
@@ -403,7 +419,8 @@ void frost_btc_link_sent(const uint8_t *p)
  * pedal, 40 to 90 % of the music lost at 2 m, and it was never asked for more power. */
 #define FAINT_DBM 50u /* good packets weaker than -50 dBm on average, */
 #define FAINT_BAD 2u  /* or more than 2 of 100 broken */
-static uint8_t heard_dbm, heard_bad;
+static uint8_t heard_dbm;
+static uint8_t heard_bad;
 static void judge_power(uint32_t ms)
 {
     static uint32_t at;

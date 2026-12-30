@@ -36,13 +36,21 @@ static int midi_scene(unsigned first, unsigned count, unsigned value)
 /* USB-MIDI 1.0 packets, cable 0, channel 1. Called only on the serialized
  * controller loop. No UART IO, allocation or flash writes in this callback.
  * Performance edits use the same coalescing queue as PARA and the website. */
-static unsigned midi_expression_slot, midi_expression_param;
-static unsigned midi_expression_last = 255u, midi_expression_assigned;
+static unsigned midi_expression_slot;
+static unsigned midi_expression_param;
+static unsigned midi_expression_last = 255u;
+static unsigned midi_expression_assigned;
 static int midi_expression_dir;     /* CC 101 jitter filter; CC 102/103 sent */
 static uint32_t midi_expression_ms; /* when CC 101 last moved */
-static unsigned midi_preset = 255, midi_clock_enabled, midi_clock_ticks, midi_clock_running,
-                midi_tempo_pending;
-static uint32_t midi_tap_mark, midi_clock_mark, midi_clock_last, midi_tempo;
+static unsigned midi_preset = 255;
+static unsigned midi_clock_enabled;
+static unsigned midi_clock_ticks;
+static unsigned midi_clock_running;
+static unsigned midi_tempo_pending;
+static uint32_t midi_tap_mark;
+static uint32_t midi_clock_mark;
+static uint32_t midi_clock_last;
+static uint32_t midi_tempo;
 static uint32_t midi_relative_ms;
 static int midi_relative_dir; /* CC 113: the last step (midi_step_preset) */
 static void fsw_reset(void);
@@ -59,7 +67,9 @@ static void midi_boot(void)
 static void midi_init(void)
 {
     midi_volume = 127;
-    midi_expression_slot = midi_expression_param = midi_bypass = 0;
+    midi_bypass = 0;
+    midi_expression_param = 0;
+    midi_expression_slot = 0;
     midi_expression_last = 255u;
     midi_expression_dir = 0;
     midi_expression_assigned = 0;
@@ -68,11 +78,19 @@ static void midi_init(void)
     expr_awaiting = 0;
     expr_next_ms = gp5_ms();
     midi_preset = 255;
-    midi_clock_enabled = midi_clock_ticks = midi_clock_running = midi_tempo_pending = 0;
-    midi_tap_mark = midi_clock_mark = midi_clock_last = midi_tempo = 0;
+    midi_tempo_pending = 0;
+    midi_clock_running = 0;
+    midi_clock_ticks = 0;
+    midi_clock_enabled = 0;
+    midi_tempo = 0;
+    midi_clock_last = 0;
+    midi_clock_mark = 0;
+    midi_tap_mark = 0;
     midi_relative_ms = 0;
     midi_relative_dir = 0;
-    midi_tap_tempo = midi_tap_note = midi_tap_target = 255u;
+    midi_tap_target = 255u;
+    midi_tap_note = 255u;
+    midi_tap_tempo = 255u;
     fsw_reset();
 }
 static int midi_editable(void)
@@ -102,9 +120,11 @@ midi_parameter(unsigned position, unsigned parameter, unsigned value, unsigned e
         return 0;
     }
     p = &e->p[parameter];
-    v = !expression && p->minimum >= 0 && p->maximum <= 127
-            ? (int)value
-            : p->minimum + (int)(((unsigned)(p->maximum - p->minimum) * value + 63u) / 127u);
+    if (!expression && p->minimum >= 0 && p->maximum <= 127) {
+        v = (int)value;
+    } else {
+        v = p->minimum + (int)(((unsigned)(p->maximum - p->minimum) * value + 63u) / 127u);
+    }
     if (v < p->minimum) {
         v = p->minimum;
     }
@@ -165,13 +185,16 @@ static void midi_clock(unsigned status)
     if (!midi_clock_ticks || now - midi_clock_last > 500u) {
         midi_clock_mark = now;
         midi_clock_ticks = 1;
-    } else if (++midi_clock_ticks == 25u) {
-        unsigned ms = now - midi_clock_mark;
-        midi_clock_ticks = 1;
-        midi_clock_mark = now;
-        if (ms >= 200u && ms <= 2000u &&
-            (!midi_tempo || ms + 2u < midi_tempo || ms > midi_tempo + 2u)) {
-            midi_tempo_apply(ms);
+    } else {
+        ++midi_clock_ticks;
+        if (midi_clock_ticks == 25u) {
+            unsigned ms = now - midi_clock_mark;
+            midi_clock_ticks = 1;
+            midi_clock_mark = now;
+            if (ms >= 200u && ms <= 2000u &&
+                (!midi_tempo || ms + 2u < midi_tempo || ms > midi_tempo + 2u)) {
+                midi_tempo_apply(ms);
+            }
         }
     }
     midi_clock_last = now;
@@ -243,13 +266,23 @@ static void midi_relative(unsigned value, uint32_t now)
 /* def: tap, double, hold, then the pair with the next footswitch (g = 3), each as kind, a, b, c.
  * joins: part of a pair; wait: the press is held back while a neighbour may still join it. */
 typedef struct {
-    uint8_t def[16], have, down, done, tapped, pending, alt, later, joins, wait;
-    uint32_t down_ms, up_ms;
+    uint8_t def[16];
+    uint8_t have;
+    uint8_t down;
+    uint8_t done;
+    uint8_t tapped;
+    uint8_t pending;
+    uint8_t alt;
+    uint8_t later;
+    uint8_t joins;
+    uint8_t wait;
+    uint32_t down_ms;
+    uint32_t up_ms;
 } FrostFsw;
 static FrostFsw fsw[FROST_FSW];
 static uint8_t fsw_def[16];
-static unsigned
-    fsw_got; /* bit i: definition byte i received since the last press (bit 12: the pair) */
+/* bit i: definition byte i received since the last press (bit 12: the pair) */
+static unsigned fsw_got;
 void fw_midi_event(const uint8_t *packet);
 /* The last MIDI messages that reached Frost, before any filtering (USB from a computer or from a
  * controller's USB HOST port, BLE), for the website's diagnostic report: what a controller really
@@ -267,10 +300,17 @@ typedef struct {
     uint32_t ms;
     uint8_t p[4];
 } FrostMidiLog; /* ms bit 31: a footswitch action Frost ran itself */
-static FrostMidiLog midi_log[FROST_MIDI_LOG], midi_before[FROST_MIDI_LOG];
-static uint32_t midi_log_total, midi_log_clock, midi_log_sysex, midi_before_total, midi_before_at,
-    midi_site_ms;
-static unsigned midi_log_self, midi_site_seen, midi_before_kept;
+static FrostMidiLog midi_log[FROST_MIDI_LOG];
+static FrostMidiLog midi_before[FROST_MIDI_LOG];
+static uint32_t midi_log_total;
+static uint32_t midi_log_clock;
+static uint32_t midi_log_sysex;
+static uint32_t midi_before_total;
+static uint32_t midi_before_at;
+static uint32_t midi_site_ms;
+static unsigned midi_log_self;
+static unsigned midi_site_seen;
+static unsigned midi_before_kept;
 void fw_site_command(void);
 void fw_site_command(void)
 {
@@ -287,8 +327,8 @@ void fw_site_command(void)
             midi_before[i] = midi_log[i];
         }
         midi_before_total = midi_log_total - own;
-        midi_before_kept =
-            (midi_log_total < FROST_MIDI_LOG ? (unsigned)midi_log_total : FROST_MIDI_LOG) - own;
+        unsigned held = midi_log_total < FROST_MIDI_LOG ? (unsigned)midi_log_total : FROST_MIDI_LOG;
+        midi_before_kept = held - own;
         midi_before_at = now | 1u; /* never 0: 0 means no copy yet */
     }
     midi_site_seen = 1;
@@ -324,9 +364,17 @@ static void fsw_reset(void)
         for (i = 0; i < 16u; ++i) {
             fsw[n].def[i] = 0;
         }
-        fsw[n].have = fsw[n].down = fsw[n].done = fsw[n].tapped = fsw[n].pending = fsw[n].alt =
-            fsw[n].later = fsw[n].joins = fsw[n].wait = 0;
-        fsw[n].down_ms = fsw[n].up_ms = 0;
+        fsw[n].wait = 0;
+        fsw[n].joins = 0;
+        fsw[n].later = 0;
+        fsw[n].alt = 0;
+        fsw[n].pending = 0;
+        fsw[n].tapped = 0;
+        fsw[n].done = 0;
+        fsw[n].down = 0;
+        fsw[n].have = 0;
+        fsw[n].up_ms = 0;
+        fsw[n].down_ms = 0;
     }
     for (i = 0; i < 16u; ++i) {
         fsw_def[i] = 0;
@@ -370,9 +418,8 @@ static void fsw_ctl(void)
         ++generation;
     }
 }
-static void
-fsw_fire(FrostFsw *s,
-         unsigned g) /* g: 0 tap, 1 double, 2 hold, 3 the pair with the next footswitch */
+/* g: 0 tap, 1 double, 2 hold, 3 the pair with the next footswitch */
+static void fsw_fire(FrostFsw *s, unsigned g)
 {
     const uint8_t *d = s->def + 4u * g;
     unsigned kind = d[0];
@@ -453,13 +500,15 @@ static unsigned fsw_pair(unsigned n, uint32_t now)
     unsigned k;
     for (k = 0; k < 2u; ++k) {
         unsigned m = k ? n + 1u : n - 1u;
+        unsigned lower;
         FrostFsw *o;
         FrostFsw *low;
         if ((k == 0u && n == 0u) || m >= FROST_FSW) {
             continue;
         }
         o = &fsw[m];
-        low = &fsw[m < n ? m : n];
+        lower = m < n ? m : n; /* the pair's action is the lower footswitch's */
+        low = &fsw[lower];
         if (!o->down || !o->wait || !fsw_has(low, 3) || now - o->down_ms > FROST_FSW_PAIR_MS) {
             continue;
         }
@@ -539,7 +588,8 @@ static void fsw_release(unsigned n, uint32_t now)
     }
     s->down = 0;
     if (s->done || s->tapped) {
-        s->done = s->tapped = 0;
+        s->tapped = 0;
+        s->done = 0;
         return;
     }
     if (fsw_has(s, 1) && !fsw_tap_tempo(s)) {
@@ -566,7 +616,8 @@ static void fsw_service(uint32_t now)
         if (s->wait && now - s->down_ms >= FROST_FSW_PAIR_MS) {
             fsw_go(s);
             if (!s->down) {
-                s->done = s->tapped = 0;
+                s->tapped = 0;
+                s->done = 0;
             }
         }
         if (s->down && !s->done && fsw_has(s, 2) && now - s->down_ms >= FROST_FSW_HOLD_MS) {
@@ -769,9 +820,12 @@ static int midi_wah_exp(int engaged)
 {
     unsigned i;
     for (i = 0; i < FROST_SLOT_COUNT; ++i) {
-        if ((editor.types[i] == FROST_WAH || editor.types[i] == FROST_WHAMMY) &&
-            editor_integer(&editor, i, editor.types[i] == FROST_WAH ? 3u : 2u) >= 1 &&
-            (!engaged || editor.desired_enabled[i])) {
+        unsigned exp_on; /* the number of the EXP ON parameter */
+        if (editor.types[i] != FROST_WAH && editor.types[i] != FROST_WHAMMY) {
+            continue;
+        }
+        exp_on = editor.types[i] == FROST_WAH ? 3u : 2u;
+        if (editor_integer(&editor, i, exp_on) >= 1 && (!engaged || editor.desired_enabled[i])) {
             return 1;
         }
     }
@@ -934,7 +988,10 @@ void fw_midi_event(const uint8_t *packet)
         return;
     }
     if ((cc == 106u && value < 64u) || (cc == 107u && value < 8u && FROST_MIDI_BLOCKS > 6u)) {
-        if (midi_scene(cc == 106u ? 0u : 6u, cc == 106u ? 6u : 3u, value)) {
+        /* CC 106: blocks 1 to 6, CC 107: blocks 7 to 9 */
+        unsigned first = cc == 106u ? 0u : 6u;
+        unsigned count = cc == 106u ? 6u : 3u;
+        if (midi_scene(first, count, value)) {
             changed = 1;
             ++generation;
         }
