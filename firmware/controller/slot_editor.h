@@ -90,7 +90,7 @@ static unsigned foot_down,foot_long,foot_pending,tuner_ref_dirty,tuner_ref_unloc
 static uint32_t foot_down_ms;
 static unsigned tuner_home;                      /* the home view to return to */
 /* Stage 2b: global settings menu, home screens, long press (docs/User%20Guide.md). */
-enum { SET_IN_GAIN, SET_OUT_LEVEL, SET_OUT_MODE, SET_CAB, SET_BRIGHT, SET_HOME, SET_HOLD, SET_VERSION, SET_RESET, SET_FACTORY, SET_EQ_BASS, SET_EQ_MIDDLE, SET_EQ_TREBLE, SET_TAP_NOTE, SET_TEMPO_LIGHT, SET_TAP_TEMPO, SET_TAP_TARGET, SET_BACK, SET_FOOTSWITCH, SET_FIRMWARE, SET_DIRECT_MONITOR, SET_BLUETOOTH, SET_LED_ON, SET_LED_OFF, SET_CHAIN, SET_LIST, SET_USB_REC, SET_INSTRUMENT, SET_LOOP, SET_BYPASS_TYPE, SET_ROWS };
+enum { SET_IN_GAIN, SET_OUT_LEVEL, SET_OUT_MODE, SET_CAB, SET_BRIGHT, SET_HOME, SET_HOLD, SET_VERSION, SET_RESET, SET_FACTORY, SET_EQ_BASS, SET_EQ_MIDDLE, SET_EQ_TREBLE, SET_TAP_NOTE, SET_TEMPO_LIGHT, SET_TAP_TEMPO, SET_TAP_TARGET, SET_BACK, SET_FOOTSWITCH, SET_FIRMWARE, SET_DIRECT_MONITOR, SET_BLUETOOTH, SET_LED_ON, SET_LED_OFF, SET_CHAIN, SET_LIST, SET_USB_REC, SET_INSTRUMENT, SET_LOOP, SET_BYPASS_TYPE, SET_ARTWORK, SET_ROWS };
 #define FROST_LONG_PRESS_MS 700u
 #define FROST_HOME_RETURN_MS 15000u
 /* FOOTSWITCH -> LED ON / LED OFF (global_settings.h FROST_LED_*): names on screen and colours (0..32 per channel).
@@ -113,7 +113,7 @@ static const uint8_t settings_menus[SM_MENUS][9]={
 #else
     {SET_IN_GAIN,SET_OUT_LEVEL,SET_OUT_MODE,SET_BYPASS_TYPE,SET_CAB,SE_EQ,SET_INSTRUMENT,SET_BACK,255},
 #endif
-    {SET_HOME,SET_CHAIN,SET_LIST,SET_LOOP,SET_BRIGHT,SET_BACK,255,255,255},
+    {SET_HOME,SET_CHAIN,SET_LIST,SET_LOOP,SET_BRIGHT,SET_ARTWORK,SET_BACK,255,255},
 #ifdef FROST_USB_AUDIO
     {SET_FIRMWARE,SET_VERSION,SET_BLUETOOTH,SET_RESET,SET_FACTORY,SET_BACK,255,255,255},
 #else
@@ -546,6 +546,7 @@ static void __attribute__((unused)) fx_icon(int x,int y,unsigned type,uint16_t c
 }
 #include "chain_view.h"   /* text_big, text_bold, rounded blocks, SIGNAL CHAIN views */
 #include "knob_view.h"    /* block settings as knobs */
+#include "gear_art.h"
 /* Font scaled by an integer factor (5x7 glyphs, 6-pixel advance). */
 static void text_center(int y,const char *str,uint16_t color,int scale)
 {text_big((160-(int)length(str)*6*scale+scale)/2,y,str,color,scale);}
@@ -563,6 +564,7 @@ static void settings_value(unsigned row,char out[24])
     case SET_USB_REC:{const char *t=globals.usb_rec?"WET+DRY":"STEREO";while(*t)*q++=*t++;*q=0;break;}
     case SET_INSTRUMENT:{const char *t=globals.bass_input?"BASS":"GTR";while(*t)*q++=*t++;*q=0;break;}
     case SET_BLUETOOTH:{const char *t=globals.bluetooth?"ON":"OFF";while(*t)*q++=*t++;*q=0;break;}
+    case SET_ARTWORK:{const char *t=globals.artwork_off?"OFF":"ON";while(*t)*q++=*t++;*q=0;break;}
     case SET_BRIGHT:q=number(q,globals.brightness);*q++='%';*q=0;break;
     case SET_HOME:{const char *t=globals.home==HOME_PEDALBOARD?"PEDALBOARD":globals.home==HOME_STOMP?"STOMP":"CHAIN";while(*t)*q++=*t++;*q=0;break;}
     case SET_LIST:{const char *t=globals.list_mode==LIST_SETLIST?"SETLIST":"PRESETS";while(*t)*q++=*t++;*q=0;break;}
@@ -712,14 +714,14 @@ static uint16_t part_color(const char *name,unsigned index)
 }
 static void render_stage2b(const char *message)
 {
-    static const char *const labels[SET_ROWS]={"INPUT GAIN","OUTPUT LEVEL","OUTPUT MODE","CAB OVERRIDE","BRIGHTNESS","HOME SCREEN","FOOTSWITCH HOLD","VERSION","RESET SETTINGS","FACTORY RESET","GLOBAL BASS","GLOBAL MIDDLE","GLOBAL TREBLE","TAP NOTE","TEMPO LIGHT","TAP TEMPO","TAP TARGET","BACK","FOOTSWITCH","FIRMWARE","DIRECT MONITORING","BLUETOOTH","LED ON","LED OFF","SIGNAL CHAIN","LIST","USB RECORDING","INSTRUMENT","SETLIST LOOP","BYPASS TYPE"};
+    static const char *const labels[SET_ROWS]={"INPUT GAIN","OUTPUT LEVEL","OUTPUT MODE","CAB OVERRIDE","BRIGHTNESS","HOME SCREEN","FOOTSWITCH HOLD","VERSION","RESET SETTINGS","FACTORY RESET","GLOBAL BASS","GLOBAL MIDDLE","GLOBAL TREBLE","TAP NOTE","TEMPO LIGHT","TAP TEMPO","TAP TARGET","BACK","FOOTSWITCH","FIRMWARE","DIRECT MONITORING","BLUETOOTH","LED ON","LED OFF","SIGNAL CHAIN","LIST","USB RECORDING","INSTRUMENT","SETLIST LOOP","BYPASS TYPE","PEDAL ARTWORK"};
     static const char *const menus[]={"AUDIO","DISPLAY","SYSTEM","GLOBAL EQ","TAP TEMPO","FOOTSWITCH"};
     static const char *const titles[SM_MENUS]={"GLOBAL SETTINGS","AUDIO","DISPLAY","SYSTEM","AUDIO / GLOBAL EQ","TAP TEMPO","FOOTSWITCH"};
     unsigned i;char value[24];
     if(view==SETTINGS || view==SETTINGS_VALUE){
         /* three big rows, no hint line; the labels short for the screen (the settings are unchanged) */
         static const char *const shorts[SET_ROWS]={"INPUT","OUTPUT","MODE","CAB OVR","BRIGHT","HOME","HOLD","VER","RESET","FACTORY",
-            "BASS","MIDDLE","TREBLE","NOTE","TEMPO LED","TAP TEMPO","TARGET","BACK","FOOTSW","FW","MONITOR","BLUETOOTH","LED ON","LED OFF","CHAIN","LIST","REC","INSTR","LOOP","BYPASS"};
+            "BASS","MIDDLE","TREBLE","NOTE","TEMPO LED","TAP TEMPO","TARGET","BACK","FOOTSW","FW","MONITOR","BLUETOOTH","LED ON","LED OFF","CHAIN","LIST","REC","INSTR","LOOP","BYPASS","ARTWORK"};
         unsigned count=settings_count(settings_menu),first=settings_pos>=3?settings_pos-2:0;
         (void)labels;
         list_title(titles[settings_menu],message);
@@ -853,7 +855,20 @@ static void render_stage2b(const char *message)
         }
         if(message){rect(0,0,160,12,BG);text_bold(5,3,message,LIST_ALERT);}
         else {uint16_t hc=empty?INK:ink;text_bold(5,3,pos,hc);text_bold(155-5*7+1,3,"STOMP",hc);}
-        stomp_name_mark(4,12,152,66,name,ink,!empty && foot_mode()!=0u);   /* 2026-12-06: every effect (and EMPTY) in the same 4 x 4 letters; '*': own footswitch mode */
+        if(empty || globals.artwork_off)stomp_name_mark(4,12,152,66,name,ink,!empty && foot_mode()!=0u);
+        else {
+            const FrostControlEffect *model=frost_control_find(editor.types[selected]);
+            const char *label=model?model->short_name:name;
+            round_box(5,14,66,64,4,BG,ink);
+            gear_draw(6,14,2,gear_slot_look(selected),on);
+            {char shown[17];unsigned k=0;int scale,adv;
+             while(label[k] && k<15u){shown[k]=label[k];++k;}
+             if(foot_mode()!=0u && k<16u)shown[k++]='*';
+             shown[k]=0;scale=k*13u<=82u?2:1;adv=6*scale+1;
+             text_stretch(115-((int)k*adv-1)/2,29,shown,ink,scale,scale);}
+            {const char *status=on?"ON":"OFF";int n=(int)length(status);
+             text_stretch(115-(n*13-1)/2,56,status,ink,2,2);}
+        }
     }
 }
 /* The website's looper on the screen: the mode, the state in large letters, the loop's progress, track and section. */
@@ -1009,14 +1024,23 @@ static void render_board(void)
         unsigned r=board_group?items[0]:at+1u<n?items[at+1u]:FROST_SLOT_COUNT;
         round_box(1,22,48,35,4,COLOR(16,25,41),WIRE);
         round_box(111,22,48,35,4,COLOR(16,25,41),WIRE);
-        menu_word(20,34,l<FROST_SLOT_COUNT?board_slot_name(l):board_group?"LIST":"CTL",
-                  l<FROST_SLOT_COUNT && editor.enabled[l]?green:MUTED,34);
-        menu_word(140,34,r<FROST_SLOT_COUNT?board_slot_name(r):"LIST",
-                  r<FROST_SLOT_COUNT && editor.enabled[r]?green:MUTED,34);
+        menu_word(globals.artwork_off?20:16,34,l<FROST_SLOT_COUNT?board_slot_name(l):board_group?"LIST":"CTL",
+                  l<FROST_SLOT_COUNT && editor.enabled[l]?green:MUTED,globals.artwork_off?34:30);
+        menu_word(globals.artwork_off?140:144,34,r<FROST_SLOT_COUNT?board_slot_name(r):"LIST",
+                  r<FROST_SLOT_COUNT && editor.enabled[r]?green:MUTED,globals.artwork_off?34:30);
         if(l<FROST_SLOT_COUNT && editor.enabled[l])round_fill(5,26,4,4,1,green);
         if(r<FROST_SLOT_COUNT && editor.enabled[r])round_fill(151,26,4,4,1,green);
     }
-    round_box(40,14,80,51,4,COLOR(11,27,32),pending?FOCUS:c);
+    round_box(globals.artwork_off?40:32,14,globals.artwork_off?80:96,51,4,COLOR(11,27,32),pending?FOCUS:c);
+    if(!globals.artwork_off && !board_group && !empty){
+        const FrostControlEffect *model=frost_control_find(editor.types[selected]);
+        const char *name=model?model->short_name:board_slot_name(selected);
+        const char *status=pending?"WAIT":on?"ON":"OFF";
+        int n=(int)length(status),scale=pending?1:2,adv=6*scale+1;
+        text_heavy_center(17,name,INK,1);
+        gear_draw(37,28,1,gear_slot_look(selected),on);
+        text_stretch(99-(n*adv-1)/2,41,status,pending?FOCUS:c,scale,scale);
+    }else {
     {const char *name=board_group?"CTL GROUP":board_slot_name(selected);unsigned len=length(name);
      if(len<=5u)text_heavy_center(22,name,INK,2);
      else if(len<=10u)text_heavy_center(25,name,INK,1);
@@ -1030,6 +1054,7 @@ static void render_board(void)
          text_heavy_center(20,a,INK,1);text_heavy_center(30,b,INK,1);
      }}
     text_heavy_center(46,empty?(board_group?"SET":"ADD"):pending?"WAIT":mixed?"MIXED":on?"ON":"OFF",pending?FOCUS:mixed?FOCUS:c,2);
+    }
     text(4,70,count,active?green:MUTED);
     text(156-10*6+1,70,"TURN / TAP",MUTED);
 }
@@ -1595,7 +1620,7 @@ unsigned fw_editor_request(uint8_t *p)
     /* The expression pedal next: a WAH sweep or volume swell must follow the foot (one light
      * command). A changed global bypass goes first (global_client_due). */
     if(!saving && !old && !global_client.state && !tuner_client.awaiting &&
-       bypass_requested()==((global_client.dsp_mode&FROST_GLOBAL_BYPASS)!=0) && !global_ana_due(&global_client,gp5_ms()) && (int32_t)(gp5_ms()-expr_next_ms)>=0){
+       bypass_requested()==((global_client.dsp_mode&FROST_GLOBAL_BYPASS)!=0) && !global_ana_urgent(&global_client,gp5_ms()) && (int32_t)(gp5_ms()-expr_next_ms)>=0){
         unsigned kind=0,v=midi_input_volume();   /* the volume first: it is the pedal's job while no WAH is on */
         if(v!=vol_sent){kind=2;vol_sending=v;}
         else if((v=expr_want)!=255u && (midi_wah_exp(1) || (int32_t)(gp5_ms()-midi_expression_ms)>=(int32_t)FROST_EXPRESSION_REST_MS)){kind=1;expr_want=255u;}
@@ -2026,6 +2051,7 @@ static void settings_turn(int d)
     case SET_IN_GAIN:{int v=globals.in_gain_db+d;globals.in_gain_db=v<-20?-20:v>20?20:v;break;}
     case SET_OUT_LEVEL:{int v=(int)globals.out_level+d;globals.out_level=(unsigned)(v<0?0:v>100?100:v);break;}
     case SET_OUT_MODE:globals.out_mode=(unsigned)(((int)globals.out_mode+d%3+3)%3);break;
+    case SET_ARTWORK:if(d%2)globals.artwork_off=!globals.artwork_off;break;
     case SET_BYPASS_TYPE:if(d%2){globals.analog_bypass=!globals.analog_bypass;global_client.ana_failed=0;global_client.ana_next=gp5_ms();}break;
     case SET_CAB:globals.cab_override=(unsigned)(((int)globals.cab_override+d%2+2)%2);break;
     case SET_DIRECT_MONITOR:globals.direct_monitor=(unsigned)(((int)direct_monitor_now()+d%2+2)%2);globals_apply_direct_monitor();break;

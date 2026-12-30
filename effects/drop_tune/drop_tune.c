@@ -10,6 +10,9 @@
 #define FROST_PS_FN FROST_HOT FROST_NOINLINE FROST_OVL(drop) static
 #define FROST_PS_FN_SMALL FROST_HOT FROST_NOINLINE FROST_OVL_OS(drop) static   /* size-optimized (was FROST_PS_SMALL FROST_COLD) */
 #define FROST_PS_LOWER_ONLY 1
+/* A partial low-string waveform can match a tiny jump; require the long
+ * confirmation to agree with the normal clean-splice threshold. */
+#define FROST_PS_CONFIRM_MARGIN 0.0f
 #include "../common/pitch_shift_impl.h"
 #undef FROST_PS_PREFIX
 #undef FROST_PS_FN

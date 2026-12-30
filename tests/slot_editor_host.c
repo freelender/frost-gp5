@@ -477,3 +477,15 @@ API unsigned ge_board_effective(void){return bypass_requested();}
 API const char *ge_home_label(void){static char s[24];settings_value(SET_HOME,s);return s;}
 API unsigned ge_board_group(void){return board_group;}
 API unsigned ge_board_ctl_pos(void){return board_ctl_pos;}
+API unsigned ge_gear_shape(unsigned type){return type<FROST_EFFECTS?gear_looks[type].shape:255u;}
+API unsigned ge_gear_capture_shape(const char *name){return gear_capture(name).shape;}
+API unsigned ge_gear_cab_shape(const char *name){return gear_cab(name).shape;}
+API unsigned ge_gear_color(unsigned type){return type<FROST_EFFECTS?gear_looks[type].paint:0u;}
+API void ge_gear_art(unsigned type,unsigned on,unsigned scale)
+{
+    rect(0,0,160,80,BG);
+    if(type<FROST_EFFECTS && (scale==1 || scale==2))gear_draw(4,8,(int)scale,gear_looks[type],on);
+    memcpy(pixels,framebuffer,sizeof pixels);
+}
+
+API unsigned ge_artwork_on(void){return !globals.artwork_off;}

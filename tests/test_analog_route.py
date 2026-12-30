@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"tools"))
 from host import build
-from build_analog_experiment import patch_dsp, thumb_bl
+from build_analog_experiment import patch_dsp, patch_drop_margin, thumb_bl
 
 class AnalogRouteTests(unittest.TestCase):
     @classmethod
@@ -43,6 +43,7 @@ class AnalogRouteTests(unittest.TestCase):
     def test_experiment_rejects_unrecognized_binaries(self):
         with self.assertRaises(ValueError):patch_dsp(b"",b"",b"",{})
         with self.assertRaises(ValueError):patch_dsp(bytes(49992),bytes(348200),b"invalid",{})
+        with self.assertRaises(ValueError):patch_drop_margin(bytes(348200))
         self.assertEqual(thumb_bl(0x9598,0x51a60).hex(),"48f062fa")
         with self.assertRaises(ValueError):thumb_bl(0,0x10000000)
         with self.assertRaises(ValueError):thumb_bl(0,5)

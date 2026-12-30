@@ -3,6 +3,7 @@
  *   FROST_PS_PREFIX  name prefix, e.g. drop -> drop_ps_input, drop_ps_splice
  *   FROST_PS_FN      storage/placement, e.g. FROST_HOT FROST_NOINLINE FROST_OVL(drop) static
  *   FROST_PS_COARSE_W, FROST_PS_FINE_W/_S (optional) search window points and stride
+ *   FROST_PS_CONFIRM_MARGIN (optional) long confirmation tolerance below good
  *   FROST_PS_LINEAR  (optional) 1: linear instead of Hermite interpolation
  *   FROST_PS_LOWER_ONLY (optional) 1 when every ratio is < 1: the raising
  *                    paths compile out
@@ -27,6 +28,9 @@
 #endif
 #ifndef FROST_PS_COARSE_W
 #define FROST_PS_COARSE_W FROST_PS_CW   /* coarse window: decimated points (even) */
+#endif
+#ifndef FROST_PS_CONFIRM_MARGIN
+#define FROST_PS_CONFIRM_MARGIN 0.1f
 #endif
 #ifndef FROST_PS_FINE_W
 #define FROST_PS_FINE_W FROST_PS_FW   /* fine window: points */
@@ -191,7 +195,7 @@ FROST_PS_FN_SMALL void FROST_PSF(_ps_search)(FrostPsSplicer *s,const FrostPsHist
             /* Confirm a clear match over a long window before taking it: a
              * short window can match a chord at a lag that is not a common
              * period. A failed match is dropped and the scan goes on. */
-            if(past && FROST_PSF(_ps_score)(h,s->d,8u*s->best,up,2u)<c->good-0.1f){past=0;s->score=sc;s->best=s->cand;}
+            if(past && FROST_PSF(_ps_score)(h,s->d,8u*s->best,up,2u)<c->good-FROST_PS_CONFIRM_MARGIN){past=0;s->score=sc;s->best=s->cand;}
             if(past || ++s->cand>c->jmax/8u)FROST_PSF(_ps_to_fine)(s,c);
         }
         }
@@ -278,6 +282,7 @@ FROST_PS_FN_SMALL float FROST_PSF(_ps_splice)(FrostPsSplicer *s,const FrostPsHis
 #undef FROST_PS_FN_SMALL
 #undef FROST_PS_FINE_W
 #undef FROST_PS_COARSE_W
+#undef FROST_PS_CONFIRM_MARGIN
 #undef FROST_PS_FINE_S
 #undef FROST_PS_CAT
 #undef FROST_PS_CAT2

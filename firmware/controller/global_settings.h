@@ -59,6 +59,7 @@ typedef struct {
     unsigned ab_preset;              /* FOOTSWITCH = A/B: the other preset of the pair, as last written, 255 = none */
     unsigned bass_input;             /* AUDIO -> INSTRUMENT: the INSTR a newly added effect starts with, 0 GTR (default), 1 BASS (slot_editor.h arm_new_effect) */
     unsigned analog_bypass; /* 0 DSP (default), 1 TRUE, mono only */
+    unsigned artwork_off; /* 0 (including legacy records) shows art, 1 text only */
 } FrostGlobals;
 /* FOOTSWITCH -> LED ON / LED OFF choices (slot_editor.h led_colour). EFFECT follows the selected effect's category colour. */
 enum { FROST_LED_ON_MINT, FROST_LED_ON_GREEN, FROST_LED_ON_BLUE, FROST_LED_ON_ICE, FROST_LED_ON_PURPLE, FROST_LED_ON_PINK, FROST_LED_ON_RED, FROST_LED_ON_ORANGE, FROST_LED_ON_YELLOW, FROST_LED_ON_WHITE, FROST_LED_ON_EFFECT, FROST_LED_ON_CHOICES };
@@ -76,10 +77,10 @@ static unsigned tap_target_now(void){return midi_tap_target<=1u?midi_tap_target:
 static unsigned global_output_flags(void){return (globals.out_mode==2u?FROST_GLOBAL_BALANCED:(globals.out_mode&1u)) | (globals.usb_rec?FROST_GLOBAL_USB_DRY:0u) | (bypass_requested()?FROST_GLOBAL_BYPASS:0u);}
 void gp5_backlight_duty(unsigned percent);
 static void globals_defaults(FrostGlobals *g)
-{g->eq_db[0]=g->eq_db[1]=g->eq_db[2]=0;g->in_gain_db=0;g->out_level=100;g->out_mode=0;g->cab_override=0;g->brightness=100;g->home=HOME_CHAIN;g->usb_rec=0;g->last_preset=255;g->tuner_ref=440;g->foot_hold=HOLD_TUNER;g->set_loop=LOOP_SONG;g->factory_state=0;g->tap_note=0;g->tempo_light=1;g->tap_tempo=0;g->tap_target=0;g->footswitch_ctl=0;g->direct_monitor=1;g->bluetooth=1;g->led_on=FROST_LED_ON_EFFECT;g->led_off=FROST_LED_OFF_DARK;g->chain_size=1u;g->list_mode=LIST_PRESETS;g->ab_preset=255;g->bass_input=0;g->analog_bypass=0;}
+{g->eq_db[0]=g->eq_db[1]=g->eq_db[2]=0;g->in_gain_db=0;g->out_level=100;g->out_mode=0;g->cab_override=0;g->brightness=100;g->home=HOME_CHAIN;g->usb_rec=0;g->last_preset=255;g->tuner_ref=440;g->foot_hold=HOLD_TUNER;g->set_loop=LOOP_SONG;g->factory_state=0;g->tap_note=0;g->tempo_light=1;g->tap_tempo=0;g->tap_target=0;g->footswitch_ctl=0;g->direct_monitor=1;g->bluetooth=1;g->led_on=FROST_LED_ON_EFFECT;g->led_off=FROST_LED_OFF_DARK;g->chain_size=1u;g->list_mode=LIST_PRESETS;g->ab_preset=255;g->bass_input=0;g->analog_bypass=0;g->artwork_off=0;}
 static int globals_valid(const FrostGlobals *g)
 {return g->eq_db[0]>=-12 && g->eq_db[0]<=12 && g->eq_db[1]>=-12 && g->eq_db[1]<=12 && g->eq_db[2]>=-12 && g->eq_db[2]<=12 && g->in_gain_db>=-20 && g->in_gain_db<=20 && g->out_level<=100 && g->out_mode<=2 && g->usb_rec<=1u && g->cab_override<=1 &&
-        g->brightness<=100 && g->brightness%10u==0 && g->home<HOMES && g->foot_hold<HOLDS && g->set_loop<LOOPS && (g->last_preset<FROST_PRESETS || g->last_preset==255) && g->tuner_ref>=425u && g->tuner_ref<=450u && g->tap_note<=2u && g->tempo_light<=1u && g->tap_tempo<=1u && g->tap_target<=1u && g->footswitch_ctl<FOOT_MODES && g->direct_monitor<=1u && g->bluetooth<=1u && g->led_on<FROST_LED_ON_CHOICES && g->led_off<FROST_LED_OFF_CHOICES && g->chain_size<=2u && g->list_mode<LISTS && (g->ab_preset<FROST_PRESETS || g->ab_preset==255) && g->bass_input<=1u;}
+        g->brightness<=100 && g->brightness%10u==0 && g->home<HOMES && g->foot_hold<HOLDS && g->set_loop<LOOPS && (g->last_preset<FROST_PRESETS || g->last_preset==255) && g->tuner_ref>=425u && g->tuner_ref<=450u && g->tap_note<=2u && g->tempo_light<=1u && g->tap_tempo<=1u && g->tap_target<=1u && g->footswitch_ctl<FOOT_MODES && g->direct_monitor<=1u && g->bluetooth<=1u && g->led_on<FROST_LED_ON_CHOICES && g->led_off<FROST_LED_OFF_CHOICES && g->chain_size<=2u && g->list_mode<LISTS && (g->ab_preset<FROST_PRESETS || g->ab_preset==255) && g->bass_input<=1u && g->artwork_off<=1u;}
 /* record: 'FG' 1 0 | in_gain(i8) out_level out_mode cab brightness home last_preset 0 | ... | led_on+1 @24 led_off+1 @25 chain_size+1 @26 list_mode+1 @27 usb_rec+1 @28 A/B @29 A/B pair+1 @30 instrument+1 @31 loop+1 @32 hold=song @33 | 0... | crc32 @60 */
 static unsigned globals_instrument_kept;   /* the record holds INSTRUMENT (byte 31): an older one needs a save even when the choice is the same */
 static void globals_read(void)
@@ -112,6 +113,7 @@ static void globals_read(void)
     g.usb_rec=FROST_FILE_AT(d)[28]?FROST_FILE_AT(d)[28]-1u:0u;                    /* older record = stereo */
     g.ab_preset=FROST_FILE_AT(d)[30]?FROST_FILE_AT(d)[30]-1u:255u;                /* older record = none yet */
     g.analog_bypass=FROST_FILE_AT(d)[34]==1u;
+    g.artwork_off=FROST_FILE_AT(d)[37]==1u; /* reserved byte: legacy zero = ON */
     g.bass_input=FROST_FILE_AT(d)[31]?FROST_FILE_AT(d)[31]-1u:0u;                 /* older record = GTR */
     if(g.home==HOME_PRESET || g.home==HOME_SETLIST){g.list_mode=g.home==HOME_SETLIST?LIST_SETLIST:LIST_PRESETS;g.home=HOME_CHAIN;}   /* older homes: the chain with that LIST */
     if(globals_valid(&g)){globals=g;globals_instrument_kept=FROST_FILE_AT(d)[31]!=0u;}
@@ -153,6 +155,7 @@ static int globals_write(uint32_t now)
     store_buf[34]=(uint8_t)(globals.analog_bypass!=0u);
     store_buf[35]=(uint8_t)(globals.footswitch_ctl==FOOT_BYPASS);
     store_buf[36]=(uint8_t)(globals.home==HOME_PEDALBOARD); /* old firmware sees SELECTED */
+    store_buf[37]=(uint8_t)(globals.artwork_off!=0u);
     frost_wire_put32(store_buf+60,store_crc_ram(store_buf,60));
     {uint32_t d=globals_record();for(i=0;d && i<FROST_GLB_BYTES && FROST_FILE_AT(d)[i]==store_buf[i];++i){}if(d && i==FROST_GLB_BYTES)return 1;}   /* nothing new */
     store_group_name(name,'g','l','b',0);
@@ -254,6 +257,12 @@ static int global_ana_due(const FrostGlobalClient *c,uint32_t now)
     return !c->ana_known || c->ana_pref!=globals.analog_bypass ||
            (globals.analog_bypass && bypass_requested()) || c->ana_applied;
 }
+/* Discovery or a preference update while the normal DSP path is active
+ * is background work: do not take the next slot from a queued parameter,
+ * enable, expression or route transaction. Once bypass is requested or
+ * the analog path might still be applied, reconciliation is time-sensitive. */
+static int global_ana_urgent(const FrostGlobalClient *c,uint32_t now)
+{return global_ana_due(c,now) && (bypass_requested() || c->ana_applied);}
 static void global_ana_failed(FrostGlobalClient *c,uint32_t now)
 {
     c->ana_known=c->ana_applied=0;c->ana_failed=1;c->ana_next=now+1000u;
@@ -270,7 +279,7 @@ static int global_client_due(const FrostGlobalClient *c,const FrostEditor *e,uin
     /* Bypass must not starve behind a continuous expression stream. It may
      * precede unsent parameter edits, never an immutable in-flight retry or route. */
     unsigned bypass_changed=bypass_requested()!=((c->dsp_mode&FROST_GLOBAL_BYPASS)!=0);
-    unsigned idle=!editor_pending(e) || ((bypass_changed || global_ana_due(c,now)) && !e->saved_len && !e->awaiting && !e->route_state);
+    unsigned idle=!editor_pending(e) || ((bypass_changed || global_ana_urgent(c,now)) && !e->saved_len && !e->awaiting && !e->route_state);
     return c->state!=GLB_IDLE || (editor_editable(e) && idle && (int32_t)(now-c->next_check)>=0 && (global_client_wanted(c) || global_ana_due(c,now)));
 }
 static unsigned global_client_next(FrostGlobalClient *c,FrostEditor *e,uint8_t *p,uint32_t now)

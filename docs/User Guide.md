@@ -1530,3 +1530,11 @@ flashes. The preset card uses a full-screen status when bypass is requested.
 Tuner, incompatible output, fault and stale-link safety return to the
 processed route; follow the mode-specific release/re-request procedure
 if needed. A confirmed DSP route command is not electrical feedback.
+
+### Onboard gear illustrations (experimental)
+
+In **Pedalboard** or **Stomp** home mode, the selected effect includes a small illustrated pedal, amp head, combo, or cabinet. The model label and on/off state remain visible. NAM and user IR artwork uses recognizable names when available; an unknown or ambiguous name retains a neutral illustration. The artwork is cosmetic and does not alter any effect, stored preset, routing, or DSP parameter.
+
+**Display → Artwork:** ON (default, including earlier records) shows the illustrations; OFF restores the full text-only performance cards in both modes. The setting persists through reboot without changing presets or audio.
+
+DROP now requires stronger long-window correlation before joining pitch-shifted material, reducing false matches that could cause low notes to drift toward their original pitch as they decay. No new buffer or deliberate switching delay is introduced.

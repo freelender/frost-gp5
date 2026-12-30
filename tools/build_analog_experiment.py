@@ -2,8 +2,9 @@
 """Build the pinned 0.5.1 experimental analog DSP extension; never flash or publish.
 
 Only the official, exact GP-5 Frost 0.5.1 image and a separately built
-controller stage from this checkout are accepted. The default DSP build and
-release pipeline are untouched. This is intentionally not a general linker
+controller stage from this checkout are accepted. Normal release packaging
+is untouched; the DROP source correction is also applied to the pinned
+experimental DSP without moving any existing code. This is intentionally not a general linker
 patcher: any change to the verified original or extension bytes fails closed.
 """
 import argparse
@@ -22,6 +23,14 @@ BASE_SHA = "e296802fe3f467e5b3243c0525c5b0d35c5ebbd4bf6ec2086bc0dc4e0fd186cb"
 EXT_SHA = "c59a3193a3bf96debb80769b43081953cfe2b55323ef7aa9e6d57b432dd31f24"
 DSP_SHA = "3eb91ebea7804bbdcf7cd6ea1235b7092cc2f6c9b5ccc5cae8f72a07dd6aad8b"
 DATA_SHA = "86b66780ebcc19f6426e40e37e060c2c9278748596640c3c7d1343029582ec38"
+DROP_DATA_SHA = "3bdb61bba53766052e3fce80f55e6ebadea6c0730136418d9de67aade4bffb5f"
+# Official 0.5.1 DROP long-correlation margin, the single VLDR at 0x226c4.
+# Hardware-tested GEAR+DROP image changes this 0.1f literal to 0.0f.
+DROP_MARGIN_OFFSET = 0xE864
+DROP_INPUTS = {
+    "effects/common/pitch_shift_impl.h": "021d43debf46e969fd6a609201cddf0a5133f7dab5ec380804554604babde4c9",
+    "effects/drop_tune/drop_tune.c": "27f8d314a2a3717e1f281eb42eeaadbc9df93da13ade8c8a020f21e01707f4f0",
+}
 PLATFORM = "ce8417c80e78832c6744a0f606b6049303238699"
 MEDIA = "dd399a2a94a2e0dadcd2a0a6188e74aa1a05b9db"
 EXT_ADDRESS = 0x51A5C
@@ -33,7 +42,7 @@ HOOKS = (
     (0x8E22, "frost_ana_spi_quiet", "fdf777ff"),
     (0xA910, "frost_ana_dispatch", "fdf7fcf9"),
 )
-CONTROLLER = ("slot_editor.h", "global_settings.h", "midi_control.h")
+CONTROLLER = ("slot_editor.h", "global_settings.h", "midi_control.h", "gear_art.h")
 
 
 def require(ok, message):
@@ -78,7 +87,22 @@ def patch_dsp(dsp, data, extension, symbols):
     b[offset:offset + len(extension)] = extension
     require(sha(a) == DSP_SHA and sha(b) == DATA_SHA,
             "Patched DSP differs from the exact hardware-tried experiment")
-    return bytes(a), bytes(b)
+    return bytes(a), patch_drop_margin(bytes(b))
+
+
+def patch_drop_margin(data):
+    """Apply the source-level DROP fix without relocating the pinned DSP.
+
+    Only the exact already-tried analog DSP-data is accepted. The NDS32 app,
+    resident DSP, every other overlay and the analog extension are unchanged.
+    """
+    require(sha(data) == DATA_SHA, "Unknown analog DSP-data image")
+    offset = DROP_MARGIN_OFFSET
+    require(data[offset:offset + 4] == bytes.fromhex("cdcccc3d"),
+            "Unexpected original DROP long-correlation margin")
+    patched = data[:offset] + bytes(4) + data[offset + 4:]
+    require(sha(patched) == DROP_DATA_SHA, "DROP patch differs from tested DSP-data")
+    return patched
 
 
 def compile_extension(stage, arm_bin, directory):
@@ -129,6 +153,13 @@ def main():
         require(source.read_bytes() == staged.read_bytes() and
                 info["inputs"].get("firmware/controller/" + name) == sha(source.read_bytes()),
                 f"Stage controller source mismatch: {name}")
+    for name, expected in DROP_INPUTS.items():
+        source = ROOT / name
+        staged = stage / "firmwares/frost/dsp" / name
+        require(sha(source.read_bytes()) == expected and
+                staged.read_bytes() == source.read_bytes() and
+                info["inputs"].get(name) == expected,
+                f"Stage or source DROP implementation differs from tested correction: {name}")
     protocol = ROOT / "firmware/protocol/analog_wire.h"
     require(protocol.read_bytes() == (stage / "firmwares/frost/nds32/firmware/protocol/analog_wire.h").read_bytes()
             and info["inputs"].get("firmware/protocol/analog_wire.h") == sha(protocol.read_bytes()),

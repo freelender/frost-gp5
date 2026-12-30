@@ -63,6 +63,28 @@ class DropTuneTests(unittest.TestCase):
                 w=[snr_db(y[i:i+4096],[f*r for f in chord]) for i in range(8192,30000-4096,2048)]
                 self.assertGreater(min(w),20.0,(chord,semis,w))
                 if semis<=2:self.assertGreater(sum(w)/len(w),35.0,(chord,semis,w))
+    def test_decaying_low_strings_remain_transposed(self):
+        # A plucked chord/string's harmonics decay at different rates. The old long
+        # confirmation admitted short (roughly 32 sample) false matches on E2: once
+        # captured by that small hop, DROP reverted to the input pitch as it rang out.
+        def amplitude(y,f):
+            n=len(y)
+            w=2*math.pi*f/FS
+            c=s=0.0
+            for i,v in enumerate(y):
+                a=v*(1-math.cos(2*math.pi*i/n))
+                c+=a*math.cos(w*i);s+=a*math.sin(w*i)
+            return math.hypot(c,s)
+        for f in (73.42,82.41,87.31,110.0):
+            x=[0.25*math.exp(-2.5*i/FS)*sum(
+                math.exp(-(h-1)*.25*i/FS)*math.sin(2*math.pi*f*h*i/FS+h)/h**1.2
+                for h in range(1,7)) for i in range(120000)]
+            for k in (0,1,3,5):
+                y=run(self.c,x,k)
+                want=f*2**(-(k+1)/12)
+                for start in (24000,60000,96000):
+                    tail=y[start:start+24000]
+                    self.assertGreater(amplitude(tail,want),5*amplitude(tail,f),(f,k,start))
     def test_latency_is_bounded(self):
         for f,limit_ms in ((82.41,16.0),(196.0,9.0),(329.63,7.0)):
             self.c.dt_init();x=tone([f],48000);y=run(self.c,x,1)

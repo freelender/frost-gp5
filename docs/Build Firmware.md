@@ -653,7 +653,11 @@ supply the official Frost GP-5 0.5.1 image you already have and the pinned
 Arm toolchain. The following command checks the precise official input
 hash, stage controller/protocol source and platform pins, extension machine
 code, original call instructions, erased tail, and the exact already-tried
-DSP and DSP-data section hashes. Any mismatch fails closed.
+DSP and DSP-data section hashes. The hardware-confirmed DROP correction is
+then applied to its verified 0.1f long-correlation literal in the pinned
+DSP-data, with the exact final SHA-256 checked; no additional executable
+bytes or addresses change. Ordinary firmware builds use the DROP C source
+correction and regenerated overlay-size catalog instead. Any mismatch fails closed.
 
 ```sh
 python -B tools/build_analog_experiment.py \
