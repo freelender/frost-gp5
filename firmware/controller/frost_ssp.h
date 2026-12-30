@@ -33,7 +33,7 @@
 /* SHA-256 */
 typedef struct {
     uint32_t h[8];
-    uint32_t total_lo, total_hi;      /* bytes so far */
+    uint32_t total_lo, total_hi; /* bytes so far */
     uint8_t buf[64];
     uint8_t fill;
 } frost_sha256_ctx;
@@ -50,26 +50,43 @@ typedef struct {
 void frost_hmac_init(frost_hmac_ctx *c, const uint8_t *key, uint32_t key_len);
 void frost_hmac_update(frost_hmac_ctx *c, const uint8_t *p, uint32_t n);
 void frost_hmac_final(frost_hmac_ctx *c, uint8_t out[32]);
-void frost_hmac_sha256(const uint8_t *key, uint32_t key_len, const uint8_t *p, uint32_t n, uint8_t out[32]);
+void frost_hmac_sha256(
+    const uint8_t *key, uint32_t key_len, const uint8_t *p, uint32_t n, uint8_t out[32]);
 
 /* Secure Simple Pairing functions for P-192 (Vol 2 Part H 7.7). Outputs are the most
  * significant 128 bits of the HMAC. */
-void frost_ssp_f1(const uint8_t u[24], const uint8_t v[24], const uint8_t x[16], uint8_t z, uint8_t out[16]);
-uint32_t frost_ssp_g(const uint8_t u[24], const uint8_t v[24], const uint8_t x[16], const uint8_t y[16]);
-void frost_ssp_f2(const uint8_t w[24], const uint8_t n1[16], const uint8_t n2[16], const uint8_t key_id[4],
-                  const uint8_t a1[6], const uint8_t a2[6], uint8_t out[16]);
-void frost_ssp_f3(const uint8_t w[24], const uint8_t n1[16], const uint8_t n2[16], const uint8_t r[16],
-                  const uint8_t io_cap[3], const uint8_t a1[6], const uint8_t a2[6], uint8_t out[16]);
+void frost_ssp_f1(
+    const uint8_t u[24], const uint8_t v[24], const uint8_t x[16], uint8_t z, uint8_t out[16]);
+uint32_t
+frost_ssp_g(const uint8_t u[24], const uint8_t v[24], const uint8_t x[16], const uint8_t y[16]);
+void frost_ssp_f2(const uint8_t w[24],
+                  const uint8_t n1[16],
+                  const uint8_t n2[16],
+                  const uint8_t key_id[4],
+                  const uint8_t a1[6],
+                  const uint8_t a2[6],
+                  uint8_t out[16]);
+void frost_ssp_f3(const uint8_t w[24],
+                  const uint8_t n1[16],
+                  const uint8_t n2[16],
+                  const uint8_t r[16],
+                  const uint8_t io_cap[3],
+                  const uint8_t a1[6],
+                  const uint8_t a2[6],
+                  uint8_t out[16]);
 
 /* NIST P-192 */
 extern const uint8_t frost_p192_gx[24], frost_p192_gy[24];
-int frost_p192_on_curve(const uint8_t x[24], const uint8_t y[24]);   /* 1: a valid point, 0: not */
-int frost_p192_private_ok(const uint8_t d[24]);                      /* 1: 0 < d < n */
+int frost_p192_on_curve(const uint8_t x[24], const uint8_t y[24]); /* 1: a valid point, 0: not */
+int frost_p192_private_ok(const uint8_t d[24]);                    /* 1: 0 < d < n */
 
 /* The same check spread over several calls, one field multiplication at a time:
  * frost_p192_check_run returns FROST_ECC_BUSY, FROST_ECC_DONE (on the curve) or
  * FROST_ECC_FAILED (not a valid point). */
-typedef struct { uint32_t x[FROST_P192_LIMBS], y[FROST_P192_LIMBS], l[FROST_P192_LIMBS], r[FROST_P192_LIMBS]; uint8_t step, state; } frost_p192_check;
+typedef struct {
+    uint32_t x[FROST_P192_LIMBS], y[FROST_P192_LIMBS], l[FROST_P192_LIMBS], r[FROST_P192_LIMBS];
+    uint8_t step, state;
+} frost_p192_check;
 void frost_p192_check_start(frost_p192_check *c, const uint8_t x[24], const uint8_t y[24]);
 int frost_p192_check_run(frost_p192_check *c, uint32_t limit_mul32);
 
@@ -78,11 +95,14 @@ enum { FROST_ECC_IDLE = 0, FROST_ECC_BUSY = 1, FROST_ECC_DONE = 2, FROST_ECC_FAI
 typedef struct {
     uint32_t reg[FROST_ECC_REGS][FROST_P192_LIMBS];
     uint32_t k[FROST_P192_LIMBS];
-    int16_t bit;          /* scalar bit being processed, or exponent bit while inverting */
+    int16_t bit; /* scalar bit being processed, or exponent bit while inverting */
     uint8_t phase, pc, state, curve;
 } frost_ecc_job;
 /* Starts k*P. P must be on the curve and 0 < k < n (the caller checks). */
-void frost_ecc_start(frost_ecc_job *j, const uint8_t k[24], const uint8_t px[24], const uint8_t py[24]);
+void frost_ecc_start(frost_ecc_job *j,
+                     const uint8_t k[24],
+                     const uint8_t px[24],
+                     const uint8_t py[24]);
 /* Advances the job by at most max(limit_mul32, FROST_ECC_MUL32_PER_FIELD) 32-bit
  * multiplications and returns its state. */
 int frost_ecc_run(frost_ecc_job *j, uint32_t limit_mul32);
@@ -94,14 +114,17 @@ void frost_ecc_clear(frost_ecc_job *j);
  * E1 gives SRES and ACO; E3 gives Kc. Unlike the functions above, these take octet
  * arrays indexed as Part H indexes them (octet 0 first, the least significant octet of
  * a number, which is also the first octet LMP sends). */
-void frost_e1(const uint8_t key[16], const uint8_t rand[16], const uint8_t bd_addr[6],
-              uint8_t sres[4], uint8_t aco[12]);
+void frost_e1(const uint8_t key[16],
+              const uint8_t rand[16],
+              const uint8_t bd_addr[6],
+              uint8_t sres[4],
+              uint8_t aco[12]);
 void frost_e3(const uint8_t key[16], const uint8_t rand[16], const uint8_t cof[12], uint8_t kc[16]);
 
 /* Clears memory in a way the compiler keeps. */
 void frost_ssp_wipe(void *p, uint32_t n);
 
 #if defined(FROST_LMP_HOST)
-extern uint32_t frost_ssp_mul32_count;   /* host builds only: 32-bit multiplications done */
+extern uint32_t frost_ssp_mul32_count; /* host builds only: 32-bit multiplications done */
 #endif
 #endif

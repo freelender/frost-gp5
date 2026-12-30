@@ -38,48 +38,63 @@
 #define FROST_AVDTP_RELEASE_MS 3000u
 
 enum {
-    FROST_AVDTP_IDLE = 0, FROST_AVDTP_CONFIGURED, FROST_AVDTP_OPEN, FROST_AVDTP_STREAMING,
-    FROST_AVDTP_CLOSING, FROST_AVDTP_ABORTING
+    FROST_AVDTP_IDLE = 0,
+    FROST_AVDTP_CONFIGURED,
+    FROST_AVDTP_OPEN,
+    FROST_AVDTP_STREAMING,
+    FROST_AVDTP_CLOSING,
+    FROST_AVDTP_ABORTING
 };
 
 /* AVDTP error codes (8.20.6.2) and GAVDP's (3.3) */
 enum {
-    FROST_AVDTP_BAD_HEADER_FORMAT = 0x01, FROST_AVDTP_BAD_LENGTH = 0x11, FROST_AVDTP_BAD_ACP_SEID = 0x12,
-    FROST_AVDTP_SEP_IN_USE = 0x13, FROST_AVDTP_SEP_NOT_IN_USE = 0x14, FROST_AVDTP_BAD_SERV_CATEGORY = 0x17,
-    FROST_AVDTP_BAD_PAYLOAD_FORMAT = 0x18, FROST_AVDTP_NOT_SUPPORTED_COMMAND = 0x19,
-    FROST_AVDTP_INVALID_CAPABILITIES = 0x1A, FROST_AVDTP_BAD_RECOVERY_TYPE = 0x22,
-    FROST_AVDTP_BAD_MEDIA_TRANSPORT_FORMAT = 0x23, FROST_AVDTP_BAD_RECOVERY_FORMAT = 0x25,
-    FROST_AVDTP_BAD_ROHC_FORMAT = 0x26, FROST_AVDTP_BAD_CP_FORMAT = 0x27, FROST_AVDTP_BAD_MULTIPLEXING_FORMAT = 0x28,
-    FROST_AVDTP_UNSUPPORTED_CONFIGURATION = 0x29, FROST_AVDTP_BAD_STATE = 0x31,
-    FROST_AVDTP_BAD_SERVICE = 0x80, FROST_AVDTP_INSUFFICIENT_RESOURCE = 0x81
+    FROST_AVDTP_BAD_HEADER_FORMAT = 0x01,
+    FROST_AVDTP_BAD_LENGTH = 0x11,
+    FROST_AVDTP_BAD_ACP_SEID = 0x12,
+    FROST_AVDTP_SEP_IN_USE = 0x13,
+    FROST_AVDTP_SEP_NOT_IN_USE = 0x14,
+    FROST_AVDTP_BAD_SERV_CATEGORY = 0x17,
+    FROST_AVDTP_BAD_PAYLOAD_FORMAT = 0x18,
+    FROST_AVDTP_NOT_SUPPORTED_COMMAND = 0x19,
+    FROST_AVDTP_INVALID_CAPABILITIES = 0x1A,
+    FROST_AVDTP_BAD_RECOVERY_TYPE = 0x22,
+    FROST_AVDTP_BAD_MEDIA_TRANSPORT_FORMAT = 0x23,
+    FROST_AVDTP_BAD_RECOVERY_FORMAT = 0x25,
+    FROST_AVDTP_BAD_ROHC_FORMAT = 0x26,
+    FROST_AVDTP_BAD_CP_FORMAT = 0x27,
+    FROST_AVDTP_BAD_MULTIPLEXING_FORMAT = 0x28,
+    FROST_AVDTP_UNSUPPORTED_CONFIGURATION = 0x29,
+    FROST_AVDTP_BAD_STATE = 0x31,
+    FROST_AVDTP_BAD_SERVICE = 0x80,
+    FROST_AVDTP_INSUFFICIENT_RESOURCE = 0x81
 };
 
 /* What frost_avdtp_ops.event reports; value in brackets. */
 enum {
     FROST_AVDTP_EV_SIGNALING_UP = 1,
     FROST_AVDTP_EV_SIGNALING_DOWN,
-    FROST_AVDTP_EV_STATE,             /* [new state] */
-    FROST_AVDTP_EV_CONFIGURED,        /* the SBC configuration is in s->sbc */
+    FROST_AVDTP_EV_STATE,      /* [new state] */
+    FROST_AVDTP_EV_CONFIGURED, /* the SBC configuration is in s->sbc */
     FROST_AVDTP_EV_MEDIA_UP,
     FROST_AVDTP_EV_MEDIA_DOWN,
-    FROST_AVDTP_EV_REJECTED           /* [signal identifier << 8 | error code] a command refused */
+    FROST_AVDTP_EV_REJECTED /* [signal identifier << 8 | error code] a command refused */
 };
 
 typedef struct {
     void (*event)(void *ctx, int event, uint32_t value);
-    frost_a2dp_output frame;          /* every SBC frame received while streaming */
+    frost_a2dp_output frame; /* every SBC frame received while streaming */
     void *ctx;
 } frost_avdtp_ops;
 
 typedef struct {
-    uint8_t max_bitpool;              /* 0 = 53 */
+    uint8_t max_bitpool; /* 0 = 53 */
 } frost_avdtp_config;
 
 typedef struct {
     frost_l2cap *l2;
     frost_avdtp_config cfg;
     frost_avdtp_ops ops;
-    uint8_t sig_ch, media_ch, media_up;      /* channel index, 0xFF = none */
+    uint8_t sig_ch, media_ch, media_up; /* channel index, 0xFF = none */
     uint8_t state, int_seid;
     frost_a2dp_sbc sbc;
     frost_a2dp_rx rx;
@@ -92,6 +107,9 @@ typedef struct {
 } frost_avdtp;
 
 /* Registers PSM 0x0019 on l2. Returns 0 when L2CAP has no room for the service. */
-int frost_avdtp_init(frost_avdtp *s, frost_l2cap *l2, const frost_avdtp_config *cfg, const frost_avdtp_ops *ops);
+int frost_avdtp_init(frost_avdtp *s,
+                     frost_l2cap *l2,
+                     const frost_avdtp_config *cfg,
+                     const frost_avdtp_ops *ops);
 void frost_avdtp_poll(frost_avdtp *s, uint32_t now_ms);
 #endif
