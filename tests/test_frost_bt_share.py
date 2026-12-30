@@ -33,6 +33,7 @@ def value(expr, n=None):
 
 
 def defines(text):
+    text = re.sub(r'[ \t]*\\\n\s*', ' ', text)   # join wrapped #define lines
     return {m[1]: m[3] for m in re.finditer(r'^#define (\w+)(\(n\))?\s+(.+?)\s*(?:/\*.*)?$', text, re.M)}
 
 
@@ -47,9 +48,9 @@ def classic_places():
     p += [('RXD%d' % n, value(d['RXD'], n), 14) for n in range(rxn)] + [('RXCTL%d' % n, value(d['RXCTL'], n), 32) for n in range(rxn)]
     p += [('RXDATA%d' % n, value(d['RXDATA'], n), 0x400) for n in range(rxn)]
     text = ''.join((C / n).read_text(encoding='utf-8') for n in ('frost_btc_link.c', 'frost_btc_music.c'))
-    ring = int(re.search(r'bts_ring \(\(uint32_t \*\)(0x\w+)u', text)[1], 16) - 0x80000000
-    l2 = int(re.search(r'l2 \(\*\(frost_l2cap \*\)(0x\w+)u', text)[1], 16) - 0x80000000
-    p += [('MUSIC', ring, 4 * int(re.search(r'define PRING (\d+)u', text)[1])), ('L2CAP', l2, 0x2000)]
+    ring = int(re.search(r'bts_ring[\s\\]+\(\(uint32_t \*\)(0x\w+)u', text)[1], 16) - 0x80000000
+    l2 = int(re.search(r'l2[\s\\]+\(\*\(frost_l2cap \*\)(0x\w+)u', text)[1], 16) - 0x80000000
+    p += [('MUSIC', ring, 4 * int(re.search(r'define PRING[\s\\]+(\d+)u', text)[1])), ('L2CAP', l2, 0x2000)]
     return p
 
 
@@ -113,8 +114,8 @@ class MemoryMap(unittest.TestCase):
         self.assertEqual(text.count('void gp5_bt_irq(void) '), 1)                   # tools/build_native_nam.py looks for it
         self.assertIn('R32(BT + 0x0C) |= 0x200u;', text)
         for hook in ('do bt_irq_once(); while (', 'frost_bt_share_skip(', 'frost_ble_heard = 1;', 'frost_bt_share_claim(slot,', 'frost_bt_share_arm(ev.slot,', 'frost_bt_share_release();'): self.assertEqual(text.count(hook), 1, hook)
-        inc = (C / 'media_bluetooth.inc').read_text(encoding='utf-8')
-        self.assertIn('#define FROST_BT_LINE_OFF() (R32(BT+0x0C)&=~FROST_BT_SHARE_BLE_TIMER)', inc)
+        inc = re.sub(r'\\\n|\s+', '', (C / 'media_bluetooth.inc').read_text(encoding='utf-8'))   # layout does not matter
+        self.assertIn('#defineFROST_BT_LINE_OFF()(R32(BT+0x0C)&=~FROST_BT_SHARE_BLE_TIMER)', inc)
 
     def test_ble_off_and_on_leave_the_link_s_interrupts(self):
         lib = ct.CDLL(str(build(ROOT / ('build/media_bluetooth_beside' + ('.dll' if os.name == 'nt' else '.so')), ROOT / 'tests/media_bluetooth_beside_host.c')))

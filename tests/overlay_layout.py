@@ -17,7 +17,7 @@ def align(value, unit):
 
 def define(name, default):
     for file in ("firmware/dsp/firmware.h", "engine/metadata.h"):
-        found = re.search(r"#define %s (\d+)u?\b" % name, (ROOT / file).read_text(encoding="utf-8"))
+        found = re.search(r"#define %s[\s\\]+(\d+)u?\b" % name, (ROOT / file).read_text(encoding="utf-8"))
         if found:
             return int(found.group(1))
     return default

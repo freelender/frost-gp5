@@ -32,7 +32,7 @@ class CatalogSizesTest(unittest.TestCase):
         source = (ROOT / 'firmware/dsp/firmware.h').read_text(encoding='utf-8')
         block = re.search(r'#define FROST_OVL_MODULES\(M\)(?:[^\n]*\\\n)+[^\n]*', source).group(0)
         ids = enum_ids()
-        self.modules = [ids[n] for n in re.findall(r'M\(\w+,(FROST_\w+),', block)]
+        self.modules = [ids[n] for n in re.findall(r'M\(\s*\w+,\s*(FROST_\w+),', block)]
         self.amp_heads = range(ids['FROST_DELUXE'], ids['FROST_5150'] + 1)   # frost_ovl_type: clean ones DELUXE's module,
         self.lead = ids['FROST_JCM800']   # the lead ones (JCM800 on) JCM800's (ampleads, 2026-12-17)
 
@@ -47,7 +47,8 @@ class CatalogSizesTest(unittest.TestCase):
         of the types that can share the ring (a tail delay, or CLEARCOAT, VERBITY2, SHIMMER or REVERSE, the owners with two
         parts), or DUCKVERB, which may play from the reverb workspace (option 2)."""
         source = (ROOT / 'firmware/dsp/firmware.h').read_text(encoding='utf-8')
-        rows = re.findall(r'M\((\w+),(FROST_\w+),', re.search(r'#define FROST_OVL_RING_MODULES\(M\)[^\n]*', source).group(0))
+        ring_block = re.search(r'#define FROST_OVL_RING_MODULES\(M\)(?:[^\n]*\\\n)*[^\n]*', source).group(0)
+        rows = re.findall(r'M\(\s*(\w+),\s*(FROST_\w+),', ring_block)
         ids = enum_ids()
         ring = {ids[n] for _, n in rows}
         self.assertEqual(ring, {ids[n] for n in ('FROST_DM2', 'FROST_TAPE', 'FROST_PINGPONG', 'FROST_CLEARCOAT', 'FROST_VERBITY2',
