@@ -18,9 +18,7 @@ jobs:
       - name: C formatting (CONTRIBUTING.md, C style)
         run: |
           pip install clang-format==18.1.8
-          git ls-files '*.c' '*.h' '*.inc' ':!assets/branding/startup_logo.h' ':!firmware/controller/boot_logo.h' \
-            ':!firmware/controller/factory_bank.h' ':!firmware/controller/fx_icons.h' ':!tests/fixtures' |
-            xargs clang-format --dry-run --Werror
+          python tools/check_format.py
       - name: DSP, UI and protocol tests
         env:
           CC: clang

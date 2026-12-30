@@ -62,11 +62,14 @@ The C sources and headers follow the root [.clang-format](.clang-format): four
 spaces, 100 columns, Linux braces (function braces on their own line,
 control-statement braces on the same line), `Type *pointer`, braces on every
 `if`, `else` and loop body, and wrapped comments. Use clang-format 18; other
-versions may format differently. After changing C files run
-`clang-format -i <files>` (twice if a comment after a closing brace moves). The
-[Host checks workflow](.github/workflows/host.yml) fails on unformatted files.
+major versions format differently. After changing C files run
+`python tools/check_format.py --fix <files>`; without `--fix` it checks the
+whole tree, as the [Host checks workflow](.github/workflows/host.yml) does.
 Generated files (`boot_logo.h`, `factory_bank.h`, `fx_icons.h`,
-`startup_logo.h`) and `tests/fixtures/` are excluded.
+`startup_logo.h`) and `tests/fixtures/` are excluded. Coding agents get the
+same rules from [AGENTS.md](AGENTS.md) and
+[c.instructions.md](.github/instructions/c.instructions.md); keep the three in
+step.
 
 - Include order is preserved on purpose: overlay headers, conditional includes
   and platform headers depend on it.
