@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 NAM_LOADER_URL = "https://github.com/OpenGP5/NAM-Loader.git"
-NAM_LOADER_COMMIT = "8c69aa24124cf75a713da7e93ff8fbce025848d6"
+NAM_LOADER_COMMIT = "aa5cb7c0e6f4a851d767f628549535017ae181b3"
 
 
 def git(directory, *args):

@@ -295,12 +295,11 @@ static void bts_feed(void)
     shutil.copy2(source/'platform/dsp/gp5_fmt.h',app/'gp5_fmt.h')
     # Add only the API declarations the imported drivers use. Frost's own
     # firmware API and defaults remain those of the base platform.
-    p=app/'gp5_firmware.h';s=p.read_text();s+='''
-#ifndef FROST_MEDIA_PLATFORM_API
-#define FROST_MEDIA_PLATFORM_API
-#define GP5_SAMPLE_RATE 44100u
-#define GP5_BLOCK 64u
-#define GP5_CTL_MHZ 288u
+    p=app/'gp5_firmware.h';s=p.read_text()
+    defaults=''.join(f'#ifndef {name}\n#define {name} {value}\n#endif\n'
+                     for name,value in (('GP5_SAMPLE_RATE','44100u'),('GP5_BLOCK','64u'),('GP5_CTL_MHZ','288u'))
+                     if f'#define {name} ' not in s)
+    s+='\n#ifndef FROST_MEDIA_PLATFORM_API\n#define FROST_MEDIA_PLATFORM_API\n'+defaults+'''
 void gp5_log(const char *,...);
 void gp5_bt_start(void);
 void ble_poll(void);
@@ -309,28 +308,59 @@ uint32_t gp5_ms(void);
 ''';p.write_text(s,newline='\n')
     p=app/'dsp_ctl.h';s=p.read_text();s+='\nextern volatile uint8_t dsp_ctl_direct_off;\n';p.write_text(s,newline='\n')
     p=app/'main.c';s=p.read_text()
-    s=replace(s,'#include "led.h"', '#include "led.h"\n#include "usb_audio.h"')
-    s=replace(s,'    int dsp_show = 0, host_asked, status = 0;',
-              '    unsigned asked_port=0;\n    int dsp_show = 0, host_asked, status = 0;')
-    s=replace(s,'        n = usb_midi_read(mbuf);\n        host_asked = 0;',
-              '        usb_audio_poll();ble_poll();\n        host_asked = 0;\n        for(unsigned port=0;port<2u;++port){\n        proto_port=(uint8_t)port;\n        n=port?gp5_midi_port_read(mbuf,sizeof mbuf):usb_midi_read(mbuf);')
-    s=replace(s,'if (proto_req[1] == 0x00) host_asked = 1;',
-              'if (proto_req[1] == 0x00) { host_asked = 1;asked_port=port; }')
-    s=replace(s,'        dsp_link_poll();', '        }\n        proto_port=0;\n        dsp_link_poll();')
-    s=replace(s,'                proto_reply(0x01, 0, pl, 7);',
-              '                proto_port=(uint8_t)asked_port;proto_reply(0x01, 0, pl, 7);proto_port=0;')
+    if '#include "usb_audio.h"' not in s:
+        s=replace(s,'#include "led.h"', '#include "led.h"\n#include "usb_audio.h"')
+    elif s.count('#include "usb_audio.h"')!=1:
+        raise ValueError('Media integration duplicate USB audio include')
+    if 'asked_port' not in s:
+        s=replace(s,'    int dsp_show = 0, host_asked, status = 0;',
+                  '    unsigned asked_port=0;\n    int dsp_show = 0, host_asked, status = 0;')
+    legacy_loop='        n = usb_midi_read(mbuf);\n        host_asked = 0;'
+    if s.count(legacy_loop)==1:
+        s=replace(s,legacy_loop,
+                  '        usb_audio_poll();ble_poll();\n        host_asked = 0;\n        for(unsigned port=0;port<2u;++port){\n        proto_port=(uint8_t)port;\n        n=port?gp5_midi_port_read(mbuf,sizeof mbuf):usb_midi_read(mbuf);')
+        s=replace(s,'if (proto_req[1] == 0x00) host_asked = 1;',
+                  'if (proto_req[1] == 0x00) { host_asked = 1;asked_port=port; }')
+        s=replace(s,'        dsp_link_poll();', '        }\n        proto_port=0;\n        dsp_link_poll();')
+        s=replace(s,'                proto_reply(0x01, 0, pl, 7);',
+                  '                proto_port=(uint8_t)asked_port;proto_reply(0x01, 0, pl, 7);proto_port=0;')
+    elif 'for (port = 0; port < 2u; port++)' in s:
+        if s.count('usb_midi_poll();')!=1 or s.count('proto_port = (uint8_t)port;')!=1 or s.count('proto_port = 0;')<1:
+            raise ValueError('Media integration MIDI port loop mismatch')
+        if 'ble_poll();' not in s:
+            s=replace(s,'        usb_midi_poll();','        usb_midi_poll();\n        ble_poll();')
+        if 'asked_port = (uint8_t)port;' not in s or 'proto_port = asked_port;' not in s:
+            raise ValueError('Media integration MIDI reply routing mismatch')
+    else:
+        raise ValueError('Media integration MIDI loop mismatch')
     # Start radio after the tick and interrupt mask, before the DSP/IR link
     # starts. It calibrates for about 1.1 s; never inside the audio callback.
-    s=replace(s,'    usb_midi_init();','    gp5_bt_start();\n    usb_midi_init();')
+    if 'gp5_bt_start();' not in s:
+        s=replace(s,'    usb_midi_init();','    gp5_bt_start();\n    usb_midi_init();')
     p.write_text(s,newline='\n')
-    p=app/'start/irq.c';s=p.read_text();s=replace(s,'extern void Timer2Interrupt(void);',
-        'extern void gp5_usb_irq(void);\nextern void gp5_bt_irq(void);\nextern void gp5_ble_irq(void);\nextern void Timer2Interrupt(void);')
-    s=replace(s,'    [GP5_IRQ_TIMER2] = H(Timer2Interrupt),',
-        '    [GP5_IRQ_TIMER2] = H(Timer2Interrupt),\n    [GP5_IRQ_USB] = H(gp5_usb_irq),\n    [18] = H(gp5_bt_irq),\n    [19] = H(gp5_ble_irq),')
+    p=app/'start/irq.c';s=p.read_text()
+    declarations=('extern void gp5_usb_irq(void);','extern void gp5_bt_irq(void);','extern void gp5_ble_irq(void);')
+    missing=[line for line in declarations if line not in s]
+    if missing:
+        anchor='extern void Timer2Interrupt(void);'
+        if s.count(anchor)!=1:raise ValueError('Media integration IRQ declarations mismatch')
+        s=replace(s,anchor,'\n'.join((*missing,anchor)))
+    entries=('    [GP5_IRQ_USB] = H(gp5_usb_irq),','    [18] = H(gp5_bt_irq),','    [19] = H(gp5_ble_irq),')
+    missing=[line for line in entries if line not in s]
+    if missing:
+        anchor='    [GP5_IRQ_TIMER2] = H(Timer2Interrupt),'
+        if s.count(anchor)!=1:raise ValueError('Media integration IRQ table mismatch')
+        s=replace(s,anchor,anchor+'\n'+'\n'.join(missing))
     p.write_text(s,newline='\n')
-    p=app/'build.sh';s=p.read_text();s=replace(s,'# Platform (start-up,',
-        'CF="$CF -DFROST_USB_AUDIO=1 -DGP5_USB_AUDIO=1 -DGP5_USB_PLAY_AT=166u -DGP5_USB_REC_AT=166u"\n\n# Platform (start-up,')
-    s=replace(s,'"$APP/main.c"', '"$APP/usb_audio.c" "$APP/gp5_log.c" "$APP/bt/radio.c" "$APP/bt/ble.c" "$APP/bt/gp5_bt.c" "$APP/main.c"')
+    p=app/'build.sh';s=p.read_text()
+    if 'USB_SRC=()' in s and 'BT_SRC=()' in s:
+        if '-DFROST_USB_AUDIO=1' not in s:
+            s=replace(s,'# Platform (start-up,','CF="$CF -DFROST_USB_AUDIO=1"\n\n# Platform (start-up,')
+    else:
+        s=replace(s,'# Platform (start-up,',
+                  'CF="$CF -DFROST_USB_AUDIO=1 -DGP5_USB_AUDIO=1 -DGP5_USB_PLAY_AT=166u -DGP5_USB_REC_AT=166u"\n\n# Platform (start-up,')
+        if '"$APP/usb_audio.c"' not in s:
+            s=replace(s,'"$APP/main.c"', '"$APP/usb_audio.c" "$APP/gp5_log.c" "$APP/bt/radio.c" "$APP/bt/ble.c" "$APP/bt/gp5_bt.c" "$APP/main.c"')
     p.write_text(s,newline='\n')
     if bt_own:
         shutil.copy2(ROOT/'firmware/controller/sbc.h',stage/'firmwares/frost/nds32/sbc.h')

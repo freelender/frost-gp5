@@ -35,6 +35,20 @@ def edit(path, *changes):
     path.write_text(text, encoding="utf-8", newline="\n")
 
 
+def set_macro_default(path, name, old_value, new_value):
+    text = path.read_text(encoding="utf-8")
+    definition = f"#define {name} {old_value}"
+    if text.count(definition) != 1:
+        raise ValueError(f"Pinned {name} default mismatch")
+    start = text.index(definition)
+    preceding = text[:start].splitlines()
+    replacement = f"#define {name} {new_value}"
+    if not preceding or preceding[-1].strip() != f"#ifndef {name}":
+        replacement = f"#ifndef {name}\n{replacement}\n#endif"
+    text = text[:start] + replacement + text[start + len(definition):]
+    path.write_text(text, encoding="utf-8", newline="\n")
+
+
 def copy_source(work, reference, taps, test):
     """Frost's sources with the NAM kernel and the cab added, and the made-up capture for the host tests only."""
     source = work / "source"
@@ -71,23 +85,75 @@ def copy_source(work, reference, taps, test):
 def adapt_controller(stage, platform, hot=HOT):
     """48 kHz, 320 MHz, the audio code in RAM and flash writes between audio blocks. platform: the NAM Loader's."""
     controller = stage / "platform/nds32"
+    # This CPU-only sector-copy buffer can live in cacheable RAM; reserve scarce low RAM for DMA buffers.
+    edit(controller / "gp5_store.c", (
+        '#define LOWRAM __attribute__((section(".lowram")))',
+        "#define LOWRAM"))
+    profile_path = stage / "firmwares/frost/firmware.json"
+    profile = json.loads(profile_path.read_text(encoding="utf-8"))
+    profile["audio"].update(sample_rate=48000, link=True, link_words=208)
+    profile["control"]["mhz"] = 320
+    profile["usb_audio"] = {"record_from": "control"}
+    profile["bluetooth"] = True
+    profile_path.write_text(json.dumps(profile, indent=2) + "\n", encoding="utf-8")
+
+    # Share the unused native-link reservation with the transport and boot-only rehearsal buffers.
+    link_total = max(profile["audio"]["link_words"], min(profile["audio"]["link_words"], 200) + 64)
+    link_bytes = 4 + 4 * link_total + 32
+    link_words = 2 * (((link_bytes + 31) // 32) * 8) + 2 * link_total
+    prepare_words = 5 * 64
+    storage_words = link_words + 4
+    unused_words = 1591 - storage_words - prepare_words
+    if unused_words < 0:
+        raise ValueError("Pinned native link workspace is too small for the transport and startup buffers")
+    edit(stage / "platform/dsp/audio.h", (
+        'static uint32_t link_buf[2u * LINK_NW + 2u * LINK_T] __attribute__((section(".large"), aligned(32)));',
+        '/* Keep the section alignment at 16; round the DMA buffer itself to 32 without moving pinned pools. */\n'
+        'static uint32_t link_buf_storage[2u * LINK_NW + 2u * LINK_T + 4u] '
+        '__attribute__((section(".frost_large_workspaces.nam"), aligned(16)));\n'
+        '#define link_buf ((uint32_t *)(((uintptr_t)link_buf_storage + 31u) & ~(uintptr_t)31u))'))
+    edit(stage / "firmwares/frost/dsp/nam_link.h", (
+        "frost_nam_free[1591]", f"frost_nam_free[{unused_words}]"))
+    edit(stage / "firmwares/frost/dsp/firmware.h",
+        ("    int32_t input[GP5_BLOCK]={0},left[GP5_BLOCK],right[GP5_BLOCK];uint32_t faults;\n",
+         "    /* Boot-only rehearsal buffers stay off the 4 KB DSP stack. */\n"
+         "    static int32_t input[GP5_BLOCK] FROST_NAM_RAM;\n"
+         "    static int32_t left[GP5_BLOCK] FROST_NAM_RAM;\n"
+         "    static int32_t right[GP5_BLOCK] FROST_NAM_RAM;\n"
+         "    uint32_t faults;\n"),
+        ("{uint32_t scratch_left[GP5_BLOCK],scratch_right[GP5_BLOCK];",
+         "{static uint32_t scratch_left[GP5_BLOCK] FROST_NAM_RAM;\n"
+         "     static uint32_t scratch_right[GP5_BLOCK] FROST_NAM_RAM;"))
+
     layout = (platform / "platform/nds32/start/app.ld").read_text()
     low = layout[layout.index("    .lowram (NOLOAD)"):layout.index("    .noinit (NOLOAD)")]
     script = controller / "start/app.ld"
     if "LOW (rw)" not in script.read_text():
         edit(script, ("    RAM (rwx)", "    LOW (rw)  : ORIGIN = 0x20000000, LENGTH = 0x3000\n    RAM (rwx)"))
     edit(script, ("    /DISCARD/", low + "    /DISCARD/"))
-    edit(controller / "build.sh", (
-        "-DGP5_USB_PLAY_AT=166u -DGP5_USB_REC_AT=166u",
-        "-DGP5_USB_PLAY_AT=200u -DGP5_USB_REC_AT=0u -DGP5_SAMPLE_RATE=48000u -DGP5_CTL_MHZ=320u"))
+    build_script = controller / "build.sh"
+    build_text = build_script.read_text(encoding="utf-8")
+    legacy_flags = "-DGP5_USB_PLAY_AT=166u -DGP5_USB_REC_AT=166u"
+    if legacy_flags in build_text:
+        edit(build_script, (
+            legacy_flags,
+            "-DGP5_USB_PLAY_AT=200u -DGP5_USB_REC_AT=0u -DGP5_SAMPLE_RATE=48000u -DGP5_CTL_MHZ=320u"))
+    elif "manifest.flags" not in build_text:
+        raise ValueError("Pinned controller build flag configuration mismatch")
     adapt_hot_code(stage, hot, "firmware.c")
 
     for name in ("hal/clock.c", "hal/clock.h", "hal/timer.h", "hal/tick.c", "led.c"):
         shutil.copyfile(platform / "platform/nds32" / name, controller / name)
-    edit(controller / "gp5_firmware.h",
-         ("#define GP5_SAMPLE_RATE 44100u", "#ifndef GP5_SAMPLE_RATE\n#define GP5_SAMPLE_RATE 48000u\n#endif"),
-         ("#define GP5_CTL_MHZ 288u", "#ifndef GP5_CTL_MHZ\n#define GP5_CTL_MHZ 320u\n#endif"))
-    edit(controller / "main.c", ("#define ITERS_PER_MS 100000u", "#define ITERS_PER_MS (100000u * GP5_CTL_MHZ / 288u)"))
+    set_macro_default(controller / "gp5_firmware.h", "GP5_SAMPLE_RATE", "44100u", "48000u")
+    set_macro_default(controller / "gp5_firmware.h", "GP5_CTL_MHZ", "288u", "320u")
+    timing = controller / "main.c"
+    timing_text = timing.read_text(encoding="utf-8")
+    old_timing = "#define ITERS_PER_MS 100000u"
+    new_timing = "#define ITERS_PER_MS (100000u * GP5_CTL_MHZ / 288u)"
+    if old_timing in timing_text:
+        edit(timing, (old_timing, new_timing))
+    elif new_timing not in timing_text:
+        raise ValueError("Pinned controller timing macro mismatch")
     edit(controller / "usb_midi.c", ('"F144"', '"F148"'))      # Windows keeps the audio format by serial number
     # Frost's files and the stored captures; everything between and Valeton's presets above are out of reach.
     for name in ("hal/flash.c", "hal/flash.h"):

@@ -1448,7 +1448,17 @@ unsigned fw_files_host(const uint8_t *request,unsigned bytes,uint8_t *reply,unsi
         if(request[1]==0x1c && bytes==2u){
             reply[2]=1;reply[3]=(uint8_t)current_preset;reply[4]=(uint8_t)midi_preset;
             reply[5]=(uint8_t)(preset_client.state || ir_file_client.state || ir_file_client.recover);
-            reply[6]=(uint8_t)preset_client.error;reply[7]=(uint8_t)midi_bypass;reply[8]=(uint8_t)midi_volume;reply[9]=(uint8_t)fw_editor_ready();return 10;
+            reply[6]=(uint8_t)preset_client.error;reply[7]=(uint8_t)midi_bypass;reply[8]=(uint8_t)midi_volume;reply[9]=(uint8_t)fw_editor_ready();
+            if(max>=26u){
+                reply[10]=(uint8_t)preset_client.state;reply[11]=(uint8_t)preset_client.awaiting;
+                reply[12]=(uint8_t)preset_client.quick_failures;reply[13]=(uint8_t)preset_client.quick_known;
+                reply[14]=(uint8_t)preset_client.quick_caps;reply[15]=(uint8_t)editor_transport_status;
+                reply[16]=(uint8_t)editor.initialized;reply[17]=(uint8_t)editor.recover;
+                reply[18]=(uint8_t)boot_load_done;reply[19]=(uint8_t)editor.ready;
+                reply[20]=(uint8_t)preset_client.quick_reply_status;reply[21]=(uint8_t)preset_client.quick_reply_phase;
+                frost_wire_put32(reply+22,preset_client.quick_reply_revision);return 26;
+            }
+            return 10;
         }
         return 3;
     }

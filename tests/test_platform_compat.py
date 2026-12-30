@@ -10,9 +10,47 @@ import unittest
 ROOT=Path(__file__).resolve().parents[1]
 sys.path[:0]=[str(ROOT/'tools'),str(ROOT/'tests')]
 from host import build
-from platform_compat import patch_main
+from platform_compat import patch_main,patch_slot_editor,patch_audio_link
 from bank_export import bridge_request,bridge_reply,download_bank,request,STATUS
 from export_bank_midi import frame
+
+class FirmwareCompatTests(unittest.TestCase):
+    def test_patch_slot_editor_uses_current_platform_draw_callback(self):
+        source='int fw_draw(unsigned knob,int force)\n{\n    (void)knob;'
+        patched=patch_slot_editor(source)
+        self.assertIn('void fw_para_down(void){fw_para_push();}',patched)
+        self.assertIn('void fw_para_up(void){fw_para_release();}',patched)
+        self.assertIn('int fw_draw(int force)\n{',patched)
+        with self.assertRaises(ValueError):
+            patch_slot_editor(source.replace('unsigned knob,',''))
+
+    def test_patch_audio_link_leaves_one_handler_for_frost_ir_link(self):
+        source='void gp5_link_irq(void)\n{'
+        patched=patch_audio_link(source)
+        self.assertIn('void gp5_platform_link_irq(void)',patched)
+        self.assertNotIn('void gp5_link_irq(void)',patched)
+        with self.assertRaises(ValueError):
+            patch_audio_link(source.replace('gp5_link_irq','other'))
+
+class FlashPatchTests(unittest.TestCase):
+    def test_patch_flash_accepts_both_pinned_range_checks(self):
+        from platform_compat import patch_flash
+        checks=(
+            """static int in_store(uint32_t addr, unsigned len)
+{
+    return addr >= GP5_FLASH_STORE && len <= GP5_FLASH_STORE_SIZE && addr - GP5_FLASH_STORE <= GP5_FLASH_STORE_SIZE - len;
+}""",
+            """static int in_store(uint32_t addr, unsigned len)
+{
+    return addr >= WRITABLE && len <= WRITABLE_SIZE && addr - WRITABLE <= WRITABLE_SIZE - len;
+}""",
+        )
+        for original in checks:
+            patched=patch_flash(original)
+            self.assertIn('addr >= 0x13F000u && len <= 0x21000u',patched)
+            self.assertNotIn('addr >= WRITABLE',patched)
+            with self.assertRaises(ValueError):
+                patch_flash(original.replace('static int in_store(', 'static int in_storage('))
 
 class PlatformCompatTests(unittest.TestCase):
     @classmethod
@@ -28,11 +66,13 @@ class PlatformCompatTests(unittest.TestCase):
             self.assertIn('return (uint16_t)(((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3));',s)
             self.assertNotIn('gp5_flash_',s)
             self.assertNotIn('gp5_store_save(',s)
+            self.assertIn('proto_req[1] == 0x0D',s)
+            self.assertIn('proto_req[1] == 0x16',s)
             self.assertEqual(s.count('#include "bank_host.inc"'),int(profile=='generic'))
             self.assertIn('else fw_foot_release();',s)
             self.assertIn('else fw_para_release();',s)
     def test_changed_flash_panel_and_transport_fail_closed(self):
-        for old,new in [('cnt <= 64','cnt <= 63'),('0x36, 1, 0xA0','0x36, 1, 0xA1'),
+        for old,new in [('proto_req[1] == 0x09','proto_req[1] == 0x0B'),('0x36, 1, 0xA0','0x36, 1, 0xA1'),
                         ('uint32_t id, val;','uint32_t changed_id, val;')]:
             self.assertIn(old,self.original)
             with self.assertRaises(ValueError):patch_main(self.original.replace(old,new),'generic')
@@ -116,7 +156,7 @@ int range_ok(uint32_t a,unsigned n){return in_store(a,n);}
                          (0x15fffc,4,1),(0x15fffc,8,0),(0x13efff,4,0),(0x13e000,4096,0),(0x10000,4,0),(0x170000,4,0),
                          (0x13f000,0x21000,1),(0x13f000,0x21004,0),(0xfffffffc,8,0),(0,4,0)]:
             self.assertEqual(ok(a,n),want,(hex(a),n))
-        with self.assertRaises(ValueError):patch_flash(original.replace('GP5_FLASH_STORE_SIZE - len','GP5_FLASH_STORE_SIZE - len - 1'))
+        with self.assertRaises(ValueError):patch_flash(original.replace('static int in_store(', 'static int in_storage('))
     def test_actual_original_receiver_reproduces_swallowed_frame_and_idle_stall(self):
         original=(self.platform/'platform/dsp/responder.c').read_text()
         begin=original.index('        while (have >= 4u) {');end=original.index('\n    }\n}\n\nvoid default_handler',begin)
@@ -200,7 +240,9 @@ __declspec(dllexport) unsigned old_poll(void){
         original=(self.platform/'platform/dsp/audio.h').read_text()
         patched=patch_audio(original)
         self.assertLess(patched.index('REG(AIF + 0x00) = 0x8070741Bu;'),patched.index('frost_timing.last_end ='))
+        self.assertIn('#ifndef FROST_LINE_TEST\n            usb_audio_block(bl, br);\n#endif',patched)
         with self.assertRaises(ValueError):patch_audio(original.replace('fw_process(blk, bl, br);','changed_process(blk, bl, br);'))
+        with self.assertRaises(ValueError):patch_audio(original.replace('            usb_audio_block(bl, br);','            changed_usb_audio_block(bl, br);'))
         a=patched.index('        int32_t g = (int32_t)ST[24];')
         b=patched.index('\n    }\n#else',a)
         prefix='''#include <stdint.h>

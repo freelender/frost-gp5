@@ -190,6 +190,7 @@ static void globals_service(uint32_t now)
 /* Factory reset: erase the whole storage area (presets, AMP models, IRs, settings) in one go, which takes seconds.
  * The platform's LED code turns the footswitch red until a restart when the main loop is silent for a second (led.c),
  * so it hears from here after every piece. */
+unsigned fw_active(void);
 void led_set_effect(uint32_t on);
 static void globals_factory_erase(void)
 {

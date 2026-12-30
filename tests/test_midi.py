@@ -328,6 +328,7 @@ class MidiTests(live_tests.LiveHostTests):
         self.pc(100);quick();self.assertEqual(self.c.ge_current_preset(),5)
         self.assertEqual(self.host([0x7e,0x1d,2]),b'\x7e\x1d\x01');quick()
         status=self.host([0x7e,0x1c]);self.assertEqual(status[3:7],bytes([2,255,0,0]))
+        self.assertEqual(len(status),26);self.assertEqual(status[10],0);self.assertEqual(status[18],1)
         self.assertEqual(self.host([0x7e,0x1d,60]),b'\x7e\x1d\x00')
         self.assertEqual(self.host([0x7e,0x1d,30]),b'\x7e\x1d\x01');quick()             # the website loads empty places too
         self.assertEqual(self.host([0x7e,0x1c])[3],30);self.host([0x7e,0x1d,2]);quick()

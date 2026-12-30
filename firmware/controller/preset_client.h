@@ -8,10 +8,11 @@ enum { PRESET_IDLE,PRESET_DISCOVER,PRESET_ABORTING,PRESET_BEGINNING,
 typedef struct {
     uint8_t saved[FROST_QUICK_MAX_BYTES];
     uint32_t session,revision,next,crc,checksum,total;
+    uint32_t quick_reply_revision;
     unsigned state,profile,awaiting,pending,error;
     const uint32_t *snapshot;
     uint32_t fence;
-    unsigned quick_bytes,quick_failures,quick,quick_known,quick_caps;
+    unsigned quick_bytes,quick_failures,quick,quick_known,quick_caps,quick_reply_status,quick_reply_phase;
 } FrostPresetClient;
 static uint32_t client_crc_word(uint32_t crc,uint32_t value)
 {
@@ -22,7 +23,7 @@ static uint32_t client_crc_word(uint32_t crc,uint32_t value)
     return crc;
 }
 static void preset_client_init(FrostPresetClient *c)
-{c->state=PRESET_IDLE;c->quick_bytes=c->quick_failures=c->quick=c->quick_known=c->quick_caps=0;c->profile=c->awaiting=c->pending=c->error=0;c->session=c->revision=c->next=c->checksum=0;c->crc=UINT32_MAX;c->snapshot=0;c->fence=0;}
+{c->state=PRESET_IDLE;c->quick_bytes=c->quick_failures=c->quick=c->quick_known=c->quick_caps=c->quick_reply_status=c->quick_reply_phase=0;c->profile=c->awaiting=c->pending=c->error=0;c->session=c->revision=c->next=c->checksum=c->quick_reply_revision=0;c->crc=UINT32_MAX;c->snapshot=0;c->fence=0;}
 static uint32_t preset_client_word(const FrostPresetClient *c,unsigned index)
 {return c->snapshot?c->snapshot[index]:ram_bank_word(c->profile,index);}
 static int preset_client_begin(FrostPresetClient *c,FrostEditor *e,unsigned profile,const uint32_t *snapshot,uint32_t fence)
@@ -135,11 +136,16 @@ static int preset_client_reply(FrostPresetClient *c,FrostEditor *e,const uint8_t
         if(!p || n!=FROST_QUICK_REPLY_BYTES || p[0]!=0x4d || p[1]!=0x7f || p[2]!=n || p[3] ||
            frost_wire_get32(p+4)!=1u || frost_wire_get32(p+8)!=(c->state==PRESET_QUICK_PROBE?0u:frost_wire_get32(c->saved+8))){
             /* Silence/malformed replies are uncertain transport, not evidence
-             * of an old DSP. Keep the immutable probe/mutation for retry. */
-            if(c->quick_failures<2u)++c->quick_failures;
+             * of an old DSP. Keep mutations immutable for retry; the read-only
+             * capability probe can fall back after repeated failures. */
+            if(c->quick_failures<3u)++c->quick_failures;
+            if(c->state==PRESET_QUICK_PROBE && c->quick_failures>=3u){
+                c->quick=0;c->state=PRESET_DISCOVER;c->pending=0;c->quick_failures=0;
+            }
             return 0;
         }
         c->quick_failures=0;status=frost_wire_get32(p+12);revision=frost_wire_get32(p+16);phase=frost_wire_get32(p+20);floor=frost_wire_get32(p+24);
+        c->quick_reply_status=status;c->quick_reply_revision=revision;c->quick_reply_phase=phase;
         if(floor>e->token)e->token=floor;
         if(c->state==PRESET_QUICK_PROBE){
             if(status!=FROST_SLOT_APPLIED || revision!=c->revision){preset_client_finish(c,e,now,1);return 0;}

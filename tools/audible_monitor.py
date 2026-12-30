@@ -5,8 +5,8 @@ Run one bounded phase at a time while the person changes VOL by hand:
     python tools/audible_monitor.py --stage <line-test stage> --phase silence --seconds 20 --max-gain 0
     python tools/audible_monitor.py --stage <stage> --phase step1 --seconds 30 --max-gain 82
 
-Each poll reads 0x7f3b line status, 0x7f30 metrics, 0x7f35 output, 0x7f3a TX and
-0x7f37 RX. The phase stops early, printing the reason, on: a line latch flag,
+Each poll reads 0x7f3b line status, 0x7f30 metrics, 0x7f35 output, 0x7f36 input,
+0x7f3a TX and 0x7f37 RX. The phase stops early, printing the reason, on: a line latch flag,
 a chain fault, a new PCM rail/invalid frame, TX drops, RX
 errors, a wrong profile, or gain above --max-gain. The DSP reports its maximum
 gain (unity from 31z9; 0.25 on older builds) and silences on latches; this tool
@@ -22,7 +22,7 @@ from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
-import line_meter,output_meter,link_tx_meter,link_rx_meter  # noqa: E402
+import input_meter,line_meter,output_meter,link_tx_meter,link_rx_meter  # noqa: E402
 
 CAP=line_meter.CAP_Q16
 
@@ -39,15 +39,24 @@ def target(requested,cap=CAP):
 class Stop(Exception):
     """Hazard or limit; the message is what the person should do."""
 
+def select_ports(input_names,output_names):
+    ins=[name for name in input_names if 'GP-5' in name]
+    outs=[name for name in output_names if 'GP-5' in name]
+    if len(ins)!=1 or len(outs)!=1:
+        raise RuntimeError('Expected exactly one GP-5 MIDI input and output; found GP-5 inputs=%r outputs=%r; all inputs=%r outputs=%r'%
+                           (ins,outs,input_names,output_names))
+    return ins[0],outs[0]
+
 def poll(exchange,token,light=False):
     t=token
-    line=line_meter.decode(exchange(line_meter.request(t)),t)
+    line=line_meter.read(exchange,t)
     m=metrics(exchange(bytes.fromhex('307f0400')))
-    if light:return dict(line=line,metrics=m,output=None,tx=None,rx=None)
+    if light:return dict(line=line,metrics=m,output=None,input=None,tx=None,rx=None)
     out=output_meter.decode(exchange(output_meter.request(t+1)),t+1)
-    tx=link_tx_meter.decode(exchange(link_tx_meter.request(t+2)),t+2)
-    rx=link_rx_meter.decode(exchange(link_rx_meter.request(t+3)),t+3)
-    return dict(line=line,metrics=m,output=out,tx=tx,rx=rx)
+    inp=input_meter.decode(exchange(input_meter.request(t+2)),t+2)
+    tx=link_tx_meter.decode(exchange(link_tx_meter.request(t+3)),t+3)
+    rx=link_rx_meter.decode(exchange(link_rx_meter.request(t+4)),t+4)
+    return dict(line=line,metrics=m,output=out,input=inp,tx=tx,rx=rx)
 
 def check(sample,base,max_gain):
     line,m,out,tx,rx=(sample[k] for k in ('line','metrics','output','tx','rx'))
@@ -98,10 +107,12 @@ def main(argv=None):
     journal=a.journal_dir/('audible-%s.jsonl'%a.phase)
     with journal.open('x',encoding='utf-8') as f:
         def emit(v):f.write(json.dumps(dict(time_utc=datetime.datetime.now(datetime.timezone.utc).isoformat(),phase=a.phase,**v))+'\n');f.flush()
-        ins=[n for n in mido.get_input_names() if 'GP-5' in n];outs=[n for n in mido.get_output_names() if 'GP-5' in n]
-        emit(dict(event='ports',inputs=ins,outputs=outs))
-        if ins!=['GP-5 Open FW 0'] or outs!=['GP-5 Open FW 1']:raise SystemExit('Expected unique open GP-5 ports')
-        link=gp5tool.MidiLink(mido,mido.open_output(outs[0]),mido.open_input(ins[0]));time.sleep(.3)
+        all_ins=mido.get_input_names();all_outs=mido.get_output_names()
+        ins=[n for n in all_ins if 'GP-5' in n];outs=[n for n in all_outs if 'GP-5' in n]
+        emit(dict(event='ports',inputs=ins,outputs=outs,all_inputs=all_ins,all_outputs=all_outs))
+        try:input_port,output_port=select_ports(all_ins,all_outs)
+        except RuntimeError as exc:raise SystemExit(str(exc))
+        link=gp5tool.MidiLink(mido,mido.open_output(output_port),mido.open_input(input_port));time.sleep(.3)
         def exchange(payload):
             r=gp5_link.raw(link,payload,wait_ms=500)
             emit(dict(event='rpc',request=payload.hex(),status=None if r is None else r[0],reply=None if r is None else r[1].hex()))

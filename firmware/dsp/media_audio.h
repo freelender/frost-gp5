@@ -40,7 +40,7 @@ FROST_LARGE_ONLY __attribute__((noinline)) static void frost_media_output(const 
         uint32_t play=s->frame_ok?FROST_MEDIA_PLAY[i]:0u;
         float g=g0+(target-g0)*(float)(i+1u)*(1.0f/GP5_BLOCK);
         if(!(l>=-16.0f && l<=16.0f && r>=-16.0f && r<=16.0f))
-            {frost_output_count(&frost_output_meter.invalid);frost_line_latch(&line_output,FROST_LINE_INVALID); }
+            {frost_line_invalid_sample(&line_output,1u,i,l,r);frost_output_count(&frost_output_meter.invalid);frost_line_latch(&line_output,FROST_LINE_INVALID); }
         if(line_output.flags)l=r=0.0f;
         FROST_MEDIA_RECORD[i]=(int32_t)frost_media_record(l,r);
         l=l*g+frost_media_play(play,0);r=r*g+frost_media_play(play,1);
