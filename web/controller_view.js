@@ -98,7 +98,12 @@ export class ControllerView {
       <div class="ctlstage">
         <div class="ctlbody">
           <div class="ctlback" aria-hidden="true"><span>USB</span><span>USB HOST</span><span class="ctlswitch"><b>H</b> · <b>U</b></span></div>
-          <div class="ctlrow" role="group" aria-label="Footswitches" data-role="row"></div>
+          <div class="ctlrow" role="group" aria-label="Footswitches" data-role="row">
+            <div class="vr-ctl-screen" aria-hidden="true"><span data-role="vr-display">··</span></div>
+            <span class="vr-ctl-combo vr-ctl-e" aria-hidden="true">E</span>
+            <span class="vr-ctl-combo vr-ctl-f" aria-hidden="true">F</span>
+          </div>
+          <p class="vr-ctl-caption">Display preview · selected editing group, not live hardware readout</p>
           <div class="ctlpairs" role="group" aria-label="Two footswitches together" data-role="pairs"></div>
           <div class="ctlname" data-role="name">Chocolate Plus</div>
         </div>
@@ -531,6 +536,7 @@ export class ControllerView {
   render() {
     if (!this.root.querySelector('.ctlfs')) return;              // still being built
     const on = !!this.records;
+    this.q('vr-display').textContent = on ? String(this.group + 1).padStart(3,'0') : '···';
     this.status();
     this.root.querySelectorAll('.ctlfs').forEach((b, i) => {
       const [plate, sub, own] = on ? this.plate(i) : ['—', ''];

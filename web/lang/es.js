@@ -13,6 +13,10 @@
 export default {
   text: {
     // Copy saved effects between presets.
+    "Copy effect": "Copiar efecto",
+    "Copy effect · {}": "Copiar efecto · {}",
+    "Save the current preset before copying this effect.": "Guarda el preset actual antes de copiar este efecto.",
+    "Copy the selected saved effect to another inactive preset. Choose its destination block in the next step.": "Copia el efecto guardado seleccionado a otro preset inactivo. Elige su bloque de destino en el paso siguiente.",
     "Copy effects…": "Copiar efectos…",
     "Copy effects": "Copiar efectos",
     "Continue": "Continuar",

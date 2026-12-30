@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import { virtualRigArt, rigGraphic, virtualRig, paintRigValue, paintRigOn } from '../../web/virtual_rig.js';
+import { virtualRigArt, rigGraphic, virtualRig, paintRigValue, paintRigOn, rigStyle, ampProfile, cabProfile, virtualCabArt } from '../../web/virtual_rig.js';
 const catalog = async file => (JSON.parse(await fs.readFile(new URL('../../web/'+file, import.meta.url),'utf8'))).effects;
 for (const file of ['effects.json','effects-48k.json']) {
   const effects=Object.values(await catalog(file)), get=short=>effects.find(e=>e.short===short);
@@ -13,6 +13,19 @@ for (const file of ['effects.json','effects-48k.json']) {
   }
   for(const [short,n] of [['SQUASH',2],['HORSE',3],['UK-800',7],['TREM',3],['SPACE',4],['TAPE',3]]) {
     const art=virtualRigArt(get(short));assert.equal([...art.matchAll(/data-rig-pointer=/g)].length,n,short);
+  }
+  const families = [['NOISE','hinged'],['VIBE','vibe'],['HORSE','centaur'],['FACE','round'],['BIG PI','muff'],['GAIN','compact'],['SCREAM','ts'],['SPRING','rack'],['TAPE','tape']];
+  for(const [short,style] of families) {
+    assert.equal(rigStyle(get(short)),style,short);
+    assert.ok(virtualRigArt(get(short)).includes('data-rig-style="'+style+'"'),short);
+  }
+  for(const [short,style] of [['US-DLX','blackface-single-combo'],['US-DBL','blackface-twin-combo'],['CHIME','diamond-combo'],['JAZZ','silver-cone-combo'],['UK-800','gold-head'],['SL-100','soldano-head'],['CALI','diamond-head'],['BROWN','striped-head']]) {
+    assert.equal(ampProfile(get(short)),style);
+    assert.ok(virtualRigArt(get(short)).includes('data-amp-look="'+style+'"'));
+  }
+  for(const [name,n,size,style] of [['2X12 OPEN BACK',2,12,'neutral'],['1X12 TWEED',1,12,'tweed'],['4X12 MODERN',4,12,'modern'],['2X12 ALNICO',2,12,'neutral'],['Fender 1x12',1,12,'silver'],['Marshall 1960A',4,12,'british'],['Ampeg SVT-810',8,10,'bass'],['BUILT IN',0,0,'neutral'],['custom IR',0,0,'neutral']]) {
+    const cab=cabProfile(name);assert.equal(cab.count,n);assert.equal(cab.size,size);assert.equal(cab.finish,style);
+    assert.ok(virtualCabArt(name).includes('data-cab-count="'+n+'"'));
   }
   const eq=get('EQ-9'), art=virtualRigArt(eq);assert.ok(rigGraphic(eq));
   assert.equal([...art.matchAll(/data-rig-slider=/g)].length,eq.params.length);
