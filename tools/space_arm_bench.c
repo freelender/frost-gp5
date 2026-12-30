@@ -13,29 +13,66 @@
 #include "effects/reverbs/reverbs16.c"
 static FrostReverb16 bench_ws;
 static FrostReverbModel16 bench_rv;
-float bench_x[64],bench_y[64],bench_p[11],bench_side[64];
-float *frost_side=bench_side;unsigned frost_side_pos,frost_side_used,frost_stereo_output,frost_side_route_ok=1u,frost_side_slot;
-uint32_t bench_rng=1u;unsigned bench_t;
-void *memset(void *d,int c,unsigned n){unsigned char *p=d;while(n--)*p++=(unsigned char)c;return d;}
-void *memcpy(void *d,const void *s,unsigned n){unsigned char *p=d;const unsigned char *q=s;while(n--)*p++=*q++;return d;}
+float bench_x[64], bench_y[64], bench_p[11], bench_side[64];
+float *frost_side = bench_side;
+unsigned frost_side_pos, frost_side_used, frost_stereo_output, frost_side_route_ok = 1u,
+                                                               frost_side_slot;
+uint32_t bench_rng = 1u;
+unsigned bench_t;
+void *memset(void *d, int c, unsigned n)
+{
+    unsigned char *p = d;
+    while (n--) {
+        *p++ = (unsigned char)c;
+    }
+    return d;
+}
+void *memcpy(void *d, const void *s, unsigned n)
+{
+    unsigned char *p = d;
+    const unsigned char *q = s;
+    while (n--) {
+        *p++ = *q++;
+    }
+    return d;
+}
 void bench_reset(unsigned k)
 {
-    (void)k;memset(&bench_ws,0,sizeof bench_ws);bench_t=0;bench_rng=1u;
-    bench_rv.ws=&bench_ws;frost_16_rv6_reset(&bench_rv);
+    (void)k;
+    memset(&bench_ws, 0, sizeof bench_ws);
+    bench_t = 0;
+    bench_rng = 1u;
+    bench_rv.ws = &bench_ws;
+    frost_16_rv6_reset(&bench_rv);
 }
-/* kind 0: silence, 1: low chord (E2 B2 E3), 2: the chord plus a pick-like noise burst every 0.4 s. */
+/* kind 0: silence, 1: low chord (E2 B2 E3), 2: the chord plus a pick-like noise burst every 0.4 s.
+ */
 void bench_fill(unsigned kind)
 {
     unsigned i;
-    for(i=0;i<64u;++i,++bench_t){
-        float v=0.0f;
-        if(kind){
-            float t=(float)bench_t*(1.0f/48000.0f),a=82.41f*t,b=123.47f*t,c=164.81f*t;
-            v=0.12f*(frost_sin01(a-(float)(int)a)+0.8f*frost_sin01(b-(float)(int)b)+0.6f*frost_sin01(c-(float)(int)c));
-            if(kind==2 && bench_t%17640u<200u){bench_rng=bench_rng*1664525u+1013904223u;v+=0.2f*((float)(int32_t)bench_rng*(1.0f/2147483648.0f));}
+    for (i = 0; i < 64u; ++i, ++bench_t) {
+        float v = 0.0f;
+        if (kind) {
+            float t = (float)bench_t * (1.0f / 48000.0f), a = 82.41f * t, b = 123.47f * t,
+                  c = 164.81f * t;
+            v = 0.12f * (frost_sin01(a - (float)(int)a) + 0.8f * frost_sin01(b - (float)(int)b) +
+                         0.6f * frost_sin01(c - (float)(int)c));
+            if (kind == 2 && bench_t % 17640u < 200u) {
+                bench_rng = bench_rng * 1664525u + 1013904223u;
+                v += 0.2f * ((float)(int32_t)bench_rng * (1.0f / 2147483648.0f));
+            }
         }
-        bench_x[i]=v;
+        bench_x[i] = v;
     }
 }
-void bench_block(unsigned k){(void)k;frost_side_pos=frost_side_used=0;frost_16_rv6_block(&bench_rv,bench_x,bench_y,64u,bench_p);}
-void _start(void){for(;;);}
+void bench_block(unsigned k)
+{
+    (void)k;
+    frost_side_pos = frost_side_used = 0;
+    frost_16_rv6_block(&bench_rv, bench_x, bench_y, 64u, bench_p);
+}
+void _start(void)
+{
+    for (;;)
+        ;
+}
