@@ -1,6 +1,27 @@
 // The little drawings in the middle of the "Color" pedals: white line pictograms, one per effect (keys: effects.json short
 // codes), 48 x 48, drawn with the parent's stroke. First draft by OpenCode (DeepSeek), reviewed and fixed by hand.
+const graphicEq = levels => levels.map((y, i) => {
+  const x = 6 + 36 * i / (levels.length - 1);
+  const halfCap = Math.min(3, 9 / (levels.length - 1));
+  return `<path d="M${x} 11v26M${x - halfCap} ${y}h${2 * halfCap}"/>`;
+}).join('');
+
+const parametricEq = peaks => peaks.map((y, i) => {
+  const width = 36 / peaks.length;
+  const left = 6 + i * width, center = left + width / 2, right = left + width;
+  const quarter = width / 4;
+  return `<path d="M${left} 33C${left + quarter} 33 ${center - quarter} ${y} ${center} ${y}S${right - quarter} 33 ${right} 33"/>`;
+}).join('');
+
 export const ICONS = {
+  'EQ-3': graphicEq([19, 28, 16]),
+  'EQ-5': graphicEq([20, 18, 27, 16, 22]),
+  'EQ-7': graphicEq([25, 20, 16, 24, 29, 22, 18]),
+  'EQ-9': graphicEq([25, 19, 29, 21, 31, 17, 24, 20, 27]),
+  'PEQ-1': parametricEq([14]),
+  'PEQ-2': parametricEq([16, 11]),
+  'PEQ-3': parametricEq([19, 11, 16]),
+  LHSHELF: '<path d="M4 15h6c5 0 4 14 10 14h2"/><path d="M26 29h2c6 0 5-14 10-14h6"/>',
   GAIN: `<circle cx="24" cy="33" r="5" fill="none"/><line x1="24" y1="28" x2="24" y2="14" fill="none"/><polyline points="18,20 24,13 30,20" fill="none"/>`,
   GATE: `<line x1="12" y1="12" x2="12" y2="38" fill="none"/><line x1="36" y1="12" x2="36" y2="38" fill="none"/><line x1="12" y1="20" x2="36" y2="20" fill="none"/><line x1="12" y1="30" x2="36" y2="30" fill="none"/><line x1="12" y1="30" x2="36" y2="20" fill="none"/>`,
   EQ: `<line x1="16" y1="12" x2="16" y2="36" fill="none"/><line x1="24" y1="12" x2="24" y2="36" fill="none"/><line x1="32" y1="12" x2="32" y2="36" fill="none"/><line x1="12" y1="20" x2="20" y2="20" fill="none"/><line x1="20" y1="28" x2="28" y2="28" fill="none"/><line x1="28" y1="16" x2="36" y2="16" fill="none"/>`,
@@ -32,7 +53,6 @@ export const ICONS = {
   OCTAVE: `<circle cx="16" cy="34" r="4" fill="none"/><line x1="20" y1="34" x2="20" y2="14" fill="none"/><circle cx="32" cy="30" r="4" fill="none"/><line x1="36" y1="30" x2="36" y2="10" fill="none"/><line x1="20" y1="14" x2="36" y2="10" fill="none"/>`,
   SQUASH: `<path d="M11 28 Q11 18 24 18 Q37 18 37 28 Q37 38 24 38 Q11 38 11 28 Z" fill="none"/><line x1="24" y1="18" x2="24" y2="38" fill="none"/><circle cx="17" cy="12" r="2" fill="currentColor" stroke="none"/><circle cx="31" cy="9" r="1.5" fill="currentColor" stroke="none"/>`,
   BLEND: `<circle cx="18" cy="24" r="10" fill="none"/><circle cx="30" cy="24" r="10" fill="none"/><circle cx="24" cy="24" r="2" fill="currentColor" stroke="none"/>`,
-  'EQ-9': `<line x1="8" y1="13" x2="8" y2="36" fill="none"/><line x1="12" y1="13" x2="12" y2="36" fill="none"/><line x1="16" y1="13" x2="16" y2="36" fill="none"/><line x1="20" y1="13" x2="20" y2="36" fill="none"/><line x1="24" y1="13" x2="24" y2="36" fill="none"/><line x1="28" y1="13" x2="28" y2="36" fill="none"/><line x1="32" y1="13" x2="32" y2="36" fill="none"/><line x1="36" y1="13" x2="36" y2="36" fill="none"/><line x1="40" y1="13" x2="40" y2="36" fill="none"/><polyline points="8,25 12,19 16,29 20,21 24,31 28,17 32,24 36,20 40,27" fill="none"/>`,
   NOISE: `<polygon points="8,20 16,20 26,12 26,36 16,28 8,28" fill="none"/><line x1="32" y1="19" x2="40" y2="29" fill="none"/><line x1="40" y1="19" x2="32" y2="29" fill="none"/>`,
   NAM: `<rect x="8" y="16" width="32" height="22" rx="4" fill="none"/><circle cx="24" cy="27" r="7" fill="none"/><rect x="17" y="11" width="9" height="5" rx="1" fill="none"/><circle cx="35" cy="20" r="1.8" fill="currentColor" stroke="none"/>`,
   DROP: `<circle cx="24" cy="12" r="3.5" fill="none"/><line x1="24" y1="16" x2="24" y2="38" fill="none"/><line x1="15" y1="21" x2="33" y2="21" fill="none"/><path d="M14 30 A10 10 0 0 0 34 30" fill="none"/>`,

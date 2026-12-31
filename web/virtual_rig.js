@@ -1,5 +1,6 @@
 // Optional Virtual Rig artwork. This is a presentation layer only: the Frost
 // workbench owns every live control, value, state and editing operation.
+import { graphicBandIndex, graphicBandLabel } from './eq_models.js?v=1.21.24';
 export const virtualRig = () => typeof document !== 'undefined' && document.documentElement?.dataset?.appearance === 'virtual-rig';
 const familyPaint = ['#b76828','#a93637','#466c45','#e4e4df','#326b6a','#953d35','#4a5057','#363a40','#5f8041'];
 // Reference silhouettes and finishes follow the manufacturer's product pages
@@ -117,6 +118,11 @@ const fraction = (p, value) => Math.max(0, Math.min(1, ((Number.isFinite(value) 
 const angle = (p, v) => -135 + 270 * fraction(p, v);
 const graphic = e => /^EQ-\d+$/.test(e.short) || /GRAPHIC EQ/i.test(e.name || '');
 let serial = 0;
+/** A graphic EQ's band is named after its frequency, which INSTR (GTR / BASS) moves on EQ-3, EQ-5 and EQ-7. */
+const bandName = (eff, vals, i) => {
+  const band = eff.eq_bass_bands ? graphicBandIndex(eff, i) : -1;
+  return band >= 0 ? graphicBandLabel(eff, vals, band) : eff.params[i].name;
+};
 
 function defs(id, color) {
   return `<defs>
@@ -328,10 +334,11 @@ function hardware(eff, vals, id,name='',cabName='') {
       ${screw(80,164,id)}${ports(27,133,107,id)}</g>`;
   }
   if (eq || style === "graphic" && ps.length > 4 && ps.every(p=>!p.labels)) {
-    const w = 136/Math.max(ps.length,1);
+    // Switches (INSTR) are not sliders; each slider keeps its own parameter number.
+    const sliders = ps.map((p,i)=>({p,i})).filter(({p})=>!p.labels), w = 136/Math.max(sliders.length,1);
     return `<rect x="5" y="20" width="150" height="140" rx="7" fill="url(#rig-metal-${id})" stroke="#858b90" stroke-width="1.4"/>
       <rect x="11" y="27" width="138" height="84" rx="2" fill="url(#rig-tolex-${id})" stroke="#606267" stroke-width=".8"/>
-      ${ps.map((p,i)=>{ const x=12+w*(i+.5), y=42+53*(1-fraction(p,vals[i]));return `${label(x,36,p.name,5.5,'#f4f2eb',w-2)}<rect x="${x-1.6}" y="41" width="3.2" height="56" rx="1.6" fill="#070808" stroke="#464747" stroke-width=".5"/><rect data-rig-slider="${i}" x="${x-3.2}" y="${y}" width="6.4" height="6" rx="1" fill="#62b7f4" stroke="#dcefff" stroke-width=".55"/>`;}).join('')}
+      ${sliders.map(({p,i},j)=>{ const x=12+w*(j+.5), y=42+53*(1-fraction(p,vals[i]));return `${fittedText(x,36,bandName(eff,vals,i),5.5,'#f4f2eb',w-2,{extra:` data-rig-band="${i}"`})}<rect x="${x-1.6}" y="41" width="3.2" height="56" rx="1.6" fill="#070808" stroke="#464747" stroke-width=".5"/><rect data-rig-slider="${i}" x="${x-3.2}" y="${y}" width="6.4" height="6" rx="1" fill="#62b7f4" stroke="#dcefff" stroke-width=".55"/>`;}).join('')}
       ${gearTitle(80,126,short,13,'#18191a','graphic')}${foot(80,144,id)}${ports(5,155,103,id)}`;
   }
   if(style==='wah' && short==='WAH') {
@@ -450,6 +457,15 @@ export function paintRigValue(svg, eff, i, v) {
   if(k) { const old=k.getAttribute('transform').match(/^rotate\([^ ]+ ([^ ]+) ([^)]+)\)$/);if(old)k.setAttribute('transform',`rotate(${angle(p,v)} ${old[1]} ${old[2]})`); }
   const s = svg.querySelector(`[data-rig-slider="${i}"]`);
   if(s) s.setAttribute('y',42+53*(1-fraction(p,v)));
+}
+/** Name the drawn EQ bands again after INSTR changed. */
+export function paintRigBands(svg, eff, vals) {
+  svg?.querySelectorAll('[data-rig-band]').forEach(t => {
+    const name = bandName(eff, vals, Number(t.dataset.rigBand));
+    if (t.textContent === name) return;
+    const fit = fitRigLabel(name, 5.5, Number(t.dataset.fitWidth));
+    t.textContent = name; t.setAttribute('font-size', fit.size); t.setAttribute('textLength', fit.width.toFixed(2));
+  });
 }
 export const paintRigOn = (svg,on)=>svg?.classList.toggle('virtual-gear-off',!on);
 export const rigGraphic = eff => !!eff && graphic(eff);

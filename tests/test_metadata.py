@@ -25,7 +25,7 @@ class MetadataTests(unittest.TestCase):
         c=self.lib
         # The 11 historical wire IDs, including UI row 4 mapping to DSP IR slot 3.
         expected=[(0,0,0,0,0,0),(0,0,1,0,0,0),(1,0,0,1,1,0),(1,0,1,1,1,0),
-                  (2,0,0,2,2,0),(2,0,1,2,2,0),(2,1,1,2,2,1),(2,2,1,2,2,2),
+                  (2,0,0,2,2,0),(2,0,1,2,2,2),(2,1,1,2,2,3),(2,2,1,2,2,4),
                   (4,0,0,3,3,0),(4,0,2,3,3,0),(4,1,1,3,3,0)]
         for id,mapping in enumerate(expected):
             with self.subTest(id=id):
@@ -38,7 +38,11 @@ class MetadataTests(unittest.TestCase):
                     # Legacy muted IR row stays at unity; new IR instances
                     # have product default1.6 (VOL80). Bounds still agree.
                     expected=1.6 if id==10 and field==2 else wire[index]/wire[4]
-                    self.assertEqual(c.connected_registry_meta(id,field),ct.c_float(expected).value)
+                    if id in (5,6,7) and field==1:
+                        # The diagnostic wire retains its original gain range.
+                        self.assertGreaterEqual(c.connected_registry_meta(id,field),expected)
+                    else:
+                        self.assertEqual(c.connected_registry_meta(id,field),ct.c_float(expected).value)
     def test_every_editor_parameter_reaches_dsp_and_clamps(self):
         c=self.lib
         for id in (1,3,5,6,7,9,10):

@@ -56,7 +56,8 @@ class GlobalSettingsTests(unittest.TestCase):
         settings_nav.turn_to(c,4);c.ge_press();self.assertEqual((c.ge_settings_menu(),c.ge_settings_pos()),(0,2))   # on FOOTSWITCH
         settings_nav.top(c);settings_nav.turn_to(c,0);c.ge_press();settings_nav.turn_to(c,4);c.ge_press()
         self.assertEqual(c.ge_settings_menu(),4)
-        self.assertEqual([(settings_nav.turn_to(c,p),c.ge_settings_row())[1] for p in range(4)],[N.EQ_BASS,N.EQ_MIDDLE,N.EQ_TREBLE,N.BACK])
+        self.assertEqual([(settings_nav.turn_to(c,p),c.ge_settings_row())[1] for p in range(12)],
+                         [N.EQ_POWER,N.EQ_SHELVES,N.EQ_Q1,N.EQ_F1,N.EQ_BASS,N.EQ_Q2,N.EQ_F2,N.EQ_MIDDLE,N.EQ_Q3,N.EQ_F3,N.EQ_TREBLE,N.BACK])
         c.ge_press();self.assertEqual((c.ge_settings_menu(),c.ge_settings_pos()),(1,4))   # BACK -> AUDIO, on GLOBAL EQ
         c.ge_foot();self.assertEqual((c.ge_settings_menu(),c.ge_settings_pos()),(0,0))    # footswitch -> top, on AUDIO
         self.assertEqual(c.ge_view(),SETTINGS);self.assertEqual(c.ge_paint(),0)
@@ -229,7 +230,8 @@ class GlobalSettingsTests(unittest.TestCase):
         self.open_settings();self.go_row(VERSION);self.assertEqual(c.ge_paint(),0)
     def test_output_eq_clamps_persists_and_reconciles_to_dsp(self):
         c=self.lib;self.open_settings()
-        self.set_value(EQ_BASS,-50);self.set_value(EQ_MIDDLE,50);self.set_value(EQ_TREBLE,6)
+        self.set_value(settings_nav.EQ_POWER,1)
+        self.set_value(EQ_BASS,-150);self.set_value(EQ_MIDDLE,150);self.set_value(EQ_TREBLE,60)
         self.leave();self.blocks();self.settle();self.blocks()
         self.assertEqual([c.ge_global_eq(i) for i in range(3)],[-12,12,6])
         self.assertEqual([c.ge_dsp_eq(i) for i in range(3)],[-12,12,6])

@@ -29,7 +29,7 @@ static int expected(const Parameter *p,unsigned v,int expression)
  if(x<p->minimum)x=p->minimum;if(x>p->maximum)x=p->maximum;if(x<p->maximum && p->step>1)x=p->minimum+floor((x-p->minimum+p->step/2)/p->step)*p->step;return (int)(x>p->maximum?p->maximum:x);}
 int main(int c,char **v)
 {
- static const uint8_t full[9]={FROST_GATE,FROST_AUTOWAH,FROST_DYNACOMP,FROST_TS,FROST_NAM,FROST_EQ,FROST_CHORUS,FROST_DELAY,FROST_RV6};
+ static const uint8_t full[9]={FROST_GATE,FROST_AUTOWAH,FROST_DYNACOMP,FROST_TS,FROST_NAM,FROST_PEQ1,FROST_CHORUS,FROST_DELAY,FROST_RV6};
  unsigned i,k;FILE *h=fopen(v[1],"rb");(void)c;ts_capn=(unsigned)fread(ts_cap,1,sizeof ts_cap,h);fclose(h);
  ge_init();host_load_budget=211000u;settle();settle();
  for(i=0;i<9;++i)type(i,FROST_EMPTY);

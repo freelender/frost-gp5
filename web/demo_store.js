@@ -2,8 +2,9 @@
 // preset list, Save and Compare can be tried without a pedal. Presets are real nine-slot (version 3) records
 // (the layout store.js describes), kept in this page's memory only: nothing here reaches a pedal
 // or any storage, and a reload starts again from the seed below.
-import { crc32 } from './pedal.js?v=1.21.22';
-import { PRESETS, checkPreset, isNativePreset, nativeNam, presetName, renamePreset, recordSlots, recordStride, samePresetRecord } from './store.js?v=1.21.22';
+import { crc32 } from './pedal.js?v=1.21.24';
+import { storedValues } from './gain_filters.js?v=1.21.24';
+import { PRESETS, checkPreset, isNativePreset, nativeNam, presetName, renamePreset, recordSlots, recordStride, samePresetRecord } from './store.js?v=1.21.24';
 
 const EMPTY = 255, IR = 3, SLOTS = 9;   // the demo is a nine-slot pedal (sim.js): blocks 7 to 9 start empty
 const b64enc = b => { let s = ''; for (const x of b) s += String.fromCharCode(x); return btoa(s); };
@@ -86,9 +87,9 @@ export class DemoStore {
     this.records = new Map();
     SEED.forEach(([name, blocks, cabAt = {}], i) => {
       const full = [...blocks, ...Array(SLOTS - blocks.length).fill([EMPTY, 0, {}])];
-      const values = full.map(([t, , set]) => (catalog.effects[t]?.params || []).map(p => set[p.name] ?? p.initial));
+      const values = full.map(([t, , set]) => storedValues(t, (catalog.effects[t]?.params || []).map(p => set[p.name] ?? p.initial), catalog));
       const cabs = full.map((b, s) => (b[0] === IR ? cabAt[s] || 0 : 0));
-      this.records.set(i, buildPresetRecord(name, { types: full.map(b => b[0]), enabled: full.map(b => b[1]), values, order: [...Array(SLOTS).keys()], cabs }));
+      this.records.set(i, buildPresetRecord(name, { native: catalog.rate === 48000, types: full.map(b => b[0]), enabled: full.map(b => b[1]), values, order: [...Array(SLOTS).keys()], cabs }));
     });
   }
   // Synchronous access for the simulated pedal (sim.js).

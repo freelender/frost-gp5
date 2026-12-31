@@ -76,6 +76,7 @@
 #include "../effects/pad/pad.h"
 #include "../effects/harmny/harmny.h"
 #include "../effects/basseq/basseq.h"
+#include "../effects/parametric_eq/parametric_eq.h"
 #include "../effects/antdly/antdly.h"
 #include "../effects/hlpf/hlpf.h"
 #include "../effects/gain/gain.h"
@@ -188,6 +189,8 @@ typedef union {
     FrostPad pad;             /* effects/pad (ring first: the delay ring, as TAPE) */
     FrostHarmny harmny;       /* effects/harmny (ring first: the modulation ring) */
     FrostBassEq basseq;       /* effects/basseq */
+    FrostParametricEq parametric_eq;
+    FrostGraphicEq graphic_eq;
 
 } FrostEffectState;
 #if defined(__arm__)

@@ -11,9 +11,9 @@
 // with their name, tempo and original bytes, so they are still here next visit. A loop's tempo comes from its
 // file name ("80 BPM") when it has one, otherwise it is estimated from its length (whole 4/4 bars, closest
 // to 100 BPM) and can be corrected by hand. The tempo itself is the app-wide one (web/tempo.js).
-import { MetronomeScheduler, DEFAULT_BPM, DEFAULT_BEATS, DEFAULT_VOLUME, DEFAULT_LOOP_VOLUME, addTap, tapTempoBpm, normalizeSettings, clampBpm, clampLoopBpm, clampVolume, guessLoopBpm, effectiveLoopTiming, supportsSinkId, LOOP_MODE_FOLLOW_BPM, LOOP_MODE_FOLLOW_LOOP } from './metronome.js?v=1.21.22';
-import { tempo as globalTempo } from './tempo.js?v=1.21.22';
-import { DRUM_PATTERNS as DRUM_LIBRARY, renderPattern, wavBytes } from './drum_patterns.js?v=1.21.22';
+import { MetronomeScheduler, DEFAULT_BPM, DEFAULT_BEATS, DEFAULT_VOLUME, DEFAULT_LOOP_VOLUME, addTap, tapTempoBpm, normalizeSettings, clampBpm, clampLoopBpm, clampVolume, guessLoopBpm, effectiveLoopTiming, supportsSinkId, LOOP_MODE_FOLLOW_BPM, LOOP_MODE_FOLLOW_LOOP } from './metronome.js?v=1.21.24';
+import { tempo as globalTempo } from './tempo.js?v=1.21.24';
+import { DRUM_PATTERNS as DRUM_LIBRARY, renderPattern, wavBytes } from './drum_patterns.js?v=1.21.24';
 const libId = entry => `pattern:${entry.name}`;
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -178,11 +178,12 @@ export class MetronomeView {
       this.hooks.toast?.(`Could not use that output: ${err.message || err}`, 'bad');
     }
   }
-  /** A user's BPM edit overrides the loop's native tempo. Retain the pattern's original record and
+  /** A BPM edit on this page overrides the picked loop's native tempo; one made on another page (publish false),
+   *  or with no loop picked, leaves the loop mode as chosen. Retain the pattern's original record and
    *  regenerate synthesized drums at the requested tempo rather than pitch-shifting them. */
   setTempo(value, publish = true) {
     const bpm = clampBpm(value);
-    this.loopMode = LOOP_MODE_FOLLOW_BPM;
+    if (publish && this.selectedLoop()) this.loopMode = LOOP_MODE_FOLLOW_BPM;
     const rec = this.selectedLoop(), original = this.loopBuffers.get(rec?.id);
     if (this.scheduler.loop) {
       const options = rec && original && this._scheduledLoopId === rec.id ? this.loopOptions(rec, original, bpm) : { mode: this.loopMode };

@@ -21,7 +21,7 @@ class ChainTests(unittest.TestCase):
         def setup():
             c.lib.chain_init()
             for e in range(3):self.assertEqual(c.lib.chain_enable(e,1),1)
-            for e,p,v in [(0,0,2.),(1,0,.02),(2,0,1.5),(2,1,.5),(2,2,.3)]:self.assertEqual(c.lib.chain_set(e,p,v),1)
+            for e,p,v in [(0,0,2.),(1,0,.02),(2,2,1.5),(2,3,.5),(2,4,.3)]:self.assertEqual(c.lib.chain_set(e,p,v),1)
         setup();expected=c.process(x);setup();actual=[]
         for i in range(0,len(x),37):actual.extend(c.process(x[i:i+37]))
         self.assertEqual(expected,actual)

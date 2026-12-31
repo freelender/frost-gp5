@@ -274,5 +274,15 @@ view._onGlobalTempo(60);
 assert.equal(view.settings.bpm, 60);
 near(view.scheduler.loop.buffer.duration, 4, 'global tempo is reflected in the drum buffer');
 view.loopMode = LOOP_MODE_FOLLOW_LOOP;
+view.scheduler.updateLoop(view.loopOptions(rec, original));
+view._onGlobalTempo(130);
+assert.equal(view.loopMode, LOOP_MODE_FOLLOW_LOOP, 'a tempo set on another page keeps Follow the loop');
+assert.equal(view.settings.bpm, rock.bpm);
+const free = Object.create(MetronomeView.prototype);
+Object.assign(free, { loopMode: LOOP_MODE_FOLLOW_LOOP, selectedLoopId: null, loops: [], loopBuffers: new Map(),
+  tempoStore: createTempoStore({storage: null}), scheduler: new MetronomeScheduler(), save() {}, showSettings() {}, q() { return {}; } });
+free._onGlobalTempo(130); assert.equal(free.settings.bpm, 130);
+free.setTempo(90); assert.equal(free.settings.bpm, 90);
+assert.equal(free.loopMode, LOOP_MODE_FOLLOW_LOOP, 'a tempo set with no pattern picked keeps the mode');
 assert.equal(view.loopOptions(rec, original).buffer, original, 'native mode restores the original sample');
 delete globalThis.AudioBuffer;

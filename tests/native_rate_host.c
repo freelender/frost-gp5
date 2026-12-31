@@ -28,7 +28,7 @@ API int rate_levels(unsigned type,unsigned setting,float *db)
     if(!frost_chain_configure(&chain,types,FROST_SLOTS))return -1;
     frost_chain_enable(&chain,0,1);
     if(setting)for(k=0;k<e->parameter_count;++k){
-        const FrostParameter *q=&e->parameters[k];float v=q->minimum+(((k^setting)&1u)?0.85f:0.3f)*(q->maximum-q->minimum);
+        const FrostParameter *q=&e->parameters[k];float v=q->minimum+(((frost_graphic_stored(type,k)^setting)&1u)?0.85f:0.3f)*(q->maximum-q->minimum);
         frost_chain_set(&chain,0,k,q->maximum-q->minimum<20.0f && q->maximum==(float)(int)q->maximum?(float)(int)(v+0.5f):v);
     }
     for(i=0;i<2*RATE;i+=64)frost_chain_process_guarded(&chain,in+i,out+i,64,0);

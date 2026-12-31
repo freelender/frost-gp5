@@ -1,6 +1,8 @@
+#include <string.h>
 #include "dynamics.h"
 #include "../common/frost_dsp.h"
 #include "../common/frost_bass.h"
+#include "../common/df2t_bell.h"
 #include "../../engine/hot_code.h"
 #include "../../engine/overlay_far_on.h"
 static float time_coef(float ms){return 1.0f/(1.0f+ms*0.001f*FROST_FS);}
@@ -79,48 +81,117 @@ FROST_HOT FROST_NOINLINE FROST_OVL(compplus) void frost_compplus_block(void *sta
 }
 FROST_HOT FROST_NOINLINE FROST_OVL(compplus) float frost_compplus_sample(FrostCompPlus *s,float x,const float *p)
 {float y;frost_compplus_block(s,&x,&y,1u,p,0);return y;}
-/* Nine octave bands, 62.5 Hz..16 kHz, plus +/-15 dB output level.
- * Regalia-Mitra sections: H = (1+K)/2 + (1-K)/2 * A(z), using fixed
- * one-octave lattice allpasses. Each isolated band gives exactly its dB
- * setting at its centre. The nine-band state fits the existing slot union:
- * band gains are cached; output gain is computed once per block. */
+/* Octave-spaced bells with a high shelf at 16 kHz. */
 const float frost_ge9_centres[FROST_GE9_BANDS]={62.5f,125.0f,250.0f,500.0f,1000.0f,2000.0f,4000.0f,8000.0f,16000.0f};
-static const float ge9_k[FROST_GE9_BANDS][2]={
-    {-0.999966534f,0.994231665f},
-    {-0.999866138f,0.988496412f},
-    {-0.999464587f,0.977123644f},
-    {-0.997858923f,0.954758777f},
-    {-0.991444861f,0.911473725f},
-    {-0.965925826f,0.830118681f},
-    {-0.866025404f,0.684545062f},
-    {-0.5f,0.440777309f},
-    {0.5f,0.0449479067f}};
+static const volatile float ge9_bands[][2] FROST_XRODATA={
+    {0.004090638251f,0.9702761557f},
+    {0.008181413404f,0.9703109639f},
+    {0.01636392214f,0.9704502154f},
+    {0.03273661041f,0.9710075206f},
+    {0.06554346282f,0.9732415389f},
+    {0.1316524976f,0.982255052f},
+    {0.2679491924f,1.019593003f},
+    {0.5773502692f,1.192841889f}
+};
+#define FROST_EQ9_SHELF_G 1.732050808f
+#define FROST_EQ9_SHELF_INVERSE_Q 1.41421356237f
 void frost_ge9_reset(FrostGE9 *s)
-{unsigned i;for(i=0;i<FROST_GE9_BANDS;++i)s->s[i][0]=s->s[i][1]=0.0f;for(i=0;i<FROST_GE9_BANDS;++i){s->db[i]=0.0f;s->k[i]=1.0f;}}
-/* 9-slot work: one call per block. The knob check runs once, then each band runs over
- * the whole block with its state and coefficients in registers (the bands are a plain
- * cascade, so the order of operations per sample is unchanged: bit-identical). The
- * per-sample entry is a one-sample block (one copy of the model in the overlay). */
-FROST_HOT FROST_NOINLINE FROST_OVL(ge9) void frost_ge9_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start)
+{memset(s,0,sizeof(*s));}
+
+/* Each size uses its existing gain units and coefficient refresh interval. */
+static FROST_NOINLINE FROST_OVL(ge9)
+void ge9_prepare(FrostGE9 *s,const float *gain)
 {
-    FrostGE9 *s=(FrostGE9 *)state;unsigned i,f;(void)p_start;
-    for(i=0;i<FROST_GE9_BANDS;++i){union {float f;uint32_t u;} a,b;a.f=p[i];b.f=s->db[i];
-        if(a.u!=b.u){s->db[i]=p[i];s->k[i]=frost_db_to_gain(p[i]);}}
-    for(f=0;f<n;++f)y[f]=x[f];
-    for(i=0;i<FROST_GE9_BANDS;++i){
-        const float k1=ge9_k[i][0],k2=ge9_k[i][1],K=s->k[i],g0=0.5f*(1.0f+K),g1=0.5f*(1.0f-K);float s0=s->s[i][0],s1=s->s[i][1];
-        for(f=0;f<n;++f){
-            float xv=y[f],v,u,a;
-            v=xv-k2*s1;u=v-k1*s0;
-            a=k2*v+s1;
-            s1=k1*u+s0;s0=u;
-            y[f]=g0*xv+g1*a;
+    for(unsigned i=0;i<FROST_GE9_BANDS;++i){
+        if(s->tick && gain[i]==s->gain[i])continue;
+        s->gain[i]=gain[i];
+        s->amplitude[i]=frost_db_to_gain(gain[i]*(i==8u?0.25f:0.5f));
+    }
+}
+
+static inline __attribute__((always_inline))
+FrostDf2tBell ge9_bell(const FrostGE9 *s,unsigned band)
+{
+    return frost_df2t_bell_prepare(ge9_bands[band][0],ge9_bands[band][1],s->amplitude[band]);
+}
+
+static inline __attribute__((always_inline))
+void ge9_finish(FrostGE9 *s,float *y,unsigned n,const float *p)
+{
+    const float level=frost_db_to_gain(p[0]);
+    const float root=s->amplitude[8],A=root*root;
+    const float k=FROST_EQ9_SHELF_INVERSE_Q;
+    const FrostEqCoefficients c=frost_eq_prepare(FROST_EQ9_SHELF_G,k,A,root,2u);
+    const float gg=c.g*c.g,band=c.a*c.m1*c.g,low=c.a*c.m2*gg;
+    const float b0=low+band,b1=2.0f*low,b2=low-band;
+    const float a1=2.0f*c.a*(gg-1.0f),a2=1.0f-2.0f*c.a*c.g*k;
+    float z1=s->s[8][0],z2=s->s[8][1];
+    /* DF2T for the shelf's band-pass and low-pass mix, plus dry gain. */
+    for(unsigned i=0;i<n;++i){
+        const float x=y[i],filtered=b0*x+z1;
+        z1=b1*x+z2-a1*filtered;
+        z2=b2*x-a2*filtered;
+        y[i]=frost_rail((c.m0*x+filtered)*level,12.0f);
+    }
+    s->s[8][0]=z1;s->s[8][1]=z2;
+}
+
+static inline __attribute__((always_inline)) void ge9_process(FrostGE9 *s,const float *x,float *y,unsigned n,const float *p)
+{
+    unsigned i,f;
+    const unsigned bells=8u;
+    if(n==1u){
+        float in=x[0];
+        for(i=0;i<bells;++i){
+            const float g=ge9_bands[i][0];
+            in=frost_df2t_bell_sample(in,&s->s[i][0],&s->s[i][1],g,ge9_bell(s,i));
         }
+        y[0]=in;
+        ge9_finish(s,y,n,p);
+        return;
+    }
+    for(f=0;f<n;++f)y[f]=x[f];
+    /* Keep the intermediate sample in registers across two consecutive bells. */
+    for(i=0;i+1u<bells;i+=2u){
+        const float g=ge9_bands[i][0],h=ge9_bands[i+1u][0];
+        const FrostDf2tBell first=ge9_bell(s,i),second=ge9_bell(s,i+1u);
+        float z0=s->s[i][0],z1=s->s[i][1],w0=s->s[i+1u][0],w1=s->s[i+1u][1];
+        for(f=0;f<n;++f){
+            const float v=frost_df2t_bell_sample(y[f],&z0,&z1,g,first);
+            y[f]=frost_df2t_bell_sample(v,&w0,&w1,h,second);
+        }
+        s->s[i][0]=z0;s->s[i][1]=z1;
+        s->s[i+1u][0]=w0;s->s[i+1u][1]=w1;
+    }
+    for(;i<bells;++i){
+        const float g=ge9_bands[i][0];
+        const FrostDf2tBell bell=ge9_bell(s,i);
+        float s0=s->s[i][0],s1=s->s[i][1];
+        for(f=0;f<n;++f)y[f]=frost_df2t_bell_sample(y[f],&s0,&s1,g,bell);
         s->s[i][0]=s0;s->s[i][1]=s1;
     }
-    {const float kl=frost_db_to_gain(p[FROST_GE9_BANDS]);for(f=0;f<n;++f)y[f]=frost_rail(y[f]*kl,12.0f);}
+    ge9_finish(s,y,n,p);
 }
-FROST_HOT FROST_NOINLINE FROST_OVL(ge9) float frost_ge9_sample(FrostGE9 *s,float x,const float *p)
+FROST_HOT FROST_NOINLINE FROST_OVL(ge9) static void ge9_block(FrostGE9 *s,const float *x,float *y,unsigned n,const float *p)
+{
+    unsigned pos=0;
+    const unsigned period=64u;
+    while(pos<n){
+        const unsigned phase=s->tick&(period-1u);
+        unsigned count=period-phase;
+        if(count>n-pos)count=n-pos;
+        if(!phase)ge9_prepare(s,p+1u);
+        ge9_process(s,x+pos,y+pos,count,p);
+        s->tick+=count;pos+=count;
+        if(!(s->tick&63u))for(unsigned i=0;i<FROST_GE9_BANDS;++i)for(unsigned j=0;j<2u;++j)
+            if(frost_absf(s->s[i][j])<1e-20f)s->s[i][j]=0.0f;
+    }
+}
+FROST_HOT FROST_NOINLINE FROST_OVL(ge9)
+void frost_ge9_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start)
+{(void)p_start;ge9_block(state,x,y,n,p);}
+FROST_HOT FROST_NOINLINE FROST_OVL(ge9)
+float frost_ge9_sample(FrostGE9 *s,float x,const float *p)
 {float y;frost_ge9_block(s,&x,&y,1u,p,0);return y;}
 /* NS-2-style suppressor with an internal sidechain: the detector reads a
  * 100 Hz high-passed copy of the block input (rumble does not hold it open),

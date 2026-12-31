@@ -2,15 +2,14 @@
 #include "../engine/chain.h"
 #include "../effects/gain/gain.h"
 #include "../effects/noise_gate/noise_gate.h"
-#include "../effects/eq/eq.h"
 #define frost_gainboost_sample original_gain_sample
 #define frost_gate_sample original_gate_sample
-#define frost_eq_sample original_eq_sample
+#define frost_ge3_sample original_eq_sample
 #define frost_ir_sample original_ir_sample
 #define frost_overdrive_sample original_overdrive_sample
 #include "../effects/gain/gain.c"
 #include "../effects/noise_gate/noise_gate.c"
-#include "../effects/eq/eq.c"
+#include "../effects/parametric_eq/parametric_eq.c"
 #include "../effects/cabinet_ir/ir.c"
 #include "../effects/overdrive/overdrive.c"
 #include "../effects/delay/delay.c"
@@ -92,7 +91,7 @@
 #include "../effects/amp_heads/amp_heads.c"
 #undef frost_gainboost_sample
 #undef frost_gate_sample
-#undef frost_eq_sample
+#undef frost_ge3_sample
 #undef frost_ir_sample
 #undef frost_overdrive_sample
 static FrostChain chains[2];
@@ -102,8 +101,8 @@ float frost_overdrive_sample(FrostOverdrive *s,float x,const float *p)
 float frost_gainboost_sample(FrostGainBoost *s,float x,const float *p){++calls[active][FROST_GAIN];return original_gain_sample(s,x,p);}
 float frost_gate_sample(float x,float threshold,float *envelope,float *gain,uint32_t *open)
 {++calls[active][FROST_GATE];return original_gate_sample(x,threshold,envelope,gain,open);}
-float frost_eq_sample(float x,const float *gains,float *low,float *high_low)
-{++calls[active][FROST_EQ];return original_eq_sample(x,gains,low,high_low);}
+float frost_ge3_sample(FrostGraphicEq *s,float x,const float *p)
+{++calls[active][FROST_EQ];return original_eq_sample(s,x,p);}
 float frost_ir_sample(FrostIR *s,float x)
 {
     unsigned i;++calls[active][FROST_IR];

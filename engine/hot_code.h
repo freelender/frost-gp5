@@ -143,6 +143,9 @@
 /* Measured on the pedal on 2026-12-24, every effect alone with and without FMA: these modules were more than 400 cycles a
  * block cheaper with it (MB-CMP 5,500, SAW 3,400, FRACTURE 2,700), the rest without or the same. A tail delay's ring part
  * follows its module. A name defined below puts an empty argument second, which FROST_OVL_2ND picks. */
+#define FROST_OVL_FMA_parametric_eq ~,
+#define FROST_OVL_FMA_ge9 ~,
+#define FROST_OVL_FMA_hlpf ~,
 #define FROST_OVL_FMA_bd2 ~,
 #define FROST_OVL_FMA_klon ~,
 #define FROST_OVL_FMA_bb ~,

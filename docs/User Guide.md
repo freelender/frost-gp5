@@ -946,7 +946,7 @@ resonant low-pass that opens with your attack. **SENS** is how far it opens,
 self-oscillates), **DECAY** how long it takes to close again and **BLEND**
 mixes the dry bass with the filter (100 = filter only).
 
-**BASSEQ** (DYNAMICS / EQ, BASS GRAPHIC EQ) is a seven-band graphic EQ for
+**BASSEQ** (EQ, BASS GRAPHIC EQ) is a seven-band graphic EQ for
 bass with the bands of the Boss GEB-7: **50** and **120** Hz for the low end,
 **400**, **500** and **800** Hz for the mids, **4.5K** for the attack of
 fingers and pick and **10K** for the top. Each band is ±15 dB (0 = flat) and
@@ -978,8 +978,9 @@ tune, and only the mids and highs are driven, filtered or modulated.
 - **Wahs and filters** (WAH, ENVWAH, FILTRAMP): the sweep starts an octave or
   more lower (from about 80 to 100 Hz) and a quarter of the clean lows stays
   under the filter, so the note's fundamental is never lost.
-- **CALIEQ**: the five sliders move to a bass amp's bands, 50, 125, 400,
-  1000 and 4000 Hz (the sliders keep their printed names).
+- **Graphic EQs** (EQ-3, EQ-5, EQ-7) move their bands and update the
+  frequency labels. EQ-7 uses octave-spaced bands from 50 Hz to 3.2 kHz
+  in Bass mode.
 
 If you mostly play bass, set **GLOBAL SETTINGS → AUDIO → INSTRUMENT** to
 **BASS**: every model above that you add to a block from then on starts with
@@ -1369,7 +1370,7 @@ and exits.
 | AUDIO | **OUTPUT** (output level) | 0–100%, default 100% | Scale overall output |
 | AUDIO | **MODE** (output mode) | MONO (default), STEREO, BALANCED | MONO sends the same signal to both outputs. STEREO lets stereo effects (PING) spread across the left and right outputs; everything else stays mono. BALANCED is a mono balanced line: the left output carries the signal and the right output the same signal inverted, for a TRS cable into a balanced input (tip minus ring then gives twice the signal) — not for a stereo amp setup |
 | AUDIO | **CAB OVR** (cab override) | OFF (default), ON | ON bypasses IR blocks globally without changing presets |
-| AUDIO → GLOBAL EQ | **BASS**, **MIDDLE**, **TREBLE** | -12 to +12 dB, default +0 dB | Three-band output EQ; 0 dB is flat |
+| AUDIO → GLOBAL EQ | **POWER**, **SHELVES**, per-band shape/Q, frequency and gain | 20 Hz to 18 kHz, -12 to +12 dB | Three-band parametric output EQ, shared by all presets. It takes DSP load only while it is on and a band has gain; when the chain leaves no room for it, the pedal shows DSP LIMIT and switches it off. |
 | AUDIO | **MONITOR** (direct monitoring) | ON (default), OFF | ON (default) mixes the chain with USB playback; OFF hears USB playback alone. Recording is unchanged; without USB playback, direct sound remains audible |
 | AUDIO | **REC** (USB recording) | STEREO (default), WET+DRY | What the computer records. STEREO: the pedal's output (in BALANCED, the mono signal on both channels). WET+DRY: left the effects in mono, right the dry guitar before INPUT and the effects |
 | AUDIO | **INSTR** (instrument) | GTR (default), BASS | The INSTR a newly added guitar model starts with; effects already in the chain or in presets keep theirs (section "Guitar pedals on bass") |

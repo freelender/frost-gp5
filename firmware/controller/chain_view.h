@@ -58,7 +58,7 @@ static unsigned chain_position(const FrostChainShow *v,unsigned slot)
  * effects whose job differs from their category's (a compressor in DYNAMICS, a wah in MODULATION...) named here.
  * An empty block shows "+". */
 /* A category's tag (the effect picker's blocks; an effect without a tag of its own shows its category's). */
-static const char *const chain_category_tags[FROST_CATEGORIES]={"OD","DST","DLY","REV","MOD","DYN","UTL","AMP","PIT"};
+static const char *const chain_category_tags[FROST_CATEGORIES]={"OD","DST","DLY","REV","MOD","DYN","UTL","AMP","PIT","EQ"};
 static const char *chain_tag(unsigned type)
 {
     const char *const *by_category=chain_category_tags;
@@ -102,7 +102,7 @@ static const char *screen_name(unsigned type)
         "JAZZ 120","BRIT 800","CALI HIGH","BROWN SOUND","ROTARY SPKR","RING MOD","BIT CRUSH","HARM TREM",
         "BIG FUZZ","CLEAN BOOST","VOL SWELL","CALI EQ","PING PONG","SUPER LEAD","SUPR YELLOW","MEGA METAL",
         "SWEDE SAW","BLAST FUZZ","BASS SIM","FOOT WAH","SHIM CLOUD","TAPE SAT","FREEZE PAD","REVRS VERB",
-        "LOFI TAPE","VERBTY 2","DUCK VERB","CLEAR COAT","CLIP DIST","DOUBLER","LINE SEL","RAIN / JOIN","DUAL ECHO","OCTA FUZZ","SLICER","OPTO COMP","SPLIT","BASS AMP","SUB OCT","BASS WAH","CLEAR DRIVE","DE-ESS","EXCITE","STUTTR","TAPE STOP","GLITCH","WAVE FOLD","AUTO PAN","PITCH DLY","PITCH DIVE","FILTER RAMP","HAVOC","BASS DRIVE","FREQ OUT","PICK SHAPER","FILTER GATE","POWER SAG","NASTY PITCH","ENSEMBLE","TAPE FLUTTER","VOWEL FILTER","ANT DELAY","STEP FILTER","MONO SYNTH","PEDAL PITCH","GRAIN DELAY","SYNTH PAD","HARMONIZER","BASS EQ"};   /* 2026-12-10: 69..75 had only the catalog's long names (7-8 letter lines, a smaller font) */
+        "LOFI TAPE","VERBTY 2","DUCK VERB","CLEAR COAT","CLIP DIST","DOUBLER","LINE SEL","RAIN / JOIN","DUAL ECHO","OCTA FUZZ","SLICER","OPTO COMP","SPLIT","BASS AMP","SUB OCT","BASS WAH","CLEAR DRIVE","DE-ESS","EXCITE","STUTTR","TAPE STOP","GLITCH","WAVE FOLD","AUTO PAN","PITCH DLY","PITCH DIVE","FILTER RAMP","HAVOC","BASS DRIVE","FREQ OUT","PICK SHAPER","FILTER GATE","POWER SAG","NASTY PITCH","ENSEMBLE","TAPE FLUTTER","VOWEL FILTER","ANT DELAY","STEP FILTER","MONO SYNTH","PEDAL PITCH","GRAIN DELAY","SYNTH PAD","HARMONIZER","BASS EQ" ,"3-BAND PEQ","5-BAND EQ","7-BAND EQ","1-BAND PEQ","2-BAND PEQ","LOW HIGH SHELF"};   /* 2026-12-10: 69..75 had only the catalog's long names (7-8 letter lines, a smaller font) */
     if(type==FROST_EMPTY)return "EMPTY";
     return type<sizeof names/sizeof names[0]?names[type]:frost_control_find(type)->name;   /* a new effect: list_row cuts it */
 }
@@ -192,7 +192,8 @@ static void chain_two_lines(const char *name,char l1[10],char l2[10])
 /* The pictogram (48 x 48) drawn smaller, `size` x `size`, every pixel sampled from the big one. */
 static void fx_icon_sized(int x,int y,unsigned type,uint16_t color,unsigned size)
 {
-    unsigned r,c;if(type>=sizeof frost_fx_icons/sizeof frost_fx_icons[0])return;
+    unsigned r,c;if(type>=FROST_PARAMETRIC_EQ && type<=FROST_LH_SHELF)type=FROST_GE9;
+    if(type>=sizeof frost_fx_icons/sizeof frost_fx_icons[0])return;
     for(r=0;r<size;++r)for(c=0;c<size;++c){unsigned sr=r*FROST_FX_ICON_SIZE/size,sc=c*FROST_FX_ICON_SIZE/size;
         if(frost_fx_icons[type][sr*6u+(sc>>3)]&(0x80u>>(sc&7u)))pixel(x+(int)c,y+(int)r,color);}
 }

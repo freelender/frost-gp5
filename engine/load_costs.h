@@ -1,5 +1,8 @@
 /* DSP load of the experimental 48 kHz native NAM build, in cycles a block of 255,808. Included by engine/load_budget.h. */
 #define FROST_LOAD_BASE_CYCLES 45400u
+/* Added while Global EQ does something (load_budget.h frost_load_global_eq_set). It peaked at about 9,100 emulator
+ * cycles while gliding. NOT pedal-measured. */
+#define FROST_LOAD_GLOBAL_EQ_CYCLES 15000u
 #define FROST_LOAD_BUDGET_DEFAULT 211000u   /* 48 kHz: 230,000 x 255,808 / 278,494 */
 static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA={
      /* Measured on the pedal on 2026-12-24 (image 3f384c8c, efficiency rounds 1 to 3), plus 2 %: each effect between
@@ -9,22 +12,25 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA={
       * (never reach the DSP: old presets load them as HLPF and GAIN). SPRING (20): measured again on 2026-12-28 with
       * its ways back (image 44b6239a, 36,180), plus 2 %.
       * The same chain settles at one of two totals about 6,200 apart, depending on what was loaded before; the budget
-      * leaves room for that. */
-     2900, 6300, 4900, 9100, 11700, 21900, 17200, 20200,
+      * leaves room for that. EQ-3, EQ-9 and HLPF use provisional emulator-based charges after their redesign. */
+     2900, 6300, 13000, 9100, 11700, 21900, 17200, 20200,
      37700, 26100, 31100, 34200, 28200, 39900, 39000, 31800,
      34100, 15600, 17000, 26300, 36900, 11900, 25800, 19300,
      17100, 18300, 24800, 6800, 72700, 9500, 18500, 25300,
-     7400, 13500, 39700, 26300, 21300, 12700, 7200, 20500,
+     7400, 13500, 39700, 26300, 21300, 13700, 7200, 20500,
      7300, 23100, 23500, 32300, 26600, 30900, 32200, 30900,
      30900, 66500, 66600, 66600, 19200, 7500, 7200, 11600,
-     33600, 5100, 6500, 14000, 19600, 53600, 26100, 39300,
+     33600, 5100, 6500, 17500, 19600, 53600, 26100, 39300,
      36400, 37600, 14800, 9700, 33700, 23100, 45000, 18000,
      20800, 48300, 25500, 33800, 20100, 12100, 5000, 3200,
      14300, 19800, 6000, 12100, 46200, 23100, 13200, 6700,
      23300, 6700, 20400, 9600, 16900, 14500, 38100, 14400,
      24700, 21700, 10300, 22600, 53300, 28000, 9700, 12600,
      7400, 15900, 39800, 17200, 16200, 13100, 12100, 43900,
-     58400, 29500, 33000, 71400, 21100
+     58400, 29500, 33000, 71400, 22000,
+     /* PEQ-3, EQ-5, EQ-7, PEQ-1, PEQ-2, LHSHELF.
+      * Cortex-M4 emulator estimates with margin for flash and transitions. NOT pedal-measured. */
+     14000, 17500, 22000, 8000, 11000, 11500
 };
 /* NAM with its tone or cuts in use (type 33 in the table: all flat). Pedal 2026-12-23, NAM alone over the empty chain, median:
  * 11,012 flat, 15,394 tone, 15,622 both cuts, 20,015 everything. An earlier image measured 13,272 flat, so the table keeps

@@ -212,6 +212,19 @@ After the parameters, the menu has these controls:
 <td align="center"><img src="../assets/docs/screen-block-back.png" alt="BACK" width="330"><br><sub>BACK: the last control</sub></td>
 </tr></table>
 
+The EQ response screen shows the combined response as a bright line and
+each active band as a colored fill. The fill fades away from its frequency
+and uses the same band color as the web plot. The selected band's fill is
+brighter and sits above overlapping fills. The selected point shows that
+band's gain setting, including Level on a graphic EQ. On graphic EQs, the controls
+start with **INSTR** when available, then **LEVEL**, then the bands in
+ascending frequency. Slow PARA turns adjust graphic EQ gain and level
+in 0.1 dB steps. For parametric EQ frequency, PARA moves in 10 Hz
+steps below 1 kHz and 100 Hz steps above it. A turn across the threshold
+lands on 1 kHz. EQ readouts use a space before the unit, such as
+`12.0 dB`, `500 Hz`, or `1.1 kHz`. Frequencies are shown in Hz below
+1 kHz and in kHz with one decimal place from 1 kHz up.
+
 ## 6. Change the effect of a block
 
 1. Open the block menu. The effect is selected.
@@ -297,7 +310,7 @@ The other menus use short names on the screen too:
 | Menu | On the screen | Values | Use |
 |---|---|---|---|
 | AUDIO | **INPUT**, **OUTPUT**, **MODE**, **CAB OVR** | dB, %, MONO / STEREO, OFF / ON | Input gain, output level, output mode, cabinet override. |
-| AUDIO | **GLOBAL EQ** → **BASS**, **MIDDLE**, **TREBLE** | -12 to +12 dB | The global output EQ (a submenu). |
+| AUDIO | **GLOBAL EQ** → **POWER**, **SHELVES**, band controls | 20 Hz to 18 kHz, -12 to +12 dB | Three-band output EQ. Press PARA on a band control to edit it in the response plot. |
 | AUDIO | **MONITOR** | ON, OFF | Direct monitoring with USB playback. |
 | TAP TEMPO | **TAP TEMPO**, **NOTE**, **TARGET**, **TEMPO LED** | OFF / ON, 1/4 / 1/8 DOT / 1/8, BLOCK / ALL, ON / OFF | Footswitch tap tempo. **ALL** sets every tempo effect (the screen then reads **GLOBAL TAP**). |
 | SYSTEM | **FW**, **VER**, **BLUETOOTH**, **RESET**, **FACTORY** | | Firmware name, version, Bluetooth MIDI and music, reset settings, factory reset. |
@@ -309,6 +322,12 @@ The other menus use short names on the screen too:
 <td align="center"><img src="../assets/docs/screen-tap-tempo.png" alt="TAP TEMPO screen" width="330"><br><sub>TAP TEMPO ON: taps on a delay show the tempo</sub></td>
 <td></td>
 </tr></table>
+
+The on-pedal EQ response plots use the same logarithmic frequency scale
+as the web editor. Each octave takes equal horizontal space. Fixed-band
+plots zoom to the effect's band range, including both Guitar and Bass
+frequencies where available. The parametric EQs also match the web's dB
+ranges, with headroom for stacked boosts and cuts.
 
 For what each setting does, refer to [Global settings and tuner](User%20Guide.md#8-global-settings-and-tuner) in the
 User Guide.

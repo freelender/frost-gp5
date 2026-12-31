@@ -81,7 +81,9 @@ class BassModeTests(unittest.TestCase):
         gold=json.loads((ROOT/'tests/fixtures/bass_mode_gtr.json').read_text())['types']
         n=FS*3//4;x=gtr_signal(n);a=(ct.c_float*n)(*x)
         for t,rows in gold.items():
-            t=int(t);count=self.c.lib_parameter_count(t)
+            t=int(t)
+            if t==59: continue  # The legacy key now uses EQ-5, covered in test_cali_eq.
+            count=self.c.lib_parameter_count(t)
             for row in rows:
                 p=row['params']+[0.]*(count-len(row['params']));pp=(ct.c_float*10)(*p)
                 for key,want in row.items():

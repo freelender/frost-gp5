@@ -48,17 +48,21 @@ static const unsigned char frost_picker_types[]={
     FROST_DD3,FROST_DM2,FROST_DELAY,FROST_TAPE,FROST_PINGPONG,FROST_DUALECHO,FROST_PITCHDLY,FROST_ANTDLY,FROST_GRAIN,
     FROST_RV6,FROST_SPRING,FROST_REVERB,FROST_SHIMMER,FROST_FREEZE,FROST_PAD,FROST_REVERSE,FROST_LOFI,FROST_VERBITY2,FROST_DUCKVERB,FROST_CLEARCOAT,
     FROST_PHASE90,FROST_CE2,FROST_MISTRESS,FROST_M117,FROST_UNIVIBE,FROST_VB2,FROST_TR2,FROST_HARMTREM,FROST_ROTARY,FROST_RINGMOD,FROST_CHORUS,FROST_FLANGER,FROST_AUTOWAH,FROST_BASSWAH,FROST_WAH,FROST_FOXX,FROST_DOUBLER,FROST_SLICER,FROST_AUTOPAN,FROST_STUTTER,FROST_TAPESTOP,FROST_GLITCH,FROST_RICOCHET,FROST_FILTRAMP,FROST_FORMANT,FROST_STEPS,FROST_HAVOC,FROST_ENSEMBLE,FROST_FLUTTER,
-    FROST_DYNACOMP,FROST_COMPPLUS,FROST_GE9,FROST_CALI_EQ,FROST_BASSEQ,FROST_NS2,FROST_NS1X,FROST_MULTIBAND,FROST_SWELL,FROST_OPTO,FROST_DEESS,FROST_EXCITER,FROST_POINT,FROST_GATELOPE,FROST_POWERSAG,
-    FROST_GAIN,FROST_GATE,FROST_EQ,FROST_IR,FROST_EMPTY,FROST_HLPF,FROST_ACOUSTIC,FROST_LINESEL,FROST_RAINSEL,FROST_SPLIT,
+    FROST_DYNACOMP,FROST_COMPPLUS,FROST_NS2,FROST_NS1X,FROST_MULTIBAND,FROST_SWELL,FROST_OPTO,FROST_DEESS,FROST_EXCITER,FROST_POINT,FROST_GATELOPE,FROST_POWERSAG,
+    FROST_GAIN,FROST_GATE,FROST_IR,FROST_EMPTY,FROST_ACOUSTIC,FROST_LINESEL,FROST_RAINSEL,FROST_SPLIT,
     FROST_DELUXE,FROST_TWIN,FROST_AC30,FROST_JC120,FROST_JCM800,FROST_RECTIFIER,FROST_5150,FROST_SL100,FROST_BASSAMP,FROST_NAM,
-    FROST_DROP,FROST_POG,FROST_BASS,FROST_SUBOCT,FROST_FREQOUT,FROST_NASTY,FROST_SYNTH,FROST_WHAMMY,FROST_HARMNY};
-static const unsigned char frost_picker_start[FROST_CATEGORIES+1]={0,11,23,32,43,72,87,97,107,116};
+    FROST_DROP,FROST_POG,FROST_BASS,FROST_SUBOCT,FROST_FREQOUT,FROST_NASTY,FROST_SYNTH,FROST_WHAMMY,FROST_HARMNY,
+    FROST_HLPF,FROST_LH_SHELF,
+    FROST_EQ,FROST_GE5,FROST_GE7,FROST_BASSEQ,FROST_GE9,FROST_PEQ1,FROST_PEQ2,FROST_PARAMETRIC_EQ};
+static const unsigned char frost_picker_start[FROST_CATEGORIES+1]={0,11,23,32,43,72,84,92,102,111,121};
 static const char *const frost_category_names[FROST_CATEGORIES]={
-    "OVERDRIVE","DISTORTION","DELAY","REVERB","MODULATION","DYNAMICS / EQ","UTILITY / CAB","AMP / CAPTURE","PITCH"};
+    "OVERDRIVE","DISTORTION","DELAY","REVERB","MODULATION","DYNAMICS","UTILITY / CAB","AMP / CAPTURE","PITCH","EQ"
+};
 /* RGB888 of the generated website catalog: the same colours as the pedal's screen (frost_screen_rgb in
  * firmware/controller/slot_editor.h), so a block has one colour on the pedal and on the website. */
 static const unsigned long frost_category_rgb[FROST_CATEGORIES]={
-    0xFFAE1F,0xFF6A2B,0x1FD6C2,0x9C7BFF,0xF25CCB,0x3D8EFF,0xA9B6CC,0xFF4545,0xB8DC2E};
+    0xFFAE1F,0xFF6A2B,0x1FD6C2,0x9C7BFF,0xF25CCB,0x3D8EFF,0xA9B6CC,0xFF4545,0xB8DC2E,0x52a9ecu
+};
 /* UI mapping only. DSP floats retain their original precise values until an
  * actual knob edit; displaying or bypassing must never quantize a snapshot. */
 static inline float frost_control_to_dsp(unsigned type,unsigned p,int knob)
@@ -70,6 +74,7 @@ static inline float frost_control_to_dsp(unsigned type,unsigned p,int knob)
     /* Appended models store human units directly: exact, invertible. */
     if(type>=FROST_LEGACY_EFFECTS)return (float)knob/(float)c->scale;
     if(type==FROST_GATE)return frost_gate_knob[knob];
+    if(type==FROST_EQ && p>0u)return p==1u?(float)knob*0.1f:frost_eq_knob_gain(knob);
     if(type==FROST_DELAY && p==0)return (float)knob;
     if(type==FROST_IR && p)return (float)knob;       /* LOW/HIGH CUT: Hz */
     if((type==FROST_CHORUS || type==FROST_FLANGER) && p==0)return (float)knob/100.0f;
@@ -85,6 +90,7 @@ static inline int frost_control_from_dsp(unsigned type,unsigned p,float value)
     const FrostControlEffect *d=frost_control_find(type);const FrostControlParameter *c;float t,x;
     if(!d || p>=d->count)return 0;
     c=&d->p[p];if(type==FROST_GATE)return frost_human_gate_value(value);
+    if(type==FROST_EQ && p>=2u)return frost_eq_gain_knob(value);
     /* HIGH CUT stored as 0 (older presets) or below 1 kHz is off: show 20000. */
     if(type==FROST_IR && p==2 && !(value>=1000.0f))return c->maximum;
     if(type>=FROST_LEGACY_EFFECTS || (type==FROST_IR && p)){
@@ -176,7 +182,7 @@ static inline const char *frost_library_hint(unsigned type,unsigned p)
     if(type==FROST_ENSEMBLE)return p==0?"50 = 0.9 HZ / 100 = 7 HZ":p==1?"HOW FAR THE VOICES SPREAD":"0 DRY / 100 VOICES ONLY";
     if(type==FROST_FLUTTER)return p==0?"HOW FAR THE TAPE WOBBLES":p==1?"RANDOM, UP TO THIS FAST":"0 DRY / 100 WOBBLE ONLY";
     if(type==FROST_GRAIN)return p==0?"HOW FAR BACK, TAP TEMPO":p==1?"LENGTH OF EACH GRAIN":p==2?"GRAINS AT ONCE":p==3?"SPEED OF EACH GRAIN":p==4?"% PLAYED BACKWARDS":p==5?"SCATTER THE START POINTS":p==6?"GRAINS PILE UP":p==7?"ECO 1 S / HQ 0.5 S":"0 DRY / 100 GRAINS ONLY";
-    if(type==FROST_BASSEQ)return p==7?"OUTPUT LEVEL DB":"BAND GAIN DB / 0 = FLAT";
+    if(type==FROST_BASSEQ)return p==0?"OUTPUT LEVEL DB":"BAND GAIN DB / 0 = FLAT";
     if(type==FROST_HARMNY)return p==0?"THE SONG'S KEY":p==1?"THE SONG'S SCALE":p==2?"THE HARMONY NOTE":p==3?"HOW FAST IT FOLLOWS":p==4?"0 DRY / 100 HARMONY ONLY":"50 = UNITY";
     if(type==FROST_WHAMMY)return p==0?"THE SHIFT AT THE TOE":p==1?"HEEL NONE / TOE INTERVAL":p==2?"ON: EXPRESSION PEDAL":p==3?"DETUNE: UP TO 25 CENTS":p==4?"0 DRY / 100 SHIFTED":"50 = UNITY";
     if(type==FROST_SYNTH)return p==0?"SQR TRACKS INSTANTLY":p==1?"OCTAVES FROM THE NOTE":p==2?"FILTER AT REST":p==3?"HOW SHARP THE PEAK":p==4?"PICKING OPENS THE FILTER":p==5?"HOW LONG NOTES RING":p==6?"SLIDE BETWEEN NOTES":p==7?"0 DRY / 100 SYNTH ONLY":"50 = UNITY";
@@ -204,7 +210,9 @@ static inline const char *frost_library_hint(unsigned type,unsigned p)
     if(type==FROST_SWELL)return p==0?"FADE-IN TIME MS":p==1?"HIGHER = QUIETER NOTES SWELL":"50 = UNITY / NOMINAL";
     if(type==FROST_ACOUSTIC)return p==0?"BODY RESONANCE":p==1?"PICK ATTACK / UPPER HARMONICS":p==2?"BODY MODEL / CLEAN INPUT":p==3?"0 DRY / 100 ACOUSTIC":"50 = UNITY / NOMINAL";
     if(type>=FROST_DELUXE && type<=FROST_5150)return p==0?"PREAMP DRIVE":p==4?(type==FROST_AC30?"HIGHER = DARKER POWER TONE":"UPPER AMP RESPONSE"):p==5?"POWER DRIVE AND VOLUME":p==6?"OUTPUT TRIM / 50 = NOMINAL":"AMP HEAD ONLY / ADD IR CAB";
-    if(type==FROST_GE9)return p==9?"OUTPUT LEVEL DB":"BAND GAIN DB / 0 = FLAT";
+    if(type==FROST_GE5 || type==FROST_GE7)
+        return p==0u?"GUITAR / BASS FREQUENCIES":p==1u?"OUTPUT LEVEL DB":"BAND GAIN DB / 0 = FLAT";
+    if(type==FROST_GE9)return p==0?"OUTPUT LEVEL DB":"BAND GAIN DB / 0 = FLAT";
     if(type==FROST_CALI_EQ)return p==5?"OUTPUT LEVEL DB":"BAND GAIN DB / 0 = FLAT";
     if(type==FROST_NAM)return p==0?"CAPTURE SLOT / 0 = DEFAULT":p==1?"INPUT DRIVE DB / 0 = AS CAPTURED":p==2?"50 = UNITY / NOMINAL":p<6?"TONE DB / 0 = FLAT":p==6?"CAB VOLUME / 50 = UNITY":p==7?"CAB LOW CUT / 0 = OFF":"CAB HIGH CUT / 20000 = OFF";
     if(FROST_IS("TIM") || (FROST_IS("RAT") && d->p[p].unit[0]=='M'))return "DELAY TIME IN MS";
@@ -231,7 +239,8 @@ static inline const char *frost_control_hint(unsigned type,unsigned p)
     if(type>=FROST_LEGACY_EFFECTS && type<FROST_EFFECTS)return frost_library_hint(type,p);
     if(type==FROST_GAIN)return "25 = UNITY GAIN";
     if(type==FROST_GATE)return "HIGHER = MORE GATING";
-    if(type==FROST_EQ)return "50 = FLAT BAND LEVEL";
+    if(type==FROST_EQ)
+        return p==0u?"GUITAR / BASS FREQUENCIES":p==1u?"OUTPUT LEVEL DB":"BAND GAIN DB / 0 = FLAT";
     if(type==FROST_IR || (type==FROST_OVERDRIVE && p==2))return "50 = UNITY VOLUME";
     if(type==FROST_OVERDRIVE)return p==0?"HIGHER = MORE DRIVE":"HIGHER = BRIGHTER";
     if((type==FROST_DELAY || type==FROST_CHORUS || type==FROST_REVERB) && p==2)return "0 DRY / 100 WET";

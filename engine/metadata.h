@@ -1,5 +1,6 @@
 #ifndef FROST_METADATA_H
 #define FROST_METADATA_H
+#include <stdint.h>
 /* Shared compile-time data only: safe for either processor, no DSP linkage.
  * Float and scaled integer representations are paired in each declaration.
  * Explicit literals preserve MSVC /fp:strict constant initialization. Host
@@ -74,12 +75,18 @@ enum { FROST_GAIN, FROST_GATE, FROST_EQ, FROST_IR, FROST_OVERDRIVE, FROST_DELAY,
        FROST_PAD,       /* effects/pad: Synth Pad, FREEZE's pad at half rate with AUTO and SWEEP (delay ring) */
        FROST_HARMNY,    /* effects/harmny: diatonic harmonizer, SYNTH's tracker and WHAMMY's splicer (modulation ring) */
        FROST_BASSEQ,    /* effects/basseq: seven-band bass graphic EQ, the GEB-7's bands (EQ-9's sections) */
+       FROST_PARAMETRIC_EQ,
+       FROST_GE5,
+       FROST_GE7,
+       FROST_PEQ1,
+       FROST_PEQ2,
+       FROST_LH_SHELF,
        FROST_EFFECTS,
        FROST_EMPTY = 255, FROST_PARAMETERS = 10 };
 /* Room reserved in the DSP's RAM tables (2026-12-14): an effect or an overlay module more moves no address there.
  * A type goes in one wire byte with seven bits in places: never above 127. */
-#define FROST_EFFECT_CAPACITY 120
-#define FROST_MODULE_CAPACITY 108   /* 2026-12-16: was 80; the 28 more rows come out of FrostOvlPlanCache.unused (firmware.h), so no LARGE address moves. Under 128: placed/copy_mask are 128 bits */
+#define FROST_EFFECT_CAPACITY 124
+#define FROST_MODULE_CAPACITY 107   /* One former module row supplies room for added effect IDs in the pinned planner cache. */
 typedef char FrostEffectCapacity[(FROST_EFFECTS<=FROST_EFFECT_CAPACITY && FROST_EFFECT_CAPACITY<=127)?1:-1];
 /* Original layout: nine types with at most three parameters. Version-1 preset
  * words and version-1 slot replies describe exactly this subset. */
@@ -349,9 +356,9 @@ typedef struct {
 
 #define FROST_PARAM_GAIN(X) X("GAIN","GAIN","DB",-240,240,5,0,10,-24.0f,24.0f,0.0f),X("BRIGHT","BRIGHT","",0,1,1,0,1,0.0f,1.0f,0.0f)
 #define FROST_PARAM_GATE(X) X("THRESHOLD","THRESH","",10,100000,100,1000,1000000,0.00001f,0.1f,0.001f)
-#define FROST_PARAM_EQ_LOW(X) X("LOW","LOW","X",0,2000,25,1000,1000,0.0f,2.0f,1.0f)
-#define FROST_PARAM_EQ_MID(X) X("MID","MID","X",0,2000,25,1000,1000,0.0f,2.0f,1.0f)
-#define FROST_PARAM_EQ_HIGH(X) X("HIGH","HIGH","X",0,2000,25,1000,1000,0.0f,2.0f,1.0f)
+#define FROST_PARAM_EQ_LOW(X) X("LOW","LOW","X",0,2000,25,1000,1000,0.0f,5.62341325f,1.0f)
+#define FROST_PARAM_EQ_MID(X) X("MID","MID","X",0,2000,25,1000,1000,0.0f,5.62341325f,1.0f)
+#define FROST_PARAM_EQ_HIGH(X) X("HIGH","HIGH","X",0,2000,25,1000,1000,0.0f,5.62341325f,1.0f)
 #define FROST_PARAM_IR_LEVEL(X) X("LEVEL","LEVEL","X",0,2000,25,1600,1000,0.0f,2.0f,1.6f)
 /* 32c: cabinet LOW CUT / HIGH CUT in Hz. 0 (and LOW CUT below 20, HIGH CUT
  * below 1000 or at 20000) is off, so older presets, which store 0 or omit
@@ -388,7 +395,10 @@ typedef struct {
 
 #define FROST_GAIN_PARAMETERS(X) FROST_PARAM_GAIN(X)
 #define FROST_GATE_PARAMETERS(X) FROST_PARAM_GATE(X)
-#define FROST_EQ_PARAMETERS(X) FROST_PARAM_EQ_LOW(X),FROST_PARAM_EQ_MID(X),FROST_PARAM_EQ_HIGH(X)
+#define FROST_PARAM_EQ_LEVEL(X) X("LEVEL","LEVEL","DB",-150,150,5,0,10,-15.0f,15.0f,0.0f)
+#define FROST_PARAM_EQ_INSTR(X) X("INSTR","INSTR","",0,1,1,0,1,0.0f,1.0f,0.0f)
+/* Presets store the bands first (graphic_eq.h frost_graphic_stored). */
+#define FROST_EQ_PARAMETERS(X) FROST_PARAM_EQ_INSTR(X),FROST_PARAM_EQ_LEVEL(X),FROST_PARAM_EQ_LOW(X),FROST_PARAM_EQ_MID(X),FROST_PARAM_EQ_HIGH(X)
 #define FROST_IR_PARAMETERS(X) FROST_PARAM_IR_LEVEL(X),FROST_PARAM_IR_LOW_CUT(X),FROST_PARAM_IR_HIGH_CUT(X)
 #define FROST_OVERDRIVE_PARAMETERS(X) FROST_PARAM_OD_DRIVE(X),FROST_PARAM_OD_TONE(X),FROST_PARAM_OD_LEVEL(X)
 #define FROST_DELAY_PARAMETERS(X) FROST_PARAM_DELAY_TIME(X),FROST_PARAM_DELAY_FEEDBACK(X),FROST_PARAM_DELAY_MIX(X)
@@ -401,7 +411,7 @@ typedef struct {
     {label,unit,lo,hi,step,initial,scale,0}
 #define FROST_GAIN_NAME "GAIN"
 #define FROST_GATE_NAME "GATE"
-#define FROST_EQ_NAME "EQ"
+#define FROST_EQ_NAME "EQ-3"
 #define FROST_IR_NAME "IR"
 #define FROST_OVERDRIVE_NAME "DRIVE"
 #define FROST_DELAY_NAME "DELAY"
@@ -410,7 +420,7 @@ typedef struct {
 #define FROST_REVERB_NAME "REVERB"
 #define FROST_GAIN_TITLE "GAIN BOOST"
 #define FROST_GATE_TITLE "NOISE GATE"
-#define FROST_EQ_TITLE "THREE BAND EQ"
+#define FROST_EQ_TITLE "3-BAND GRAPHIC EQ"
 #define FROST_IR_TITLE "CABINET IR"
 #define FROST_OVERDRIVE_TITLE "OVERDRIVE"
 #define FROST_DELAY_TITLE "MONO DELAY"
@@ -420,7 +430,7 @@ typedef struct {
 static const char *const frost_labels_reverb_quality[]={"STD","HQ"};
 #define FROST_GAIN_PARAMETER_COUNT 2u
 #define FROST_GATE_PARAMETER_COUNT 1u
-#define FROST_EQ_PARAMETER_COUNT 3u
+#define FROST_EQ_PARAMETER_COUNT 5u
 #define FROST_IR_PARAMETER_COUNT 3u
 #define FROST_OVERDRIVE_PARAMETER_COUNT 3u
 #define FROST_DELAY_PARAMETER_COUNT 3u

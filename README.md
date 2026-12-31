@@ -30,7 +30,7 @@ in GLOBAL SETTINGS → SYSTEM → VERSION; release notes come with each release.
 
 - **Nine-slot signal chain:** select effects, adjust parameters, change their
   order and bypass individual blocks.
-- **115 effect and amp blocks:** drives, distortion, dynamics, EQ, modulation,
+- **120 effect and amp blocks:** drives, distortion, dynamics, EQ, modulation,
   delay, reverb, pitch effects, acoustic simulation and eight amp-head voices.
 - **NAM captures:** play NAM A2 captures (the A2 Lite part of the file) natively,
   with 55 positions for your captures. The firmware contains no capture: add your own.
@@ -42,7 +42,7 @@ in GLOBAL SETTINGS → SYSTEM → VERSION; release notes come with each release.
 - **Songs and setlists:** assign presets to song parts, step through them with
   the footswitch and pick songs with PARA or MIDI.
 - **Tuner and global settings:** tuning reference, input/output levels,
-  cabinet override, three-band global output EQ and display preferences.
+  cabinet override, three-band parametric global output EQ and display preferences.
 - **USB MIDI:** preset recall, every effect’s parameters and switches, expression,
   tap tempo, tuner, scene masks, global bypass and incoming MIDI Clock.
   See the [MIDI guide](docs/MIDI%20Command.md) for mappings and USB host requirements.

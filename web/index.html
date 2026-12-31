@@ -7,25 +7,25 @@
 <meta name="description" content="Install the Frost firmware on a Valeton GP-5, edit effects live, and load AMP models and cabinet IRs from your browser.">
 <meta name="theme-color" content="#080d16">
 <meta name="frost-build" content="">
-<link rel="manifest" href="manifest.webmanifest?v=1.21.22">
+<link rel="manifest" href="manifest.webmanifest?v=1.21.24">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="frost_mark.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=1.21.22">
-<link rel="stylesheet" href="rig.css?v=1.21.22">
-<link rel="stylesheet" href="color-shell.css?v=1.21.22">
-<link rel="stylesheet" href="color-kit.css?v=1.21.22">
-<link rel="stylesheet" href="color.css?v=1.21.22">
-<link rel="stylesheet" href="color-ui.css?v=1.21.22">
-<link rel="stylesheet" href="color-dark.css?v=1.21.22">
-<link rel="stylesheet" href="color-poster.css?v=1.21.22">
-<link rel="stylesheet" href="studio.css?v=1.21.22">
-<link rel="stylesheet" href="usage.css?v=1.21.22">
-<link rel="stylesheet" href="mobile.css?v=1.21.22">
-<link rel="stylesheet" href="studio-phone.css?v=1.21.22">
-<link rel="stylesheet" href="virtual-rig.css?v=1.21.22">
+<link rel="stylesheet" href="style.css?v=1.21.24">
+<link rel="stylesheet" href="rig.css?v=1.21.24">
+<link rel="stylesheet" href="color-shell.css?v=1.21.24">
+<link rel="stylesheet" href="color-kit.css?v=1.21.24">
+<link rel="stylesheet" href="color.css?v=1.21.24">
+<link rel="stylesheet" href="color-ui.css?v=1.21.24">
+<link rel="stylesheet" href="color-dark.css?v=1.21.24">
+<link rel="stylesheet" href="color-poster.css?v=1.21.24">
+<link rel="stylesheet" href="studio.css?v=1.21.24">
+<link rel="stylesheet" href="usage.css?v=1.21.24">
+<link rel="stylesheet" href="mobile.css?v=1.21.24">
+<link rel="stylesheet" href="studio-phone.css?v=1.21.24">
+<link rel="stylesheet" href="virtual-rig.css?v=1.21.24">
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
@@ -42,6 +42,7 @@
     <a href="#models" data-view="models"><span class="navicon" aria-hidden="true"><span class="navglyph">▥</span><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 8v8M12 8v8M16 8v8"/></svg></span>NAMs &amp; IRs</a>
     <a href="#presets" data-view="presets"><span class="navicon" aria-hidden="true"><span class="navglyph">♬</span><svg viewBox="0 0 24 24"><path d="M8 5h12M8 12h12M8 19h12M4 5h.01M4 12h.01M4 19h.01"/></svg></span>Presets</a>
     <a href="#setlists" data-view="setlists"><span class="navicon" aria-hidden="true"><span class="navglyph">≡</span><svg viewBox="0 0 24 24"><path d="M4 5h16M4 10h10M4 15h8M16 14l5 3-5 3z"/></svg></span>Setlists</a>
+    <a href="#global-eq" data-view="global-eq"><span class="navicon" aria-hidden="true"><span class="navglyph">≋</span><svg viewBox="0 0 24 24"><path d="M3 17c5 0 5-10 9-10s4 10 9 10"/></svg></span>Global EQ</a>
     <a href="#controller" data-view="controller"><span class="navicon" aria-hidden="true"><span class="navglyph">⊞</span><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="3"/><path d="M8 7V4M16 7V4"/><circle cx="8" cy="14" r="2"/><circle cx="16" cy="14" r="2"/></svg></span>Controller</a>
     <a href="#looper" data-view="looper"><span class="navicon" aria-hidden="true"><span class="navglyph">↻</span><svg viewBox="0 0 24 24"><path d="M20 8a8 8 0 00-14-2L3 9M3 4v5h5M4 16a8 8 0 0014 2l3-3M16 15h5v5"/></svg></span>Looper</a>
     <a href="#metronome" data-view="metronome"><span class="navicon" aria-hidden="true"><span class="navglyph">♩</span><svg viewBox="0 0 24 24"><path d="M9 3h6l2 18H7zM12 15l5-7"/></svg></span>Drums</a>
@@ -188,6 +189,11 @@
     <section id="view-setlists" class="view" aria-labelledby="h-setlists" hidden>
       <div class="heading"><div><div class="eyebrow">Performance</div><h1 id="h-setlists">Songs &amp; setlist.</h1><p>Build songs from saved presets, arrange your set and play it with one footswitch. Drafts stay in this browser until you save to the pedal.</p></div></div>
       <div id="setlist-editor"></div>
+    </section>
+
+    <section id="view-global-eq" class="view" aria-label="Global EQ" hidden>
+      <p class="panel" role="status"></p>
+      <div class="inspector"></div>
     </section>
 
     <section id="view-controller" class="view" aria-labelledby="h-controller" hidden>
@@ -393,6 +399,7 @@
           <div class="step last"><div class="stepindex">3</div><div><strong>Wait for the restart</strong><p>Progress shows below. The pedal restarts by itself when it is done.</p></div></div>
           <div class="actions"><button id="fw-frost" class="btn primary" disabled>Install Frost</button></div>
           <p id="fw-frost-why" class="why"></p>
+          <p class="hint">Updating from Frost 0.5.1 or earlier? EQ-3, EQ-9 and BASSEQ now start with LEVEL. Your presets keep their settings. If a MIDI controller sets the knobs of these effects, check the new numbers in the MIDI guide.</p>
         </div>
         <div class="panel pad">
           <div class="paneltitle">Install from a file</div>
@@ -456,6 +463,7 @@
   <form method="dialog">
     <h2 id="confirm-title"></h2>
     <p id="confirm-text"></p>
+    <p id="confirm-link" hidden><a target="_blank" rel="noopener"></a></p>
     <label id="confirm-input-label" hidden><span class="inputlabel" id="confirm-input-name"></span><input id="confirm-input" maxlength="16" autocomplete="off"></label>
     <div id="confirm-selects" class="confirm-selects" hidden></div>
     <div class="actions end"><button class="btn ghost" value="cancel" id="confirm-cancel">Cancel</button><button class="btn primary" value="ok" id="confirm-ok">OK</button></div>
@@ -469,6 +477,6 @@
   <div class="limithint">REMOVE AN EFFECT</div>
   <button class="btn small ghost" id="limit-close" type="button">OK</button>
 </div>
-<script type="module" src="app.js?v=1.21.22"></script>
+<script type="module" src="app.js?v=1.21.24"></script>
 </body>
 </html>

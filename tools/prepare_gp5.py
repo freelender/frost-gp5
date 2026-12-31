@@ -9,7 +9,7 @@ import subprocess
 
 ROOT=Path(__file__).resolve().parents[1]
 # The overlay modules, in dsp-data order; firmware/dsp/firmware.h FROST_OVL_MODULES has the same ones.
-OVERLAYS=['ts', 'bd2', 'klon', 'bb', 'ocd', 'rat', 'distplus', 'dynacomp', 'compplus', 'ge9', 'ns2', 'phase90', 'univibe', 'tr2', 'mistress', 'm117', 'vb2', 'dd3', 'dm2', 'pog', 'nam', 'drop', 'ns1x', 'multiband', 'hlpf', 'autowah', 'treble_boost', 'foxx', 'tape', 'vintage_fuzz', 'acoustic', 'ampheads', 'rotary', 'ringmod', 'crusher', 'harmtrem', 'muff', 'swell', 'cali_eq', 'pingpong', 'sl100', 'sd1', 'mt2', 'hm2', 'fz2', 'bass', 'wah', 'shimmer', 'tapesat', 'freeze', 'reverse', 'lofi', 'verbity2', 'duckverb', 'clearcoat', 'clipper', 'doubler', 'dualecho', 'octavia', 'slicer', 'opto', 'timmy', 'deess', 'stutter', 'tapestop', 'glitch', 'fracture', 'autopan', 'pitchdly', 'ricochet', 'filtramp', 'havoc', 'bassdrv', 'freqout', 'point', 'gatelope', 'powersag', 'nasty', 'ensemble', 'flutter', 'formant', 'antdly', 'bassamp', 'suboct', 'basswah', 'exciter', 'ampleads', 'steps', 'synth', 'whammy', 'grain', 'pad', 'harmny', 'basseq', 'dm2_ring', 'tape_ring', 'pingpong_ring', 'clearcoat_ring', 'verbity2_ring', 'duckverb_ring', 'shimmer_ring', 'reverse_ring']
+OVERLAYS=['ts', 'bd2', 'klon', 'bb', 'ocd', 'rat', 'distplus', 'dynacomp', 'compplus', 'ge9', 'ns2', 'phase90', 'univibe', 'tr2', 'mistress', 'm117', 'vb2', 'dd3', 'dm2', 'pog', 'nam', 'drop', 'ns1x', 'multiband', 'hlpf', 'autowah', 'treble_boost', 'foxx', 'tape', 'vintage_fuzz', 'acoustic', 'ampheads', 'rotary', 'ringmod', 'crusher', 'harmtrem', 'muff', 'swell', 'pingpong', 'sl100', 'sd1', 'mt2', 'hm2', 'fz2', 'bass', 'wah', 'shimmer', 'tapesat', 'freeze', 'reverse', 'lofi', 'verbity2', 'duckverb', 'clearcoat', 'clipper', 'doubler', 'dualecho', 'octavia', 'slicer', 'opto', 'timmy', 'deess', 'stutter', 'tapestop', 'glitch', 'fracture', 'autopan', 'pitchdly', 'ricochet', 'filtramp', 'havoc', 'bassdrv', 'freqout', 'point', 'gatelope', 'powersag', 'nasty', 'ensemble', 'flutter', 'formant', 'antdly', 'bassamp', 'suboct', 'basswah', 'exciter', 'ampleads', 'steps', 'synth', 'whammy', 'grain', 'pad', 'harmny', 'parametric_eq', 'dm2_ring', 'tape_ring', 'pingpong_ring', 'clearcoat_ring', 'verbity2_ring', 'duckverb_ring', 'shimmer_ring', 'reverse_ring']
 def stage(platform,destination,controller='generic',bank=None,audio_input='synthetic',audio_output='muted',cab_ir=None,hot_ram=False,service_window_cycles=None,control_scheduler=False,cab_ir_taps=128,large_code=False,dsp_64k=False,flash_hash=False,xflash=False,overlays=False,reverb_int16=False,dsp_usage=False,ir_link=False,media_platform=None,channel='release',beta_number=1,bt_own=False,ble_beside=False):
     from version import build_version,staged_header
     release_version=build_version(ROOT,channel,beta_number)
@@ -91,8 +91,10 @@ def stage(platform,destination,controller='generic',bank=None,audio_input='synth
     if bank_header is not None:(fw/'nds32/user_bank.h').write_bytes(bank_header)
     # Both processors consume the same source headers. The controller gets metadata only.
     (fw/'nds32/engine').mkdir()
-    for name in ('metadata.h','control_catalog.h','human_controls.h','library.h'):
+    for name in ('metadata.h','control_catalog.h','human_controls.h','library.h','peq_controls.h','graphic_eq.h'):
         shutil.copy2(ROOT/'engine'/name,fw/'nds32/engine'/name)
+    eq_headers=fw/'nds32/effects/common';eq_headers.mkdir(parents=True)
+    shutil.copy2(ROOT/'effects/common/eq_section.h',eq_headers/'eq_section.h')
     (fw/'nds32/firmware/protocol').mkdir(parents=True)
     (fw/'nds32/firmware/version.h').write_text(staged_header(ROOT,channel,beta_number),encoding='utf-8')
     for name in ('settings.h','slot_wire.h','sync_wire.h','preset_wire.h','quick_preset_wire.h','preset_read_wire.h','policy_wire.h','bank_read_wire.h','line_wire.h','dsp_usage_wire.h','global_wire.h','expression_wire.h','tuner_wire.h','ir_wire.h','ir_link_wire.h','media_audio.h'):
@@ -210,16 +212,16 @@ def stage(platform,destination,controller='generic',bank=None,audio_input='synth
             if ltext.count(anchor)!=1:raise ValueError('Pinned DSP linker LARGE start mismatch')
             link.write_text(ltext.replace(anchor,
                 '  .large_workspaces (NOLOAD) : { __large_start = .; *(.frost_large_workspaces) *(.frost_large_workspaces.*) } > LARGE\n'+
-                '  .large 0x1001BDC4 (NOLOAD) : {'))
+                '  .large 0x1001BDA4 (NOLOAD) : {'))
             # 2026-12-21: the 0x7F4D quick-recall path (FROST_GAP_CODE, engine/hot_code.h) runs from the free LARGE
             # room between the pinned chain and frost_ovl_block. Its load bytes follow all other dsp-data, so no
             # flash address before them moves; c_start copies it after .lcode.
-            ltext=link.read_text();n7='  .large 0x1001BDC4 (NOLOAD) : {'
+            ltext=link.read_text();n7='  .large 0x1001BDA4 (NOLOAD) : {'
             if ltext.count(n7)!=1:raise ValueError('Pinned DSP linker .large address mismatch')
             link.write_text(ltext.replace(n7,
                 '  .frost_gap_code : ALIGN(4) { __gap_code_start = .; *(.frost_gap_code) *(.frost_gap_code.*) . = ALIGN(4); __gap_code_end = .; } > LARGE AT > XFLASH\n'
                 '  __gap_code_load = LOADADDR(.frost_gap_code);\n'+n7)+
-                'ASSERT(__gap_code_end <= 0x1001BDC4, "FROST_GAP_CODE: more than the LARGE room before frost_ovl_block")\n')
+                'ASSERT(__gap_code_end <= 0x1001BDA4, "FROST_GAP_CODE: more than the LARGE room before frost_ovl_block")\n')
             resp=destination/'platform/dsp/responder.c';rtext=resp.read_text();n8='/* 31c: LARGE code */\n'
             if rtext.count(n8)!=1:raise ValueError('Pinned DSP LARGE code copy mismatch')
             resp.write_text(rtext.replace(n8,n8+'    {extern uint32_t __gap_code_start[],__gap_code_end[],__gap_code_load[];'
@@ -258,8 +260,9 @@ def stage(platform,destination,controller='generic',bank=None,audio_input='synth
         # Release profile: these LARGE addresses are pinned (a shift of LARGE objects made route adds late on the pedal,
         # 2026-12-07). Most are static, which a linker-script ASSERT cannot see, so the build reads them from the ELF
         # (after keeping a copy in build/audit) and stops if one moved. frost_ovl_pool2 also has its linker ASSERT above.
+        # The expanded EQ dispatch and cost tables use the 32-byte gap before .large and the former cost-table spare.
         pinned={'__lcode_end':0x10007ED0,'frost_ovl_pool':0x10008078,'frost_chain':0x10018274,
-                'frost_ovl_block':0x1001BDC4,'frost_load_cost_ram':0x1001C20C,'frost_ovl_plan_cache':0x1001C2FC,
+                'frost_ovl_block':0x1001BDA4,'frost_load_cost_ram':0x1001C204,'frost_ovl_plan_cache':0x1001C2FC,
                 'preset_transfer':0x1001C7E0,'frost_ovl_pool2':0x1001CBE0,'__large_end':0x1001E7F4}
         text=builder.read_text()
         if text.count(needle)!=1:raise ValueError('DSP pinned-address check patch mismatch')

@@ -3,23 +3,18 @@
 #include "hot_code.h"
 #include "../effects/gain/gain.h"
 #include "../effects/noise_gate/noise_gate.h"
-#include "../effects/eq/eq.h"
 #include "../effects/chorus/chorus.h"
 #include "../effects/flanger/flanger.h"
 
 static void gain_reset(FrostEffectState *s) { frost_gainboost_reset(&s->gainboost); }
 static void gate_reset(FrostEffectState *s)
 { s->gate.envelope=s->gate.gain=0.0f;s->gate.open=0; }
-static void eq_reset(FrostEffectState *s)
-{ s->eq.low=s->eq.high_low=0.0f; }
 static void ir_reset(FrostEffectState *s)
 { unsigned i,taps=frost_ir_history_taps(s->ir->taps);for(i=0;i<taps;++i)s->ir->history[i]=0.0f; }
 FROST_HOT static float gain_sample(FrostEffectState *s,float x,const float *p)
 {return frost_gainboost_sample(&s->gainboost,x,p);}
 FROST_HOT static float gate_sample(FrostEffectState *s,float x,const float *p)
 { return frost_gate_sample(x,p[0],&s->gate.envelope,&s->gate.gain,&s->gate.open); }
-FROST_HOT static float eq_sample(FrostEffectState *s,float x,const float *p)
-{ return frost_eq_sample(x,p,&s->eq.low,&s->eq.high_low); }
 FROST_HOT FROST_COLD static float ir_sample(FrostEffectState *s,float x,const float *p)
 { return frost_ir_sample(s->ir,x)*p[0]; }
 static void overdrive_reset(FrostEffectState *s)
@@ -630,15 +625,25 @@ FROST_XCODE float frost_x_harmny_sample(FrostEffectState *s,float x,const float 
 #else
 FROST_XCODE float frost_x_harmny_sample(FrostEffectState *s,float x,const float *p){return frost_harmny_sample(&s->harmny,x,p);}
 #endif
-/* effects/basseq: its own overlay module, the same wrapper pattern; no workspace. */
-FROST_XCODE void frost_x_basseq_reset(FrostEffectState *s);
-FROST_XCODE void frost_x_basseq_reset(FrostEffectState *s){frost_basseq_reset(&s->basseq);}
-FROST_XCODE float frost_x_basseq_sample(FrostEffectState *s,float x,const float *p);
 #ifdef FROST_OVERLAYS
-FROST_XCODE float frost_x_basseq_sample(FrostEffectState *s,float x,const float *p){return frost_ovl_call(&s->basseq,x,p,FROST_BASSEQ);}
+#define FROST_WRAP_EQ(name,member,kernel,resetfn,type) \
+FROST_XCODE_TAIL static void name##_reset(FrostEffectState *s){resetfn(&s->member);} \
+FROST_XCODE_TAIL static float name##_sample(FrostEffectState *s,float x,const float *p) \
+{return frost_ovl_call(&s->member,x,p,type);}
 #else
-FROST_XCODE float frost_x_basseq_sample(FrostEffectState *s,float x,const float *p){return frost_basseq_sample(&s->basseq,x,p);}
+#define FROST_WRAP_EQ FROST_WRAP_OVL
 #endif
+FROST_WRAP_EQ(parametric_eq,parametric_eq,frost_parametric_eq_sample,frost_parametric_eq_reset,FROST_PARAMETRIC_EQ)
+FROST_WRAP_EQ(ge3,graphic_eq,frost_ge3_sample,frost_graphic_eq_reset,FROST_EQ)
+FROST_WRAP_EQ(ge5,graphic_eq,frost_ge5_sample,frost_graphic_eq_reset,FROST_GE5)
+FROST_WRAP_EQ(ge7,graphic_eq,frost_ge7_sample,frost_graphic_eq_reset,FROST_GE7)
+FROST_WRAP_EQ(peq1,parametric_eq,frost_peq1_sample,frost_parametric_eq_reset,FROST_PEQ1)
+FROST_WRAP_EQ(peq2,parametric_eq,frost_peq2_sample,frost_parametric_eq_reset,FROST_PEQ2)
+FROST_WRAP_EQ(lh_shelf,parametric_eq,frost_lh_shelf_sample,frost_parametric_eq_reset,FROST_LH_SHELF)
+FROST_WRAP_EQ(cali_eq_alias,graphic_eq,frost_cali_eq_alias_sample,frost_graphic_eq_reset,FROST_CALI_EQ)
+FROST_WRAP_EQ(basseq_alias,graphic_eq,frost_basseq_alias_sample,frost_graphic_eq_reset,FROST_BASSEQ)
+#undef FROST_WRAP_EQ
+
 /* effects/lofi: its own overlay module, the same wrapper pattern; the ring is the delay workspace. */
 FROST_XCODE void frost_x_lofi_reset(FrostEffectState *s);
 FROST_XCODE void frost_x_lofi_reset(FrostEffectState *s)   /* 2026-12-24 (option A): as PITCHDLY's */
@@ -725,17 +730,6 @@ FROST_XCODE float frost_x_pingpong_sample(FrostEffectState *s,float x,const floa
 return frost_ovl_call(&s->pingpong,x,p,FROST_PINGPONG);
 #else
 return frost_pingpong_sample(&s->pingpong,x,p);
-#endif
-}
-/* beta.14: CALI 5-BAND EQ, same dsp-data-flash wrapper pattern as the 32l extras. */
-FROST_XCODE void frost_x_cali_eq_reset(FrostEffectState *s);
-FROST_XCODE void frost_x_cali_eq_reset(FrostEffectState *s){frost_cali_eq_reset(&s->cali_eq);}
-FROST_XCODE float frost_x_cali_eq_sample(FrostEffectState *s,float x,const float *p);
-FROST_XCODE float frost_x_cali_eq_sample(FrostEffectState *s,float x,const float *p){
-#ifdef FROST_OVERLAYS
-return frost_ovl_call(&s->cali_eq,x,p,FROST_CALI_EQ);
-#else
-return frost_cali_eq_sample(&s->cali_eq,x,p);
 #endif
 }
 FROST_XCODE void frost_new_foxx_reset(FrostEffectState *s);   /* 32c: cold, flash */
@@ -830,7 +824,7 @@ const FrostEffect frost_effects[FROST_EFFECTS] = {
     FROST_EFFECT_ENTRY(FROST_GATE_NAME,FROST_GATE_PARAMETER_COUNT,frost_params_gate,
         sizeof(((FrostEffectState *)0)->gate),0,gate_reset,gate_sample),
     FROST_EFFECT_ENTRY(FROST_EQ_NAME,FROST_EQ_PARAMETER_COUNT,frost_params_eq,
-        sizeof(((FrostEffectState *)0)->eq),0,eq_reset,eq_sample),
+        sizeof(FrostGraphicEq),0,ge3_reset,ge3_sample),
     FROST_EFFECT_ENTRY(FROST_IR_NAME,FROST_IR_PARAMETER_COUNT,frost_params_ir,sizeof(FrostIR *),sizeof(FrostIR),ir_reset,ir_sample),
     FROST_EFFECT_ENTRY(FROST_OVERDRIVE_NAME,FROST_OVERDRIVE_PARAMETER_COUNT,frost_params_overdrive,
         sizeof(FrostOverdrive),0,overdrive_reset,overdrive_sample),
@@ -894,7 +888,7 @@ const FrostEffect frost_effects[FROST_EFFECTS] = {
     FROST_LIB_ENTRY(FROST_MUFF,"BIG PI",0,FROST_LIB_MUFF,0,frost_x_muff,sizeof(FrostMuff),0),
     FROST_LIB_ENTRY(FROST_BOOST,"BOOST",0,FROST_LIB_BOOST,0,frost_x_boost,0,0),
     FROST_LIB_ENTRY(FROST_SWELL,"SWELL",0,FROST_LIB_SWELL,0,frost_x_swell,sizeof(FrostSwell),0),
-    FROST_LIB_ENTRY(FROST_CALI_EQ,"CALIEQ",0,FROST_LIB_CALI_EQ,0,frost_x_cali_eq,sizeof(FrostCaliEq),0),
+    FROST_LIB_ENTRY(FROST_CALI_EQ,"CALIEQ",0,FROST_LIB_CALI_EQ,0,cali_eq_alias,sizeof(FrostGraphicEq),0),
     FROST_LIB_ENTRY(FROST_PINGPONG,"PING",0,FROST_LIB_PINGPONG,0,frost_x_pingpong,sizeof(FrostPingPong),sizeof(FrostDelay)),
     FROST_LIB_ENTRY(FROST_SL100,"SL-100",0,FROST_LIB_SL100,0,frost_x_sl100,sizeof(FrostSl100),0),
     FROST_LIB_ENTRY(FROST_SD1,"YELLOW",0,FROST_LIB_SD1,0,frost_x_sd1,sizeof(FrostDrive2),0),
@@ -951,7 +945,13 @@ const FrostEffect frost_effects[FROST_EFFECTS] = {
     FROST_LIB_ENTRY(FROST_GRAIN,"GRAIN",0,FROST_LIB_GRAIN,0,frost_x_grain,sizeof(FrostGrain),sizeof(FrostDelay)),
     FROST_LIB_ENTRY(FROST_PAD,"PAD",0,FROST_LIB_PAD,0,frost_x_pad,sizeof(FrostPad),sizeof(FrostDelay)),
     FROST_LIB_ENTRY(FROST_HARMNY,"HARMNY",0,FROST_LIB_HARMNY,0,frost_x_harmny,sizeof(FrostHarmny),sizeof(FrostModulation)),
-    FROST_LIB_ENTRY(FROST_BASSEQ,"BASSEQ",0,FROST_LIB_BASSEQ,0,frost_x_basseq,sizeof(FrostBassEq),0),
+    FROST_LIB_ENTRY(FROST_BASSEQ,"BASSEQ",0,FROST_LIB_BASSEQ,0,basseq_alias,sizeof(FrostGraphicEq),0),
+    FROST_LIB_ENTRY(FROST_PARAMETRIC_EQ,"PEQ-3",0,FROST_LIB_PARAMETRIC_EQ,0,parametric_eq,sizeof(FrostParametricEq),0),
+    FROST_LIB_ENTRY(FROST_GE5,"EQ-5",0,FROST_LIB_GE5,0,ge5,sizeof(FrostGraphicEq),0),
+    FROST_LIB_ENTRY(FROST_GE7,"EQ-7",0,FROST_LIB_GE7,0,ge7,sizeof(FrostGraphicEq),0),
+    FROST_LIB_ENTRY(FROST_PEQ1,"PEQ-1",0,FROST_LIB_PEQ1,0,peq1,sizeof(FrostParametricEq),0),
+    FROST_LIB_ENTRY(FROST_PEQ2,"PEQ-2",0,FROST_LIB_PEQ2,0,peq2,sizeof(FrostParametricEq),0),
+    FROST_LIB_ENTRY(FROST_LH_SHELF,"LHSHELF",0,FROST_LIB_LH_SHELF,0,lh_shelf,sizeof(FrostParametricEq),0),
 };
 #undef FROST_EFFECT_ENTRY
 FROST_CTL_RAM const FrostEffect *frost_effect_find(unsigned type)
@@ -1358,7 +1358,6 @@ FROST_NOINLINE FROST_HOT FROST_CORE FROST_AUDIO_RAM static unsigned name##_settl
     return count; \
 }
 FROST_SETTLED_LOOP(gate,gate_sample(st,in,p))
-FROST_SETTLED_LOOP(eq,eq_sample(st,in,p))
 FROST_SETTLED_LOOP(ds1,frost_ds1_sample(&st->drive,in,p))
 /* 31h: CE-2 and DELAY settle in LARGE without the indirect table call. */
 FROST_SETTLED_LOOP(ce2,frost_ce2_sample(&st->mod,in,p))
@@ -1747,7 +1746,6 @@ FROST_HOT FROST_CORE FROST_AUDIO_RAM unsigned frost_instance_process(FrostInstan
 #endif
         case FROST_GAIN:return gain_settled(s,x,count,wet);
         case FROST_GATE:return gate_settled(s,x,count,wet);
-        case FROST_EQ:return eq_settled(s,x,count,wet);
         case FROST_DS1:return ds1_settled(s,x,count,wet);
         case FROST_CE2:return ce2_settled(s,x,count,wet);
         case FROST_DELAY:return delay_settled(s,x,count,wet);

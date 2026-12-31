@@ -59,7 +59,7 @@ class PresetReadTests(unittest.TestCase):
         def exchange(p):calls.append(p);self.audio(37,True);return self.exchange(p)
         revision,w=download(exchange)
         self.assertEqual(revision,1);self.assertEqual(w,before);self.assertEqual(w,self.native())
-        self.assertEqual(len(calls),L.reads(L.PRESET_WORDS));self.assertEqual(c.protocol_commands(),0)
+        self.assertEqual(len(calls),L.reads(L.PRESET_MAX_WORDS));self.assertEqual(c.protocol_commands(),0)
         self.assertEqual(c.protocol_revision(),1);self.assertEqual(c.transfer_state(),0)
         self.assertTrue(c.protocol_callback_has_no_reply())
     def test_two_full_float_ir_banks_and_reordered_slots_roundtrip_bit_exactly(self):
@@ -77,7 +77,7 @@ class PresetReadTests(unittest.TestCase):
         p=struct.pack('<HH8I',0x7f40,36,1,9001,2,2,0,0,0xffffffff,0);self.exchange(p)
         _,w=download(self.exchange);self.assertEqual(w[L.PW_ENABLED],0)
     def test_changed_revision_rejects_partial_capture_and_final_descriptor(self):
-        for point in (2,L.reads(L.PRESET_WORDS)//2,L.reads(L.PRESET_WORDS)):
+        for point in (2,L.reads(L.PRESET_MAX_WORDS)//2,L.reads(L.PRESET_MAX_WORDS)):
             self.lib.protocol_init();calls=0
             def exchange(p):
                 nonlocal calls
@@ -114,13 +114,13 @@ class PresetReadTests(unittest.TestCase):
     def test_read_at_exhausted_revision_and_random_access_retry(self):
         c=self.lib;c.protocol_set_revision(0xffffffff);revision,w=download(self.exchange)
         self.assertEqual(revision,0xffffffff);self.assertEqual(w,self.native())
-        for i in (L.PRESET_WORDS-1,0,L.PRESET_WORDS//2,46,L.PRESET_WORDS-1):
+        for i in (L.PRESET_MAX_WORDS-1,0,L.PRESET_MAX_WORDS//2,46,L.PRESET_MAX_WORDS-1):
             p=request(2,READ,revision,i);a=self.exchange(p);self.assertEqual(self.exchange(p),a)
-            r=decode(a);n=min(5,L.PRESET_WORDS-i);self.assertEqual(r['data'][:n],w[i:i+n]);self.assertEqual(r['data'][n:],(0,)*(5-n))
+            r=decode(a);n=min(5,L.PRESET_MAX_WORDS-i);self.assertEqual(r['data'][:n],w[i:i+n]);self.assertEqual(r['data'][n:],(0,)*(5-n))
     def test_malformed_frames_operations_revisions_offsets_and_inplace_unaligned(self):
         cases=[(request(1,DESCRIBE)[:-1],2),(request(1,DESCRIBE)+b'\0',2),
             (request(1,7),5),(request(0,DESCRIBE),4),(request(1,DESCRIBE,index=1),19),
-            (request(1,READ,1,L.PRESET_WORDS),19),(request(1,READ,0),7),(request(1,READ,2),7)]
+            (request(1,READ,1,L.PRESET_MAX_WORDS),19),(request(1,READ,0),7),(request(1,READ,2),7)]
         wrong=bytearray(request(1,DESCRIBE));wrong[4]=2;cases.append((wrong,3))
         for p,status in cases:
             r=decode(self.exchange(p));self.assertEqual(r['status'],status);self.assertEqual(r['data'],(0,)*5)
@@ -130,7 +130,7 @@ class PresetReadTests(unittest.TestCase):
         self.assertEqual(bytes(storage)[1:],self.exchange(p))
     def test_collector_rejects_corrupt_headers_tokens_chunks_padding_crc_and_descriptor(self):
         for turn,offset,value in ((1,0,0),(1,8,900),(1,32,42),(2,20,1),(2,24,4),
-                (2,28,99),(L.reads(L.PRESET_WORDS)-1,32,1),(L.reads(L.PRESET_WORDS),28,123)):
+                (2,28,99),(L.reads(L.PRESET_MAX_WORDS)-1,32,1),(L.reads(L.PRESET_MAX_WORDS),28,123)):
             calls=0
             def exchange(p):
                 nonlocal calls

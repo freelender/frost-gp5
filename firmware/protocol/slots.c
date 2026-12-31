@@ -33,6 +33,20 @@ FROST_XCODE unsigned frost_slots_mode_fits(const FrostChain *chain,unsigned slot
     if(m>=frost_load_modes(t) || frost_load_mode_cost(t,m)<=frost_load_mode_cost(t,modes[slot]))return 1;
     modes[slot]=m;return frost_load_fits_modes(types,modes);
 }
+/* Global EQ goes on (a band has gain) or off: its cost counts from here on, so a chain or preset that does not fit
+ * beside it is refused, and so is Global EQ beside a chain that leaves it no room. */
+FROST_XCODE_TAIL unsigned frost_slots_global_eq(const FrostChain *chain,unsigned on)
+{
+    unsigned i,types[FROST_SLOTS],modes[FROST_SLOTS];
+    if(!on){frost_load_global_eq_set(0);return FROST_SLOT_APPLIED;}
+    if(frost_load_base_ram!=FROST_LOAD_HUNDREDS(FROST_LOAD_BASE_CYCLES))return FROST_SLOT_APPLIED;   /* on already */
+    if(frost_chain_transition(chain))return FROST_SLOT_BUSY;
+    for(i=0;i<FROST_SLOTS;++i)types[i]=chain->slots[i].type;
+    frost_slots_modes(chain,types,modes);
+    frost_load_global_eq_set(1);
+    if(frost_load_fits_modes(types,modes))return FROST_SLOT_APPLIED;
+    frost_load_global_eq_set(0);return FROST_SLOT_DSP_LIMIT;
+}
 #endif
 void frost_slots_init(FrostSlotProtocol *s)
 { s->revision=1;s->cached=0; }

@@ -12,6 +12,7 @@
 #include "editor_client.h"
 #include "preset_store.h"
 #include "global_settings.h"
+#include "engine/peq_controls.h"
 #include "ir_file_client.h"
 #include "firmware/protocol/expression_wire.h"
 #ifdef FROST_FACTORY_PRESETS
@@ -54,7 +55,8 @@ static const unsigned long frost_screen_rgb[FROST_CATEGORIES]={
     0x3D8EFF,   /* DYNAMICS   cobalt */
     0xA9B6CC,   /* UTILITY    slate */
     0xFF4545,   /* AMP        oxblood, lit */
-    0xB8DC2E};  /* PITCH      olive, lit */
+    0xB8DC2E,   /* PITCH      olive, lit */
+    0x52A9EC};  /* EQ         blue */
 static uint16_t category_color(unsigned c)
 {
     unsigned long rgb=frost_screen_rgb[c<FROST_CATEGORIES?c:0u];
@@ -90,7 +92,7 @@ static unsigned foot_down,foot_long,foot_pending,tuner_ref_dirty,tuner_ref_unloc
 static uint32_t foot_down_ms;
 static unsigned tuner_home;                      /* the home view to return to */
 /* Stage 2b: global settings menu, home screens, long press (docs/User%20Guide.md). */
-enum { SET_IN_GAIN, SET_OUT_LEVEL, SET_OUT_MODE, SET_CAB, SET_BRIGHT, SET_HOME, SET_HOLD, SET_VERSION, SET_RESET, SET_FACTORY, SET_EQ_BASS, SET_EQ_MIDDLE, SET_EQ_TREBLE, SET_TAP_NOTE, SET_TEMPO_LIGHT, SET_TAP_TEMPO, SET_TAP_TARGET, SET_BACK, SET_FOOTSWITCH, SET_FIRMWARE, SET_DIRECT_MONITOR, SET_BLUETOOTH, SET_LED_ON, SET_LED_OFF, SET_CHAIN, SET_LIST, SET_USB_REC, SET_INSTRUMENT, SET_LOOP, SET_ROWS };
+enum { SET_IN_GAIN, SET_OUT_LEVEL, SET_OUT_MODE, SET_CAB, SET_BRIGHT, SET_HOME, SET_HOLD, SET_VERSION, SET_RESET, SET_FACTORY, SET_EQ_BASS, SET_EQ_MIDDLE, SET_EQ_TREBLE, SET_TAP_NOTE, SET_TEMPO_LIGHT, SET_TAP_TEMPO, SET_TAP_TARGET, SET_BACK, SET_FOOTSWITCH, SET_FIRMWARE, SET_DIRECT_MONITOR, SET_BLUETOOTH, SET_LED_ON, SET_LED_OFF, SET_CHAIN, SET_LIST, SET_USB_REC, SET_INSTRUMENT, SET_LOOP, SET_EQ_F1, SET_EQ_F2, SET_EQ_F3, SET_EQ_Q1, SET_EQ_Q2, SET_EQ_Q3, SET_EQ_POWER, SET_EQ_SHELVES, SET_ROWS };
 #define FROST_LONG_PRESS_MS 700u
 #define FROST_HOME_RETURN_MS 15000u
 /* FOOTSWITCH -> LED ON / LED OFF (global_settings.h FROST_LED_*): names on screen and colours (0..32 per channel).
@@ -105,8 +107,8 @@ static const uint32_t led_off_rgb[FROST_LED_OFF_CHOICES]={0u,GP5_LED(0,0,0),GP5_
 /* 2026-12-19: the footswitch settings (what a tap does, HOLD, LED ON, LED OFF) have their own FOOTSWITCH menu, out of
  * DISPLAY. Only the menus moved: the settings and their storage are unchanged. */
 enum { SM_TOP, SM_AUDIO, SM_DISPLAY, SM_SYSTEM, SM_EQ, SM_TAP, SM_FOOT, SM_MENUS };
-enum { SE_AUDIO=32, SE_DISPLAY, SE_SYSTEM, SE_EQ, SE_TAP, SE_FOOT };
-static const uint8_t settings_menus[SM_MENUS][9]={
+enum { SE_AUDIO=64, SE_DISPLAY, SE_SYSTEM, SE_EQ, SE_TAP, SE_FOOT };
+static const uint8_t settings_menus[SM_MENUS][13]={
     {SE_AUDIO,SE_DISPLAY,SE_FOOT,SE_TAP,SE_SYSTEM,SET_BACK,255,255,255},
 #ifdef FROST_USB_AUDIO
     {SET_IN_GAIN,SET_OUT_LEVEL,SET_OUT_MODE,SET_CAB,SE_EQ,SET_DIRECT_MONITOR,SET_INSTRUMENT,SET_BACK,255},
@@ -119,7 +121,7 @@ static const uint8_t settings_menus[SM_MENUS][9]={
 #else
     {SET_FIRMWARE,SET_VERSION,SET_RESET,SET_FACTORY,SET_BACK,255,255,255,255},
 #endif
-    {SET_EQ_BASS,SET_EQ_MIDDLE,SET_EQ_TREBLE,SET_BACK,255,255,255,255,255},
+    {SET_EQ_POWER,SET_EQ_SHELVES,SET_EQ_Q1,SET_EQ_F1,SET_EQ_BASS,SET_EQ_Q2,SET_EQ_F2,SET_EQ_MIDDLE,SET_EQ_Q3,SET_EQ_F3,SET_EQ_TREBLE,SET_BACK,255},
     {SET_TAP_TEMPO,SET_TAP_NOTE,SET_TAP_TARGET,SET_TEMPO_LIGHT,SET_BACK,255,255,255,255},
     {SET_FOOTSWITCH,SET_HOLD,SET_LED_ON,SET_LED_OFF,SET_BACK,255,255,255,255}};
 /* Submenu entry SE_* <-> menu SM_*: SE_AUDIO..SE_SYSTEM map in order. */
@@ -306,7 +308,7 @@ static const char *editor_message(void)
 }
 /* 32i: a refused chain (effect memory or DSP load) also shows a popup over
  * the screen for FROST_POPUP_MS. 1 = CHAIN TOO BIG, 2 = DSP LIMIT, 3 = MEMORY IN USE (2026-12-20: the new block
- * needs a memory another block holds, e.g. a delay beside SHIMMER; the popup names that block). The website
+ * needs a memory another block holds, e.g. a delay beside SHIMMER; the popup names that block), 6 = no room for GLOBAL EQ. The website
  * reads refusal_code (live_host.h), which keeps 1 and 2 only. */
 #ifndef FROST_POPUP_MS
 #define FROST_POPUP_MS 2500u
@@ -507,12 +509,94 @@ static void __attribute__((unused)) fx_icon(int x,int y,unsigned type,uint16_t c
 /* Font scaled by an integer factor (5x7 glyphs, 6-pixel advance). */
 static void text_center(int y,const char *str,uint16_t color,int scale)
 {text_big((160-(int)length(str)*6*scale+scale)/2,y,str,color,scale);}
+enum { GEQ_GAIN, GEQ_FREQUENCY, GEQ_Q, GEQ_SHAPE };
+enum { GEQ_SHELVES_CUSTOM=4 };
+static const char *const global_eq_shape_names[]={"LOW","HIGH"};
+static const char *const global_eq_shelves_names[]={"0","1","2","3","CUSTOM"};
+
+static unsigned global_eq_shelves(void)
+{
+    static const unsigned choices[]={0,1,GEQ_SHELVES_CUSTOM,GEQ_SHELVES_CUSTOM,
+                                     GEQ_SHELVES_CUSTOM,2,GEQ_SHELVES_CUSTOM,3};
+    unsigned mask=0;
+    for(unsigned i=0;i<3u;++i)if(globals.eq[i].shape!=FROST_GLOBAL_EQ_BELL)mask|=1u<<i;
+    return choices[mask];
+}
+
+static void global_eq_set_shelves(unsigned shelves)
+{
+    for(unsigned i=0;i<3u;++i){
+        FrostGlobalEqBand *band=globals.eq+i;
+        if(!frost_peq_is_shelf(shelves,i))band->shape=FROST_GLOBAL_EQ_BELL;
+        else if(band->shape==FROST_GLOBAL_EQ_BELL)band->shape=i==2u?FROST_GLOBAL_EQ_HIGH:FROST_GLOBAL_EQ_LOW;
+    }
+}
+
+static const char *const global_eq_names[][3]={
+    {"B1 GAIN","B2 GAIN","B3 GAIN"}, {"B1 FREQ","B2 FREQ","B3 FREQ"},
+    {"B1 Q","B2 Q","B3 Q"}, {"B1 SHELF","B2 SHELF","B3 SHELF"}
+};
+
+static int global_eq_control(unsigned row,unsigned *band,unsigned *field)
+{
+    static const unsigned first[]={SET_EQ_BASS,SET_EQ_F1,SET_EQ_Q1};
+    for(unsigned i=0;i<sizeof first/sizeof first[0];++i){
+        if(row-first[i]>=3u)continue;
+        *band=row-first[i];
+        *field=i==GEQ_Q && globals.eq[*band].shape!=FROST_GLOBAL_EQ_BELL?GEQ_SHAPE:i;
+        return 1;
+    }
+    return 0;
+}
+
+static Parameter global_eq_parameter(unsigned band,unsigned field)
+{
+    static const Parameter desc[]={
+        {0,"DB",FROST_GLOBAL_EQ_GAIN_MIN,FROST_GLOBAL_EQ_GAIN_MAX,1,0,10,0},
+        {0,"HZ",20,18000,10,0,1,0},
+        {0,"",25,1000,5,71,100,0},
+        {0,"",FROST_GLOBAL_EQ_LOW,FROST_GLOBAL_EQ_HIGH,1,FROST_GLOBAL_EQ_LOW,1,global_eq_shape_names}
+    };
+    Parameter p=desc[field];p.name=global_eq_names[field][band];
+    return p;
+}
+
+static int global_eq_value(unsigned band,unsigned field)
+{
+    const FrostGlobalEqBand *b=globals.eq+band;
+    switch(field){
+    case GEQ_GAIN:return b->gain_ddb;
+    case GEQ_FREQUENCY:return b->hz;
+    case GEQ_Q:return b->q;
+    default:return b->shape;
+    }
+}
+
+static void global_eq_set_value(unsigned band,unsigned field,int value)
+{
+    FrostGlobalEqBand *b=globals.eq+band;
+    switch(field){
+    case GEQ_GAIN:b->gain_ddb=(int8_t)value;break;
+    case GEQ_FREQUENCY:b->hz=(uint16_t)value;break;
+    case GEQ_Q:b->q=(uint16_t)value;break;
+    default:b->shape=(uint8_t)value;break;
+    }
+}
 static void settings_value(unsigned row,char out[24])
 {
+    unsigned band,field;
+    if(global_eq_control(row,&band,&field)){
+        const Parameter p=global_eq_parameter(band,field);
+        eq_formatted(out,&p,global_eq_value(band,field));return;
+    }
+    if(row==SET_EQ_POWER || row==SET_EQ_SHELVES){
+        const char *value=row==SET_EQ_POWER?(globals.eq_enabled?"ON":"OFF"):global_eq_shelves_names[global_eq_shelves()];
+        char *at=out;while(*value)*at++=*value++;*at=0;return;
+    }
     char *q=out;unsigned n;
     switch(row){
     case SET_IN_GAIN:n=(unsigned)(globals.in_gain_db<0?-globals.in_gain_db:globals.in_gain_db);*q++=globals.in_gain_db<0?'-':'+';q=number(q,n);*q++=' ';*q++='D';*q++='B';*q=0;break;
-    case SET_EQ_BASS:case SET_EQ_MIDDLE:case SET_EQ_TREBLE:{int db=globals.eq_db[row-SET_EQ_BASS];*q++=db<0?'-':'+';q=number(q,(unsigned)(db<0?-db:db));*q++=' ';*q++='D';*q++='B';*q=0;break;}
+
     case SET_OUT_LEVEL:q=number(q,globals.out_level);*q++='%';*q=0;break;
     case SET_OUT_MODE:{const char *t=globals.out_mode==2u?"BALANCED":globals.out_mode?"STEREO":"MONO";while(*t)*q++=*t++;*q=0;break;}
     case SET_CAB:{const char *t=globals.cab_override?"ON":"OFF";while(*t)*q++=*t++;*q=0;break;}
@@ -541,7 +625,7 @@ static void settings_value(unsigned row,char out[24])
 /* Row i of a menu as shown: SIGNAL CHAIN (the chain grid size) and FOOTSWITCH (BLOCK / CTL) act only in the
  * CHAIN home, so both are hidden while HOME is STOMP (2026-12-10, 2026-12-14). */
 static unsigned settings_at(unsigned menu,unsigned i)
-{unsigned k;for(k=0;k<9u && settings_menus[menu][k]!=255u;++k){if((settings_menus[menu][k]==SET_CHAIN || settings_menus[menu][k]==SET_FOOTSWITCH) && globals.home==HOME_STOMP)continue;if(!i--)return settings_menus[menu][k];}return 255u;}
+{unsigned k;for(k=0;k<sizeof settings_menus[menu] && settings_menus[menu][k]!=255u;++k){if((settings_menus[menu][k]==SET_CHAIN || settings_menus[menu][k]==SET_FOOTSWITCH) && globals.home==HOME_STOMP)continue;if(!i--)return settings_menus[menu][k];}return 255u;}
 static unsigned settings_count(unsigned menu)
 {unsigned n=0;while(settings_at(menu,n)!=255u)++n;return n;}
 static unsigned settings_entry(void){return settings_at(settings_menu,settings_pos);}
@@ -577,13 +661,16 @@ static const char *short_value(const char *v)
     static const char *const to[]={"BLOCK","ALL","1/8 DOT","PREV","RED","BLUE","WHITE","EFFECT"};
     unsigned i;for(i=0;i<sizeof from/sizeof from[0];++i)if(same(v,from[i]))return to[i];return v;
 }
-static void setting_line(unsigned n,const char *label,const char *value,unsigned selected_row,unsigned focus,unsigned arrow)
+static void setting_line(unsigned n,const char *label,const char *value,unsigned selected_row,unsigned focus,unsigned arrow,unsigned eq_value)
 {
     int y=18+(int)n*21,lw;char a[24],b[24];
     if(selected_row){rect(3,y-3,154,20,SELECTION);text_tag(4,y,">",FOCUS);}
     fit_tag(label,arrow?126:139,a);text_tag(16,y,a,INK);lw=(int)length(a)*11-1;
     if(arrow)text_tag(145,y,">",INK);
-    else if(value && value[0]){fit_tag(short_value(value),155-(16+lw+8),b);text_tag(155-((int)length(b)*11-1),y,b,focus?FOCUS:INK);}
+    else if(value && value[0]){
+        if(eq_value)text(155-(int)length(value)*6,y+3,value,focus?FOCUS:INK);
+        else {fit_tag(short_value(value),155-(16+lw+8),b);text_tag(155-((int)length(b)*11-1),y,b,focus?FOCUS:INK);}
+    }
 }
 /* The LIST cards' name (2026-12-05, design V2): the heavy font stretched, kx wide and ky tall a dot (each dot one
  * pixel more both ways), so a name fills its box; ky may be up to 2 more than kx. */
@@ -667,24 +754,29 @@ static uint16_t part_color(const char *name,unsigned index)
         if(!words[w][k] && (name[k]==0 || name[k]==' '))return rgb_color(rgb[w]);}
     return rgb_color(song_rgb[(index+3u)%6u]);
 }
+#include "eq_view.h"
 static void render_stage2b(const char *message)
 {
-    static const char *const labels[SET_ROWS]={"INPUT GAIN","OUTPUT LEVEL","OUTPUT MODE","CAB OVERRIDE","BRIGHTNESS","HOME SCREEN","FOOTSWITCH HOLD","VERSION","RESET SETTINGS","FACTORY RESET","GLOBAL BASS","GLOBAL MIDDLE","GLOBAL TREBLE","TAP NOTE","TEMPO LIGHT","TAP TEMPO","TAP TARGET","BACK","FOOTSWITCH","FIRMWARE","DIRECT MONITORING","BLUETOOTH","LED ON","LED OFF","SIGNAL CHAIN","LIST","USB RECORDING","INSTRUMENT","SETLIST LOOP"};
+    static const char *const labels[]={"INPUT GAIN","OUTPUT LEVEL","OUTPUT MODE","CAB OVERRIDE","BRIGHTNESS","HOME SCREEN","FOOTSWITCH HOLD","VERSION","RESET SETTINGS","FACTORY RESET","GLOBAL BASS","GLOBAL MIDDLE","GLOBAL TREBLE","TAP NOTE","TEMPO LIGHT","TAP TEMPO","TAP TARGET","BACK","FOOTSWITCH","FIRMWARE","DIRECT MONITORING","BLUETOOTH","LED ON","LED OFF","SIGNAL CHAIN","LIST","USB RECORDING","INSTRUMENT","SETLIST LOOP"};
     static const char *const menus[]={"AUDIO","DISPLAY","SYSTEM","GLOBAL EQ","TAP TEMPO","FOOTSWITCH"};
     static const char *const titles[SM_MENUS]={"GLOBAL SETTINGS","AUDIO","DISPLAY","SYSTEM","AUDIO / GLOBAL EQ","TAP TEMPO","FOOTSWITCH"};
     unsigned i;char value[24];
+    if(view==SETTINGS_VALUE && global_eq_view_render(settings_row,message))return;
     if(view==SETTINGS || view==SETTINGS_VALUE){
         /* three big rows, no hint line; the labels short for the screen (the settings are unchanged) */
         static const char *const shorts[SET_ROWS]={"INPUT","OUTPUT","MODE","CAB OVR","BRIGHT","HOME","HOLD","VER","RESET","FACTORY",
-            "BASS","MIDDLE","TREBLE","NOTE","TEMPO LED","TAP TEMPO","TARGET","BACK","FOOTSW","FW","MONITOR","BLUETOOTH","LED ON","LED OFF","CHAIN","LIST","REC","INSTR","LOOP"};
+            "BASS","MIDDLE","TREBLE","NOTE","TEMPO LED","TAP TEMPO","TARGET","BACK","FOOTSW","FW","MONITOR","BLUETOOTH","LED ON","LED OFF","CHAIN","LIST","REC","INSTR","LOOP","B1 FREQ","B2 FREQ","B3 FREQ","B1 Q","B2 Q","B3 Q","POWER","SHELVES"};
         unsigned count=settings_count(settings_menu),first=settings_pos>=3?settings_pos-2:0;
         (void)labels;
         list_title(titles[settings_menu],message);
         for(i=first;i<count && i<first+3;++i){
             unsigned e=settings_at(settings_menu,i);
-            if(e>=SE_AUDIO){setting_line(i-first,menus[e-SE_AUDIO],0,i==settings_pos,0,1);continue;}
+            if(e>=SE_AUDIO){setting_line(i-first,menus[e-SE_AUDIO],0,i==settings_pos,0,1,0);continue;}
             settings_value(e,value);
-            setting_line(i-first,shorts[e],value,i==settings_pos,i==settings_pos && view==SETTINGS_VALUE,0);
+            unsigned eq_band,field;
+            const unsigned eq_value=global_eq_control(e,&eq_band,&field);
+            const char *label=eq_value?global_eq_names[field][eq_band]:shorts[e];
+            setting_line(i-first,label,value,i==settings_pos,i==settings_pos && view==SETTINGS_VALUE,0,eq_value);
         }
     }else if(view==SETTINGS_CONFIRM){
         /* the question in the title (yellow), the answers as big rows */
@@ -826,7 +918,7 @@ static void render_loop(void)
 static void render_popup(void)
 {
     if(loop_shown()){render_loop();return;}
-    const char *title=popup_kind==1?"CHAIN TOO BIG":popup_kind==3?"MEMORY IN USE":popup_kind==4?"ONLY ONE":popup_kind==5?"OLD PRESET":"DSP LIMIT",*hint=popup_kind==4?"ONE NAM AND ONE IR":popup_kind==5?"PICK NAM AND IR":"REMOVE AN EFFECT";
+    const char *title=popup_kind==1?"CHAIN TOO BIG":popup_kind==3?"MEMORY IN USE":popup_kind==4?"ONLY ONE":popup_kind==5?"OLD PRESET":"DSP LIMIT",*hint=popup_kind==4?"ONE NAM AND ONE IR":popup_kind==5?"PICK NAM AND IR":popup_kind==6?"GLOBAL EQ IS OFF":"REMOVE AN EFFECT";
     char lost[12];
     if(popup_kind==5 && old_left_out){char *q=number(lost,old_left_out);const char *t=" LEFT OUT";while(*t)*q++=*t++;*q=0;title=lost;if(!old_was_fcm)hint="NOT IN THIS VERSION";}
     char shares[24];
@@ -887,6 +979,27 @@ static unsigned chain_shown(void)
         if(editor.types[sl]!=FROST_EMPTY)m|=1u<<sl;else if(!empty){m|=1u<<sl;empty=1;}}
     return m;
 }
+static Parameter editor_eq_parameter(const FrostControlEffect *e,unsigned ip)
+{
+    Parameter p=e->p[ip];
+    const FrostGraphicView *g=eq_view_graphic(editor.types[selected]);
+    if(g && !(g->bass && ip==g->instr))p.step=1;   /* on-device dB controls: one tenth per slow detent */
+    if(g && g->bass && ip-g->first<g->count)
+        p.name=eq_view_graphic_bands(g,selected)[ip-g->first].label;
+    const unsigned bands=frost_peq_count(editor.types[selected]);
+    if(bands && ip%3u==1u){
+        const unsigned shelves=(unsigned)editor_integer(&editor,selected,0u);
+        if(frost_peq_band_is_shelf(shelves,(ip-1u)/3u,bands)){
+            static const char *const labels[]={"LOW","HIGH"};
+            static const char *const names[]={"B1 SHELF","B2 SHELF","B3 SHELF"};
+            p=(Parameter){names[(ip-1u)/3u],"",0,1,1,0,1,labels};
+        }else{
+            static const char *const names[]={"B1 Q","B2 Q","B3 Q"};
+            p=(Parameter){names[(ip-1u)/3u],"",25,1000,5,71,100,0};
+        }
+    }
+    return p;
+}
 static void render(void)
 {
     const FrostControlEffect *e=frost_control_find(editor.types[selected]);
@@ -905,7 +1018,7 @@ static void render(void)
     }else if(view==TYPE_CATEGORY){
         /* the categories three across like the LARGE home chain: the chosen one ringed in the middle with its
          * neighbours either side (the list wraps), each a block in its colour with its short name; BACK at the end */
-        static const char *const pick_tags[FROST_CATEGORIES]={"OD","DST","DLY","REV","MOD","EQ","CAB","AMP","PIT"};
+        static const char *const pick_tags[FROST_CATEGORIES]={"OD","DST","DLY","REV","MOD","DYN","CAB","AMP","PIT","EQ"};
         unsigned k;
         for(k=0;k<3u;++k){
             unsigned c=k==1u?pick_category:picker_near(pick_category,k?1:-1),back=c==FROST_CATEGORIES;int x=big_xs[k];
@@ -996,6 +1109,11 @@ static void render(void)
          * ON/OFF and BACK. Each control: its name at the top, its picture, its value at the bottom. */
         /* 2026-12-05: the effect is two thirds of the first page (its name only, as big as it fits), the first
          * control beside it; then three controls a page. Slots: the effect takes 0 and 1, row r slot r+2. */
+        unsigned eq_index=0;
+        if(view==VALUE && row_kind(e,parameter,&eq_index)==ROW_PARAM){
+            const Parameter desc=editor_eq_parameter(e,eq_index);
+            if(eq_view_render(editor.types[selected],selected,eq_index,&desc,message))return;
+        }
         unsigned total=row_total(e)+1u,shown_at=param_head && view==PARAMETERS?0u:parameter+1u,page=(shown_at?shown_at+1u:0u)/3u;
         static const int at[3][3]={{80,0,0},{52,108,0},{27,80,133}};
         unsigned first_v=page?page*3u-1u:0u,count=page?(total-first_v>3u?3u:total-first_v):(total>2u?2u:total),j;
@@ -1032,7 +1150,10 @@ static void render(void)
                 continue;
             }
             {
-            const Parameter *p=&e->p[ip];int v=editor_integer(&editor,selected,ip);
+            const Parameter desc=editor_eq_parameter(e,ip),*p=&desc;
+            int v=editor_integer(&editor,selected,ip);
+            const unsigned peq_count=frost_peq_count(editor.types[selected]);
+            if(peq_count)v=frost_peq_control_value((unsigned)editor_integer(&editor,selected,0u),ip,v,peq_count);
             if(!(editor.types[selected]==FROST_NAM && ip==0u))menu_word(cx,6,p->name,sel?color:INK,46);   /* the NAM logo fills the model's place */
             if(p->labels){   /* a switch (two words a slide toggle, more a rotary selector), the current word under it */
                 unsigned pos=(unsigned)(v-p->minimum),np=(unsigned)(p->maximum-p->minimum)+1u;
@@ -1041,10 +1162,16 @@ static void render(void)
             }else if(editor.types[selected]==FROST_NAM && ip==0u){   /* the amp model: its word, not a knob */
                 draw_dy=-8;icon_nam(cx,color);draw_dy=0;(void)pick_name(0u,(unsigned)(v<0?0:v),shown);menu_word(cx,66,shown,sel?color:INK,46);continue;
             }else {draw_dy=-6;knob_draw(cx,50,(unsigned)((long)(v-p->minimum)*1000L/(long)(p->maximum>p->minimum?p->maximum-p->minimum:1)),color,BG,22);draw_dy=0;}
-            formatted(shown,p,v);
-            {unsigned cap=ip==frost_ring_tail_time_p(editor.types[selected])?tail_cap_ms(selected):0u;   /* a tail delay past its room: "165MAX" */
-             if(cap && v>(int)cap){char *q=number(shown,cap);*q++='M';*q++='A';*q++='X';*q=0;}}
-            menu_word(cx,66,shown,wc,46);   /* its value (blue while it is being turned) */
+            if(frost_type_category(editor.types[selected])==FROST_CATEGORY_EQ){
+                eq_formatted(shown,p,v);
+                const int n=(int)length(shown),advance=n*6-1<=46?6:5;
+                text_advance(cx-((n-1)*advance+5)/2,66,shown,wc,advance);
+            }else{
+                formatted(shown,p,v);
+                const unsigned cap=ip==frost_ring_tail_time_p(editor.types[selected])?tail_cap_ms(selected):0u;
+                if(cap && v>(int)cap){char *q=number(shown,cap);*q++='M';*q++='A';*q++='X';*q=0;}
+                menu_word(cx,66,shown,wc,46);
+            }
             }
         }
         if(message){rect(0,0,160,12,BG);text(5,3,message,LIST_ALERT);}   /* an error: over the tops of the frames */
@@ -1433,8 +1560,51 @@ unsigned fw_bank_read(const uint8_t *request,unsigned bytes,uint8_t *reply)
 static unsigned new_effect_slot,new_effect_type;
 static void arm_new_effect(unsigned slot,unsigned type){new_effect_slot=type<FROST_EFFECTS?slot+1u:0u;new_effect_type=type;}
 #include "live_host.h"
+/* 7E 24 reads Global EQ or changes one setting. The reply returns the
+ * editable settings even with EQ power off. */
+static unsigned global_eq_host(const uint8_t *request,unsigned bytes,uint8_t *reply,unsigned max)
+{
+    if((bytes!=2u && bytes!=5u) || max<22u)return 0;
+    unsigned index=bytes==5u?request[2]:0u;
+    int value=bytes==5u?(int16_t)(request[3]|(request[4]<<8)):0;
+    reply[0]=0x7e;reply[1]=0x24;reply[2]=0;
+    if(bytes==5u){
+        if(!boot_load_done || factory_stage || preset_client.state || capture_client.state)return 3u;
+        if(index==0u){
+            if(value<0 || value>1)return 3u;
+            if(globals.eq_enabled==(unsigned)value)goto read;
+            globals.eq_enabled=(unsigned)value;
+        }else if(index==1u){
+            if(value<0 || value>3)return 3u;
+            if(global_eq_shelves()==(unsigned)value)goto read;
+            global_eq_set_shelves((unsigned)value);
+        }else{
+            if(index>=14u)return 3u;
+            unsigned band=(index-2u)/4u,field=(index-2u)%4u;
+            Parameter desc=global_eq_parameter(band,field);
+            FrostGlobalEqBand *b=globals.eq+band;
+            if(value<desc.minimum || value>desc.maximum)return 3u;
+            if(field==GEQ_SHAPE && b->shape==FROST_GLOBAL_EQ_BELL)return 3u;
+            if(field==GEQ_Q && b->shape!=FROST_GLOBAL_EQ_BELL)return 3u;
+            if(global_eq_value(band,field)==value)goto read;
+            global_eq_set_value(band,field,value);
+        }
+        globals_defer_eq_save(gp5_ms());++generation;
+    }
+read:
+    reply[2]=1;reply[3]=(uint8_t)globals.eq_enabled;
+    for(unsigned band=0;band<3u;++band){
+        const FrostGlobalEqBand *b=globals.eq+band;
+        uint8_t *at=reply+4u+6u*band;
+        at[0]=(uint8_t)b->hz;at[1]=(uint8_t)(b->hz>>8);
+        at[2]=(uint8_t)b->q;at[3]=(uint8_t)(b->q>>8);
+        at[4]=(uint8_t)b->gain_ddb;at[5]=b->shape;
+    }
+    return 22u;
+}
 unsigned fw_files_host(const uint8_t *request,unsigned bytes,uint8_t *reply,unsigned max)
 {
+    if(bytes>=2u && request[0]==0x7e && request[1]==0x24)return global_eq_host(request,bytes,reply,max);
     if(bytes==2u && request[0]==0x7e && request[1]==0x1e){
         static const char identity[]="FROST_FW:" FROST_VERSION;unsigned i;
         if(max<3u+sizeof identity)return 0;
@@ -1570,7 +1740,11 @@ int fw_editor_reply(const uint8_t *p,unsigned n)
         expr_awaiting=0;return ok;
     }
     if(tuner_client.awaiting){result=tuner_client_reply(&tuner_client,p,n,globals.tuner_ref);if(result || view==TUNER)++generation;return result;}
-    if(global_client.awaiting){result=global_client_reply(&global_client,p,n,gp5_ms());++generation;return result;}
+    if(global_client.awaiting){
+        result=global_client_reply(&global_client,p,n,gp5_ms());++generation;
+        if(global_client.eq_refused){global_client.eq_refused=0;popup_kind=6;popup_until=gp5_ms()+FROST_POPUP_MS;}
+        return result;
+    }
     if(preset_client.state==PRESET_QUICK_PROBE && editor_transport_status==0x14u){
         /* An explicit old-firmware ACK means this endpoint is unsupported.
          * A timeout alone must not disable fast recall for this whole boot. */
@@ -1787,8 +1961,21 @@ static void settings_turn(int d)
 {
     if(view==SETTINGS){int n=(int)settings_count(settings_menu);settings_select(settings_menu,(unsigned)(((int)settings_pos+d%n+n)%n));return;}
     if(view==SETTINGS_CONFIRM){settings_confirm=(unsigned)(((int)settings_confirm+d%2+2)%2);return;}
+    unsigned eq_band,field;
+    if(global_eq_control(settings_row,&eq_band,&field)){
+        const Parameter p=global_eq_parameter(eq_band,field);
+        int v=global_eq_value(eq_band,field)+p.step*d;
+        global_eq_set_value(eq_band,field,v<p.minimum?p.minimum:v>p.maximum?p.maximum:v);
+        settings_dirty=1;return;
+    }
     switch(settings_row){
-    case SET_EQ_BASS:case SET_EQ_MIDDLE:case SET_EQ_TREBLE:{int v=globals.eq_db[settings_row-SET_EQ_BASS]+d;globals.eq_db[settings_row-SET_EQ_BASS]=v<-12?-12:v>12?12:v;break;}
+
+    case SET_EQ_POWER:if(d%2)globals.eq_enabled^=1u;break;
+    case SET_EQ_SHELVES:{
+        const unsigned current=global_eq_shelves();
+        global_eq_set_shelves((unsigned)((int)(current>3u?0u:current)+d%4+4)%4);
+        break;
+    }
     case SET_IN_GAIN:{int v=globals.in_gain_db+d;globals.in_gain_db=v<-20?-20:v>20?20:v;break;}
     case SET_OUT_LEVEL:{int v=(int)globals.out_level+d;globals.out_level=(unsigned)(v<0?0:v>100?100:v);break;}
     case SET_OUT_MODE:globals.out_mode=(unsigned)(((int)globals.out_mode+d%3+3)%3);break;
@@ -1985,6 +2172,21 @@ void fw_para_push(void)
     ++generation;
 }
 static uint32_t knob_ms;static int knob_dir,knob_run;   /* how fast PARA turns a value (acceleration) */
+/* Crossing 1 kHz consumes a detent at the boundary itself, even for a
+ * value set by a preset or the web editor between two knob steps. */
+static int64_t peq_frequency_turn(int hz,int detents)
+{
+    const int boundary=FROST_PEQ_COARSE_START_HZ;
+    if(hz<boundary && detents>0){
+        const int to_boundary=(boundary-hz+9)/10;
+        if(detents>=to_boundary)return boundary+((int64_t)detents-to_boundary)*100;
+    }else if(hz>boundary && detents<0){
+        const int to_boundary=(hz-boundary+99)/100;
+        if(detents<=-to_boundary)return boundary+((int64_t)detents+to_boundary)*10;
+    }
+    const int step=hz>boundary || (hz==boundary && detents>0)?100:10;
+    return hz+(int64_t)detents*step;
+}
 void fw_para_turn(int detents)
 {
     const FrostControlEffect *e=frost_control_find(editor.types[selected]);
@@ -2022,15 +2224,24 @@ void fw_para_turn(int detents)
     else if(editor_editable(&editor)){
         unsigned pk=0,kind=row_kind(e,parameter,&pk);
         if(kind==ROW_PARAM){
-            const Parameter *p=&e->p[pk];int64_t cur=editor_integer(&editor,selected,pk),value=cur+(int64_t)detents*p->step;
-            /* turned fast (the third turn report or later, each under 90 ms after the one before, same way), a knob with at
-             * least 50 steps moves ten steps a detent, landing on round tens: 0 to 100 in about ten detents
-             * (2026-12-05). Slow turns still move one step. */
-            {uint32_t now=gp5_ms();int dir=detents>0?1:-1,k=detents>0?detents:-detents;
-             knob_run=now-knob_ms<90u && dir==knob_dir?knob_run+1:1;knob_ms=now;knob_dir=dir;
-             if(knob_run>=3 && (p->maximum-p->minimum)/p->step>=50){
-                 int64_t q=10*(int64_t)p->step,f=cur>=0?cur/q:-((-cur+q-1)/q);   /* f: cur rounded down to tens */
-                 value=dir>0?(f+k)*q:((f*q==cur?f:f+1)-k)*q;}}
+            const Parameter desc=editor_eq_parameter(e,pk),*p=&desc;
+            const unsigned peq_count=frost_peq_count(editor.types[selected]);
+            int64_t cur=editor_integer(&editor,selected,pk);
+            if(peq_count)cur=frost_peq_control_value((unsigned)editor_integer(&editor,selected,0u),pk,(int)cur,peq_count);
+            int64_t value=cur+(int64_t)detents*p->step;
+            if(peq_count && pk%3u==2u){
+                value=peq_frequency_turn((int)cur,detents);
+                knob_run=0;
+            }else{
+                /* On the third quick report in the same direction, a control with
+                 * at least 50 steps moves ten steps per detent and snaps to that grid. */
+                uint32_t now=gp5_ms();int dir=detents>0?1:-1,k=detents>0?detents:-detents;
+                knob_run=now-knob_ms<90u && dir==knob_dir?knob_run+1:1;knob_ms=now;knob_dir=dir;
+                if(knob_run>=3 && (p->maximum-p->minimum)/p->step>=50){
+                    int64_t q=10*(int64_t)p->step,f=cur>=0?cur/q:-((-cur+q-1)/q);
+                    value=dir>0?(f+k)*q:((f*q==cur?f:f+1)-k)*q;
+                }
+            }
             if(value<p->minimum)value=p->minimum;if(value>p->maximum)value=p->maximum;
             if(editor_queue_parameter(&editor,selected,pk,(int)value))changed=1;
         }else if(kind==ROW_TYPE){

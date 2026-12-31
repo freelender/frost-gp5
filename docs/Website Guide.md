@@ -101,6 +101,8 @@ outlines, illuminated signal connections, category icons on compact chain cards
 and a full control panel for the selected block. The inspector gradient and
 its header icon follow that effect's category colour. Input and output markers show
 the signal direction on wider screens. Knobs use larger blue value arcs.
+Graphic EQ icons show one fader per band. Parametric EQ icons show one peak
+per band, and the low/high shelf icon shows both shelf curves.
 The welcome screen separates installation from connecting an existing Frost
 pedal or trying the demo. Keyboard
 shortcuts appear below the active editor. In demo mode, use **Firmware** in
@@ -248,6 +250,22 @@ needs Frost 32p or later; like every live edit it is not saved until you save
 a preset.
 
 ### Choose and edit an effect
+
+The **EQ** category includes parametric, graphic, shelf and high/low-pass
+blocks. Where a response plot is available, drag a band to edit gain and
+frequency, scroll to adjust Q or slope, and use the arrow keys for small
+changes. In parametric and graphic EQ plots, each band has a fill in the same
+colour as its control point. The fill fades away from that frequency. The
+bright line shows the combined response, including overlapping boosts and
+cuts. Click away from a node to clear its highlight. On graphic EQs, LEVEL
+shifts the whole plot. Graphic EQ controls start with INSTR when available, followed by LEVEL and the bands in ascending frequency. EQ-3, EQ-5, and EQ-7 update their knob frequency labels and plots
+when you switch between Guitar and Bass. **Global EQ** in the sidebar edits
+the three-band output EQ stored on the pedal. Its power switch
+preserves the band settings so you can compare the sound with EQ off.
+Global EQ takes DSP load only while it is on and a band has gain. When the
+chain leaves no room for it, the pedal shows DSP LIMIT and switches it off.
+With firmware 0.5.1 and earlier the editor shows that version's equalizers.
+
 
 1. Select a block. In the default Frost skin, all of its controls appear in
    the panel below the chain, including MODEL or CAB when applicable. Its
@@ -777,6 +795,9 @@ correct official Valeton image you supply for restoring stock firmware, and
 warns that Valeton's firmware erases the NAM files stored in the pedal.
 
 <p align="center"><img src="../assets/docs/website-firmware.webp" alt="Firmware page explaining that stock-firmware users can install directly without connecting the editor first" width="760"><br><sub>Install from stock firmware here; this local source copy has no bundled firmware, so it shows the file-based installation path</sub></p>
+
+The first time you connect a pedal with the new equalizers, a popup explains the
+new knob order of EQ-3, EQ-9 and BASSEQ. It appears once in each browser.
 
 Follow the [Installation Guide](Installation%20Guide.MD) for backups,
 installation, verification and recovery. Keep power/USB connected until the

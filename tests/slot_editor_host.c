@@ -226,7 +226,10 @@ API float ge_dsp_meta(unsigned type,unsigned p,unsigned field)
 {const FrostParameter *d=&frost_control_find(type)->dsp[p];return field==0?d->minimum:field==1?d->maximum:d->initial;}
 API const char *ge_human_hint(unsigned type,unsigned p){return frost_control_hint(type,p);}
 API const char *ge_human_text(unsigned slot,unsigned p)
-{static char out[32];const FrostControlEffect *d=frost_control_find(editor.types[slot]);formatted(out,&d->p[p],editor_integer(&editor,slot,p));return out;}
+{static char out[32];const FrostControlEffect *d=frost_control_find(editor.types[slot]);
+ if(frost_type_category(editor.types[slot])==FROST_CATEGORY_EQ)eq_formatted(out,&d->p[p],editor_integer(&editor,slot,p));
+ else formatted(out,&d->p[p],editor_integer(&editor,slot,p));
+ return out;}
 API int ge_type_change(unsigned slot,unsigned type){uint8_t types[FROST_SLOT_COUNT],order[FROST_SLOT_COUNT];unsigned i;
     for(i=0;i<FROST_SLOT_COUNT;++i){types[i]=editor.types[i];order[i]=editor.order[i];}types[slot]=(uint8_t)type;
     return editor_queue_route(&editor,types,order,editor.pre);}
@@ -354,8 +357,8 @@ API int ge_set_global(unsigned field,unsigned value){int ok;if(field==0)globals.
 API const char *ge_song_name(void){static char out[17];uint32_t s=setlist_song(set_order);setlist_name(s?s+2u:0,out);return out;}
 API const char *ge_part_name(void){static char out[17];setlist_name(setlist_part(set_order,set_part),out);return out;}
 
-API int ge_global_eq(unsigned band){return band<3?globals.eq_db[band]:0;}
-API int ge_dsp_eq(unsigned band){return band<3?frost_global_eq.db[band]:0;}
+API int ge_global_eq(unsigned band){return band<3?globals.eq[band].gain_ddb/10:0;}
+API int ge_dsp_eq(unsigned band){return band<3?frost_global_eq.target[band].gain_ddb/10:0;}
 API unsigned ge_settings_back_row(void){return SET_BACK;}
 API unsigned ge_settings_menu(void){return settings_menu;}
 API unsigned ge_settings_pos(void){return settings_pos;}
