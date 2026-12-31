@@ -398,7 +398,7 @@ static void gear_draw(int x, int y, int scale, FrostGearLook look, unsigned on)
                 FROST_GEAR_RECT(l + 5 + i * 6, 17, 2, 1, silver);
             }
         } else {
-            int k = look.shape == FROST_GEAR_HINGED ? 3 : wide ? 4 : 3;
+            int k = look.shape != FROST_GEAR_HINGED && wide ? 4 : 3;
             for (i = 0; i < k; ++i) {
                 int at = l + 2 + i * (w - 4) / k;
                 FROST_GEAR_RECT(at, 6, 4, 4, black);

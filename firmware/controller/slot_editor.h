@@ -2915,7 +2915,12 @@ static void render_board(void)
     text(156 - (int)length(route) * 6 + 1, 3, route, route_ink);
     {
         unsigned l = !board_group && at ? items[at - 1u] : FROST_SLOT_COUNT;
-        unsigned r = board_group ? items[0] : at + 1u < n ? items[at + 1u] : FROST_SLOT_COUNT;
+        unsigned r = FROST_SLOT_COUNT;
+        if (board_group) {
+            r = items[0];
+        } else if (at + 1u < n) {
+            r = items[at + 1u];
+        }
         round_box(1, 22, 48, 35, 4, COLOR(16, 25, 41), WIRE);
         round_box(111, 22, 48, 35, 4, COLOR(16, 25, 41), WIRE);
         menu_word(globals.artwork_off ? 20 : 16,
@@ -2947,7 +2952,10 @@ static void render_board(void)
     if (!globals.artwork_off && !board_group && !empty) {
         const FrostControlEffect *model = frost_control_find(editor.types[selected]);
         const char *name = model ? model->short_name : board_slot_name(selected);
-        const char *status = pending ? "WAIT" : on ? "ON" : "OFF";
+        const char *status = on ? "ON" : "OFF";
+        if (pending) {
+            status = "WAIT";
+        }
         int n = (int)length(status);
         int scale = pending ? 1 : 2;
         int adv = 6 * scale + 1;
@@ -2998,8 +3006,12 @@ static void render_board(void)
         const char *status;
         if (empty) {
             status = board_group ? "SET" : "ADD";
+        } else if (pending) {
+            status = "WAIT";
+        } else if (mixed) {
+            status = "MIXED";
         } else {
-            status = pending ? "WAIT" : mixed ? "MIXED" : on ? "ON" : "OFF";
+            status = on ? "ON" : "OFF";
         }
         text_heavy_center(46, status, pending || mixed ? FOCUS : c, 2);
     }
@@ -5646,7 +5658,12 @@ static void settings_turn(int d)
     }
     case SET_HOME: {
         const unsigned homes[3] = {HOME_CHAIN, HOME_STOMP, FROST_HOME_PEDALBOARD};
-        int at = globals.home == FROST_HOME_PEDALBOARD ? 2 : globals.home == HOME_STOMP ? 1 : 0;
+        int at = 0;
+        if (globals.home == FROST_HOME_PEDALBOARD) {
+            at = 2;
+        } else if (globals.home == HOME_STOMP) {
+            at = 1;
+        }
         globals.home = homes[(at + d % 3 + 3) % 3];
         board_group = 0;
         break;
@@ -5741,7 +5758,12 @@ static void home_turn(int detents)
             }
         }
         int total = (int)count + 2;
-        int pos = view == PRESET_HOME ? 0 : board_group ? 1 : (int)at + 2;
+        int pos = (int)at + 2;
+        if (view == PRESET_HOME) {
+            pos = 0;
+        } else if (board_group) {
+            pos = 1;
+        }
         pos = (pos + detents % total + total) % total;
         if (!pos) {
             view = PRESET_HOME;
