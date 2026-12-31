@@ -401,7 +401,7 @@ static unsigned fsw_waits(unsigned kind, unsigned a)
  * the GP-5's own footswitch). */
 static void fsw_ctl(void)
 {
-    if (board_mode) {
+    if (board_mode()) {
         board_ctl_toggle();
         return;
     }

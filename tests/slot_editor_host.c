@@ -1886,7 +1886,7 @@ API unsigned ge_bypass_glb_byte(unsigned offset)
 
 API unsigned ge_board_mode(void)
 {
-    return board_mode;
+    return board_mode();
 }
 API unsigned ge_board_auto(void)
 {

@@ -121,6 +121,24 @@ class PedalboardTests(unittest.TestCase):
   c=self.c;self.all_off();self.mode();self.route(1)
   c.ge_long_press();N.set_value(c,N.HOME,1);N.leave(c);self.settle()
   self.assertEqual(c.ge_view(),0);self.assertEqual(c.ge_board_mode(),0);self.route(0)
+ def test_home_change_interrupted_by_midi_tuner_stays_in_sync(self):
+  c=self.c;self.all_off()
+  def interrupted_home(turns,view,mode):
+   c.ge_long_press();N.set_value(c,N.HOME,turns);self.settle()
+   c.ge_midi(11,176,105,127);self.settle()
+   self.assertEqual(c.ge_view(),14)
+   c.ge_midi(11,176,105,0);self.settle()
+   self.assertEqual(c.ge_view(),view)
+   self.assertEqual(c.ge_board_mode(),mode)
+   self.route(mode)
+  interrupted_home(2,BOARD,1) # CHAIN -> BOARD
+  interrupted_home(1,0,0) # BOARD -> CHAIN
+  a=self.types()[0];c.ge_enable(a,1);self.settle();c.ge_select(a);c.ge_foot();self.settle()
+  self.assertEqual(sum(self.states()),0);self.route(0)
+  interrupted_home(2,BOARD,1)
+  interrupted_home(-1,13,0) # BOARD -> STOMP
+  c.ge_enable(a,1);self.settle();c.ge_select(a);c.ge_foot();self.settle()
+  self.assertEqual(sum(self.states()),0);self.route(0)
  def test_background_save_failure_visible_on_board_and_retry_clears_it(self):
   c=self.c
   c.ge_message.restype=ct.c_char_p
