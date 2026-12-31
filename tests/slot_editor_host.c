@@ -330,6 +330,8 @@ API void ge_init(void)
     host_flash_ops = 0;
     host_rx_resets = 0;
     now = 1000;
+    /* The simulated clock restarts; a real cold boot clears the retry timer. */
+    globals_next = 0;
     poison = 0;
     mutations = 0;
     wire_calls = 0;

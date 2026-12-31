@@ -3036,6 +3036,10 @@ static void render(void)
      * emergency/refusal/looper popups retain their ordinary controls. */
     if (view == FROST_PEDALBOARD) {
         render_board();
+        if (message) {
+            rect(0, 69, 160, 11, BG);
+            text_center(71, message, LIST_ALERT, 1);
+        }
         return;
     }
     if (view == FROST_BOARD_CTL_LIST) {
@@ -3066,9 +3070,13 @@ static void render(void)
                 }
                 name[n] = 0;
                 text_center(3, name, ink, 1);
-                stomp_name(4, 14, 152, 64, title, ink);
+                stomp_name(4, 14, 152, message ? 53 : 64, title, ink);
             } else {
-                stomp_name(4, 3, 152, 74, title, ink);
+                stomp_name(4, 3, 152, message ? 64 : 74, title, ink);
+            }
+            if (message) {
+                rect(0, 69, 160, 11, BG);
+                text_center(71, message, LIST_ALERT, 1);
             }
             return;
         }

@@ -98,6 +98,55 @@ class PedalboardTests(unittest.TestCase):
   c=self.c;self.all_off();self.mode();self.route(1)
   c.ge_long_press();N.set_value(c,N.HOME,1);N.leave(c);self.settle()
   self.assertEqual(c.ge_view(),0);self.assertEqual(c.ge_board_mode(),0);self.route(0)
+ def test_background_save_failure_visible_on_board_and_retry_clears_it(self):
+  c=self.c
+  c.ge_message.restype=ct.c_char_p
+  self.mode(analog=False)
+  def frame():
+   self.assertEqual(c.ge_paint(),0)
+   self.assertTrue(c.ge_screen_is_frame())
+   return [c.ge_pixel(i) for i in range(12800)]
+  def save_menu():
+   self.preset_card()
+   c.ge_press()
+   self.assertEqual(c.ge_view(),3)
+   c.ge_turn(4-c.ge_preset_choice())
+   c.ge_press()
+   self.assertEqual(c.ge_view(),4)
+   c.ge_turn(2)
+   c.ge_press()
+   self.assertEqual(c.ge_view(),BOARD)
+  # No physical writes: inject a failure in the fixture after the SAVE is accepted.
+  c.ge_flash_cut(1,0)
+  save_menu()
+  self.settle()
+  self.assertEqual(c.ge_capture_error(),1)
+  self.assertEqual(c.ge_message(),b'SAVE FAILED')
+  self.assertEqual(c.ge_popup(),0)
+  self.assertFalse(c.ge_store_preset(4))
+  failed=frame()
+  self.preset_card()
+  c.ge_foot()
+  self.settle()
+  self.assertEqual(c.ge_bypass_status(),2)
+  self.assertEqual(c.ge_message(),b'SAVE FAILED')
+  bypass_failed=frame()
+  self.assertEqual(bypass_failed[69*160:],failed[69*160:])
+  c.ge_foot()
+  self.settle()
+  c.ge_flash_cut(0,0)
+  save_menu()
+  self.settle()
+  self.assertEqual(c.ge_capture_error(),0)
+  self.assertEqual(c.ge_message(),b'')
+  self.assertTrue(c.ge_store_preset(4))
+  healthy=frame()
+  # The carousel is untouched; only its footer changes to the visible alert.
+  self.assertEqual(failed[:69*160],healthy[:69*160])
+  self.assertGreater(sum(a!=b for a,b in zip(failed[69*160:],healthy[69*160:])),100)
+  self.assertGreater(failed[69*160:].count(0xf6aa),70)
+  self.assertNotIn(0xf6aa,healthy[69*160:])
+
  def test_display_real_frame_shows_carousel(self):
   c=self.c;self.mode();self.assertEqual(c.ge_paint(),0);self.assertTrue(c.ge_screen_is_frame())
   a=[c.ge_pixel(i) for i in range(12800)]
