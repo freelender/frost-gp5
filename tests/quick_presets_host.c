@@ -5,12 +5,11 @@ static unsigned qp_hook(const uint8_t *,unsigned);
 #include "ir_files_host.c"
 #include "../firmware/controller/factory_bank.h"
 static uint8_t qp_last[FROST_QUICK_MAX_BYTES];
-static unsigned qp_bytes,qp_quick,qp_status,qp_old,qp_ir,qp_hide,qp_silence_probe,qp_ir_write,qp_ir_clear,qp_prepare;
+static unsigned qp_bytes,qp_quick,qp_status,qp_old,qp_ir,qp_hide,qp_ir_write,qp_ir_clear,qp_prepare;
 static unsigned qp_hook(const uint8_t *p,unsigned n)
 {
     unsigned cmd=(unsigned)p[0]|(unsigned)p[1]<<8,i;
     if(cmd==FROST_QUICK_COMMAND){
-        if(n==12u && qp_silence_probe){drop_count=1;drop_mode=1;}
         if(n==16u){++qp_prepare;return 0;}
         if(n>16u){if(qp_hide==2u){drop_count=2;drop_mode=1;qp_hide=0;}++qp_quick;qp_bytes=n;for(i=0;i<n;++i)qp_last[i]=p[i];}else ++qp_status;
         return qp_hide;
@@ -32,8 +31,7 @@ API unsigned qp_unused_assets_zero(void)
 {unsigned i,j,used=0;for(i=0;i<FROST_SLOT_COUNT;++i)used+=frost_chain.pending_preset.types[i]==FROST_IR;
  for(i=used;i<2u;++i){if(frost_chain.pending_preset.ir_taps[i])return 0;for(j=0;j<FROST_IR_MAX;++j)if(frost_chain.pending_preset.ir_coefficients[i][j]!=0.0f)return 0;}return 1;}
 API void qp_drop_mutation(unsigned count){drop_count=0;qp_hide=count?2u:0u;}
-API void qp_hide_quick(unsigned hide){qp_hide=hide;qp_silence_probe=0;preset_client.quick_known=0;}
-API void qp_silent_probe(void){qp_silence_probe=1;}
+API void qp_hide_quick(unsigned hide){qp_hide=hide;preset_client.quick_known=0;}
 API void qp_force_legacy(void){preset_client.quick_known=2;}
 API void qp_step(void){ge_tick();ge_audio(1);++now;ge_tick_draw();}
 API unsigned qp_ir_generation(void){return frost_ir_generation;}

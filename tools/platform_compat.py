@@ -40,13 +40,7 @@ def patch_main(text,controller):
         raise ValueError('Pinned flash dispatch boundaries mismatch')
     start=text.index(begin);end=text.index(finish,start)
     block=text[start:end]
-    required=(
-        'proto_req[1] == 0x05', 'proto_req[1] == 0x06', 'proto_req[1] == 0x09',
-        'proto_req[1] == 0x07', 'proto_req[1] == 0x08',
-        'gp5_flash_id()', 'gp5_flash_read_cmd(', 'gp5_flash_erase(', 'gp5_flash_program(',
-        '#ifdef GP5_DEBUG_PEEK', '#endif',
-    )
-    if any(marker not in block for marker in required):
+    if hashlib.sha256(block.encode()).hexdigest()!='7012f9cbf44572d28300f1d046e9975b02a84817c01c1881f53f71b3c9996e4d':
         raise ValueError('Pinned flash dispatch mismatch')
     text=text[:start]+text[end:]
     # Frost keeps presets and settings in run A. The upstream claim erases that
@@ -72,10 +66,7 @@ def patch_main(text,controller):
     if text.count(start_marker)!=1 or text.count(end_marker)!=1:
         raise ValueError('Pinned controller transport boundaries mismatch')
     start=text.index(start_marker);end=text.index(end_marker,start)
-    block=text[start:end]
-    required=('uint32_t id, val;', 'gp5_params_take(&id, &val)', 'dsp_link_raw(',
-              'gp5_link_running()', 'AUDIO_WAIT_MS')
-    if any(marker not in block for marker in required):
+    if hashlib.sha256(text[start:end].encode()).hexdigest()!='2527a99c6cb84d08a114ee7033bcf67f9c8019ef25c50f9d674e00f5a2c37504':
         raise ValueError('Pinned controller transport mismatch')
     transport='#include "'+('slot_transport.inc' if controller=='generic' else 'transport.inc')+'"\n'
     if controller=='generic':
@@ -110,25 +101,12 @@ def patch_main(text,controller):
 
 
 def validate_stack_layout(text):
-    required=(
-        '0x20000E00..0x20005BFF  VARS',
-        '0x20005C00..0x20006BFF  stack, 4 KB (grows down from 0x20006C00)',
-        '0x20006C00..0x20007FFF  platform:',
-        'VARS  (rwx) : ORIGIN = 0x20000E00, LENGTH = 0x20005C00 - 0x20000E00',
-        '} > VARS AT > FLASH',
-        '} > VARS\n',
-    )
-    if any(text.count(marker)!=1 for marker in required):
+    if hashlib.sha256(text.encode()).hexdigest() != '8d95b445723471cf2b3d6f7a3748fc05c3a6bb9606d051bf5a4fccdf475bc33b':
         raise ValueError("Pinned DSP linker stack layout mismatch")
 
 def patch_responder(text):
-    a=text.index('static uint8_t crc8(');b=text.index('static void log_frame',a)
-    if text[max(0,a-len('CMD_RAM ')):a]=='CMD_RAM ':a-=len('CMD_RAM ')
-    if text[max(0,b-len('CMD_RAM ')):b]=='CMD_RAM ':b-=len('CMD_RAM ')
-    required=('static uint8_t crc8(', '#define TXQ_N 2048u', 'static void uart_pump(',
-              'static void uart_put(', 'static void send_frame(', 'static void send_ack(',
-              'static void gp5_log(')
-    if any(marker not in text[a:b] for marker in required):
+    a=text.index('CMD_RAM static uint8_t crc8(');b=text.index('CMD_RAM static void log_frame',a)
+    if hashlib.sha256(text[a:b].encode()).hexdigest()!='164be81fdd40d23129913b68dcf1ef6503ad897c76c64e492e82c69ef2f40493':
         raise ValueError('Pinned DSP transmit hooks mismatch')
     log_start=text.index('#include "gp5_fmt.h"',a)
     log_end=text.index('CMD_RAM static void send_frame(',log_start)
@@ -146,9 +124,7 @@ def patch_responder(text):
     end='\n    }\n}\n\nvoid default_handler'
     if text.count(begin)!=1:raise ValueError('Pinned DSP receiver start mismatch')
     a=text.index(begin);b=text.index(end,a);old=text[a:b]
-    required=('while (have >= 4u)', 'if (have < len) break;',
-              'crc8(buf + 4, len - 4u)', 'have -= len;')
-    if any(marker not in old for marker in required):raise ValueError('Pinned DSP receiver mismatch')
+    if hashlib.sha256(old.encode()).hexdigest()!='6cad6ec1028d2437d98f09a9b12df72f2fe6e0c7eafb31836de18601530178ac':raise ValueError('Pinned DSP receiver mismatch')
     # Leave audio/report calls in their original order; only replace receive parsing.
     # Each non-audio step is DWT-timed for servicing-gap attribution (0x7f3c).
     # 26b: opt-in fault reporter replaces the spin-forever handler only on the
@@ -212,33 +188,22 @@ def patch_dsp_link(text,dsp_usage=False):
 
 def patch_flash(text):
     """Keep the pinned driver's write guard limited to the store and Frost's files run A."""
-    old_checks = (
-        """static int in_store(uint32_t addr, unsigned len)
-{
-    return addr >= GP5_FLASH_STORE && len <= GP5_FLASH_STORE_SIZE && addr - GP5_FLASH_STORE <= GP5_FLASH_STORE_SIZE - len;
-}""",
-        """static int in_store(uint32_t addr, unsigned len)
+    old="""static int in_store(uint32_t addr, unsigned len)
 {
     return addr >= WRITABLE && len <= WRITABLE_SIZE && addr - WRITABLE <= WRITABLE_SIZE - len;
-}""",
-    )
+}"""
     new="""static int in_store(uint32_t addr, unsigned len)
 {
     return (addr >= GP5_FLASH_STORE && len <= GP5_FLASH_STORE_SIZE && addr - GP5_FLASH_STORE <= GP5_FLASH_STORE_SIZE - len) ||
            /* Frost: AMP model files, run A 0x13F000..0x15FFFF only */
            (addr >= 0x13F000u && len <= 0x21000u && addr - 0x13F000u <= 0x21000u - len);
 }"""
-    matches=[old for old in old_checks if text.count(old)==1]
-    if len(matches)!=1:raise ValueError('Pinned flash range check mismatch')
-    return text.replace(matches[0],new)
+    if text.count(old)!=1:raise ValueError('Pinned flash range check mismatch')
+    return text.replace(old,new)
 
 def patch_audio(text):
-    required=('#include "gp5_dsp.h"', '    REG(AIF + 0x00) = 0x8070741Bu;',
-              '    fw_init();', 'uint32_t t0 = REG(0xE0001004u);',
-              'fw_process(blk, bl, br);', 'uint32_t dt = REG(0xE0001004u) - t0;',
-              'if (REG(ADMA + 0x04) & 0xFu) ST[31]++;',
-              'static int audio_poll(void) {','            usb_audio_block(bl, br);')
-    if any(text.count(marker)!=1 for marker in required):
+    # Capture timing without changing legacy timer start/end or DMA sequencing.
+    if hashlib.sha256(text.encode()).hexdigest() != 'ad8ec940c16522c7493ff433a52b571af485b67ccba81c7d3426162a6999c276':
         raise ValueError('Pinned DSP audio timing hooks mismatch')
     # Frost's own link (nam_link.h) owns SPI-1 and DMA0 channels 0/1. From 1.x the
     # platform build enables its driver for every "link" firmware; both would
@@ -268,95 +233,24 @@ def patch_audio(text):
                       '        frost_timing_record(&frost_timing,t0,frost_input_end,frost_process_end,frost_end,frost_pending);\n'
                       '        if (frost_pending) ST[31]++;')
     text=text.replace('static void fw_prepare(void);', 'static void fw_prepare(void);\n#ifdef FROST_LINE_TEST\nstatic void fw_output_block(const int32_t *,const int32_t *,volatile uint32_t *,volatile uint32_t *,uint32_t);\n#endif')
-    gain_start='''        {
-            static int32_t g_now;'''
-    gain_end='        uint32_t frost_end = REG(0xE0001004u);'
-    if text.count(gain_start)==1 and text.count(gain_end)==1:
-        a=text.index(gain_start);b=text.index(gain_end,a)
-    else:
-        begin='        for (int i = 0; i < 64; i++) {\n            outL[i] = (uint32_t)(int32_t)(((int64_t)bl[i] * g) >> 16);'
-        if text.count(begin)!=1 or text.count(gain_end)!=1:
-            raise ValueError('Pinned DSP output block mismatch')
-        a=text.index(begin);b=text.index(gain_end,a)
-    block=text[a:b]
-    text=text[:a]+'#ifdef FROST_LINE_TEST\n        fw_output_block(bl,br,outL,outR,(uint32_t)g);\n#else\n'+block+'#endif\n'+text[b:]
-    # From OpenGP5 1.2: the block routine starts on a 32-byte cache line, so its timing no longer depends on the size
-    # of the code before it.
-    poll='static int audio_poll(void) {'
-    if text.count(poll)!=1:raise ValueError('Pinned audio_poll definition mismatch')
-    if '__attribute__((aligned(32))) '+poll not in text:
-        text=text.replace(poll,'__attribute__((aligned(32))) '+poll)
-    return text
+    a=text.index('''        {
+            static int32_t g_now;''');b=text.index('        uint32_t frost_end = REG(0xE0001004u);',a)
+    return text[:a]+'#ifdef FROST_LINE_TEST\n        fw_output_block(bl,br,outL,outR,(uint32_t)g);\n#else\n'+text[a:b]+'#endif\n'+text[b:]
 
 def patch_ir_link(main,irq,app_ld):
-    """Stage 4 (docs/Build%20Firmware.md): the controller half of the IR link, ported
-    from OpenGP5 0.5.5 (MIT): SPI-slave DMA interrupt (line 13) to Frost's
-    gp5_link_irq, and its loader hand-over rule: after the audio link has run,
-    stop it, tell the DSP to go quiet, restart with a hand-over mark in the top
-    32 bytes of RAM, and hand over to the factory loader first thing on that
-    restart (upstream: the loader crashes otherwise once the host connects)."""
-    irq_decl='extern void gp5_link_irq(void);'
-    irq_entry='    [13] = H(gp5_link_irq),'
-    if irq.count(irq_decl)==0 and irq.count(irq_entry)==0:
-        old='extern void Timer2Interrupt(void);      /* led.c: LED brightness */\n'
-        if irq.count(old)!=1:raise ValueError('Pinned IRQ handler list mismatch')
-        irq=irq.replace(old,old+'extern void gp5_link_irq(void);         /* Frost IR link (ir_link.h): SPI slave exchange done (DMA channel 4) */\n')
-        old='    [GP5_IRQ_TIMER2] = H(Timer2Interrupt),\n'
-        if irq.count(old)!=1:raise ValueError('Pinned IRQ table mismatch')
-        irq=irq.replace(old,old+'    [13] = H(gp5_link_irq),\n')
-    elif irq.count(irq_decl)!=1 or irq.count(irq_entry)!=1:
-        raise ValueError('Pinned IRQ handler/table mismatch')
-    old='    RAM (rwx) : ORIGIN = 0x20004000, LENGTH = 0x44000\n'
-    reserved='    RAM (rwx) : ORIGIN = 0x20004000, LENGTH = 0x44000 - 0x20   /* the top 32 bytes: the hand-over mark (main.c) */\n'
-    if app_ld.count(old)==1:
-        app_ld=app_ld.replace(old,reserved)
-    elif app_ld.count(reserved)!=1:
-        raise ValueError('Pinned controller RAM layout mismatch')
+    """Stage 4 (docs/Build%20Firmware.md): the controller half of the IR link. The platform already routes the
+    SPI-slave DMA interrupt (line 13) to gp5_link_irq, keeps the top 32 bytes of RAM for its loader hand-over mark and
+    restarts into the factory loader; Frost's link replaces the platform's audio link around that."""
+    if irq.count('    [13] = H(gp5_link_irq),\n')!=1:raise ValueError('Pinned IRQ table mismatch')
+    if app_ld.count('LENGTH = 0x44000 - 0x20 ')!=1:raise ValueError('Pinned controller RAM layout mismatch')
     include='#include "led.h"\n'
     if main.count(include)!=1:raise ValueError('Pinned controller include mismatch')
-    additions=''
-    if 'void frost_irl_stop(void);' not in main:
-        additions+='void frost_irl_stop(void);                   /* Frost IR link (ir_link.h) */\nint frost_irl_running(void);\n'
-    has_mark='HANDOVER_MARK' in main
-    has_magic='HANDOVER_MAGIC' in main
-    if has_mark != has_magic:raise ValueError('Pinned hand-over marker mismatch')
-    if not has_mark:
-        additions+=('/* The hand-over mark: the top 32 bytes of RAM, outside the app\'s RAM (start/app.ld). '
-                    'Survives a system reset. */\n'
-                    '#define HANDOVER_MARK  ((volatile uint32_t *)0x20047FE0u)\n'
-                    '#define HANDOVER_MAGIC 0x4C445231u                   /* "LDR1" */\n')
-    if additions:
-        main=main.replace(include,include+additions,1)
+    main=main.replace(include,include+
+        'void frost_irl_stop(void);                   /* Frost IR link (ir_link.h) */\nint frost_irl_running(void);\n')
 
-    direct='''                put_line(4, "TO LOADER", yellow, black);
-                delay_ms(100);                   /* as stock; the reply is already with the host */
-                loader_handover();'''
-    already_marked='''                if (gp5_link_running()) gp5_link_stop();
-                HANDOVER_MARK[0] = HANDOVER_MAGIC; HANDOVER_MARK[1] = ~HANDOVER_MAGIC;
-                __nds32__gie_dis();
-                *(volatile uint32_t *)0x40022008u = 1;'''
-    if main.count(direct)==1:
-        main=main.replace(direct,'''                put_line(4, "TO LOADER", yellow, black);
-                if (frost_irl_running()) {
-                    /* Quiet the DSP before stopping the SPI-slave link and restarting into the loader. */
-                    static const uint8_t quiet[12] = { 0x4E, 0x7F, 12, 0, 1, 0, 0, 0, 1, 0, 0, 0 };
-                    uint8_t qrep[52], qst;
-                    dsp_link_raw(quiet, sizeof quiet, qrep, sizeof qrep, 50, &qst);
-                    delay_ms(5);
-                    dsp_link_raw(quiet, sizeof quiet, qrep, sizeof qrep, 50, &qst);
-                    delay_ms(100);
-                    frost_irl_stop();
-                    HANDOVER_MARK[0] = HANDOVER_MAGIC; HANDOVER_MARK[1] = ~HANDOVER_MAGIC;
-                    __nds32__gie_dis();
-                    *(volatile uint32_t *)0x40022008u = 1;
-                    for (;;) ;
-                }
-                delay_ms(100);                   /* as stock; the reply is already with the host */
-                loader_handover();''')
-    elif main.count(already_marked)==1:
-        anchor='''                /* The DSP goes quiet first (its firmware's processing paused, plain passthrough): the loader talks'''
-        if main.count(anchor)!=1:raise ValueError('Pinned loader hand-over mismatch')
-        main=main.replace(anchor,'''                if (frost_irl_running()) {
+    anchor='''                /* The DSP goes quiet first (its firmware's processing paused, plain passthrough): the loader talks'''
+    if main.count(anchor)!=1:raise ValueError('Pinned loader hand-over mismatch')
+    main=main.replace(anchor,'''                if (frost_irl_running()) {
                     static const uint8_t quiet[12] = { 0x4E, 0x7F, 12, 0, 1, 0, 0, 0, 1, 0, 0, 0 };
                     uint8_t qrep[52], qst;
                     dsp_link_raw(quiet, sizeof quiet, qrep, sizeof qrep, 50, &qst);
@@ -365,48 +259,19 @@ def patch_ir_link(main,irq,app_ld):
                     delay_ms(100);
                     frost_irl_stop();
                 }
-''' + anchor,1)
-    else:
-        raise ValueError('Pinned loader hand-over mismatch')
+''' + anchor)
 
-    startup='''    board_init();
-    io_init();
-    gp5_stage = 3;'''
-    marked_start='''    if (HANDOVER_MARK[0] == HANDOVER_MAGIC && HANDOVER_MARK[1] == ~HANDOVER_MAGIC) {'''
-    if main.count(startup)==1:
-        main=main.replace(startup,'''    board_init();
-    io_init();
-    if (HANDOVER_MARK[0] == HANDOVER_MAGIC && HANDOVER_MARK[1] == ~HANDOVER_MAGIC) {
-        HANDOVER_MARK[0] = 0; HANDOVER_MARK[1] = 0;      /* once only */
-        loader_handover();                       /* the host asked for update mode before this restart */
-    }
-    gp5_stage = 3;''')
-    elif main.count(marked_start)!=1:
-        raise ValueError('Pinned controller start-up mismatch')
-
-    platform_start='    if (!gp5_link_running()) gp5_link_start(0);       /* USB audio travels in the link: a firmware without one gets it */\n'
-    frost_start='    /* Frost starts the SPI-slave link in fw_init and owns its DMA buffers. */\n'
-    if main.count(platform_start)==1:
-        main=main.replace(platform_start,frost_start,1)
-    elif main.count(frost_start)!=1:
-        raise ValueError('Pinned platform audio-link start mismatch')
-    platform_check='        gp5_link_check();\n'
-    frost_check='        /* irl_poll owns link recovery for this firmware. */\n'
-    if main.count(platform_check)==1:
-        main=main.replace(platform_check,frost_check,1)
-    elif main.count(frost_check)!=1:
-        raise ValueError('Pinned platform audio-link recovery mismatch')
-    platform_stop='                if (gp5_link_running()) gp5_link_stop();\n'
-    frost_stop='                /* frost_irl_stop above stopped the active link. */\n'
-    if main.count(platform_stop)==1:
-        main=main.replace(platform_stop,frost_stop,1)
-    elif main.count(frost_stop)!=1:
-        raise ValueError('Pinned platform audio-link shutdown mismatch')
-    platform_log='''            if (gp5_link_running()) gp5_log("sound on (audio link: %u exchanges, %u lost)", (unsigned)gp5_link_blocks, (unsigned)gp5_link_lost);
+    replacements={
+        '    if (!gp5_link_running()) gp5_link_start(0);       /* USB audio travels in the link: a firmware without one gets it */\n':
+            '    /* Frost starts the SPI-slave link in fw_init and owns its DMA buffers. */\n',
+        '        gp5_link_check();\n':'        /* irl_poll owns link recovery for this firmware. */\n',
+        '                if (gp5_link_running()) gp5_link_stop();\n':
+            '                /* frost_irl_stop above stopped the active link. */\n',
+        '''            if (gp5_link_running()) gp5_log("sound on (audio link: %u exchanges, %u lost)", (unsigned)gp5_link_blocks, (unsigned)gp5_link_lost);
             else gp5_log("sound on");
-'''
-    if main.count(platform_log)==1:
-        main=main.replace(platform_log,'            gp5_log("sound on");\n',1)
-    elif main.count('            gp5_log("sound on");\n')!=1:
-        raise ValueError('Pinned platform audio-link status mismatch')
-    return main,irq,app_ld
+''':'            gp5_log("sound on");\n',
+    }
+    for old,new in replacements.items():
+        if main.count(old)!=1:raise ValueError('Pinned platform audio-link mismatch: '+old)
+        main=main.replace(old,new)
+    return main

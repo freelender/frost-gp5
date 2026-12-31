@@ -4,8 +4,6 @@
 // sends), the controller's setup, the looper's mode and the errors this page met.
 
 const MAX_ERRORS = 30, errors = [];
-const PRESET_CLIENT_STATES = ['idle', 'discover', 'aborting', 'beginning', 'writing', 'committing',
-  'waiting', 'refresh', 'quick', 'quick_wait', 'quick_probe', 'quick_prepare'];
 /** Keep the page's errors from the start, for the report (message and where only). */
 export function startDiagnostics() {
   const keep = text => { errors.push({ at: new Date().toISOString(), text: String(text).slice(0, 400) }); if (errors.length > MAX_ERRORS) errors.shift(); };
@@ -48,27 +46,11 @@ async function pedalPart(pedal) {
   const out = {};
   const id = await ask([0x7e, 0x1e]);
   out.firmware = id?.length > 3 ? new TextDecoder().decode(id.slice(3)).replace(/\0.*$/, '') : id;
-  const dsp = await ask([0x7e, 0x00]);
-  out.dspVersion = dsp?.length >= 7 && dsp[0] === 0x7e && dsp[1] === 0x00
-    ? (dsp[2] ? `0x${u32(dsp, 3).toString(16).padStart(8, '0')}` : null) : dsp;
   const st = await ask([0x7e, 0x1c]);
-  out.status = st?.length >= 10 ? { preset: st[3] + 1, pending: st[4] === 255 ? null : st[4] + 1, busy: !!st[5], error: st[6], bypass: !!st[7], volume: st[8], ready: !!st[9],
-    ...(st.length >= 20 ? { presetTransfer: {
-      state: PRESET_CLIENT_STATES[st[10]] ?? `unknown_${st[10]}`, awaiting: !!st[11], quickFailures: st[12],
-      quickKnown: st[13], quickCapabilities: st[14], lastTransportStatus: st[15],
-      editorInitialized: !!st[16], editorRecover: !!st[17], bootLoaded: !!st[18], editorReady: !!st[19],
-      ...(st.length >= 26 ? { lastQuickReplyStatus: st[20], lastQuickReplyPhase: st[21], lastQuickReplyRevision: u32(st, 22) } : {}),
-    } } : {}) } : st;
+  out.status = st?.length >= 10 ? { preset: st[3] + 1, pending: st[4] === 255 ? null : st[4] + 1, busy: !!st[5], error: st[6], bypass: !!st[7], volume: st[8], ready: !!st[9] } : st;
   const c = await ask([0x7e, 0x18]);
   const cn = c?.length >= 37 && (c.length - 10) % 3 === 0 ? (c.length - 10) / 3 : 6, ca = 3 + 3 * cn;   // 9-slot replies: 3N+10 bytes
-  out.chain = c?.length >= 28 ? { ready: !!c[2], editable: !!c[ca + 4], types: Array.from(c.slice(3, 3 + cn)), order: Array.from(c.slice(3 + cn, 3 + 2 * cn)), enabled: Array.from(c.slice(3 + 2 * cn, 3 + 3 * cn)), refused: c[ca + 5], why: c[ca + 6] } : c;
-  const link = await ask([0x7e, 0x01]);
-  out.dspLink = link?.length >= 16 && link[0] === 0x7e && link[1] === 0x01 ? {
-    rxFrames: link[2] | (link[3] << 8), unsolicitedFrames: link[4] | (link[5] << 8),
-    lastUnsolicitedCommand: link[6] | (link[7] << 8), uartErrors: link[8], badFrames: link[9],
-    ringOverflows: link[10], acks: link[11], naks: link[12], interruptOff: !!link[13],
-    receivedBytes: link[14] | (link[15] << 8), lastUnsolicitedPayload: hex(link.slice(16)),
-  } : link;
+  out.chain = c?.length >= 28 ? { types: Array.from(c.slice(3, 3 + cn)), order: Array.from(c.slice(3 + cn, 3 + 2 * cn)), enabled: Array.from(c.slice(3 + 2 * cn, 3 + 3 * cn)), refused: c[ca + 5], why: c[ca + 6] } : c;
   // The MIDI log, 8 messages a request, oldest first. 7E 22 i w: w 0 the live log, 1 the
   // copy the pedal kept when this website connected, i.e. what came before it (a controller on the USB HOST port),
   // which the website's own traffic cannot push out.

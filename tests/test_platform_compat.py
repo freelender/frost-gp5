@@ -36,24 +36,17 @@ class FirmwareCompatTests(unittest.TestCase):
             patch_audio_link(source.replace('gp5_link_irq','other'))
 
 class FlashPatchTests(unittest.TestCase):
-    def test_patch_flash_accepts_both_pinned_range_checks(self):
+    def test_patch_flash_widens_the_pinned_range_check_to_run_a(self):
         from platform_compat import patch_flash
-        checks=(
-            """static int in_store(uint32_t addr, unsigned len)
-{
-    return addr >= GP5_FLASH_STORE && len <= GP5_FLASH_STORE_SIZE && addr - GP5_FLASH_STORE <= GP5_FLASH_STORE_SIZE - len;
-}""",
-            """static int in_store(uint32_t addr, unsigned len)
+        original="""static int in_store(uint32_t addr, unsigned len)
 {
     return addr >= WRITABLE && len <= WRITABLE_SIZE && addr - WRITABLE <= WRITABLE_SIZE - len;
-}""",
-        )
-        for original in checks:
-            patched=patch_flash(original)
-            self.assertIn('addr >= 0x13F000u && len <= 0x21000u',patched)
-            self.assertNotIn('addr >= WRITABLE',patched)
-            with self.assertRaises(ValueError):
-                patch_flash(original.replace('static int in_store(', 'static int in_storage('))
+}"""
+        patched=patch_flash(original)
+        self.assertIn('addr >= 0x13F000u && len <= 0x21000u',patched)
+        self.assertNotIn('addr >= WRITABLE',patched)
+        with self.assertRaises(ValueError):
+            patch_flash(original.replace('static int in_store(', 'static int in_storage('))
 
 class PlatformCompatTests(unittest.TestCase):
     @classmethod
@@ -91,11 +84,18 @@ class PlatformCompatTests(unittest.TestCase):
     def test_actual_patched_dispatch_exports_and_ignores_all_raw_flash_commands(self):
         for profile in ('generic','diagnostic'):
             s=patch_main(self.original,profile)
-            a=s.index('static uint8_t dsp_raw[');b=s.index('/* gp5_firmware.h: optional',a)
-            dispatch=s[a:b]
+            a=s.index('static uint8_t dsp_raw[')
+            # Platform-only queries (load, USB audio, log, controls, settings) need the whole platform; none is 7E 05..09.
+            b=s.index('    } else if ((proto_req[1] == 0x14',a)
+            dispatch=s[a:b]+'    } else return;\n    proto_reply(0x01, 0, pl, n);\n}\n'
             prefix="""#include "tests/bank_export_host.c"
 #define DSP_RAW_MAX 1024
 #define PROTO_REPLY_MAX 100
+#define GP5_VERSION_MAJOR 1
+#define GP5_VERSION_MINOR 2
+#define GP5_VERSION_PATCH 0
+static const char *fw_name(void){return "frost";}
+static const uint8_t *gp5_meta;
 static unsigned upstream_dsp_calls;
 static unsigned dsp_rx_frames,dsp_unsol_frames,dsp_unsol_cmd,dsp_rx_errs,dsp_rx_bad,dsp_rx_lost;
 static unsigned dsp_acks,dsp_naks,dsp_irq_off,dsp_rx_bytes,dsp_unsol_len;
@@ -244,7 +244,7 @@ __declspec(dllexport) unsigned old_poll(void){
         self.assertGreater(tx,patched.index('        audio_poll();'))
         self.assertLess(tx,patched.index('(REG(0xE000E010u) & 0x10000u)'))
         self.assertLess(tx,patched.index('#include "link_rx.inc"'))
-        with self.assertRaises(ValueError):patch_responder(original.replace('>= 16u) {}','>= 15u) {}'))
+        with self.assertRaises(ValueError):patch_responder(original.replace('static void uart_put(','static void uart_puts('))
 
     def test_actual_patched_audio_block_preserves_pcm_and_legacy_counters(self):
         from platform_compat import patch_audio
@@ -262,6 +262,8 @@ __declspec(dllexport) unsigned old_poll(void){
 #define ADMA 0x40030000u
 static uint32_t ST[32],clock_value,pending;
 static int32_t inL[64],inR[64],outL[64],outR[64];
+static uint32_t dsp_quiet;
+#define LEVEL_GLIDE 4096
 static uint32_t *reg(uint32_t addr){if(addr==0xE0001004u){clock_value+=100;return &clock_value;}return &pending;}
 #define REG(a) (*reg(a))
 static void fw_process(const int32_t *x,int32_t *l,int32_t *r)
@@ -289,7 +291,7 @@ API unsigned silent(void){for(unsigned i=0;i<64;++i)if(outL[i] || outR[i])return
     def test_actual_audio_init_prepares_before_hardware_or_dma_activity(self):
         from platform_compat import patch_audio
         patched=patch_audio((self.platform/'platform/dsp/audio.h').read_text())
-        a=patched.index('static void audio_init(void) {');b=patched.index('\n#ifdef AUDIO_SPI1',a)
+        a=patched.index('static void audio_init(void) {');b=patched.index('\n}\n',a)+3
         body=patched[a:b]
         prefix='''#include <stdint.h>
 #include "firmware/dsp/timing_watch.h"

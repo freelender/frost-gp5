@@ -24,7 +24,6 @@ API void line_bad_tail(uint32_t bits,uint32_t requested)
  l[63]=r[63]=(int32_t)bits;fw_output_block(l,r,left_buffer+1,right_buffer+1,requested);}
 API unsigned line_equal(void){for(unsigned i=1;i<=64;++i)if(left_buffer[i]!=right_buffer[i])return 0;return 1;}
 API unsigned line_value(unsigned i){uint32_t v[]={line_output.gain,line_output.flags,line_output.requested,frost_chain.faults,frost_output_meter.pcm_rails,line_output.opened,line_output.late_base,line_output.late_tolerated,line_output.late_recent,line_output.late_in_fades,line_output.shed_blocks};return i<11?v[i]:0;}
-API void line_process_bad(void){frost_line_process_invalid_sample(&line_output,17,1.0f,20.0f,21.0f,-19.0f,1);}
 API void line_late(unsigned n){GP5_LATE_BLOCKS=n;}
 API unsigned line_fault(unsigned i){const FrostFaultRecovery *f=&frost_fault_recovery;uint32_t v[]={f->events,f->recoveries,f->latched,f->seen};return i<4?v[i]:0;}
 API void line_eq_nan(void){frost_chain.slots[2].state.eq.low=0.0f/0.0f;}

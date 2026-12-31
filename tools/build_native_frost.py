@@ -39,20 +39,6 @@ def edit(path, *changes):
     path.write_text(text, encoding="utf-8", newline="\n")
 
 
-def set_macro_default(path, name, old_value, new_value):
-    text = path.read_text(encoding="utf-8")
-    definition = f"#define {name} {old_value}"
-    if text.count(definition) != 1:
-        raise ValueError(f"Pinned {name} default mismatch")
-    start = text.index(definition)
-    preceding = text[:start].splitlines()
-    replacement = f"#define {name} {new_value}"
-    if not preceding or preceding[-1].strip() != f"#ifndef {name}":
-        replacement = f"#ifndef {name}\n{replacement}\n#endif"
-    text = text[:start] + replacement + text[start + len(definition):]
-    path.write_text(text, encoding="utf-8", newline="\n")
-
-
 def copy_source(work, reference, taps, test):
     """Frost's sources with the NAM kernel and the cab added, and the made-up capture for the host tests only."""
     source = work / "source"
@@ -122,29 +108,13 @@ def adapt_controller(stage, platform, hot=HOT):
     if "LOW (rw)" not in script.read_text():
         edit(script, ("    RAM (rwx)", "    LOW (rw)  : ORIGIN = 0x20000000, LENGTH = 0x3000\n    RAM (rwx)"))
     edit(script, ("    /DISCARD/", low + "    /DISCARD/"))
-    build_script = controller / "build.sh"
-    build_text = build_script.read_text(encoding="utf-8")
-    legacy_flags = "-DGP5_USB_PLAY_AT=166u -DGP5_USB_REC_AT=166u"
-    if legacy_flags in build_text:
-        edit(build_script, (
-            legacy_flags,
-            "-DGP5_USB_PLAY_AT=200u -DGP5_USB_REC_AT=0u -DGP5_SAMPLE_RATE=48000u -DGP5_CTL_MHZ=320u"))
-    elif "manifest.flags" not in build_text:
-        raise ValueError("Pinned controller build flag configuration mismatch")
     adapt_hot_code(stage, hot, "firmware.c")
 
     for name in ("hal/clock.c", "hal/clock.h", "hal/timer.h", "hal/tick.c", "led.c"):
         shutil.copyfile(platform / "platform/nds32" / name, controller / name)
-    set_macro_default(controller / "gp5_firmware.h", "GP5_SAMPLE_RATE", "44100u", "48000u")
-    set_macro_default(controller / "gp5_firmware.h", "GP5_CTL_MHZ", "288u", "320u")
-    timing = controller / "main.c"
-    timing_text = timing.read_text(encoding="utf-8")
-    old_timing = "#define ITERS_PER_MS 100000u"
-    new_timing = "#define ITERS_PER_MS (100000u * GP5_CTL_MHZ / 288u)"
-    if old_timing in timing_text:
-        edit(timing, (old_timing, new_timing))
-    elif new_timing not in timing_text:
-        raise ValueError("Pinned controller timing macro mismatch")
+    edit(controller / "gp5_firmware.h",
+         ("#define GP5_SAMPLE_RATE 44100u", "#define GP5_SAMPLE_RATE 48000u"),
+         ("#define GP5_CTL_MHZ 288u", "#define GP5_CTL_MHZ 320u"))
     edit(controller / "usb_midi.c", ('"F144"', '"F148"'))      # Windows keeps the audio format by serial number
     # Frost's files and the stored captures; everything between and Valeton's presets above are out of reach.
     for name in ("hal/flash.c", "hal/flash.h"):

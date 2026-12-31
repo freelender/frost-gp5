@@ -15,21 +15,13 @@ class FakePedal:
         self.requests.append(p);s=self.state;cmd=struct.unpack_from('<H',p)[0]
         if cmd==0x7f3b:
             self.script(self.polls,s);self.polls+=1
-            version=struct.unpack_from('<I',p,4)[0]
             token=struct.unpack_from('<I',p,8)[0];closed=1 if s['flags'] or not s['gain'] else 0
-            n={1:48,2:64,3:92}[version]
-            reply=struct.pack('<HH11I',0x7f3b,n,version,token,0,
-                              s['mode'],16384 if s['mode'] else 0,s['gain'],s['flags'],s['faults'],s['requested'],2,closed)
-            if version>=2:reply+=struct.pack('<4I',0,0,0,0)
-            if version==3:reply+=struct.pack('<7I',0,0,0,0,0,0,0)
-            return reply
+            return struct.pack('<HH11I',0x7f3b,48,1,token,0,s['mode'],16384 if s['mode'] else 0,s['gain'],s['flags'],s['faults'],s['requested'],2,closed)
         if cmd==0x7f30:
             return bytes.fromhex('307f2c00')+struct.pack('<10I',0x46584332,190000,240000,s['late'],0,s['faults'],0,0,s['muted_marker'],1)
         token=struct.unpack_from('<I',p,8)[0]
         if cmd==0x7f35:
             return struct.pack('<HH11I',0x7f35,48,1,token,0,1000,struct.unpack('<I',struct.pack('<f',0.01))[0],0,s['rails'],s['invalid'],s['faults'],0,2)
-        if cmd==0x7f36:
-            return struct.pack('<HH11I',0x7f36,48,1,token,0,1000,0,0,0,0,500,0,2)
         if cmd==0x7f3a:
             return struct.pack('<HH11I',0x7f3a,48,1,token,0,0,10,s['dropped'],100,0,40,0,2)
         if cmd==0x7f37:
@@ -42,28 +34,13 @@ class Clock:
     def sleep(self,d):self.t+=d
 
 class AudibleMonitorTests(unittest.TestCase):
-    def test_selects_unique_gp5_ports_without_requiring_fixed_labels(self):
-        self.assertEqual(am.select_ports(
-            ['Other MIDI In','GP-5 MIDI Device Input'],
-            ['Other MIDI Out','GP-5 MIDI Device Output']),
-            ('GP-5 MIDI Device Input','GP-5 MIDI Device Output'))
-
-    def test_rejects_missing_or_ambiguous_gp5_ports_with_names(self):
-        for inputs,outputs in (
-            (['Other MIDI In'],['GP-5 Output']),
-            (['GP-5 In'],['GP-5 Out','GP-5 Duplicate Out']),
-        ):
-            with self.subTest(inputs=inputs,outputs=outputs),self.assertRaises(RuntimeError) as e:
-                am.select_ports(inputs,outputs)
-        self.assertIn('all inputs=',str(e.exception))
-
     def go(self,pedal,seconds=3,max_gain=16384):
         clock=Clock();log=[]
         out=am.run(pedal,log.append,seconds,0.5,max_gain,sleep=clock.sleep,clock=clock,say=lambda s:None)
         return out,log
     def test_only_read_commands_are_sent(self):
         pedal=FakePedal();self.go(pedal)
-        self.assertEqual({struct.unpack_from('<H',p)[0] for p in pedal.requests},{0x7f3b,0x7f30,0x7f35,0x7f36,0x7f3a,0x7f37})
+        self.assertEqual({struct.unpack_from('<H',p)[0] for p in pedal.requests},{0x7f3b,0x7f30,0x7f35,0x7f3a,0x7f37})
     def test_silence_phase_and_ramp_summary(self):
         def script(n,s):
             if n>=2:s['requested']=32768;s['gain']=min(327,100*n)

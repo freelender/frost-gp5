@@ -25,7 +25,7 @@ static int factory_store_tick(uint32_t now)
             store_group_name(name,'p','s',letters[i],group);
             if(files_find(FROST_PST_FIRM,name)){
                 globals.factory_state=1;(void)globals_save(now);
-                 return 0; /* Existing user storage: always continue normal boot. */
+                return 0; /* Existing user storage: always continue normal boot. */
             }
         }
         globals.factory_state=2;(void)globals_save(now);

@@ -90,12 +90,6 @@ class QuickPresetTests(unittest.TestCase):
         c=self.lib;c.qp_hide_quick(1);self.load(1)
         self.assertEqual(c.qp_count(0),0);self.assertGreater(c.qp_count(2),15)
         self.assertEqual(c.ge_actual_type(1),45)
-    def test_silent_capability_probe_falls_back_after_three_timeouts(self):
-        c=self.lib;c.qp_silent_probe();c.qp_reset_trace()
-        self.load(1)
-        self.assertEqual(c.qp_count(0),0);self.assertEqual(c.qp_count(1),3)
-        self.assertGreater(c.qp_count(2),15)
-        self.assertEqual(c.ge_actual_type(1),45)
     def test_identical_cabinet_does_not_invalidate_ir_mirror(self):
         c=self.lib;self.load(1);generation=c.qp_ir_generation();self.load(5)
         self.assertEqual(c.qp_ir_generation(),generation)

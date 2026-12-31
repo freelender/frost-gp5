@@ -5,6 +5,6 @@
 #define FROST_LINE_CAP_Q16 65536u /* Unity at full VOL; final PCM conversion bounds output. */
 enum { FROST_LINE_NUMERIC=1,FROST_LINE_RAIL=2,FROST_LINE_LEVEL=4,
        FROST_LINE_ROUTE=8,FROST_LINE_LATE=16,FROST_LINE_INVALID=32 };
-/* Read v1/v2 retain their 48/64-byte replies. Read v3 adds the first invalid
- * post-chain sample (wet, side, L/R bits and side-used). No write command. */
+/* Read12/reply48: version,token,status,mode,cap,current,flags,chainfaults,
+ * last_requested_Q16,source,closed. mode0 muted/1line-test. No arm/clear command. */
 #endif

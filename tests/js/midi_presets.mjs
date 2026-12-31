@@ -7,13 +7,6 @@ const live=new LiveChain(async q=>{
 });
 assert.equal((await live.loadPreset(5,{delay:async()=>{}})).current,5);
 assert.equal(loads,1);
-const extended=new LiveChain(async q=>{
-  if(q[1]===0x1d){loads++;return [0x7e,0x1d,1];}
-  polls++;
-  return [0x7e,0x1c,1,5,255,0,0,0,127,1,...Array(16).fill(0)];
-});
-assert.equal((await extended.presetStatus()).current,5);
-assert.equal((await extended.presetStatus()).ready,true);
 await assert.rejects(()=>live.loadPreset(60),/1–60/);
 await assert.rejects(()=>new LiveChain(async()=>null).loadPreset(5),/beta.2/);
 loads=0;

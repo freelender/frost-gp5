@@ -66,8 +66,7 @@ def stage(platform,destination,controller='generic',bank=None,audio_input='synth
     from platform_compat import patch_main,patch_responder,patch_dsp_link,validate_stack_layout,patch_audio,patch_flash,patch_ir_link,patch_slot_editor,patch_audio_link
     flash_driver=patch_flash((platform/'platform/nds32/hal/flash.c').read_text()) if controller=='generic' else None
     controller_main=patch_main((platform/'platform/nds32/main.c').read_text(),controller)
-    irq_table=app_ld=None
-    if ir_link:controller_main,irq_table,app_ld=patch_ir_link(controller_main,(platform/'platform/nds32/start/irq.c').read_text(),(platform/'platform/nds32/start/app.ld').read_text())
+    if ir_link:controller_main=patch_ir_link(controller_main,(platform/'platform/nds32/start/irq.c').read_text(),(platform/'platform/nds32/start/app.ld').read_text())
     validate_stack_layout((platform/'platform/dsp/link.ld').read_text())
     responder=patch_responder((platform/'platform/dsp/responder.c').read_text())
     audio=patch_audio((platform/'platform/dsp/audio.h').read_text())
@@ -107,7 +106,6 @@ def stage(platform,destination,controller='generic',bank=None,audio_input='synth
         ('#define FROST_USER_BANK 1\n' if bank_header is not None else '')+'#define FROST_CHAIN_BENCH 1\n'+ui.read_text())
     shutil.copy2(ROOT/'assets/branding/startup_logo.h',destination/'platform/nds32/boot_logo.h')
     (destination/'platform/nds32/main.c').write_text(controller_main)
-    if ir_link:(destination/'platform/nds32/start/irq.c').write_text(irq_table);(destination/'platform/nds32/start/app.ld').write_text(app_ld)
     if flash_driver is not None:(destination/'platform/nds32/hal/flash.c').write_text(flash_driver)
     (destination/'platform/dsp/responder.c').write_text(
         ('#define FROST_CONTROL_SCHEDULER 1\n' if control_scheduler else '')+
@@ -208,12 +206,10 @@ def stage(platform,destination,controller='generic',bank=None,audio_input='synth
         # New zeroed DSP state goes after every existing .large object (FROST_RAM_TAIL):
         # no existing LARGE or VARS address moves.
         ltext=link.read_text()
-        n6_old='*(.large*) . = ALIGN(4); __large_end = .;'
-        n6_current='*(.large) *(.large.*) *(.large_last*) . = ALIGN(4); __large_end = .;'
-        n6_new='*(.frost_ram_tail) *(.frost_ram_tail.*) . = ALIGN(8); __frost_ram_last_start = .; *(.frost_ram_last) *(.frost_ram_last.*) . = ALIGN(4); __large_end = .;'
-        matches=[anchor for anchor in (n6_old,n6_current) if ltext.count(anchor)==1]
-        if len(matches)!=1:raise ValueError('Pinned DSP linker .large body mismatch')
-        link.write_text(ltext.replace(matches[0],matches[0].replace(' . = ALIGN(4); __large_end = .;', ' '+n6_new)))
+        n6_old='*(.large) *(.large.*) *(.large_last*) . = ALIGN(4); __large_end = .;'
+        n6_new='*(.large) *(.large.*) *(.large_last*) *(.frost_ram_tail) *(.frost_ram_tail.*) . = ALIGN(8); __frost_ram_last_start = .; *(.frost_ram_last) *(.frost_ram_last.*) . = ALIGN(4); __large_end = .;'
+        if ltext.count(n6_old)!=1:raise ValueError('Pinned DSP linker .large body mismatch')
+        link.write_text(ltext.replace(n6_old,n6_new))
         if ir_link and media_platform is not None:
             # Keep the workspace bases and overlay dispatch addresses stable.
             # The gap after the compact chain is available without moving them.
@@ -301,22 +297,17 @@ def stage(platform,destination,controller='generic',bank=None,audio_input='synth
         if text.count(needle)!=1:raise ValueError('DSP overlay call check patch mismatch')
         builder.write_text(text.replace(needle,'        subprocess.run([sys.executable, str(HERE / "check_overlay_calls.py"), str(elf)], check=True)\n'+needle))
     text=builder.read_text()
-    sections_old='(".data", ".bss", ".large")'
-    sections_current='(".data", ".bss", ".large", ".code_ram")'
-    section_matches=[value for value in (sections_old,sections_current) if text.count(value)==1]
-    large_old="used.get('.large', 0)"
-    large_current="used.get('.large', 0) + used.get('.code_ram', 0)"
-    if text.count(large_current)==1:large_match=large_current
-    elif text.count(large_old)==1:large_match=large_old
-    else:large_match=None
-    if len(section_matches)!=1 or large_match is None:raise ValueError('DSP RAM report patch mismatch')
+    # Frost's deepest DSP chain (reverb inside fw_process) needs 3784 bytes; OpenGP5 1.1 reserves 512 of the 4096 for
+    # start-up and the tick interrupt. Frost keeps 256; the check itself stays on.
+    reserve='STACK_MAX, STACK_SIZE, STACK_SPARE = 1024, 4096, 512'
+    if text.count(reserve)!=1:raise ValueError('Pinned DSP stack limit mismatch')
+    text=text.replace(reserve,'STACK_MAX, STACK_SIZE, STACK_SPARE = 1024, 4096, 256')
+    sections='(".data", ".bss", ".large", ".code_ram")'
+    large="used.get('.large', 0) + used.get('.code_ram', 0)"
+    if text.count(sections)!=1 or text.count(large)!=1:raise ValueError('DSP RAM report patch mismatch')
     names="('.lcode', '.large_workspaces', '.frost_gap_code', '.large', '.code_ram')"
-    if section_matches[0]==sections_old:names="('.lcode', '.large_workspaces', '.frost_gap_code', '.large')"
-    builder.write_text(text.replace(section_matches[0],
-        '(".data", ".bss", ".lcode", ".large_workspaces", ".frost_gap_code", ".large", ".code_ram")'
-        if section_matches[0]==sections_current else
-        '(".data", ".bss", ".lcode", ".large_workspaces", ".frost_gap_code", ".large")')
-        .replace(large_match,f"sum(used.get(s, 0) for s in {names})")
+    builder.write_text(text.replace(sections,'(".data", ".bss", ".lcode", ".large_workspaces", ".frost_gap_code", ".large", ".code_ram")')
+        .replace(large,f"sum(used.get(s, 0) for s in {names})")
         .replace('of 124928 bytes','of 124928 bytes (code and data)'))
     media=None
     if media_platform is not None:

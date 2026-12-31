@@ -221,26 +221,6 @@ class LineTestTests(unittest.TestCase):
         v=struct.unpack('<HH11I',raw)
         self.assertEqual(v[:5],(0x7f3b,48,1,123,0))
         self.assertEqual(v[5:9],(1,65536,0,0));self.assertEqual(v[11:],(2,1))
-    def test_line_status_v2_reports_first_invalid_sample_bits(self):
-        import line_meter
-        self.c.line_bad_tail(0x7fc00000,0)
-        p=line_meter.request(124,2)
-        raw=self.exchange(p)
-        self.assertEqual(len(raw),64)
-        state=line_meter.decode(raw,124)
-        self.assertEqual(state['invalid_sample']['stage'],'output-boundary')
-        self.assertEqual(state['invalid_sample']['index'],63)
-        self.assertEqual(state['invalid_sample']['left_bits'],0x7fc00000)
-        self.assertEqual(state['invalid_sample']['right_bits'],0x7fc00000)
-        self.assertTrue(state['closed'])
-    def test_line_status_v3_reports_post_chain_sample_components(self):
-        import line_meter
-        self.c.line_process_bad()
-        state=line_meter.read(self.exchange,125)
-        p=state['process_sample']
-        self.assertTrue(p['found'])
-        self.assertEqual((p['index'],p['wet'],p['side'],p['left'],p['right'],p['side_used']),
-                         (17,1.0,20.0,21.0,-19.0,True))
     def exchange(self,p):
         self.c.protocol_send(0x7f3b,(ct.c_uint8*len(p))(*p),len(p))
         return bytes(self.c.protocol_reply(i) for i in range(self.c.protocol_reply_bytes()))

@@ -14,26 +14,11 @@
 #define FROST_LINE_FADE_GRACE 48u
 /* recovering: length of the current run of consecutive late blocks (0 = on time). */
 #define FROST_LINE_RECOVERY_LIMIT 750u /* a catch-up run longer than ~1 s is chronic overload */
-typedef struct {uint32_t gain,flags,requested,opened,late_base,late_recent,late_window,late_tolerated,fade_grace,late_in_fades,shed_blocks,recovering,late_quiet,late_releases,invalid_stage,invalid_index,invalid_left,invalid_right,process_invalid,process_index,process_wet,process_side,process_left,process_right,process_side_used;} FrostLineOutput;
+typedef struct {uint32_t gain,flags,requested,opened,late_base,late_recent,late_window,late_tolerated,fade_grace,late_in_fades,shed_blocks,recovering,late_quiet,late_releases;} FrostLineOutput;
 static inline void frost_line_output_init(FrostLineOutput *s)
-{s->gain=s->flags=s->requested=s->opened=s->late_base=s->late_recent=s->late_window=s->late_tolerated=s->fade_grace=s->late_in_fades=s->shed_blocks=s->recovering=s->late_quiet=s->late_releases=s->invalid_stage=s->invalid_index=s->invalid_left=s->invalid_right=s->process_invalid=s->process_index=s->process_wet=s->process_side=s->process_left=s->process_right=s->process_side_used=0;}
+{s->gain=s->flags=s->requested=s->opened=s->late_base=s->late_recent=s->late_window=s->late_tolerated=s->fade_grace=s->late_in_fades=s->shed_blocks=s->recovering=s->late_quiet=s->late_releases=0;}
 static inline void frost_line_latch(FrostLineOutput *s,unsigned flags)
 {s->flags|=flags;if(s->flags)s->gain=0;}
-static inline void frost_line_invalid_sample(FrostLineOutput *s,unsigned stage,unsigned index,float left,float right)
-{
-    if(!s->invalid_stage){
-        union {float f;uint32_t u;} l,r;l.f=left;r.f=right;
-        s->invalid_stage=stage;s->invalid_index=index;s->invalid_left=l.u;s->invalid_right=r.u;
-    }
-}
-static inline void frost_line_process_invalid_sample(FrostLineOutput *s,unsigned index,float wet,float side,float left,float right,unsigned side_used)
-{
-    if(!s->process_invalid){
-        union {float f;uint32_t u;} w,d,l,r;w.f=wet;d.f=side;l.f=left;r.f=right;
-        s->process_invalid=1u;s->process_index=index;s->process_wet=w.u;s->process_side=d.u;
-        s->process_left=l.u;s->process_right=r.u;s->process_side_used=side_used;
-    }
-}
 /* Before the output has ever opened, late blocks are absorbed into the baseline.
  * After opening, an isolated late block is tolerated and counted (at most a short
  * glitch, still under the hard cap; e.g. a cold command colliding with audio).
@@ -107,7 +92,6 @@ static inline void frost_line_render(FrostLineOutput *s,FrostOutputMeter *meter,
         else if(s->gain>target)s->gain-=s->gain-target<4u?s->gain-target:4u;
         gain=(float)s->gain*(1.0f/65536.0f);
         if(!(l>=-16.0f && l<=16.0f) || !(r>=-16.0f && r<=16.0f)){
-            frost_line_invalid_sample(s,2u,i,l,r);
             frost_output_count(&meter->frames);frost_output_count(&meter->invalid);
             frost_line_latch(s,FROST_LINE_INVALID);out_left[i]=out_right[i]=0;continue;
         }
