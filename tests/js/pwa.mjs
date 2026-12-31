@@ -268,3 +268,70 @@ swEvents.controllerchange(); assert.equal(reloads, 0);
 await byId('pwa-update').onclick(); delayed.change('activated'); swEvents.controllerchange();
 assert.equal(reloads, 1, 'approved activation reloads exactly once');
 console.log('PWA UI: no phantom update, explicit update only, blocked editor and multi-tab warning passed');
+
+// Further update situations, each with its own page and a clock that skips
+// the waits, so the retry loop runs in full without real delays.
+const OLD = 'a'.repeat(24), NEW = 'b'.repeat(24);
+const settle = () => new Promise(resolve => setImmediate(resolve));
+async function openPage({ update = async () => {}, published = OLD, stored = [], isBlocked = () => false }) {
+  elements.clear(); byId('view-about').hidden = false; document.hidden = false;
+  document.body.inert = false;
+  document.querySelector = () => ({ content: OLD });
+  const page = { confirms: 0, reloads: 0, updated: 0, accept: true, stored: new Set(stored), session: new Map() };
+  globalThis.fetch = async () => { if (!published) throw new TypeError('Offline'); return new Response(JSON.stringify({ build: published })); };
+  Object.defineProperty(globalThis, 'caches', { configurable: true, value: { has: async name => page.stored.has(name) } });
+  Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: {
+    getItem: key => page.session.get(key) ?? null, setItem: (key, value) => page.session.set(key, value),
+    removeItem: key => page.session.delete(key) } });
+  location.reload = () => { page.reloads++; };
+  const reg = page.reg = { ...watcher(), scope, active: watcher(), waiting: null, installing: null, update: () => update(page) };
+  navigator.serviceWorker.register = async () => reg;
+  page.start = () => initPwa({ version: 'test', blocked: isBlocked, updated: () => { page.updated++; },
+    confirm: async () => { page.confirms++; return page.accept; } });
+  await page.start();
+  return page;
+}
+const status = () => byId('pwa-status').textContent;
+const cacheOf = build => 'frost-studio:' + scope + ':' + build;
+const realTimeout = globalThis.setTimeout, realNow = Date.now;
+let skipped = 0;
+Date.now = () => realNow() + skipped;
+globalThis.setTimeout = (fn, ms = 0) => realTimeout(() => { skipped += ms; fn(); }, 0);
+const finish = async done => { for (let i = 0; i < 2000 && !done(); i++) await new Promise(resolve => realTimeout(resolve, 1)); assert.ok(done()); };
+try {
+  // No page holds the old worker, so the new one activates without waiting.
+  let installs = 0;
+  let page = await openPage({ published: NEW, update: async p => { installs++; p.stored.add(cacheOf(NEW)); } });
+  await finish(() => !byId('pwa-badge').hidden);
+  assert.equal(page.confirms, 0, 'a background check only advertises the reload');
+  assert.match(status(), /Update available/);
+  page.accept = false; await byId('pwa-check').onclick();
+  assert.equal(page.confirms, 1); assert.equal(page.reloads, 0, 'cancel does not reload');
+  assert.equal(installs, 1, 'nothing left to download or retry');
+  page.accept = true; await byId('pwa-check').onclick();
+  assert.equal(page.reloads, 1, 'approved reload opens the active build');
+  document.querySelector = () => ({ content: NEW }); await page.start();
+  assert.equal(page.updated, 1, 'the new shell reports success');
+  await settle();
+
+  // A failed background download is not repeated once a pedal is connected.
+  let attempts = 0, busy = false;
+  const failing = async p => {
+    attempts++; const worker = { ...watcher(), state: 'installing' }; p.reg.installing = worker;
+    realTimeout(() => { p.reg.installing = null; worker.change('redundant'); }, 1);
+  };
+  page = await openPage({ published: NEW, isBlocked: () => busy, update: async p => { await failing(p); busy = true; } });
+  await finish(() => /not ready yet/.test(status()));
+  assert.equal(attempts, 1, 'no new download after work begins');
+  await byId('pwa-check').onclick();
+  assert.equal(attempts, 7, 'an explicit check still retries');
+
+  // Offline: a background check keeps the ready message, an explicit one reports.
+  let checks = 0;
+  page = await openPage({ published: null, update: async () => { checks++; throw new TypeError('Offline'); } });
+  await finish(() => checks === 1); for (let i = 0; i < 50; i++) await new Promise(resolve => realTimeout(resolve, 1));
+  await finish(() => status() === 'Ready for offline use.');
+  await byId('pwa-check').onclick();
+  assert.match(status(), /Could not check for updates/);
+} finally { globalThis.setTimeout = realTimeout; Date.now = realNow; }
+console.log('PWA UI: active update offered as a reload, background retries stop for work, quiet offline start passed');

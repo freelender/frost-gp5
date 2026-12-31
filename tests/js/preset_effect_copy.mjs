@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { crc32 } from '../../web/pedal.js?v=1.21.24';
-import { Store, checkPreset, copyPresetEffects, defaultCopyPositions, presetEffectPositions, recordStride, samePresetRecord } from '../../web/store.js?v=1.21.24';
+import { Store, checkPreset, copyPresetEffects, defaultCopyPositions, presetEffectPositions, recordStride, samePresetRecord, editorCopySource } from '../../web/store.js?v=1.21.24';
 import { DemoStore, buildPresetRecord, readPresetRecord } from '../../web/demo_store.js?v=1.21.24';
 const seal = r => { new DataView(r.buffer).setUint32(r.length - 4, crc32(r.subarray(0, -4)), true); return r; };
 function fixture(name, n, native, source) {
@@ -18,6 +18,14 @@ function fixture(name, n, native, source) {
 }
 for (const [n,native] of [[6,false],[9,false],[9,true]]) {
   const s = fixture('SOURCE', n, native, true), d = fixture('DEST', n, native, false);
+  // The editor's selected block is a physical slot, not the compacted
+  // position on the chain: slot 1 is TAPE at visible record position 1,
+  // slot 0 is SQUASH at position 3, despite the intervening empty blocks.
+  assert.deepEqual(editorCopySource(s,1,42),{position:1,slot:1,type:42,ctl:true});
+  assert.deepEqual(editorCopySource(s,0,29),{position:3,slot:0,type:29,ctl:false});
+  assert.throws(()=>editorCopySource(s,1,29),/Save the current preset/);
+  assert.throws(()=>editorCopySource(s,2,3),/Save the current preset/);
+  assert.throws(()=>editorCopySource(s,3,255),/Save the current preset/);
   const s0 = s.slice(), d0 = d.slice(), stride = recordStride(d);
   const { record, changes } = copyPresetEffects(s,d,[{from:1,to:2},{from:0,to:0}]);
   assert.deepEqual(changes,[{from:1,to:2,type:42,replaced:null},{from:0,to:0,type:19,replaced:8}]);

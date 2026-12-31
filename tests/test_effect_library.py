@@ -100,11 +100,11 @@ class LibraryTests(unittest.TestCase):
         self.assertEqual((c.lib_delay_bytes(),c.lib_mod_bytes(),c.lib_reverb_bytes()),(44224,4624,21232))
     # ---------------- drives ----------------
     def test_drive_models_are_distinct_topologies(self):
-        x=pluck(8192);outs={t:self.render(t,x) for t in DRIVES}
+        x=pluck(8192);outs={t:self.render(t,x) for t in DRIVES};levels={t:max(rms(outs[t]),1e-9) for t in DRIVES}
         for i,a in enumerate(DRIVES):
             self.assertTrue(all(math.isfinite(v) and abs(v)<=8 for v in outs[a]))
             for b in DRIVES[i+1:]:
-                na=[v/max(rms(outs[a]),1e-9) for v in outs[a]];nb=[v/max(rms(outs[b]),1e-9) for v in outs[b]]
+                na=[v/levels[a] for v in outs[a]];nb=[v/levels[b] for v in outs[b]]
                 self.assertLess(corr(na,nb),.995,(a,b))
     def test_drive_gain_tone_and_level_controls(self):
         x=sine(220,8192,.25)
@@ -241,8 +241,8 @@ class LibraryTests(unittest.TestCase):
         self.assertLess(corr(script,block),.999)
         chorus=self.render(VIBE,x,{2:0.});vib=self.render(VIBE,x,{2:1.})
         self.assertLess(corr(chorus,vib),.99)
-        ce2=self.render(CE2,x)
-        self.assertLess(corr([v/rms(chorus) for v in chorus],[v/rms(ce2) for v in ce2]),.98) # vibe is not a chorus
+        ce2=self.render(CE2,x);chorus_level=rms(chorus);ce2_level=rms(ce2)
+        self.assertLess(corr([v/chorus_level for v in chorus],[v/ce2_level for v in ce2]),.98) # vibe is not a chorus
     def test_warm_chorus_keeps_the_level_of_the_dry_signal(self):
         # user report (2026-12-11): the old fixed 0.55 blend dropped about 2.5 dB when switched on
         n=2*FS;x=[sum(.08*math.sin(2*math.pi*f*i/FS) for f in (82.4,123.5,164.8,207.7,246.9,329.6,659.3,987.8)) for i in range(n)]

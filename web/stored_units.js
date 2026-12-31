@@ -10,7 +10,7 @@
 //     (FrostParameter, FROST_PARAM_* in engine/metadata.h). Entries 0–116 retain the 44.1 kHz editor ranges. The EQ additions belong to the 48 kHz catalog.
 //   GATE[knob] = frost_gate_knob[0..100] (human_controls.h): threshold = 10^(-5 + 4 * knob / 100).
 // If an effect is added or a range changes in the firmware, regenerate and update these tables.
-const GATE_TYPE = 1, IR = 3, REVERB = 8, LEGACY_EFFECTS = 9;
+const GATE_TYPE = 1, IR = 3, REVERB = 8, LEGACY_EFFECTS = 9, ROTARY = 52;
 const PARAMS = [
   /* 0 */ [[-240,240,10,-24.0,24.0],[0,1,1,0.0,1.0]],
   /* 1 */ [[0,100,1,1e-05,0.1]],
@@ -183,6 +183,8 @@ export function storedToHuman(type, paramIndex, value, eqControls = false) {
   }
   if (eqControls && type === 37 && paramIndex >= 4)
     return Math.max(0, Math.min(4, roundHalfAway(value)));
+  // ROTARY's third SPEED (TURBO) exists only on the 48 kHz firmware; the table keeps the 44.1 kHz range.
+  if (type === ROTARY && paramIndex === 0) return Math.max(0, Math.min(2, roundHalfAway(value) || 0));
   const c = PARAMS[type]?.[paramIndex];
   if (!c) return Math.round(value) || 0;
   const [min, max, scale, dlo, dhi] = c;

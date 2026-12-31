@@ -62,3 +62,5 @@ assert.equal(storedToHuman(2, 1, -6, true), -60);
 assert.equal(storedToHuman(2, 0, 1, true), 1);
 assert.equal(storedToHuman(118, 0, 1, true), 1);
 assert.equal(storedToHuman(119, 1, -6, true), -60);
+// ROTARY's TURBO (48 kHz firmware) keeps its own position.
+assert.deepEqual([0, 1, 2].map(v => storedToHuman(52, 0, v)), [0, 1, 2]);

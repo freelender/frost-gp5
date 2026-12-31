@@ -20,11 +20,13 @@ export async function initPwa({ version, blocked, confirm, updated = () => {} })
   $('pwa-version').textContent = version + ' (' + build.slice(0, 12) + ')';
   let reg, prompt, applying = false, confirming = false, checkTask, manual = false;
   let updateTimer, lastCheck = 0, reloading = false, applyingWorker, pendingUpdate;
+  // The new shell is already active and this older page only has to reload.
+  let reloadReady = false;
   const watched = new WeakSet();
   const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
   const say = message => { status.textContent = message; };
   const controls = () => {
-    update.hidden = badge.hidden = !reg?.waiting;
+    update.hidden = badge.hidden = !reg?.waiting && !reloadReady;
     update.disabled = applying || confirming;
     check.disabled = !reg || applying || confirming || (manual && !!checkTask);
   };
@@ -33,7 +35,7 @@ export async function initPwa({ version, blocked, confirm, updated = () => {} })
     // Do not overwrite progress, a close-other-windows warning during an
     // activation, or a manual check's result with a worker state event.
     if (applying || confirming || checkTask) return;
-    if (reg?.waiting) say('Update available. Save your work before reloading.');
+    if (reg?.waiting || reloadReady) say('Update available. Save your work before reloading.');
     else if (reg?.installing) say('Downloading application files…');
     else if (reg?.active) say('Ready for offline use.');
   };
@@ -87,8 +89,8 @@ export async function initPwa({ version, blocked, confirm, updated = () => {} })
   });
 
   const requestApply = async () => {
-    const worker = reg?.waiting;
-    if (!worker || applying || confirming) return;
+    const worker = reg?.waiting || null;
+    if ((!worker && !reloadReady) || applying || confirming) return;
     if (blocked()) {
       say('Update available. Save your work, finish controller operations, stop audio and disconnect the pedal before updating.'); return;
     }
@@ -101,11 +103,12 @@ export async function initPwa({ version, blocked, confirm, updated = () => {} })
     if (blocked()) {
       say('Update available. Finish your work and disconnect the pedal before updating.'); return;
     }
-    if (reg.waiting !== worker) {
+    if ((reg.waiting || null) !== worker) {
       say('The available update changed. Check for updates again.'); return;
     }
     applying = true; applyingWorker = worker; watch(worker); controls();
     document.body.inert = true;
+    if (!worker) { reloadApproved(); return; }
     say('Preparing the application update…');
     updateTimer = setTimeout(() => {
       resetApply(); say('Update did not finish. Save your work and try again.');
@@ -122,9 +125,19 @@ export async function initPwa({ version, blocked, confirm, updated = () => {} })
       const url = new URL('version.json', document.baseURI);
       url.searchParams.set('check', Date.now());
       const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(5000) });
-      if (!response.ok) return false;
+      if (!response.ok) return null;
       const latest = (await response.json()).build;
-      return typeof latest === 'string' && /^[a-f0-9]{24}$/.test(latest) && latest !== build;
+      return typeof latest === 'string' && /^[a-f0-9]{24}$/.test(latest) && latest !== build ? latest : null;
+    } catch { return null; }
+  };
+  // A page the worker does not control (first visit, hard reload) cannot hold
+  // back a new worker: it activates without ever waiting. Its verified cache
+  // (named in pwa-worker.js) then shows that a plain reload opens that build.
+  const alreadyActive = async latest => {
+    if (!latest) return false;
+    try {
+      const stored = await caches.has('frost-studio:' + reg.scope + ':' + latest);
+      return stored && !!reg.active && !reg.installing && !reg.waiting;
     } catch { return false; }
   };
   const updateWorker = async () => {
@@ -143,10 +156,14 @@ export async function initPwa({ version, blocked, confirm, updated = () => {} })
   };
   const performCheck = async () => {
     const deadline = Date.now() + 90000;
-    let failed = false;
-    const published = reg.waiting ? false : await newerBuild();
+    let failed = false, dropped = false;
+    const published = reg.waiting ? null : await newerBuild();
     for (let attempt = 0; attempt < 6 && Date.now() < deadline; attempt++) {
       if (reg.waiting) break;
+      if (await alreadyActive(published)) { reloadReady = true; break; }
+      // Never start another background download once a pedal is connected or
+      // other work has begun. An explicit check may continue.
+      if (!manual && blocked()) break;
       try {
         // If a browser-initiated check already downloaded the worker, join it.
         if (!reg.installing) await updateWorker();
@@ -162,15 +179,18 @@ export async function initPwa({ version, blocked, confirm, updated = () => {} })
         if (reg.installing) { watch(reg.installing); say('Downloading application files…'); }
         await delay(100);
       }
-      failed ||= worker?.state === 'redundant';
+      dropped = worker?.state === 'redundant';
+      failed ||= dropped;
+      if (await alreadyActive(published)) { reloadReady = true; break; }
       if (reg.waiting || !published || reg.installing) break;
       if (attempt < 5) { say('New release is publishing. Retrying…'); await delay(attempt === 0 ? 3000 : 10000); }
     }
     controls();
-    if (reg.waiting) say('Update available. Save your work before reloading.');
+    if (reg.waiting || reloadReady) say('Update available. Save your work before reloading.');
     else if (reg.installing) say('Still downloading application files. The update button will appear when ready.');
     else if (published) say('New release is not ready yet. Keep Frost open or check again shortly.');
-    else if (failed) say('Could not check for updates. Check your connection and try again.');
+    else if (failed && manual) say('Could not check for updates. Check your connection and try again.');
+    else if (dropped) say('Update could not be downloaded. Try again when online.');
     else if (manual) say('Application is up to date.');
     else if (reg.active) say('Ready for offline use.');
   };
@@ -190,12 +210,12 @@ export async function initPwa({ version, blocked, confirm, updated = () => {} })
     }
     checkTask = (async () => {
       try { await performCheck(); }
-      catch { say('Could not check for updates. Check your connection and try again.'); }
+      catch { if (manual) say('Could not check for updates. Check your connection and try again.'); }
       // Only the explicit Check button can open a confirmation. Background
       // checks advertise availability without interrupting a performance.
       const offer = manual && !document.hidden && !$('view-about')?.hidden;
       checkTask = null; manual = false; controls();
-      if (offer && reg.waiting) await requestApply();
+      if (offer && (reg.waiting || reloadReady)) await requestApply();
     })();
     controls(); return checkTask;
   };

@@ -117,6 +117,8 @@ old count) and the guides (User Guide, Effects list, MIDI Command).
 - Host tests: `python -m unittest discover -s tests` from the repository root,
   or one file with `python -m unittest tests.test_<name>`. Set `CC` to a Clang
   path if automatic discovery fails. Some tests need Node.js 22 or newer.
+- The same tests side by side, much faster: `python tools/run_tests.py`, or
+  `python tools/run_tests.py test_<name> ...` for some files.
 - Browser tests: `node tests/js/<name>.mjs`.
 - DSP cost on the ARM emulator: the `tools/*_arm_bench.py` scripts (see their
   `--help`). Costs taken this way are estimates: mark them "NOT pedal-measured"

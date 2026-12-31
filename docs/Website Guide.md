@@ -112,7 +112,33 @@ shortcuts appear below the active editor. In demo mode, use **Firmware** in
 the navigation to reach the installer.
 
 The **Skin** picker beside it changes the look of the Editor's drawn gear and
-panels: **Frost** (the default), **Flat Lite** or **Flat Noir**. Browsers
+panels: **Frost** (the default), **Virtual Rig**, **Flat Lite** or **Flat Noir**.
+Virtual Rig keeps the Frost workbench, with illustrated stompboxes, amp heads,
+cabinet and virtual cables. Select a block to use its real parameter controls.
+Graphic EQ bands keep both frequency and value visible, including on phones.
+Pedals and amp head/combo silhouettes use their reference hardware's finishes
+and control-panel styles. Cabinet IR art uses explicit speaker counts/sizes or
+recognizable model names from the stored IR label; an unknown or built-in IR
+gets a generic cabinet rather than an invented speaker configuration. Named
+IRs also have cabinet thumbnails in the library. The Chocolate Plus controller
+uses a slim black four-switch housing, chrome hex nuts, the printed E/F lines
+and recessed three-digit display; the illustrated display previews the selected
+editing group and does not read the pedal screen. The indicator lenses do not
+represent battery or wireless status.
+The action captions and B+C programming remain below the drawing.
+
+Visual references include [Dunlop EQ](https://www.jimdunlop.com/mxr-ten-band-eq/),
+[BOSS NS-2](https://www.boss.info/us/products/ns-2/), [Shin-ei](https://www.shin-ei.com/),
+[Fender Deluxe Reverb](https://www.fender.com/products/65-deluxe-reverb),
+[Vox AC30](https://voxamps.com/product/ac30-custom/),
+[Roland JC-120](https://www.roland.com/global/products/jc-120/specifications/),
+[Marshall JCM800](https://www.marshall.com/us/en/product/jcm800-2203-vintage-reissue-head),
+[MESA Rectifier](https://www.gibson.com/products/mesa-boogie-90s-dual-rectifier),
+[EVH 5150III](https://evhgear.com/gear/amplifiers/head/5150iii-100w-head/2251000000),
+[Soldano SLO-100](https://www.soldano.com/products/classic/amplifiers/slo-100-classic/),
+and [M-VAVE Chocolate Plus](https://www.sincoaudio.com/product?id=chocolate-plus).
+All drawings are model-inspired illustrations of the internal DSP chain, not
+physical wiring instructions or manufacturer-endorsed equipment. Browsers
 that previously selected Vintage or Noir now use Frost. It only changes the
 website, never the pedal.
 
@@ -547,6 +573,10 @@ value, and these actions:
   keeping single sounds. The file also contains the AMP models (NAM) and
   cabinet IRs the preset plays, so it is complete on another pedal.
 - **Duplicate to…:** copy it to another slot (asks before replacing one).
+- **Copy effect** beside **Replace effect** in the Editor: takes the selected
+  ordinary saved block directly to the same destination picker and overwrite
+  review. Save the current preset first if the selected effect or chain has
+  unsaved edits. It does not save over the source for you.
 - **Copy effects…:** select one or more saved ordinary effect blocks, pick an
   existing destination preset, and choose each destination block (the same
   chain positions are reserved first, then empty blocks, then replacements).
@@ -740,6 +770,24 @@ about 40 Hz (A1 on a 7-string in drop A, F#1 on an 8-string).
 with its own tempo and swing. They are written for Frost and played by the
 looper's synthesized kit, so adding one makes the loop in the browser and
 nothing is downloaded. You can also add your own loops.
+
+Changing the BPM number, tempo slider or TAP switches to **Follow the BPM**.
+Built-in patterns are rendered at the new tempo without pitch changes; imported
+audio keeps its existing playback-rate limits. **Follow the loop** restores the
+selected loop's own tempo. Individual **Reset** buttons restore tempo (100 BPM),
+beats per bar (the selected pattern's signature, or 4), accent, click volume
+(50%), output, send-to-pedal (off), loop tempo mode, click and loop volume (80%).
+These controls do not erase saved patterns or presets. Virtual Rig displays patch leads
+with right-angle plugs between the loaded gear; split-path rails retain their
+separate routing labels. The hardware illustrations use compact hinged pedal
+enclosures and model-inspired lettering, with actual Frost control names and
+values rather than manufacturer branding. Decorative lettering is fitted to
+its panel, and the classic foot wah uses a raised rocker treadle while
+automatic/envelope wahs use their compact pedal shape. The NAM and IR library
+uses recognizable stored capture names, or a confirmed adjacent cabinet name
+when the capture name is unclear, to select a visual-only amp family. A
+collapsed Amp visual catalog shows the supported inspirations. Unrecognized
+or conflicting names use neutral artwork; no audio, metadata or presets change.
 
 ## Firmware
 

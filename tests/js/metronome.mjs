@@ -221,3 +221,68 @@ assert.ok(loopSources.every(s => s.stopped !== null), 'taking the loop out stops
 bpmSched.stop();
 
 console.log('Metronome: ranges held, tap tempo averages the last taps, beat times are exact, and the scheduler writes clicks on the audio clock inside its look-ahead only.');
+// Switching a running pattern back to native tempo must restore its BPM, even when
+// the source buffer itself did not change. A new synthesized buffer retimes only
+// upcoming repeats; it does not mutate the user library's original record.
+const changed = new MetronomeScheduler({ settings: { bpm: 100 }, createContext: () => new FakeLoopContext(), scheduleIntervalMs: 60000 });
+changed.setLoop({ buffer: drumBuffer, bpm: 80, mode: LOOP_MODE_FOLLOW_LOOP });
+changed.updateLoop({ mode: LOOP_MODE_FOLLOW_BPM });
+changed.setSettings({ bpm: 110 });
+assert.equal(changed.settings.bpm, 110);
+changed.updateLoop({ mode: LOOP_MODE_FOLLOW_LOOP });
+assert.equal(changed.settings.bpm, 80, 'switching mode restores the native tempo');
+changed.updateLoop({ mode: LOOP_MODE_FOLLOW_BPM });
+changed.setSettings({ bpm: 200 });
+const rendered = { duration: 2.4 }; // two 4/4 bars at 200 BPM
+changed.updateLoop({ buffer: rendered, bpm: 200 });
+assert.equal(changed.loop.buffer, rendered);
+await changed.start();
+near(loopSources.at(-1).playbackRate.value, 1, 'synthesized buffer plays at natural pitch');
+near(changed._loopTiming().cycleSeconds, 2.4, 'new loop actually plays at 200 BPM');
+changed.updateLoop({ buffer: drumBuffer, bpm: 80, mode: LOOP_MODE_FOLLOW_LOOP });
+assert.equal(changed.settings.bpm, 80);
+assert.equal(changed.loop.buffer, drumBuffer);
+changed.stop();
+const { MetronomeView } = await import('../../web/metronome_view.js');
+const { createTempoStore } = await import('../../web/tempo.js');
+const { DRUM_PATTERNS } = await import('../../web/drum_patterns.js');
+const rock = DRUM_PATTERNS.find(p => p.name === 'Straight rock');
+const rec = { id: 'rock', lib: 'pattern:' + rock.name, bpm: rock.bpm, beatsPerBar: 4 };
+const original = { duration: 240 / rock.bpm, sampleRate: 48000 };
+globalThis.AudioBuffer = class {
+  constructor({length, sampleRate}) { this.duration = length / sampleRate; this.sampleRate = sampleRate; }
+  copyToChannel() {}
+};
+const view = Object.create(MetronomeView.prototype);
+Object.assign(view, { loopMode: LOOP_MODE_FOLLOW_LOOP, loopVolume: 0.8, clickOn: true,
+  selectedLoopId: rec.id, loops: [rec], loopBuffers: new Map([[rec.id, original]]),
+  _scheduledLoopId: rec.id, tempoStore: createTempoStore({storage: null}), scheduler: new MetronomeScheduler(),
+  save() {}, showSettings() {}, q() { return {}; } });
+view.scheduler.setLoop({buffer: original, bpm: rec.bpm, mode: view.loopMode});
+view.settings = view.scheduler.settings;
+view.setTempo(200);
+assert.equal(view.loopMode, LOOP_MODE_FOLLOW_BPM);
+assert.equal(view.settings.bpm, 200);
+assert.equal(view.tempoStore.bpm, 200);
+assert.equal(view.scheduler.loop.bpm, 200);
+near(view.scheduler.loop.buffer.duration, 1.2, 'built-in pattern uses actual 200 BPM, beyond old pitch-rate limit');
+assert.equal(rec.bpm, rock.bpm, 'original tempo is retained');
+view.resetSetting('bpm');
+assert.equal(view.settings.bpm, 100);
+assert.equal(view.scheduler.loop.bpm, 100);
+view._onGlobalTempo(60);
+assert.equal(view.settings.bpm, 60);
+near(view.scheduler.loop.buffer.duration, 4, 'global tempo is reflected in the drum buffer');
+view.loopMode = LOOP_MODE_FOLLOW_LOOP;
+view.scheduler.updateLoop(view.loopOptions(rec, original));
+view._onGlobalTempo(130);
+assert.equal(view.loopMode, LOOP_MODE_FOLLOW_LOOP, 'a tempo set on another page keeps Follow the loop');
+assert.equal(view.settings.bpm, rock.bpm);
+const free = Object.create(MetronomeView.prototype);
+Object.assign(free, { loopMode: LOOP_MODE_FOLLOW_LOOP, selectedLoopId: null, loops: [], loopBuffers: new Map(),
+  tempoStore: createTempoStore({storage: null}), scheduler: new MetronomeScheduler(), save() {}, showSettings() {}, q() { return {}; } });
+free._onGlobalTempo(130); assert.equal(free.settings.bpm, 130);
+free.setTempo(90); assert.equal(free.settings.bpm, 90);
+assert.equal(free.loopMode, LOOP_MODE_FOLLOW_LOOP, 'a tempo set with no pattern picked keeps the mode');
+assert.equal(view.loopOptions(rec, original).buffer, original, 'native mode restores the original sample');
+delete globalThis.AudioBuffer;

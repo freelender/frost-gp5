@@ -138,7 +138,7 @@ export class NativeLibrary {
     this.all.hidden = this.ready().length < 2; this.all.disabled = this.blocked();
     const slots = Object.keys(this.held).map(Number).sort((a, b) => a - b);
     this.used.textContent = !store ? 'Not connected' : unread ? 'Not readable with this firmware' : `${slots.length} of ${CAPTURES} used`;
-    this.hooks.list(this.ul, slots.map(slot => ({ tag: pad2(slot), name: this.held[slot].label, own: true, sub: `capture ${pad2(slot)}`, buttons: [
+    this.hooks.list(this.ul, slots.map(slot => ({ tag: pad2(slot), name: this.held[slot].label, own: true, ...this.hooks.artwork?.(this.held[slot].label), sub: `capture ${pad2(slot)}`, buttons: [
       ['Rename', 'ghost', () => this.rename(slot), `Rename capture ${pad2(slot)}`], ['Remove', 'danger', () => this.remove(slot), `Remove capture ${pad2(slot)}`]] })),
     !store ? 'Connect the pedal to see its captures.' : unread ? '' : 'No captures yet. The NAM block plays the guitar without an amp.');
   }

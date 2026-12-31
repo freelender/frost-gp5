@@ -11,7 +11,7 @@
 // with their name, tempo and original bytes, so they are still here next visit. A loop's tempo comes from its
 // file name ("80 BPM") when it has one, otherwise it is estimated from its length (whole 4/4 bars, closest
 // to 100 BPM) and can be corrected by hand. The tempo itself is the app-wide one (web/tempo.js).
-import { MetronomeScheduler, normalizeSettings, clampBpm, clampLoopBpm, clampVolume, guessLoopBpm, effectiveLoopTiming, supportsSinkId, LOOP_MODE_FOLLOW_BPM, LOOP_MODE_FOLLOW_LOOP } from './metronome.js?v=1.21.24';
+import { MetronomeScheduler, DEFAULT_BPM, DEFAULT_BEATS, DEFAULT_VOLUME, DEFAULT_LOOP_VOLUME, addTap, tapTempoBpm, normalizeSettings, clampBpm, clampLoopBpm, clampVolume, guessLoopBpm, effectiveLoopTiming, supportsSinkId, LOOP_MODE_FOLLOW_BPM, LOOP_MODE_FOLLOW_LOOP } from './metronome.js?v=1.21.24';
 import { tempo as globalTempo } from './tempo.js?v=1.21.24';
 import { DRUM_PATTERNS as DRUM_LIBRARY, renderPattern, wavBytes } from './drum_patterns.js?v=1.21.24';
 const libId = entry => `pattern:${entry.name}`;
@@ -26,6 +26,7 @@ function idb() { return new Promise((ok, no) => { const r = indexedDB.open(DB, 1
 async function idbPut(key, value) { const db = await idb(); return new Promise((ok, no) => { const tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).put(value, key); tx.oncomplete = () => ok(); tx.onerror = () => no(tx.error); }); }
 async function idbGet(key) { const db = await idb(); return new Promise((ok, no) => { const r = db.transaction(STORE).objectStore(STORE).get(key); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); }
 async function idbDel(key) { const db = await idb(); return new Promise((ok, no) => { const tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).delete(key); tx.oncomplete = () => ok(); tx.onerror = () => no(tx.error); }); }
+const reset = (role, label) => `<button type="button" class="btn ghost small mtreset" data-reset="${role}" aria-label="${label}" title="${label}">Reset</button>`;
 const AUDIO_FILE = /\.(wav|mp3|ogg|m4a|flac)$/i;
 
 export class MetronomeView {
@@ -39,12 +40,13 @@ export class MetronomeView {
     this.sinkId = typeof saved.sinkId === 'string' ? saved.sinkId : '';
     this.scheduler = new MetronomeScheduler({ settings: this.settings, sinkId: this.sinkId });
     this.loopMode = saved.loopMode === LOOP_MODE_FOLLOW_BPM ? LOOP_MODE_FOLLOW_BPM : LOOP_MODE_FOLLOW_LOOP;
-    this.loopVolume = saved.loopVolume === undefined ? 0.8 : clampVolume(saved.loopVolume);
+    this.loopVolume = saved.loopVolume === undefined ? DEFAULT_LOOP_VOLUME : clampVolume(saved.loopVolume);
     this.clickOn = saved.clickOn === undefined ? true : !!saved.clickOn;
     this.scheduler.clickOn = this.clickOn;
     this.loops = [];
     this.selectedLoopId = typeof saved.selectedLoopId === 'string' ? saved.selectedLoopId : null;
     this.loopBuffers = new Map();
+    this.renderedPattern = null;
     this._settingTempo = false;
     this.raf = null;
     this.build(); this.renderDots(); this.showSettings(); this.renderStart(); this.renderLoops(); this.renderLibrary();
@@ -74,25 +76,47 @@ export class MetronomeView {
         </div>
       </div>
       <fieldset class="ctlpanel mtsettings"><legend>Metronome</legend>
-        <div class="lptemporow">
+        <div class="mtsettingrow mttempo">
           <label><span class="ctllabel">BPM</span><input type="number" min="40" max="240" step="1" data-role="bpm"></label>
           <label class="mtbpmrange"><span class="ctllabel">Tempo</span><input type="range" min="40" max="240" step="1" data-role="bpmrange"></label>
+          ${reset('bpm', 'Reset BPM to 100')}
         </div>
-        <div class="lptemporow">
+        <div class="mtsettingrow">
           <label><span class="ctllabel">Beats per bar</span><select data-role="beats"></select></label>
-          <label class="lpcheck mtcheck"><input type="checkbox" data-role="accent"> Accent beat 1</label>
+          ${reset('beats', 'Reset beats per bar')}
         </div>
-        <label class="mtvol"><span class="ctllabel">Click volume</span><input type="range" min="0" max="1" step="0.05" data-role="volume"><output data-role="volv"></output></label>
-        <label data-role="outrow" hidden><span class="ctllabel">Click output</span><select data-role="out"></select></label>
-        <label class="lpcheck mtcheck"><input type="checkbox" data-role="sendpedal"> Send tempo to pedal</label>
+        <div class="mtsettingrow">
+          <label class="lpcheck mtcheck"><input type="checkbox" data-role="accent"> Accent beat 1</label>
+          ${reset('accent', 'Reset accent')}
+        </div>
+        <div class="mtsettingrow">
+          <label class="mtvol"><span class="ctllabel">Click volume</span><input type="range" min="0" max="1" step="0.05" data-role="volume"><output data-role="volv"></output></label>
+          ${reset('volume', 'Reset click volume to 50%')}
+        </div>
+        <div class="mtsettingrow" data-role="outrow" hidden><label><span class="ctllabel">Click output</span><select data-role="out"></select></label>
+          ${reset('out', 'Reset click output')}
+        </div>
+        <div class="mtsettingrow">
+          <label class="lpcheck mtcheck"><input type="checkbox" data-role="sendpedal"> Send tempo to pedal</label>
+          ${reset('sendpedal', 'Reset send tempo to pedal')}
+        </div>
         <p class="ctlnote">On: a tempo change is tapped to the pedal (two taps), setting every delay and modulation rate to the tap note. Clicks keep playing on other pages; hear them through the GP-5 by choosing its USB output above.</p>
         <div class="mtloopcontrols">
-          <div class="mtloopmodes" role="group" aria-label="Loop tempo mode">
-            <label class="lpcheck mtcheck"><input type="radio" name="mtloopmode" value="follow-loop" data-role="modefollowloop"> Follow the loop</label>
-            <label class="lpcheck mtcheck"><input type="radio" name="mtloopmode" value="follow-bpm" data-role="modefollowbpm"> Follow the BPM</label>
+          <div class="mtsettingrow">
+            <div class="mtloopmodes" role="group" aria-label="Loop tempo mode">
+              <label class="lpcheck mtcheck"><input type="radio" name="mtloopmode" value="follow-loop" data-role="modefollowloop"> Follow the loop</label>
+              <label class="lpcheck mtcheck"><input type="radio" name="mtloopmode" value="follow-bpm" data-role="modefollowbpm"> Follow the BPM</label>
+            </div>
+            ${reset('mode', 'Reset loop tempo mode')}
           </div>
-          <label class="lpcheck mtcheck"><input type="checkbox" data-role="clickon"> Click</label>
-          <label class="mtvol mtloopvol"><span class="ctllabel">Loop volume</span><input type="range" min="0" max="1" step="0.05" data-role="loopvolume"><output data-role="loopvolv"></output></label>
+          <div class="mtsettingrow">
+            <label class="lpcheck mtcheck"><input type="checkbox" data-role="clickon"> Click</label>
+            ${reset('clickon', 'Reset click')}
+          </div>
+          <div class="mtsettingrow">
+            <label class="mtvol mtloopvol"><span class="ctllabel">Loop volume</span><input type="range" min="0" max="1" step="0.05" data-role="loopvolume"><output data-role="loopvolv"></output></label>
+            ${reset('loopvolume', 'Reset loop volume to 80%')}
+          </div>
         </div>
         <p class="ctlnote" data-role="loopnote"></p>
       </fieldset>
@@ -106,28 +130,82 @@ export class MetronomeView {
       const n = Number(e.target.value);
       if (e.target.value.trim() && Number.isFinite(n)) this.q('bpmrange').value = clampBpm(n);
     };
-    bpm.onchange = e => { e.target.value = clampBpm(e.target.value); this.apply({ bpm: e.target.value }); };
-    this.q('bpmrange').oninput = e => this.apply({ bpm: Number(e.target.value) });
+    bpm.onchange = e => {
+      const raw = e.target.value.trim();
+      if (raw && Number.isFinite(Number(raw))) this.setTempo(Number(raw));
+      e.target.value = this.settings.bpm; // clearing a field is not a tempo request
+    };
+    bpm.onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
+    this.q('bpmrange').oninput = e => this.setTempo(Number(e.target.value));
     beats.onchange = e => { this.apply({ beats: Number(e.target.value) }); this.renderDots(); this.showBeat(-1); };
     this.q('accent').onchange = e => this.apply({ accent: e.target.checked });
     this.q('volume').oninput = e => this.apply({ volume: Number(e.target.value) });
     this.q('sendpedal').onchange = e => this.tempoStore.setSendToPedal(e.target.checked);
     this.q('tap').onclick = () => {
-      const bpm2 = this.scheduler.tap(performance.now());
-      if (bpm2 !== null) { this.settings = this.scheduler.settings; this.save(); this.showSettings(); this._pushTempo(); }
+      this.scheduler.taps = addTap(this.scheduler.taps, performance.now());
+      const bpm2 = tapTempoBpm(this.scheduler.taps);
+      if (bpm2 !== null) this.setTempo(bpm2);
     };
     this.q('start').onclick = () => this.toggle();
-    this.q('out').onchange = async e => {
-      this.sinkId = e.target.value; this.save();
-      try {
-        if (!await this.scheduler.setSinkId(this.sinkId)) this.hooks.toast?.('This browser cannot change the output while the metronome plays. Stop it, choose again, then Start.', 'bad');
-      } catch (err) { this.hooks.toast?.(`Could not use that output: ${err.message || err}`, 'bad'); }
-    };
+    this.q('out').onchange = e => this.setOutput(e.target.value);
     // ---- how the picked pattern follows the tempo (the library below; a click on a row plays it) ----
     this.q('modefollowloop').onchange = e => { if (e.target.checked) this.setLoopMode(LOOP_MODE_FOLLOW_LOOP); };
     this.q('modefollowbpm').onchange = e => { if (e.target.checked) this.setLoopMode(LOOP_MODE_FOLLOW_BPM); };
     this.q('clickon').onchange = e => this.setClickOn(e.target.checked);
     this.q('loopvolume').oninput = e => this.setLoopVolume(Number(e.target.value));
+    this.root.querySelectorAll('[data-reset]').forEach(b => b.onclick = () => this.resetSetting(b.dataset.reset));
+  }
+  resetSetting(role) {
+    switch (role) {
+      case 'bpm': this.scheduler.taps = []; this.setTempo(DEFAULT_BPM); break;
+      case 'beats': this.apply({ beats: this.selectedLoop()?.beatsPerBar || DEFAULT_BEATS }); this.renderDots(); this.showBeat(-1); break;
+      case 'accent': this.apply({ accent: true }); break;
+      case 'volume': this.apply({ volume: DEFAULT_VOLUME }); this.q('volume').value = DEFAULT_VOLUME; break;
+      case 'out': this.setOutput(''); break;
+      case 'sendpedal': this.tempoStore.setSendToPedal(false); this.showLoopControls(); break;
+      case 'mode': this.setLoopMode(LOOP_MODE_FOLLOW_LOOP); break;
+      case 'clickon': this.setClickOn(true); break;
+      case 'loopvolume': this.setLoopVolume(DEFAULT_LOOP_VOLUME); this.q('loopvolume').value = DEFAULT_LOOP_VOLUME; break;
+    }
+  }
+  async setOutput(sinkId) {
+    const previous = this.sinkId;
+    try {
+      if (!await this.scheduler.setSinkId(sinkId)) throw new Error('This browser cannot change the output while the metronome plays. Stop it, choose again, then Start.');
+      this.sinkId = sinkId; this.q('out').value = sinkId; this.save();
+    } catch (err) {
+      this.scheduler.sinkId = previous; this.q('out').value = previous;
+      this.hooks.toast?.(`Could not use that output: ${err.message || err}`, 'bad');
+    }
+  }
+  /** A BPM edit on this page overrides the picked loop's native tempo; one made on another page (publish false),
+   *  or with no loop picked, leaves the loop mode as chosen. Retain the pattern's original record and
+   *  regenerate synthesized drums at the requested tempo rather than pitch-shifting them. */
+  setTempo(value, publish = true) {
+    const bpm = clampBpm(value);
+    if (publish && this.selectedLoop()) this.loopMode = LOOP_MODE_FOLLOW_BPM;
+    const rec = this.selectedLoop(), original = this.loopBuffers.get(rec?.id);
+    if (this.scheduler.loop) {
+      const options = rec && original && this._scheduledLoopId === rec.id ? this.loopOptions(rec, original, bpm) : { mode: this.loopMode };
+      this.scheduler.updateLoop(options);
+    }
+    this.settings = this.scheduler.setSettings({ bpm });
+    this.save(); this.showSettings(); this.q('bpm').value = this.settings.bpm;
+    if (publish) this._pushTempo();
+  }
+  loopOptions(rec, original, bpm = this.settings.bpm) {
+    const entry = DRUM_LIBRARY.find(p => libId(p) === rec.lib);
+    let buffer = original, loopBpm = rec.bpm;
+    if (entry && this.loopMode === LOOP_MODE_FOLLOW_BPM && bpm !== rec.bpm) {
+      if (this.renderedPattern?.id !== rec.id || this.renderedPattern.bpm !== bpm) {
+        const rate = original.sampleRate || 48000, channels = renderPattern({ ...entry, bpm }, rate);
+        const b = new AudioBuffer({ numberOfChannels: channels.length, length: channels[0].length, sampleRate: rate });
+        channels.forEach((ch, i) => b.copyToChannel(ch, i));
+        this.renderedPattern = { id: rec.id, bpm, buffer: b };
+      }
+      buffer = this.renderedPattern.buffer; loopBpm = bpm;
+    }
+    return { buffer, bpm: loopBpm, mode: this.loopMode, volume: this.loopVolume, clickOn: this.clickOn };
   }
   save() {
     try {
@@ -145,8 +223,7 @@ export class MetronomeView {
   /** A tempo change from elsewhere (Editor, Looper): the scheduler takes it from the next beat it writes. */
   _onGlobalTempo(bpm) {
     if (this._settingTempo) return;
-    this.settings = this.scheduler.setSettings({ bpm });
-    this.save(); this.showSettings();
+    this.setTempo(bpm, false);
   }
   apply(partial) {
     this.settings = this.scheduler.setSettings(partial);
@@ -196,7 +273,8 @@ export class MetronomeView {
       if (rec) {
         if (!this.scheduler.ctx) { try { await this.scheduler.ensureContext(); } catch { /* decoded offline below */ } }
         const buffer = await this._bufferFor(rec);
-        this.scheduler.setLoop({ buffer, bpm: rec.bpm, mode: this.loopMode, volume: this.loopVolume, clickOn: this.clickOn });
+        this.scheduler.setLoop(this.loopOptions(rec, buffer));
+        this._scheduledLoopId = rec.id;
         this.settings = this.scheduler.settings; this._pushTempo(); this.showSettings();
       }
       await this.scheduler.start();
@@ -369,15 +447,15 @@ export class MetronomeView {
   async _applySelectedLoop() {
     const rec = this.selectedLoop();
     try {
-      if (!rec) { this.scheduler.setLoop(null); this.renderLoopNote(); return; }
+      if (!rec) { this.scheduler.setLoop(null); this._scheduledLoopId = null; this.renderLoopNote(); return; }
       const buffer = await this._bufferFor(rec);
-      if (this.scheduler.loop && this.scheduler.loop.buffer === buffer) {
-        this.scheduler.updateLoop({ bpm: rec.bpm, mode: this.loopMode, volume: this.loopVolume, clickOn: this.clickOn });
-      } else {
-        this.scheduler.setLoop({ buffer, bpm: rec.bpm, mode: this.loopMode, volume: this.loopVolume, clickOn: this.clickOn });
-      }
+      if (this.selectedLoopId !== rec.id) return;
+      const options = this.loopOptions(rec, buffer);
+      if (this.scheduler.loop && this._scheduledLoopId === rec.id) this.scheduler.updateLoop(options);
+      else this.scheduler.setLoop(options);
+      this._scheduledLoopId = rec.id;
       this.settings = this.scheduler.settings;
-      this._pushTempo();              // "follow the loop" just made the loop's tempo the global one
+      this.save(); this._pushTempo(); // "follow the loop" just made the loop's tempo the global one
       this.showSettings();
     } catch (err) { this.hooks.toast?.(`Could not play that loop: ${err.message || err}`, 'bad'); }
     this.renderLoopNote();
@@ -415,6 +493,7 @@ export class MetronomeView {
     let text = '';
     if (!rec) text = '';   // no pattern picked: no note
     else if (this.loopMode === LOOP_MODE_FOLLOW_LOOP) text = `Follow the loop: the tempo is this loop's ${rec.bpm} BPM, played at its natural speed.`;
+    else if (DRUM_LIBRARY.some(p => libId(p) === rec.lib)) text = 'Follow the BPM: built-in drums play at the selected tempo without changing pitch.';
     else {
       const t = effectiveLoopTiming({ mode: this.loopMode, metronomeBpm: this.settings.bpm, loopBpm: rec.bpm, durationSeconds: rec.duration || 0 });
       text = `Follow the BPM: this loop plays at ×${t.rate.toFixed(2)} (metronome ${this.settings.bpm} ÷ loop ${rec.bpm}), so its pitch shifts a little; the rate is limited to 0.75–1.33${t.clamped ? ' and is at that limit now' : ''}.`;

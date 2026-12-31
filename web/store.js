@@ -65,6 +65,14 @@ export function presetEffectPositions(rec) {
   if (new Set(order).size !== n || order.some(s => s >= n)) throw new Error('Invalid preset block order.');
   return order.map((slot, position) => ({ position, slot, type: rec[32 + stride * slot] }));
 }
+/** The Editor identifies a physical block by its stable slot, not its
+ * displayed index (which hides empty blocks). Verify the saved source before
+ * showing the direct-copy dialog; never substitute a neighboring effect. */
+export function editorCopySource(rec, slot, type) {
+  const from=presetEffectPositions(rec).find(b=>b.slot===slot && b.type===type);
+  if(!from || [3,33,255].includes(type)) throw new Error('Save the current preset before copying this effect.');
+  return {...from,ctl:!!(recordCtl(rec)&(1<<slot))};
+}
 /** Reserve all exact positions first, then allocate empty blocks, then occupied
  * ones. The list contains only eligible destination positions. */
 export function defaultCopyPositions(selected, options) {
