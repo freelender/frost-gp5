@@ -4209,6 +4209,32 @@ static void global_bypass_request(unsigned on, uint32_t now)
     (void)bypass_ui_intent(now);
     ++generation;
 }
+/* A confirmed active block may release auto bypass even while parameter writes
+ * are coalescing. Do not cross an uncertain route or enable transaction. */
+static int board_release_ready(void)
+{
+    unsigned active = 0;
+    unsigned i;
+    if (!board_auto_bypass || editor.route_state || editor.mask_pending || editor.recover ||
+        editor.retry_ready) {
+        return 0;
+    }
+    if (editor.saved_len &&
+        (editor.saved_len != FROST_SLOT_REQUEST_BYTES ||
+         ((unsigned)editor.saved[0] | ((unsigned)editor.saved[1] << 8)) != FROST_SLOT_COMMAND ||
+         frost_wire_get32(editor.saved + 12) != FROST_SLOT_PARAMETER)) {
+        return 0;
+    }
+    for (i = 0; i < FROST_SLOT_COUNT; ++i) {
+        if (editor.dirty[i] & EDITOR_DIRTY_ENABLE) {
+            return 0;
+        }
+        if (editor.types[i] != FROST_EMPTY && editor.enabled[i]) {
+            active = 1;
+        }
+    }
+    return active != 0;
+}
 /* Auto bypass tracks acknowledged chain state, never the browsing cursor.
  * Hold the previous route through in-flight changes. Before entering analog
  * we require the preference acknowledgement; after tuner, require a confirmed
@@ -4228,9 +4254,10 @@ static void board_auto_service(uint32_t now)
             !midi_bypass) {
             board_tuner_inhibit = 0;
         }
-    } else if (!boot_load_done || !editor_editable(&editor) || editor_pending(&editor) ||
-               preset_client.state || capture_client.state || ir_file_client.state ||
-               ir_file_client.recover || recall_pending || set_pending) {
+    } else if (!boot_load_done || !editor_editable(&editor) ||
+               (editor_pending(&editor) && !board_release_ready()) || preset_client.state ||
+               capture_client.state || ir_file_client.state || ir_file_client.recover ||
+               recall_pending || set_pending) {
         return;
     } else if (!global_client.ana_failed &&
                (!global_client.ana_known || global_client.ana_pref != globals.analog_bypass)) {

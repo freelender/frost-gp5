@@ -10,7 +10,7 @@ class PedalboardTests(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
   usb=cls.usb
-  cls.c=ct.CDLL(str(build(ROOT/('build/pedalboard_usb.so' if usb else 'build/pedalboard.so'),ROOT/'tests/slot_editor_host.c',includes=[ROOT/'tests/stubs'],flags=['-DFROST_TEST_USB_MONITOR=1'] if usb else [])))
+  cls.c=ct.CDLL(str(build(ROOT/('build/pedalboard_usb.so' if usb else 'build/pedalboard.so'),ROOT/'tests/slot_editor_host.c',includes=[ROOT/'tests/stubs'],flags=['-DFROST_EDITOR_WRITE_MS=120u']+(['-DFROST_TEST_USB_MONITOR=1'] if usb else []))))
   cls.c.ge_home_label.restype=ct.c_char_p
  def setUp(self):
   self.c.ge_init();self.settle()
@@ -50,6 +50,29 @@ class PedalboardTests(unittest.TestCase):
   self.select(b);c.ge_foot();self.assertEqual(c.ge_board_auto(),0)
   self.settle();self.route(1);self.assertEqual(sum(self.states()),0)
   c.ge_ana_mock(1,1);self.settle();self.assertEqual(c.ge_bypass_status(),3)
+ def test_auto_release_during_streaming_knob_edits(self):
+  c=self.c;self.all_off();self.mode();c.ge_ana_mock(1,1);self.settle();self.route(1)
+  a=self.types()[0];self.select(a);c.ge_foot()
+  self.assertEqual(c.ge_board_auto(),1) # no enable acknowledgement yet
+  active=0;dirty=0
+  for i in range(150):
+   c.ge_midi(11,176,10,20+(i%60));c.ge_pump(1)
+   if c.ge_actual_enabled(a):active+=1
+   if c.ge_dirty(c.ge_order(0))&1:dirty+=1
+   if active>=12:
+    self.route(0)
+  self.assertGreater(active,100)
+  self.assertGreater(dirty,100) # real pending parameter writes throughout
+ def test_auto_release_waits_for_lost_enable_ack(self):
+  c=self.c;self.all_off();self.mode();c.ge_ana_mock(1,1);self.settle();self.route(1)
+  a=self.types()[0];self.select(a);c.ge_drop(1,1);c.ge_foot()
+  for _ in range(20):
+   c.ge_pump(1)
+   if c.ge_actual_enabled(a):break
+  self.assertEqual(c.ge_actual_enabled(a),1) # DSP applied, reply was lost
+  self.assertNotEqual(c.ge_dirty(a),0)
+  self.route(1)
+  self.settle();self.route(0)
  def test_auto_reentry_waits_for_new_route_ack(self):
   c=self.c;self.all_off();self.mode();c.ge_ana_mock(1,1);self.settle()
   self.assertEqual(c.ge_bypass_status(),3)
