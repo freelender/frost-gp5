@@ -695,6 +695,41 @@ layout; **do not flash its intermediate build**. It remains review-only
 pending a layout-preserving integration and hardware validation. No release
 process enables this option.
 
+For the exact current native EQ-v3 profile there is also a detached,
+layout-preserving review build. It uses the already-built normal stage
+produced by `tools/build_native_frost.py` with its default native profile,
+rather than trying to relink the DSP with the extension. The helper pins
+the exact normal container, DSP ELF, source manifest, packer, compiled
+extension, and output section hashes. It keeps the controller unchanged
+and adds only four verified runtime call instructions and 1,492 bytes in
+the previously erased XFLASH tail. All other resident and overlay bytes,
+the protected boot/rehearsal/guard/process routines, and section lengths
+must remain identical. The normal release packager rejects the exact
+experimental image even if accidentally copied over a normal stage.
+
+The following command is an **offline audit only** by default (install
+Unicorn 2.1.4 in an isolated Python environment). The compiled route
+regression, unchanged reset/rehearsal MMIO trace, no extension execution
+at boot, EQ/global replies, scripted 128-block digital service and
+simulated browser transfer must all pass before the audit can succeed.
+
+```sh
+python -B tools/build_analog_eq_experiment.py \
+  --stage "$FROST_WORK/frost-merged-48k/stage" \
+  --arm-bin "$FROST_WORK/toolchains/arm/bin" \
+  --audit-dir "$FROST_WORK/eq-analog-audit"
+```
+
+Only a matching exact build is accepted. The tool intentionally does not
+auto-relocate to future builds or search for replacement call sites. A
+new firmware revision requires a new reviewed profile, independent
+rebuild, and checks. An optional `--out` accepts only a new external
+explicitly `EXPERIMENTAL.bin` filename after all audits pass. None of
+these tests establishes physical timing, electrical routing, startup
+against a different installed firmware, or permission to flash; the
+source-integrated option still uses its original strict startup-layout
+gate and the earlier mismatched source build remains unsuitable.
+
 The EQ-enabled controller migrates the pre-EQ experiment's settings from
 bytes 34–37 to a tagged extension at bytes 50–51, preserving upstream EQ
 bands at bytes 34–49 and old whole-dB gains. A validated legacy EQ protocol

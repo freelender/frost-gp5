@@ -7,9 +7,19 @@ from unicorn.arm_const import *
 from audit_gp5_layout import Elf
 parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--elf",type=Path,required=True,help="extension ELF from build_analog_experiment.py --audit-dir")
+parser.add_argument("--profile", choices=("legacy", "eq-v3"), default="legacy")
 args=parser.parse_args()
+if not __debug__:
+    raise ValueError("The verification requires assertions enabled")
 e=Elf(args.elf)
-from build_analog_experiment import EXT_SHA, EXT_ADDRESS
+if args.profile == "eq-v3":
+    from build_analog_eq_experiment import EXT_SHA, EXT_ADDRESS
+    original_output, original_command = 0x5088, 0x7c98
+    original_quiet, original_flash = 0x6ca0, 0x6d54
+else:
+    from build_analog_experiment import EXT_SHA, EXT_ADDRESS
+    original_output, original_command = 0x507c, 0x7d0c
+    original_quiet, original_flash = 0x6d14, 0x6dc8
 section=next(s for s in e.sections if s[3]==EXT_ADDRESS)
 if hashlib.sha256(e.section_data(section)).hexdigest()!=EXT_SHA:
     raise ValueError("Not the pinned experimental extension")
@@ -18,16 +28,16 @@ func={s['name']:s['address'] for s in e.functions}
 g=0x40011000;dma=0x40030000;reserve=0x10018e84;chain=0x10018274;tuner=0x20005044;line=0x20001938;mode=0x20001930
 irl=0x1001e800+2*1128; rec=0x1001fe00;ret=0x3000
 u=Uc(UC_ARCH_ARM,UC_MODE_THUMB|UC_MODE_MCLASS)
-for a,n in [(0x3000,0x5000),(0x51000,0x2000),(0x10018000,0x8000),(0x20000000,0x8000),(g,0x1000),(dma,0x1000)]:
+for a,n in [(0x3000,0x5000),(EXT_ADDRESS & ~0xfff,0x2000),(0x10018000,0x8000),(0x20000000,0x8000),(g,0x1000),(dma,0x1000)]:
  u.mem_map(a,n)
 for s in e.sections:
- if s[3]==0x51a5c: u.mem_write(s[3],e.section_data(s))
+ if s[3]==EXT_ADDRESS: u.mem_write(s[3],e.section_data(s))
 def w(a,v):u.mem_write(a,struct.pack('<I',v))
 def r(a):return struct.unpack('<I',u.mem_read(a,4))[0]
 calls=[];writes=[];replies=[]
 def hook(uc,a,size,_):
  if a==ret:uc.emu_stop();return
- if a==0x507c:
+ if a==original_output:
   req=r(uc.reg_read(UC_ARM_REG_SP));calls.append(('output',req))
   if req>65536:w(line+4,1)
   gain=r(line)
@@ -40,10 +50,10 @@ def hook(uc,a,size,_):
  elif a==0x20000e00:
   ptr=uc.reg_read(UC_ARM_REG_R0);n=uc.reg_read(UC_ARM_REG_R1);replies.append(bytes(u.mem_read(ptr,n)))
   uc.reg_write(UC_ARM_REG_PC,uc.reg_read(UC_ARM_REG_LR))
- elif a==0x7d0c:
+ elif a==original_command:
   calls.append(('original',uc.reg_read(UC_ARM_REG_R0)));uc.reg_write(UC_ARM_REG_R0,23)
   uc.reg_write(UC_ARM_REG_PC,uc.reg_read(UC_ARM_REG_LR))
- elif a in (0x6d14,0x6dc8):
+ elif a in (original_quiet,original_flash):
   calls.append(('loader',a))
   uc.reg_write(UC_ARM_REG_PC,uc.reg_read(UC_ARM_REG_LR))
 def mem(uc,access,a,size,val,_):
@@ -121,7 +131,7 @@ w(mode,0);frame();w(mode,2)
 for _ in range(40):frame()
 assert r(reserve)==2
 w(irl+28,1);run('frost_ana_spi_quiet')
-assert r(reserve)==3 and writes[-1]==(g+0xc,0x40000000) and calls[-1]==('loader',0x6d14)
+assert r(reserve)==3 and writes[-1]==(g+0xc,0x40000000) and calls[-1]==('loader',original_quiet)
 out=dict(compiled_arm_extension='passed',frames=sum(k=='output' for k,v in calls),
          preference_requests=len(replies),gpio_writes=[(hex(a),hex(v)) for a,v in writes],
          limit='Controlled original handler/transport stubs; no real DAC or physical hardware')

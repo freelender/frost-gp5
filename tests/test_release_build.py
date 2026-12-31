@@ -92,6 +92,21 @@ class ReleaseBuildTests(unittest.TestCase):
                 release.package(stage, out, 'release')
         self.assertFalse(out.exists())
 
+    def test_package_rejects_detached_analog_before_output(self):
+        from build_analog_eq_experiment import EXPERIMENTAL_IMAGE_SHA
+        stage = self.work / 'normal'
+        (stage / 'build').mkdir(parents=True)
+        (stage / 'build/GP5_Frost_line_test.bin').write_bytes(b'candidate')
+        info = dict(release_version='7.8.9', channel='release',
+                    media={'commit': 'pinned', 'bluetooth': 'BLE-MIDI + audio'},
+                    hard_muted=False, ir_link=True, inputs={}, staging_tools={})
+        (stage / 'frost-input.json').write_text(json.dumps(info))
+        out = self.root / 'build/frost-7.8.9'
+        with patch.object(release, 'ROOT', self.root), patch.object(release, 'sha', return_value=EXPERIMENTAL_IMAGE_SHA):
+            with self.assertRaisesRegex(ValueError, 'cannot be packaged'):
+                release.package(stage, out, 'release')
+        self.assertFalse(out.exists())
+
     def test_cleanup_preserves_bundles_and_can_explicitly_archive_them(self):
         bundle = self.root / 'build/frost-7.8.9'
         bundle.mkdir(parents=True)

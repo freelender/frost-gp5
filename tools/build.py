@@ -65,6 +65,11 @@ def package(stage, out, channel, beta_number=1, notes=None):
                 raise ValueError('Stage/source mismatch: ' + name)
     if out.exists():
         raise FileExistsError('Output exists; use a new version or beta number: ' + str(out))
+    # The detached EQ experiment is kept outside the normal stage; also reject
+    # its exact reviewed image if accidentally copied over a normal artifact.
+    from build_analog_eq_experiment import EXPERIMENTAL_IMAGE_SHA
+    if sha(stage / 'build/GP5_Frost_line_test.bin') == EXPERIMENTAL_IMAGE_SHA:
+        raise ValueError('Experimental analog DSP images cannot be packaged as releases')
     # Work externally. A failed image/manifest check leaves no release folder.
     packaging = Path(tempfile.mkdtemp(prefix='package-', dir=stage.parent))
     bundle = packaging / 'bundle'

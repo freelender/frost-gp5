@@ -110,7 +110,7 @@ def patch_drop_margin(data):
     return patched
 
 
-def compile_extension(stage, arm_bin, directory):
+def compile_extension(stage, arm_bin, directory, linker=None):
     def tool(name):
         path = arm_bin / ("arm-none-eabi-" + name)
         require(path.is_file(), f"Pinned tool missing: {path.name}")
@@ -122,7 +122,7 @@ def compile_extension(stage, arm_bin, directory):
                     "-nostdlib", "-nostartfiles", "-ffunction-sections", "-fdata-sections",
                     "-I" + str(stage / "platform/dsp"),
                     "-I" + str(stage / "firmwares/frost/dsp"), "-I" + str(SOURCE),
-                    "-Wl,-T," + str(SOURCE / "ext.ld"), "-Wl,--gc-sections",
+                    "-Wl,-T," + str(linker or SOURCE / "ext.ld"), "-Wl,--gc-sections",
                     str(SOURCE / "extension.c"), "-o", str(elf)], check=True)
     subprocess.run([tool("objcopy"), "-O", "binary", "--only-section=.frost_ana_extra",
                     str(elf), str(raw)], check=True)
