@@ -298,9 +298,6 @@ static void bts_feed(void)
     p=app/'gp5_firmware.h';s=p.read_text();s+='''
 #ifndef FROST_MEDIA_PLATFORM_API
 #define FROST_MEDIA_PLATFORM_API
-#define GP5_SAMPLE_RATE 44100u
-#define GP5_BLOCK 64u
-#define GP5_CTL_MHZ 288u
 void gp5_log(const char *,...);
 void gp5_bt_start(void);
 void ble_poll(void);
@@ -308,29 +305,12 @@ uint32_t gp5_ms(void);
 #endif
 ''';p.write_text(s,newline='\n')
     p=app/'dsp_ctl.h';s=p.read_text();s+='\nextern volatile uint8_t dsp_ctl_direct_off;\n';p.write_text(s,newline='\n')
+    # The platform already starts the radio, routes its interrupts and serves both MIDI ports; only BLE is missing.
     p=app/'main.c';s=p.read_text()
-    s=replace(s,'#include "led.h"', '#include "led.h"\n#include "usb_audio.h"')
-    s=replace(s,'    int dsp_show = 0, host_asked, status = 0;',
-              '    unsigned asked_port=0;\n    int dsp_show = 0, host_asked, status = 0;')
-    s=replace(s,'        n = usb_midi_read(mbuf);\n        host_asked = 0;',
-              '        usb_audio_poll();ble_poll();\n        host_asked = 0;\n        for(unsigned port=0;port<2u;++port){\n        proto_port=(uint8_t)port;\n        n=port?gp5_midi_port_read(mbuf,sizeof mbuf):usb_midi_read(mbuf);')
-    s=replace(s,'if (proto_req[1] == 0x00) host_asked = 1;',
-              'if (proto_req[1] == 0x00) { host_asked = 1;asked_port=port; }')
-    s=replace(s,'        dsp_link_poll();', '        }\n        proto_port=0;\n        dsp_link_poll();')
-    s=replace(s,'                proto_reply(0x01, 0, pl, 7);',
-              '                proto_port=(uint8_t)asked_port;proto_reply(0x01, 0, pl, 7);proto_port=0;')
-    # Start radio after the tick and interrupt mask, before the DSP/IR link
-    # starts. It calibrates for about 1.1 s; never inside the audio callback.
-    s=replace(s,'    usb_midi_init();','    gp5_bt_start();\n    usb_midi_init();')
+    s=replace(s,'        usb_midi_poll();','        usb_midi_poll();\n        ble_poll();')
     p.write_text(s,newline='\n')
-    p=app/'start/irq.c';s=p.read_text();s=replace(s,'extern void Timer2Interrupt(void);',
-        'extern void gp5_usb_irq(void);\nextern void gp5_bt_irq(void);\nextern void gp5_ble_irq(void);\nextern void Timer2Interrupt(void);')
-    s=replace(s,'    [GP5_IRQ_TIMER2] = H(Timer2Interrupt),',
-        '    [GP5_IRQ_TIMER2] = H(Timer2Interrupt),\n    [GP5_IRQ_USB] = H(gp5_usb_irq),\n    [18] = H(gp5_bt_irq),\n    [19] = H(gp5_ble_irq),')
-    p.write_text(s,newline='\n')
-    p=app/'build.sh';s=p.read_text();s=replace(s,'# Platform (start-up,',
-        'CF="$CF -DFROST_USB_AUDIO=1 -DGP5_USB_AUDIO=1 -DGP5_USB_PLAY_AT=166u -DGP5_USB_REC_AT=166u"\n\n# Platform (start-up,')
-    s=replace(s,'"$APP/main.c"', '"$APP/usb_audio.c" "$APP/gp5_log.c" "$APP/bt/radio.c" "$APP/bt/ble.c" "$APP/bt/gp5_bt.c" "$APP/main.c"')
+    p=app/'build.sh';s=p.read_text()
+    s=replace(s,'# Platform (start-up,','CF="$CF -DFROST_USB_AUDIO=1"\n\n# Platform (start-up,')
     p.write_text(s,newline='\n')
     if bt_own:
         shutil.copy2(ROOT/'firmware/controller/sbc.h',stage/'firmwares/frost/nds32/sbc.h')

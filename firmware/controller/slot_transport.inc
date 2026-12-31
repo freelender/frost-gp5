@@ -1,10 +1,10 @@
 /* Generic editor: one bounded serialized query/write per eligible pass. */
 extern unsigned fw_editor_interval(void);
+extern unsigned fw_editor_ready(void);
 if (dsp_ctl_step == DSP_CTL_DONE && (!fw_editor_interval() || (int32_t)(gp5_ms() - fx_next) >= 0)) {
     extern unsigned fw_editor_request(uint8_t *);
     extern int fw_editor_reply(const uint8_t *, unsigned);
     extern void fw_editor_transport_status(unsigned);
-    extern unsigned fw_editor_ready(void);
     uint8_t request[FROST_QUICK_MAX_BYTES];
     uint8_t reply[FROST_ROUTE_STATUS_REPLY_BYTES > FROST_SLOT_REPLY_BYTES
                       ? FROST_ROUTE_STATUS_REPLY_BYTES
