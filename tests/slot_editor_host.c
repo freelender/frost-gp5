@@ -1233,6 +1233,14 @@ API unsigned ge_preset_record(unsigned i, uint8_t *out)
     }
     return FROST_PST_BYTES;
 }
+API unsigned ge_color_palette_bg(unsigned color)
+{
+    return color < FROST_PRESET_COLORS ? preset_colors[color].bg : 0;
+}
+API unsigned ge_color_palette_ink(unsigned color)
+{
+    return color < FROST_PRESET_COLORS ? preset_colors[color].ink : 0;
+}
 API unsigned ge_preset_choice(void)
 {
     return preset_choice;

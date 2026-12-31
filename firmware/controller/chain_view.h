@@ -192,33 +192,34 @@ static const char *chain_slot_tag(const FrostChainShow *v, unsigned slot)
 static const char *screen_name(unsigned type)
 {
     static const char *const names[] = {
-        "INPUT GAIN",  "NOISE GATE",  "3-BAND EQ",     "CAB IR",       "OVER DRIVE",
-        "MONO DELAY",  "MONO CHORUS", "MONO FLANGE",   "MONO REVERB",  "SCREAM MID",
-        "BLUE CRUNCH", "GOLD HORSE",  "BRIT BREAK",    "OBSESS",       "ORANGE BOX",
-        "MOUSE DIST",  "PLUS DIST",   "DIGI DELAY",    "BBD DELAY",    "SPACE VERB",
-        "TUBE SPRING", "SCRIPT PHSR", "WARM CHORUS",   "ELEC LADY",    "JET FLANGE",
-        "PHOTO VIBE",  "WARBLE VIB",  "TREM",          "POLY OCTAVE",  "SQUASH COMP",
-        "BLEND COMP",  "9-BAND EQ",   "NOISE SUPP",    "NAM",          "DROP TUNE",
-        "ADAPT SUPP",  "3-BAND COMP", "HIGH PASS",     "LOW PASS",     "AUTO WAH",
-        "TREB RANGER", "FOXY PHASER", "TAPE ECHO",     "ROUND FACE",   "ACOUST SIM",
-        "US DELUXE",   "US DOUBLE",   "BRIT CHIME",    "JAZZ 120",     "BRIT 800",
-        "CALI HIGH",   "BROWN SOUND", "ROTARY SPKR",   "RING MOD",     "BIT CRUSH",
-        "HARM TREM",   "BIG FUZZ",    "CLEAN BOOST",   "VOL SWELL",    "CALI EQ",
-        "PING PONG",   "SUPER LEAD",  "SUPR YELLOW",   "MEGA METAL",   "SWEDE SAW",
-        "BLAST FUZZ",  "BASS SIM",    "FOOT WAH",      "SHIM CLOUD",   "TAPE SAT",
-        "FREEZE PAD",  "REVRS VERB",  "LOFI TAPE",     "VERBTY 2",     "DUCK VERB",
-        "CLEAR COAT",  "CLIP DIST",   "DOUBLER",       "LINE SEL",     "RAIN / JOIN",
-        "DUAL ECHO",   "OCTA FUZZ",   "SLICER",        "OPTO COMP",    "SPLIT",
-        "BASS AMP",    "SUB OCT",     "BASS WAH",      "CLEAR DRIVE",  "DE-ESS",
-        "EXCITE",      "STUTTR",      "TAPE STOP",     "GLITCH",       "WAVE FOLD",
-        "AUTO PAN",    "PITCH DLY",   "PITCH DIVE",    "FILTER RAMP",  "HAVOC",
-        "BASS DRIVE",  "FREQ OUT",    "PICK SHAPER",   "FILTER GATE",  "POWER SAG",
-        "NASTY PITCH", "ENSEMBLE",    "TAPE FLUTTER",  "VOWEL FILTER", "ANT DELAY",
-        "STEP FILTER", "MONO SYNTH",  "PEDAL PITCH",   "GRAIN DELAY",  "SYNTH PAD",
-        "HARMONIZER",  "BASS EQ",     "3-BAND PEQ",    "5-BAND EQ",    "7-BAND EQ",
-        "1-BAND PEQ",  "2-BAND PEQ",  "LOW HIGH SHELF"}; /* 2026-12-10: 69..75 had only the
-                                                            catalog's long names (7-8 letter lines,
-                                                            a smaller font) */
+        "INPUT GAIN",  "NOISE GATE",  "3-BAND EQ",      "CAB IR",       "OVER DRIVE",
+        "MONO DELAY",  "MONO CHORUS", "MONO FLANGE",    "MONO REVERB",  "SCREAM MID",
+        "BLUE CRUNCH", "GOLD HORSE",  "BRIT BREAK",     "OBSESS",       "ORANGE BOX",
+        "MOUSE DIST",  "PLUS DIST",   "DIGI DELAY",     "BBD DELAY",    "SPACE VERB",
+        "TUBE SPRING", "SCRIPT PHSR", "WARM CHORUS",    "ELEC LADY",    "JET FLANGE",
+        "PHOTO VIBE",  "WARBLE VIB",  "TREM",           "POLY OCTAVE",  "SQUASH COMP",
+        "BLEND COMP",  "9-BAND EQ",   "NOISE SUPP",     "NAM",          "DROP TUNE",
+        "ADAPT SUPP",  "3-BAND COMP", "HIGH PASS",      "LOW PASS",     "AUTO WAH",
+        "TREB RANGER", "FOXY PHASER", "TAPE ECHO",      "ROUND FACE",   "ACOUST SIM",
+        "US DELUXE",   "US DOUBLE",   "BRIT CHIME",     "JAZZ 120",     "BRIT 800",
+        "CALI HIGH",   "BROWN SOUND", "ROTARY SPKR",    "RING MOD",     "BIT CRUSH",
+        "HARM TREM",   "BIG FUZZ",    "CLEAN BOOST",    "VOL SWELL",    "CALI EQ",
+        "PING PONG",   "SUPER LEAD",  "SUPR YELLOW",    "MEGA METAL",   "SWEDE SAW",
+        "BLAST FUZZ",  "BASS SIM",    "FOOT WAH",       "SHIM CLOUD",   "TAPE SAT",
+        "FREEZE PAD",  "REVRS VERB",  "LOFI TAPE",      "VERBTY 2",     "DUCK VERB",
+        "CLEAR COAT",  "CLIP DIST",   "DOUBLER",        "LINE SEL",     "RAIN / JOIN",
+        "DUAL ECHO",   "OCTA FUZZ",   "SLICER",         "OPTO COMP",    "SPLIT",
+        "BASS AMP",    "SUB OCT",     "BASS WAH",       "CLEAR DRIVE",  "DE-ESS",
+        "EXCITE",      "STUTTR",      "TAPE STOP",      "GLITCH",       "WAVE FOLD",
+        "AUTO PAN",    "PITCH DLY",   "PITCH DIVE",     "FILTER RAMP",  "HAVOC",
+        "BASS DRIVE",  "FREQ OUT",    "PICK SHAPER",    "FILTER GATE",  "POWER SAG",
+        "NASTY PITCH", "ENSEMBLE",    "TAPE FLUTTER",   "VOWEL FILTER", "ANT DELAY",
+        "STEP FILTER", "MONO SYNTH",  "PEDAL PITCH",    "GRAIN DELAY",  "SYNTH PAD",
+        "HARMONIZER",  "BASS EQ",     "3-BAND PEQ",     "5-BAND EQ",    "7-BAND EQ",
+        "1-BAND PEQ",  "2-BAND PEQ",  "LOW HIGH SHELF", "PLATE VERB"}; /* 2026-12-10: 69..75 had
+                                                                          only the catalog's long
+                                                                          names (7-8 letter lines, a
+                                                                          smaller font) */
     if (type == FROST_EMPTY) {
         return "EMPTY";
     }

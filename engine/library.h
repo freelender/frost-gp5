@@ -435,6 +435,13 @@ static const char *const frost_labels_fz2[] = {"BOOST", "I", "II"};
 /* effects/harmny: KEY C..B, SCALE MAJ/MIN/DORIAN/MIXO/PENTA, VOICE 3RD UP/5TH UP/6TH UP/OCT UP/3RD
  * DN/OCT DN, TRACK, MIX, LEVEL (50 = unity). */
 /* effects/basseq's bands, played by effects/parametric_eq. */
+/* effects/plate: the synthesis.guru PLATE. DECAY the loop gain, TONE its damping (1.5 .. 6 kHz),
+ * MOD the tank's allpass modulation (25 = the original), MIX (dry at unity to 50, then out; wet up
+ * to 1.4 x), PREDELAY 0 .. 200 ms. */
+#define FROST_LIB_PLATE(X)                                                                         \
+    FROST_KNOB(X, "DECAY", 60), FROST_KNOB(X, "TONE", 55), FROST_KNOB(X, "MOD", 25),               \
+        FROST_KNOB(X, "MIX", 30), X("PREDELAY", "MS", 0, 200, 1, 0, 1, 0u, 0),                     \
+        FROST_SWITCH(X, "TAIL", 1, 0, frost_labels_onoff)
 #define FROST_LIB_BASSEQ(X)                                                                        \
     FROST_BAND(X, "LEVEL"), FROST_BAND(X, "50"), FROST_BAND(X, "120"), FROST_BAND(X, "400"),       \
         FROST_BAND(X, "500"), FROST_BAND(X, "800"), FROST_BAND(X, "4.5K"), FROST_BAND(X, "10K")
@@ -827,7 +834,8 @@ enum {
     M(FROST_GE7, "EQ-7", "7-BAND GRAPHIC EQ", FROST_LIB_GE7, FROST_CATEGORY_EQ)                    \
     M(FROST_PEQ1, "PEQ-1", "1-BAND PARAMETRIC EQ", FROST_LIB_PEQ1, FROST_CATEGORY_EQ)              \
     M(FROST_PEQ2, "PEQ-2", "2-BAND PARAMETRIC EQ", FROST_LIB_PEQ2, FROST_CATEGORY_EQ)              \
-    M(FROST_LH_SHELF, "LHSHELF", "LOW/HIGH SHELF", FROST_LIB_LH_SHELF, FROST_CATEGORY_EQ)
+    M(FROST_LH_SHELF, "LHSHELF", "LOW/HIGH SHELF", FROST_LIB_LH_SHELF, FROST_CATEGORY_EQ)          \
+    M(FROST_PLATE, "PLATE", "SG PLATE REVERB", FROST_LIB_PLATE, FROST_CATEGORY_REVERB)
 
 static inline unsigned frost_type_category(unsigned type)
 {

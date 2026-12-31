@@ -150,6 +150,8 @@ enum {
     FROST_PEQ1,
     FROST_PEQ2,
     FROST_LH_SHELF,
+    FROST_PLATE, /* effects/plate: synthesis.guru plate reverb (Dattorro-style tank, delay ring
+                    before ANT DELAY's tail) */
     FROST_EFFECTS,
     FROST_EMPTY = 255,
     FROST_PARAMETERS = 10
@@ -227,6 +229,7 @@ FROST_META_INLINE unsigned frost_type_workspace(unsigned type)
     case FROST_HAVOC:
     case FROST_GRAIN:
     case FROST_PAD:
+    case FROST_PLATE:
         return FROST_WORKSPACE_DELAY;
     case FROST_CHORUS:
     case FROST_FLANGER:
@@ -275,8 +278,8 @@ FROST_META_INLINE unsigned frost_antdly_partner_ok(unsigned type)
 {
     return type == FROST_SHIMMER || type == FROST_FREEZE || type == FROST_REVERSE ||
            type == FROST_LOFI || type == FROST_DUCKVERB || type == FROST_PITCHDLY ||
-           type == FROST_PAD || type == FROST_HAVOC;
-} /* 2026-12-24: PAD (17,006 words) and HAVOC (4,096) too */
+           type == FROST_PAD || type == FROST_HAVOC || type == FROST_PLATE;
+} /* 2026-12-24: PAD (17,006 words) and HAVOC (4,096) too; PLATE (18,432) */
 /* 2026-12-20: tail delays. DIGI, TAPE, BBD and PING can run in the delay ring's free end beside one
  * delay-class owner that leaves room (the reverbs on the ring, FREEZE and PITCH DELAY). The owner
  * keeps the ring's start and its header (position, valid, rate); the tail delay keeps its position,
@@ -339,7 +342,9 @@ FROST_META_INLINE unsigned frost_ring_room(unsigned owner)
         return owner == FROST_PAD ? FROST_RING_ROOM(17006u, 17006u, 7u)
                : owner == FROST_HAVOC
                    ? FROST_RING_ROOM(FROST_RING_HAVOC_WORDS, FROST_RING_HAVOC_WORDS, 7u)
-                   : FROST_RING_ROOM(FROST_RING_WORDS, FROST_RING_WORDS, 7u);
+               : owner == FROST_PLATE ? FROST_RING_ROOM(FROST_ANTDLY_OFF, FROST_ANTDLY_OFF, 7u)
+                                      : /* PLATE: effects/plate FROST_PLATE_WORDS */
+                   FROST_RING_ROOM(FROST_RING_WORDS, FROST_RING_WORDS, 7u);
     }
     switch (owner) {
     /* QUALITY 0 STD, 1 HQ (2026-12-20: STD in 15,360) */

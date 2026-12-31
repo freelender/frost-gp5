@@ -626,6 +626,7 @@ For example, DELAY **2 MIX** is the third control, so use the **Param 2** row.
 
 | Effect label | Controls in order (pedal range or choices) |
 |---|---|
+| PLATE | **0 DECAY** (0–100); **1 TONE** (0–100); **2 MOD** (0–100); **3 MIX** (0–100); **4 PREDELAY** (0–200 ms); **5 TAIL** (OFF / ON) |
 | SPACE | **0 MIX** (0–100); **1 TONE** (0–100); **2 TIME** (0–100); **3 MODE** (ROOM / HALL / PLATE / MOD); **4 TAIL** (OFF / ON); **5 PREDELAY** (0–60 ms) |
 | SPRING | **0 DWELL** (0–100); **1 MIX** (0–100); **2 TONE** (0–100); **3 TAIL** (OFF / ON); **4 DECAY** (0–100) |
 | REVERB | **0 DECAY** (0–100); **1 TONE** (0–100); **2 MIX** (0–100); **3 QUALITY** (STD / HQ) |
@@ -802,6 +803,19 @@ and indices 2 + 4 × band + field address gain in tenths of a dB, frequency in
 Hz, Q in hundredths, or shelf type (1 low, 2 high). An accepted reply contains
 **7E 24 01 enabled**, then three bands with 2-byte frequency, 2-byte Q, signed
 1-byte gain and 1-byte shape. **7E 24 00** indicates a refusal.
+
+Native v4 nine-slot preset display colors use **7E 25**. Probe `7E 25`
+before showing the control; the exact capability reply is
+`7E 25 01 43 4C 10` (16 choices). A status request `7E 25 index` returns
+`7E 25 01 index color busy crc(4)` for an eligible saved preset, where index
+is 0–59 and color is 0–15. The edit `7E 25 index color crc(4)` carries the
+expected stored record CRC in little-endian order, not a flash address. The
+reply `7E 25 accepted` confirms admission only; poll status for completion and
+check the resulting CRC and record. An acceptance value of zero, a stale CRC,
+an absent or unsupported record, or busy storage requires refresh before
+retrying. Only the tagged display metadata and record CRC are written; the
+live sound and lower nine CTL bits are left intact. This is a website payload,
+not a standard MIDI control change.
 
 The MIDI log is for the website's diagnostic report: the last 64 MIDI messages
 that reached Frost before any filtering (USB from a computer or from a

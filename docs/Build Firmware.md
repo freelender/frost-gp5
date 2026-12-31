@@ -695,8 +695,8 @@ layout; **do not flash its intermediate build**. It remains review-only
 pending a layout-preserving integration and hardware validation. No release
 process enables this option.
 
-For the exact current native EQ-v3 profile there is also a detached,
-layout-preserving review build. It uses the already-built normal stage
+For the exact earlier native EQ-v3 profile (before the PLATE reverb
+was added) there is also a detached, layout-preserving review build. It uses the already-built normal stage
 produced by `tools/build_native_frost.py` with its default native profile,
 rather than trying to relink the DSP with the extension. The helper pins
 the exact normal container, DSP ELF, source manifest, packer, compiled
@@ -720,8 +720,10 @@ python -B tools/build_analog_eq_experiment.py \
   --audit-dir "$FROST_WORK/eq-analog-audit"
 ```
 
-Only a matching exact build is accepted. The tool intentionally does not
-auto-relocate to future builds or search for replacement call sites. A
+Only a matching exact build is accepted. Builds with PLATE or other
+changes to the pinned profile are rejected before packaging. The tool
+intentionally does not auto-relocate to future builds or search for
+replacement call sites. A
 new firmware revision requires a new reviewed profile, independent
 rebuild, and checks. An optional `--out` accepts only a new external
 explicitly `EXPERIMENTAL.bin` filename after all audits pass. None of

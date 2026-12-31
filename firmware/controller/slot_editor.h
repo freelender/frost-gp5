@@ -113,7 +113,8 @@ enum {
     IR_LIST /* the NAM model and CAB IR pickers, lists like PRESETS */,
     PRESET_NAME /* PRESETS -> NAME: the name editor */,
     PEDALBOARD,
-    BOARD_CTL_LIST
+    BOARD_CTL_LIST,
+    PRESET_COLOR
 };
 static FrostEditor editor;
 static FrostPresetClient preset_client;
@@ -367,6 +368,9 @@ static int is_home_view(unsigned v)
 }
 static unsigned preset_choice;
 static unsigned preset_action;
+static unsigned preset_color_pick;
+static uint32_t preset_color_crc;
+static const char *preset_color_notice;
 /* PRESETS -> NAME (2026-12-20): the name so far on top, the characters on a wheel below. PARA turns
  * the wheel, a press adds the character under the ring. After the characters: AUTO (the automatic
  * name, "PRESET NN"), OK (save the name) and DEL (remove the last character); the wheel opens on A,
@@ -2010,6 +2014,54 @@ static uint16_t part_color(const char *name, unsigned index)
     return rgb_color(song_rgb[(index + 3u) % 6u]);
 }
 #include "eq_view.h"
+/* RGB565 palette: black/white text has at least 4.5:1 contrast after quantization.
+ * Match the capability-negotiated Studio palette, in the same order. */
+typedef struct {
+    const char *name;
+    uint16_t bg;
+    uint16_t ink;
+} PresetColor;
+static const PresetColor preset_colors[FROST_PRESET_COLORS] = {
+    {"DEFAULT", COLOR(236, 230, 214), COLOR(0, 0, 0)},
+    {"BLACK", COLOR(14, 14, 14), COLOR(255, 255, 255)},
+    {"NAVY", COLOR(22, 44, 86), COLOR(255, 255, 255)},
+    {"BLUE", COLOR(25, 85, 193), COLOR(255, 255, 255)},
+    {"SKY", COLOR(116, 201, 249), COLOR(0, 0, 0)},
+    {"TEAL", COLOR(15, 100, 98), COLOR(255, 255, 255)},
+    {"MINT", COLOR(105, 230, 175), COLOR(0, 0, 0)},
+    {"GREEN", COLOR(25, 105, 52), COLOR(255, 255, 255)},
+    {"YELLOW", COLOR(245, 215, 67), COLOR(0, 0, 0)},
+    {"GOLD", COLOR(220, 163, 56), COLOR(0, 0, 0)},
+    {"ORANGE", COLOR(245, 135, 51), COLOR(0, 0, 0)},
+    {"RED", COLOR(174, 30, 40), COLOR(255, 255, 255)},
+    {"PINK", COLOR(245, 147, 190), COLOR(0, 0, 0)},
+    {"PURPLE", COLOR(96, 48, 155), COLOR(255, 255, 255)},
+    {"LAVENDER", COLOR(188, 159, 240), COLOR(0, 0, 0)},
+    {"WHITE", COLOR(255, 255, 255), COLOR(0, 0, 0)},
+};
+static unsigned preset_color_available(void)
+{
+    return board_mode && store_color_record(preset_choice);
+}
+static int preset_color_busy(uint32_t now)
+{
+    return !boot_load_done || factory_stage || store_job.step || save_running() ||
+           capture_client.state || preset_client.state || ir_file_client.state ||
+           ir_file_client.recover ||
+           (files_host_written && (uint32_t)(now - files_host_write_ms) < FROST_STORE_GUARD_MS);
+}
+static int preset_color_save(unsigned preset, unsigned color, uint32_t expected, uint32_t now)
+{
+    unsigned old = store_preset_color(preset);
+    if (preset_color_busy(now) || !store_color_preset(preset, color, expected, now)) {
+        return 0;
+    }
+    if (old != color) {
+        save_writing = preset;
+        ++generation;
+    }
+    return 1;
+}
 static void render_stage2b(const char *message)
 {
     static const char *const labels[] = {
@@ -2105,8 +2157,10 @@ static void render_stage2b(const char *message)
         char num[4] = "--";
         char name[17];
         unsigned n;
-        const uint16_t card = COLOR(0xEC, 0xE6, 0xD6);
-        const uint16_t ink = COLOR(0x0E, 0x0E, 0x0E);
+        const PresetColor *palette =
+            &preset_colors[board_mode ? store_preset_color(current_preset) : 0u];
+        const uint16_t card = palette->bg;
+        const uint16_t ink = board_mode ? palette->ink : COLOR(0x0E, 0x0E, 0x0E);
         round_fill(0, 0, 160, 80, 6, card);
         if (current_preset < FROST_PRESETS) {
             num[0] = (char)('0' + (current_preset + 1) / 10);
@@ -3105,13 +3159,15 @@ static void render(void)
         } else {
             /* the preset's name in the title, or (yellow) what the chosen answer does; the answers
              * as big rows */
-            static const char *const answers[4] = {"CANCEL", "LOAD", "SAVE", "NAME"};
+            static const char *const answers[5] = {"CANCEL", "LOAD", "SAVE", "NAME", "COLOR"};
             unsigned stored = store_preset(preset_choice) != 0;
-            unsigned first = preset_action == 3u ? 1u : 0u;
+            unsigned first = preset_action >= 2u ? preset_action - 2u : 0u;
             const char *q;
             preset_label(preset_choice, label);
             if (message) {
                 q = message;
+            } else if (preset_action == 4u) {
+                q = "CHANGE CARD COLOR?";
             } else if (preset_action == 3) {
                 q = stored ? "RENAME THIS PRESET?" : "SAVE WITH A NAME?";
             } else if (preset_action == 2) {
@@ -3135,6 +3191,15 @@ static void render(void)
                 list_row(i, answers[first + i], INK, preset_action == first + i, 0);
             }
         }
+    } else if (view == PRESET_COLOR) {
+        const PresetColor *p = &preset_colors[preset_color_pick];
+        char label[17];
+        store_preset_name(preset_choice, label);
+        round_fill(0, 0, 160, 80, 6, p->bg);
+        text_center(3, p->name, p->ink, 1);
+        card_name(4, 15, 152, 42, label, p->ink);
+        text_center(
+            68, preset_color_notice ? preset_color_notice : "PRESS PARA TO SAVE", p->ink, 1);
     } else if (view == PRESET_NAME) {
         /* top: the name so far (the automatic name dim while it is empty), a blue bar where the
          * next character goes, the count on the right; up to ten characters in the big font, then
@@ -4431,8 +4496,49 @@ read:
     }
     return 22u;
 }
+/* 7E 25: capability, read status, or CRC-protected metadata-only save.
+ * Never accept a raw flash address. Older native records remain playable, but
+ * this command operates only on an intact native v4 nine-slot preset. */
+static unsigned
+preset_color_host(const uint8_t *request, unsigned bytes, uint8_t *reply, unsigned max)
+{
+    uint32_t r;
+    if (FROST_PST_VERSION != 4u || FROST_SLOT_COUNT != 9u || max < 3u) {
+        return 0;
+    }
+    reply[0] = 0x7e;
+    reply[1] = 0x25;
+    reply[2] = 0;
+    if (bytes == 2u && max >= 6u) {
+        reply[2] = 1;
+        reply[3] = 0x43;
+        reply[4] = 0x4c;
+        reply[5] = FROST_PRESET_COLORS;
+        return 6;
+    }
+    if (bytes == 3u && max >= 10u) {
+        r = store_color_record(request[2]);
+        if (!r) {
+            return 3;
+        }
+        reply[2] = 1;
+        reply[3] = request[2];
+        reply[4] = (uint8_t)store_rec_color(FROST_FILE_AT(r));
+        reply[5] = (uint8_t) !!preset_color_busy(gp5_ms());
+        frost_wire_put32(reply + 6u, files_word(r + FROST_PST_BYTES - 4u));
+        return 10;
+    }
+    if (bytes == 8u) {
+        reply[2] = (uint8_t)preset_color_save(
+            request[2], request[3], frost_wire_get32(request + 4u), gp5_ms());
+    }
+    return 3;
+}
 unsigned fw_files_host(const uint8_t *request, unsigned bytes, uint8_t *reply, unsigned max)
 {
+    if (bytes >= 2u && request[0] == 0x7e && request[1] == 0x25) {
+        return preset_color_host(request, bytes, reply, max);
+    }
     if (bytes >= 2u && request[0] == 0x7e && request[1] == 0x24) {
         return global_eq_host(request, bytes, reply, max);
     }
@@ -4832,6 +4938,10 @@ static void foot_back(void)
         break;
     case PRESET_CONFIRM:
         view = PRESETS;
+        break;
+    case PRESET_COLOR:
+        view = PRESET_CONFIRM;
+        preset_color_notice = 0;
         break;
     case PRESET_NAME:
         view = PRESET_CONFIRM;
@@ -5811,10 +5921,24 @@ void fw_para_push(void)
                 view = home_view();
                 changed = 1;
             }
+        } else if (preset_action == 4) {
+            uint32_t r = store_color_record(preset_choice);
+            if (board_mode && r) {
+                preset_color_pick = store_rec_color(FROST_FILE_AT(r));
+                preset_color_crc = files_word(r + FROST_PST_BYTES - 4u);
+                preset_color_notice = 0;
+                view = PRESET_COLOR;
+            }
         } else if (preset_action == 3) {
             name_open();
         } else if (fw_flash_save(preset_choice)) {
             view = home_view();
+        }
+    } else if (view == PRESET_COLOR) {
+        if (!preset_color_save(preset_choice, preset_color_pick, preset_color_crc, now)) {
+            preset_color_notice = "NOT SAVED - RETRY";
+        } else {
+            view = PRESETS;
         }
     } else if (view == PRESET_NAME) {
         name_press();
@@ -6070,7 +6194,12 @@ void fw_para_turn(int detents)
         preset_choice = preset_row_at(
             (unsigned)(((int)preset_row_pos(preset_choice) + detents % count + count) % count));
     } else if (view == PRESET_CONFIRM) {
-        preset_action = (unsigned)(((int)preset_action + detents % 4 + 4) % 4);
+        int count = preset_color_available() ? 5 : 4;
+        preset_action = (unsigned)(((int)preset_action + detents % count + count) % count);
+    } else if (view == PRESET_COLOR) {
+        const int count = FROST_PRESET_COLORS;
+        preset_color_notice = 0;
+        preset_color_pick = (unsigned)(((int)preset_color_pick + detents % count + count) % count);
     } else if (view == PRESET_NAME) {
         name_notice = 0;
         name_pick = (unsigned)(((int)name_pick + detents % (int)NAME_ITEMS + (int)NAME_ITEMS) %

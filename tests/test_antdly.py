@@ -8,9 +8,9 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
 from host import build
 FS=48000
-PARTNERS=8        # sl_type(0..7) share the ring with ANT DELAY; sl_type(8..16) fill it (2026-12-24: PAD, HAVOC partners)
-TYPES=17
-TAPE_K=11
+PARTNERS=9        # sl_type(0..8) share the ring with ANT DELAY; sl_type(9..17) fill it (2026-12-24: PAD, HAVOC partners; PLATE)
+TYPES=18
+TAPE_K=12
 def music(n,seed=1):
     """Plucked chords: decaying partials with fresh attacks every 0.4 s (fills reverb rings)."""
     out=[];s=seed
@@ -77,7 +77,7 @@ class AntDelayTests(unittest.TestCase):
     def test_partner_table(self):
         c=self.c
         names=[c.lib_name(c.sl_type(k)) for k in range(TYPES)]
-        self.assertEqual(names[:PARTNERS],[b'SHIMMER',b'FREEZE',b'REVERSE',b'LOFI',b'DUCKVERB',b'PITCHDLY',b'PAD',b'HAVOC'])
+        self.assertEqual(names[:PARTNERS],[b'SHIMMER',b'FREEZE',b'REVERSE',b'LOFI',b'DUCKVERB',b'PITCHDLY',b'PAD',b'HAVOC',b'PLATE'])
         self.assertEqual(names[TAPE_K],b'TAPE')
         for k in range(TYPES):self.assertEqual(bool(c.sl_partner_ok(c.sl_type(k))),k<PARTNERS,names[k])
     def partner_settings(self,t):

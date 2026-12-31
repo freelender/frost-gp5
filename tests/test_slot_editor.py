@@ -424,7 +424,7 @@ class SlotEditorTests(unittest.TestCase):
         self.assertEqual([c.ge_type(i) for i in range(6)],[0,1,2,3,6,7])
     def test_reverb_picker_parameters_retry_and_selected_bypass(self):
         c=self.lib;self.settle();self.select(4)
-        self.pick(3,2,drop=(1,1));self.settle() # REVERB category, generic REVERB last
+        self.pick(3,3,drop=(1,1));self.settle() # REVERB category: PLATE, SPACE, SPRING, then generic REVERB
         self.assertEqual(c.ge_type(4),8);self.assertEqual(c.ge_enabled(4),1)
         self.assertEqual([c.ge_value(4,p) for p in range(3)],[79,50,25])
         self.home_bypass(reopen=True)

@@ -223,6 +223,26 @@ API void ne_render_duckverb_block(const float *x, float *y, unsigned n)
         frost_duckverb_block(&ne_instance.state, x + i, y + i, m, ne_instance.current, 0);
     }
 }
+/* effects/plate: the settled block entry in any chunk size up to 64, left and right = mid +/- side.
+ */
+API void ne_render_plate_chunked(const float *x, float *l, float *r, unsigned n, unsigned chunk)
+{
+    unsigned i;
+    unsigned k;
+    if (!chunk || chunk > FROST_SIDE_BLOCK) {
+        return;
+    }
+    for (i = 0; i < n; i += chunk) {
+        unsigned m = n - i < chunk ? n - i : chunk;
+        frost_side_begin();
+        frost_plate_block(&ne_instance.state, x + i, l + i, m, ne_instance.current, 0);
+        for (k = 0; k < m; ++k) {
+            float v = frost_side_used ? frost_side[k] : 0.0f;
+            r[i + k] = l[i + k] - v;
+            l[i + k] += v;
+        }
+    }
+}
 /* effects/doubler: the settled block entry in 64-sample blocks, as on the pedal. */
 API void ne_render_doubler_block(const float *x, float *y, unsigned n)
 {

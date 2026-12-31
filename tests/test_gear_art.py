@@ -44,6 +44,8 @@ class GearArtTests(unittest.TestCase):
         self.assertNotEqual(c.ge_gear_cab_shape(b'1X12'),c.ge_gear_cab_shape(b'2X12'))
         self.assertNotEqual(c.ge_gear_cab_shape(b'2X12'),c.ge_gear_cab_shape(b'4X12'))
         self.assertNotEqual(c.ge_gear_color(9),c.ge_gear_color(14))
+        self.assertEqual(c.ge_gear_shape(123),c.ge_gear_shape(20)) # new PLATE uses an explicit rack design
+        self.assertNotEqual(c.ge_gear_color(123),0)
 
     def test_artwork_setting_persists_in_board_and_stomp_without_audio_change(self):
         c=self.c
