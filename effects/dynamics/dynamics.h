@@ -20,8 +20,9 @@ typedef struct {
 #include "../common/frost_dsp.h"
 typedef struct {
     float s[FROST_GE9_BANDS][2];
-    float k[FROST_GE9_BANDS];
-    float db[FROST_GE9_BANDS];
+    float amplitude[FROST_GE9_BANDS];
+    float gain[FROST_GE9_BANDS];
+    unsigned tick;
 } FrostGE9;
 typedef struct {
     float hp;

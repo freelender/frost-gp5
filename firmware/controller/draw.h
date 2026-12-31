@@ -87,23 +87,27 @@ static void arrow(int x, int y, int end_x, int end_y)
         line(end_x, end_y, end_x + 2, end_y - 3, WIRE);
     }
 }
-static void text(int x, int y, const char *s, uint16_t color)
+static void text_advance(int x, int y, const char *s, uint16_t color, int advance)
 {
-    for (; *s; x += 6) {
+    for (; *s; x += advance) {
         unsigned c = (unsigned char)*s++;
         unsigned col;
         unsigned row;
-        if (c < 32 || c > 90) {
+        if (c < ' ' || c > 'z') {
             continue;
         }
         for (col = 0; col < 5; ++col) {
             for (row = 0; row < 7; ++row) {
-                if (frost_font[c - 32][col] & (1u << row)) {
+                if (frost_font[c - ' '][col] & (1u << row)) {
                     pixel(x + (int)col, y + (int)row, color);
                 }
             }
         }
     }
+}
+static void text(int x, int y, const char *s, uint16_t color)
+{
+    text_advance(x, y, s, color, 6);
 }
 static char *number(char *p, unsigned n)
 {
@@ -149,4 +153,30 @@ static void formatted(char *out, const Parameter *p, int value)
         }
     }
     *s = 0;
+}
+
+/* EQ readouts share SI units across the graph, block cards and settings.
+ * Work on a copy so the display never changes the underlying knob value. */
+static inline void eq_formatted(char *out, const Parameter *p, int value)
+{
+    Parameter shown = *p;
+    if (p->unit[0] == 'D' && p->unit[1] == 'B' && !p->unit[2]) {
+        shown.unit = " dB";
+    }
+    if (p->unit[0] == 'H' && p->unit[1] == 'Z' && !p->unit[2]) {
+        shown.unit = " Hz";
+        if (value >= 1000 * shown.scale) {
+            value = (value + 50 * shown.scale) / (100 * shown.scale);
+            shown.scale = 10;
+            shown.unit = " kHz";
+        }
+    }
+    formatted(out, &shown, value);
+    /* The filter slope switches carry their unit in the option label. */
+    if (p->labels) {
+        const unsigned n = length(out);
+        if (n >= 3u && out[n - 3u] == ' ' && out[n - 2u] == 'D' && out[n - 1u] == 'B') {
+            out[n - 2u] = 'd';
+        }
+    }
 }

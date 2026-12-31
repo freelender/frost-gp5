@@ -439,43 +439,6 @@ static float ref_sd1_sample(FrostDrive2 *s, float x, const float *p)
         return y;
     }
 }
-/* CALI EQ as it was before its block entry (2026-12-19, 940258e), INSTR included. */
-static const float ref_cali_k[5][2] = {{-0.999945169f, 0.987855841f},
-                                       {-0.99950656f, 0.964001138f},
-                                       {-0.995184727f, 0.891547185f},
-                                       {-0.958819735f, 0.709988045f},
-                                       {-0.649448048f, 0.289067994f}};
-static const float ref_cali_k_bass[5][2] = {{-0.999978582f, 0.992392636f},
-                                            {-0.999866138f, 0.981089006f},
-                                            {-0.998629535f, 0.940701858f},
-                                            {-0.991444861f, 0.857851129f},
-                                            {-0.866025404f, 0.520538674f}};
-static float ref_cali_eq_sample(FrostCaliEq *s, float x, const float *p)
-{
-    unsigned i;
-    const float(*kt)[2] = frost_bass_on(p[FROST_CALI_EQ_BANDS + 1]) ? ref_cali_k_bass : ref_cali_k;
-    for (i = 0; i <= FROST_CALI_EQ_BANDS; ++i) {
-        if (p[i] != s->db[i]) {
-            s->db[i] = p[i];
-            s->k[i] = frost_db_to_gain(p[i]);
-        }
-    }
-    for (i = 0; i < FROST_CALI_EQ_BANDS; ++i) {
-        float k1 = kt[i][0];
-        float k2 = kt[i][1];
-        float v;
-        float u;
-        float a;
-        float K = s->k[i];
-        v = x - k2 * s->s[i][1];
-        u = v - k1 * s->s[i][0];
-        a = k2 * v + s->s[i][1];
-        s->s[i][1] = k1 * u + s->s[i][0];
-        s->s[i][0] = u;
-        x = 0.5f * (1.0f + K) * x + 0.5f * (1.0f - K) * a;
-    }
-    return frost_rail(x * s->k[FROST_CALI_EQ_BANDS], 12.0f);
-}
 /* 2026-12-24 efficiency round: verbatim copies of the per-sample kernels that block entries
  * replaced (974a78f): DYNACOMP, COMPPLUS, NS2, TREBLE BOOST, CRUSHER and BASS. */
 #include "../effects/dynamics/dynamics.h"

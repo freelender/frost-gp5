@@ -143,7 +143,8 @@ int main(int c, char **v)
             wrong +=
                 ge_actual_type(s) != q[0] || (q[0] != FROST_EMPTY && ge_actual_enabled(s) != q[1]);
             for (unsigned p = 0; p < q[3]; ++p) {
-                wrong += ge_raw(s, p) != frost_wire_get32(q + 4 + 4 * p);
+                wrong +=
+                    ge_raw(s, p) != frost_wire_get32(q + 4 + 4 * frost_graphic_stored(q[0], p));
             }
             wrong += ir_cabs[s] != 0;
         }

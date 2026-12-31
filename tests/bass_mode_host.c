@@ -22,7 +22,7 @@ static FrostBlockFn bm_block(unsigned type)
     case FROST_SD1:
         return frost_sd1_block;
     case FROST_CALI_EQ:
-        return frost_cali_eq_block;
+        return frost_cali_eq_alias_block;
     case FROST_MT2:
         return frost_mt2_block;
     case FROST_HM2:

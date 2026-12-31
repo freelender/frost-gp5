@@ -4,6 +4,7 @@
  * equal to `want` (START/STOP), reads the pitch about every 90 ms while on, and
  * turns frequency into note / cents against the reference A4. One request per
  * serialized editor pass, like the other clients. */
+#include "controller_math.h"
 #include "editor_client.h"
 #include "firmware/protocol/tuner_wire.h"
 #define TUNER_POLL_MS 90u
@@ -67,32 +68,6 @@ static unsigned tuner_client_next(FrostTunerClient *c, FrostEditor *e, uint8_t *
     c->next_poll = now + TUNER_POLL_MS;
     return FROST_TUNER_REQUEST_BYTES;
 }
-/* log2 for positive normal floats, |error| < 1e-6 (atanh series on the mantissa). */
-static float tuner_log2(float x)
-{
-    union {
-        float f;
-        uint32_t u;
-    } v;
-    float m;
-    float s;
-    float s2;
-    float ln;
-    int e;
-    v.f = x;
-    e = (int)((v.u >> 23) & 255u) - 127;
-    v.u = (v.u & 0x007fffffu) | 0x3f800000u;
-    m = v.f;
-    if (m > 1.41421356f) {
-        m *= 0.5f;
-        ++e;
-    }
-    s = (m - 1.0f) / (m + 1.0f);
-    s2 = s * s;
-    ln = 2.0f * s *
-         (1.0f + s2 * (1.0f / 3.0f + s2 * (1.0f / 5.0f + s2 * (1.0f / 7.0f + s2 * (1.0f / 9.0f)))));
-    return (float)e + ln * 1.44269504f;
-}
 static void tuner_client_update(FrostTunerClient *c, unsigned ref_hz)
 {
     float n;
@@ -103,7 +78,7 @@ static void tuner_client_update(FrostTunerClient *c, unsigned ref_hz)
         c->have = 0;
         return;
     }
-    n = 12.0f * tuner_log2(c->freq / (float)ref_hz) + 69.0f;
+    n = 12.0f * frost_controller_log2(c->freq / (float)ref_hz) + 69.0f;
     half = n >= 0.0f ? 0.5f : -0.5f; /* rounds to the nearest note */
     note = (int)(n + half);
     c_new = 100.0f * (n - (float)note);

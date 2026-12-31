@@ -2,8 +2,8 @@
 // preset records the Presets page already reads (store.js presets): no firmware change, nothing sent anywhere.
 // It tells what the stored sounds are built from, not how long each one was played (that would need counters in the
 // firmware).
-import { readPresetRecord } from './demo_store.js?v=1.21.22';
-import { playedBlock } from './gain_filters.js?v=1.21.22';
+import { readPresetRecord } from './demo_store.js?v=1.21.24';
+import { playedBlock } from './gain_filters.js?v=1.21.24';
 
 const EMPTY = 255;
 
@@ -32,7 +32,8 @@ export function effectUsage(catalog, presets, { onlyOn = false } = {}) {
   const found = new Map();
   for (const p of presets) {
     const seen = new Map();   // type -> on in this preset
-    p.types.forEach((t, k) => {
+    p.types.forEach((type, k) => {
+      const t = catalog?.effects[type]?.alias ?? type;
       if (t === EMPTY || (onlyOn && !p.enabled[k])) return;
       const e = found.get(t) || { type: t, name: catalog?.effects[t]?.name || `EFFECT ${t}`, short: catalog?.effects[t]?.short || String(t), category: catalog?.effects[t]?.category ?? -1, presets: 0, on: 0, blocks: 0, uses: [] };
       e.blocks++; found.set(t, e);

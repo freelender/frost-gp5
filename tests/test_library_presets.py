@@ -10,7 +10,7 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
 import preset_bank as pb
 from preset_io import validate,save,load,render
-from preset_wire import snapshot_words,WORDS,MAX_WORDS,checksum
+from preset_wire import snapshot_words,WORDS,MAX_WORDS,bits,checksum
 import slot_layout as L
 
 def slots(types):
@@ -24,13 +24,17 @@ class LibraryPresetTests(unittest.TestCase):
         self.tmp=tempfile.TemporaryDirectory();self.folder=Path(self.tmp.name)
     def tearDown(self):self.tmp.cleanup()
     def test_v2_json_words_and_v1_compatibility(self):
-        legacy=validate(data(['gain','gate','eq','overdrive','empty','empty'],version=1),self.folder)
+        legacy=validate(data(['gain','gate','flanger','overdrive','empty','empty'],version=1),self.folder)
         w=snapshot_words(legacy);self.assertEqual((len(w),w[0]),(WORDS,1))
+        legacy_eq=data(['eq']+['empty']*5,version=1)
+        legacy_eq['slots'][0]['parameters']={'HIGH':1.5}
+        w=snapshot_words(validate(legacy_eq,self.folder))
+        self.assertEqual((len(w),w[0],w[WORDS+1]),(MAX_WORDS,6,bits(1.5)))
         d=data(['ge9','rv6','ts','dd3','vb2','empty']);d['slots'][0]['parameters']={'8K':-7.5,'LEVEL':2.}
         d['slots'][1]['parameters']={'MODE':3.};d['slots'][3]['parameters']={'FOOT':1.}
         p=validate(d,self.folder);w=snapshot_words(p);self.assertEqual((len(w),w[0]),(MAX_WORDS,6))
         f=lambda v:struct.unpack('<I',struct.pack('<f',v))[0]
-        self.assertEqual(w[WORDS+4],f(-7.5));self.assertEqual(w[WORDS+6],f(2.)) # EQ-9 parameters 8 and 10
+        self.assertEqual(w[WORDS+5],f(-7.5));self.assertEqual(w[L.PW_PARAMS],f(2.)) # EQ-9 8K and LEVEL
         self.assertEqual(w[L.PW_PARAMS+3*1],f(25.)) # RV-6 MIX default in the v1 region
         # Explicit older preset values remain valid despite subtler defaults.
         d['slots'][1]['parameters']={'MIX':35.,'TIME':50.,'MODE':3.}
@@ -45,7 +49,7 @@ class LibraryPresetTests(unittest.TestCase):
         d4=data(['ce2','m117','pog']+['empty']*3)
         with self.assertRaises(ValueError):validate(d4,self.folder) # two modulation workspaces
     def test_v2_capture_bank_header_roundtrip_and_mixed_lengths(self):
-        legacy=snapshot_words(validate(data(['gain','gate','eq','empty','empty','empty'],version=1),self.folder))
+        legacy=snapshot_words(validate(data(['gain','gate','flanger','empty','empty','empty'],version=1),self.folder))
         modern=snapshot_words(validate(data(['ge9','spring','pog','klon','ns2','empty']),self.folder))
         a=pb.Capture('OLD',tuple(legacy));b=pb.Capture('NEW',tuple(modern))
         self.assertEqual(pb.decode_capture(pb.encode_capture(b)),b)

@@ -30,8 +30,8 @@ class FrameworkTests(unittest.TestCase):
         if inplace:self.lib.fx_inplace(c,a,len(x));return list(a)
         self.lib.fx_process(c,a,b,len(x));return list(b)
     def test_registry_and_atomic_cold_routes(self):
-        self.assertEqual([self.lib.fx_parameters(i) for i in range(9)],[2,1,3,3,3,3,4,3,4])   # GAIN: merged Gain/Boost (GAIN dB + BRIGHT); CHORUS INSTR
-        self.assertEqual(self.lib.fx_parameters(117),0) # first unregistered ID after BASSEQ
+        self.assertEqual([self.lib.fx_parameters(i) for i in range(9)],[2,1,5,3,3,3,4,3,4])   # GAIN: merged Gain/Boost (GAIN dB + BRIGHT); CHORUS INSTR
+        self.assertEqual(self.lib.fx_parameters(123),0) # first unregistered ID after LHSHELF
         self.assertEqual(self.lib.fx_workspace_bytes(3),4104)
         self.assertEqual(self.route(0,[2,0,2,255,3,1]),1)
         for bad in ([0,99],[0]*(L.N+1),[3,3,3]):self.assertEqual(self.route(0,bad),0)
@@ -40,7 +40,7 @@ class FrameworkTests(unittest.TestCase):
         self.assertEqual(self.lib.fx_enable(0,3,1),0)
         self.assertEqual(self.lib.fx_set(0,3,0,1.),0)
         self.assertEqual(self.lib.fx_set(0,L.N,0,1.),0)
-        self.assertEqual(self.lib.fx_set(0,0,3,1.),0)
+        self.assertEqual(self.lib.fx_set(0,0,5,1.),0)
         self.process(0,[]) # zero-sized call does not lock configuration
         self.assertEqual(self.route(0,[0]),1)
         self.process(0,[.1])
@@ -63,7 +63,7 @@ class FrameworkTests(unittest.TestCase):
         for c in range(2):
             self.route(c,[0,1,2,2])
             for slot in (1,2,3):self.lib.fx_enable(c,slot,1)
-            self.lib.fx_set(c,2,0,1.7);self.lib.fx_set(c,3,2,.2)
+            self.lib.fx_set(c,2,2,1.7);self.lib.fx_set(c,3,4,.2)
         self.lib.fx_set(0,0,0,3.)
         x=[math.sin(i*.17)*.1 for i in range(8000)]
         self.assertEqual(self.process(0,x),self.process(1,x))
@@ -71,13 +71,13 @@ class FrameworkTests(unittest.TestCase):
         # Different EQ settings must generate different recursive histories.
         self.assertNotEqual(self.lib.fx_eq_low(0,2),self.lib.fx_eq_low(0,3))
         # Cross-chain edits and processing never mutate the untouched chain.
-        self.lib.fx_set(0,2,0,.3);self.process(0,x)
+        self.lib.fx_set(0,2,2,.3);self.process(0,x)
         self.assertFalse(self.lib.fx_same_slot(0,1,2))
     def test_six_slots_chunk_inplace_and_fault_recovery(self):
         for c in range(2):
             self.route(c,[1,2,0,2,3,1])
             for slot in range(6):self.lib.fx_enable(c,slot,1)
-            self.lib.fx_set(c,2,0,1.3);self.lib.fx_set(c,3,1,.2)
+            self.lib.fx_set(c,2,0,1.3);self.lib.fx_set(c,3,3,.2)
         x=[math.sin(i*.3)*.15 for i in range(6000)]
         x[75]=float('nan');x[120]=17.
         expected=self.process(0,x);actual=[]

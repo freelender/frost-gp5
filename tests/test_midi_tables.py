@@ -1,5 +1,4 @@
-"""docs/MIDI Command.md 'Effect control lookup': one row per effect of web/effects-48k.json, in its category's
-section, with the effect's controls in order (the positions a MIDI controller addresses)."""
+"""Check the MIDI lookup against the catalog's canonical effect labels and control order."""
 import json,re,unittest
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
@@ -18,6 +17,7 @@ class MidiTableTests(unittest.TestCase):
                 self.assertEqual(indices,list(range(len(indices))),m.group(1))
         shorts=set()
         for t,e in cat['effects'].items():
+            if 'alias' in e:continue
             s=e['short'];shorts.add(s)
             self.assertIn(s,rows,f'type {t} {s} has no row')
             self.assertEqual(rows[s],(e['category'],[p['name'] for p in e['params']]),f'type {t} {s}')

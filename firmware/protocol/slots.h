@@ -65,4 +65,6 @@ void frost_route_command(FrostSlotProtocol *s,
                          const uint8_t *request,
                          unsigned bytes,
                          uint8_t *reply);
+unsigned frost_slots_global_eq(const FrostChain *chain,
+                               unsigned on); /* only with FROST_LOAD_ADMIT */
 #endif

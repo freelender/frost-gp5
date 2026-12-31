@@ -3,10 +3,16 @@
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 const web = new URL('../../web/', import.meta.url);
-const { isGraphicEq } = await import('../../web/gear.js?v=1.21.22');
+const { isGraphicEq } = await import('../../web/gear.js?v=1.21.24');
 const { effects, colors } = JSON.parse(readFileSync(new URL('effects.json', web), 'utf8'));
 const pictures = new Set();
-const C = await import('../../web/color.js?v=1.21.22'), { ICONS } = await import('../../web/color_icons.js?v=1.21.22');
+const C = await import('../../web/color.js?v=1.21.24'), { ICONS } = await import('../../web/color_icons.js?v=1.21.24');
+const native = JSON.parse(readFileSync(new URL('effects-48k.json', web), 'utf8'));
+for (const eff of Object.values(native.effects)) {
+  const bands = eff.eq_bands?.length ?? eff.peq_bands ?? (eff.short === 'LHSHELF' ? 2 : 0);
+  const marks = eff.short === 'CALIEQ' ? /<rect /g : eff.short === 'BASSEQ' ? /<line /g : /<path /g;
+  if (bands) assert.equal((ICONS[eff.short]?.match(marks) || []).length, bands, `${eff.short}: one icon mark per band`);
+}
 for (const [t, eff] of Object.entries(effects)) {
   const lay = C.colorLayout(eff, isGraphicEq(eff)), F = C.colorFace(lay), name = `color ${t} ${eff.short} (${lay.size})`;
   assert.ok(ICONS[eff.short], `${name}: no pictogram`);

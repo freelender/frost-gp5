@@ -52,11 +52,58 @@ export function fitSwitch(catalog, type, count) {
 /** Back to the effects of effects.json, before another pedal is read. */
 export function wholeCatalog(catalog) {
   for (const t in catalog?.effects || {}) if (whole.has(catalog.effects[t])) catalog.effects[t] = whole.get(catalog.effects[t]);
-  return useOldPairs(catalog, false);
+  return [useOldPairs(catalog, false), useEqSuite(catalog, true)].some(Boolean);
+}
+// The 48 kHz firmware up to 0.5.1 has fewer equalizers than effects-48k.json: EQ has three knobs of 0..100, HLPF two
+// slopes, CALIEQ is an effect of its own, and there is no EQ-3, EQ-5, EQ-7, PEQ or LHSHELF. EQ-9 and BASSEQ have LEVEL last.
+const NEW_EQS = [117, 118, 119, 120, 121, 122], PLOT = ['eq_range', 'eq_level', 'eq_instr', 'eq_bands', 'eq_bass_bands', 'alias'];
+const without = e => Object.fromEntries(Object.entries(e).filter(([k]) => !PLOT.includes(k)));
+const levelLast = ({ params: [level, ...bands] }) => [...bands, level];
+const beforeEqs = e => ({
+  2: { short: 'EQ', name: 'THREE BAND EQ', category: e[2].category, load: 4900,
+    params: ['BASS', 'MID', 'TREBLE'].map(name => ({ name, unit: '', min: 0, max: 100, step: 1, initial: 50, scale: 1 })) },
+  31: { ...without(e[31]), code: [31, 392], params: levelLast(e[31]) },
+  37: { ...e[37], load: 12700, code: [37, 704], params: e[37].params.map((p, i) => (i < 4 ? p : { ...p, max: 1, labels: p.labels.slice(0, 2) })) },
+  59: { ...without(e[59]), load: 14000, code: [59, 992] },
+  116: { ...e[116], load: 21100, code: [116, 408], eq_level: 7, params: levelLast(e[116]) },
+});
+const suites = new WeakMap();   // catalog -> its own entries and picker while it describes the earlier equalizers
+/** Whether `catalog` describes the equalizers of effects-48k.json (EQ-3 with LEVEL and INSTR, EQ-5 and the others). */
+export const hasEqSuite = catalog => !!catalog?.effects[117]?.peq_bands && !suites.has(catalog);
+/** Which equalizers a pedal has, from a block it reported: true = the new ones, false = the earlier, null = it does not tell. */
+export const eqSuiteOf = (type, count) => (NEW_EQS.includes(type) ? true : type !== 2 ? null : count === 5 ? true : count === 3 ? false : null);
+/** Make `catalog` describe the new equalizers or those up to 0.5.1. Returns whether anything changed. */
+export function useEqSuite(catalog, has) {
+  if (!catalog || has == null || has === !suites.has(catalog) || (!has && !catalog.effects[117]?.peq_bands)) return false;
+  if (has) {
+    const now = suites.get(catalog); Object.assign(catalog.effects, now.effects); catalog.picker = now.picker; suites.delete(catalog);
+    return true;
+  }
+  for (const t of [59, 116]) if (whole.has(catalog.effects[t])) catalog.effects[t] = whole.get(catalog.effects[t]);
+  const old = beforeEqs(catalog.effects);
+  suites.set(catalog, { picker: catalog.picker, effects: Object.fromEntries(Object.keys(old).map(t => [t, catalog.effects[t]])) });
+  Object.assign(catalog.effects, old);
+  catalog.picker = catalog.picker.map(list => (list.includes(117) ? [...list.filter(t => !NEW_EQS.includes(t)), 59] : list));
+  return true;
+}
+// Presets keep EQ-3, EQ-9 and BASSEQ as Frost 0.5.1 saved them (so either version plays the other's presets): the bands,
+// LEVEL, then INSTR. Their knobs start with INSTR and LEVEL. engine/graphic_eq.h frost_graphic_stored does the same.
+const BANDS_FIRST = { 2: { bands: 3, first: 2, flat: 1 }, 31: { bands: 9, first: 1, flat: 0 }, 116: { bands: 7, first: 1, flat: 0 } };
+const bandsFirst = (type, catalog) => (hasEqSuite(catalog) ? BANDS_FIRST[type] : undefined);
+/** Whether a preset keeps a block of `type` otherwise than the pedal shows it, whatever units its values are in. */
+export const storedOtherwise = (type, catalog) => !!catalog?.effects[type]?.alias || !!bandsFirst(type, catalog);
+/** Values in the order of the knobs -> the order a preset keeps them in: the inverse of playedBlock for these equalizers. */
+export function storedValues(type, v, catalog) {
+  const e = bandsFirst(type, catalog);
+  return e && v.length === e.bands + e.first ? [...v.slice(e.first), ...v.slice(0, e.first).reverse()] : v;
 }
 /** What a pedal with the merged effects plays for a block of an earlier preset: { type, values }, floats as stored
  *  (firmware/controller/preset_store.h store_record_to_words does the same when it loads one). */
-export function playedBlock(type, v) {
+export function playedBlock(type, v, catalog) {
+  const alias = catalog?.effects[type]?.alias;
+  if (alias === 118) return { type: alias, values: [v[6] ?? 0, v[5] ?? 0, ...Array.from({length: 5}, (_, i) => v[i] ?? 0)] };
+  const eq = bandsFirst(type, catalog);   // what the record does not have: LEVEL 0 dB, INSTR GTR
+  if (eq) return { type, values: [...Array.from({ length: eq.first }, (_, i) => v[eq.bands + eq.first - 1 - i] ?? 0), ...Array.from({ length: eq.bands }, (_, i) => v[i] ?? eq.flat)] };
   if (type === 38) return { type: 37, values: [20, 0.71, v[0] ?? 8000, v[1] ?? 0.71, 0, v[2] ?? 0] };
   if (type === 37 && v.length <= 3) return { type, values: [v[0] ?? 80, v[1] ?? 0.71, 18000, 0.71, v[2] ?? 0, v[2] ?? 0] };
   if (type === 57) return { type: 0, values: [v[0] ?? 0, v[1] ?? 0] };

@@ -65,7 +65,7 @@ API int rate_levels(unsigned type, unsigned setting, float *db)
     if (setting) {
         for (k = 0; k < e->parameter_count; ++k) {
             const FrostParameter *q = &e->parameters[k];
-            float share = ((k ^ setting) & 1u) ? 0.85f : 0.3f;
+            float share = ((frost_graphic_stored(type, k) ^ setting) & 1u) ? 0.85f : 0.3f;
             float v = q->minimum + share * (q->maximum - q->minimum);
             if (q->maximum - q->minimum < 20.0f && q->maximum == (float)(int)q->maximum) {
                 v = (float)(int)(v + 0.5f); /* a choice or a step: whole values */

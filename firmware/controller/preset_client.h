@@ -413,12 +413,9 @@ static int preset_client_reply(
         if ((status != FROST_SLOT_ACCEPTED && status != FROST_SLOT_REPLAYED) ||
             revision != c->revision + 1u ||
             phase > ((c->quick_caps & FROST_QUICK_CAP_QUIET) ? 5u : 3u)) {
-            unsigned error = 1u;
-            if (status == FROST_SLOT_CHAIN_FULL) {
-                error = 2u;
-            } else if (status == FROST_SLOT_DSP_LIMIT) {
-                error = 3u;
-            }
+            unsigned error = status == FROST_SLOT_CHAIN_FULL  ? 2u
+                             : status == FROST_SLOT_DSP_LIMIT ? 3u
+                                                              : 1u;
             preset_client_finish(c, e, now, error);
             return 0;
         }
@@ -452,12 +449,10 @@ static int preset_client_reply(
     }
     if (status != FROST_SLOT_APPLIED && status != FROST_SLOT_REPLAYED &&
         status != FROST_SLOT_ACCEPTED) {
-        unsigned error = 1u; /* 2 CHAIN TOO BIG, 3 DSP LIMIT */
-        if (status == FROST_SLOT_CHAIN_FULL) {
-            error = 2u;
-        } else if (status == FROST_SLOT_DSP_LIMIT) {
-            error = 3u;
-        }
+        /* 2 CHAIN TOO BIG, 3 DSP LIMIT */
+        unsigned error = status == FROST_SLOT_CHAIN_FULL  ? 2u
+                         : status == FROST_SLOT_DSP_LIMIT ? 3u
+                                                          : 1u;
         preset_client_finish(c, e, now, error);
         return 0;
     }

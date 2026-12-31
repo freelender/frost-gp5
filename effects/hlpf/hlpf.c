@@ -7,88 +7,106 @@
 void frost_hlpf_reset(FrostHlpf *s)
 {
     memset(s, 0, sizeof(*s));
-    s->lp.last[0] = -1.0f;
-    s->hp.last[0] = -1.0f;
 }
-/* Same Chamberlin coefficients as effects/highpass + effects/lowpass. */
-static inline void hlpf_coeff(float *c, const float *p)
+
+static inline __attribute__((always_inline)) void frost_pass_block(
+    FrostPassSection *s, float *y, unsigned n, const float *p, unsigned high, unsigned order)
 {
-    float ph = p[0] / FROST_FS;
-    float sn = frost_sin01(ph);
-    float co = frost_sin01(ph + 0.25f);
-    c[0] = sn / (1.0f + co);
-    c[1] = 1.0f / p[1];
-    c[2] = 1.0f / (1.0f + c[0] * (c[0] + c[1]));
+    const float phase = p[0] * (0.5f / FROST_FS);
+    const float g = frost_sin01(phase) / frost_sin01(phase + 0.25f);
+    if (order & 1u) {
+        const float a = g / (1.0f + g);
+        float z = s->first;
+        for (unsigned i = 0; i < n; ++i) {
+            const float x = y[i];
+            const float v = a * (x - z);
+            const float low = z + v;
+            z = low + v;
+            y[i] = high ? x - low : low;
+        }
+        s->first = z;
+    } else {
+        s->first = 0.0f;
+    }
+    const float k = 1.0f / p[1];
+    const float a = 1.0f / (1.0f + g * (g + k));
+    const unsigned stages = order / 2u;
+    for (unsigned j = 0; j < stages; ++j) {
+        float z0 = s->z[2u * j];
+        float z1 = s->z[2u * j + 1u];
+        for (unsigned i = 0; i < n; ++i) {
+            const float x = y[i];
+            const float band = (z0 + g * (x - z1)) * a;
+            const float low = z1 + g * band;
+            z0 = 2.0f * band - z0;
+            z1 = 2.0f * low - z1;
+            y[i] = high ? x - k * band - low : low;
+        }
+        s->z[2u * j] = z0;
+        s->z[2u * j + 1u] = z1;
+    }
+    for (unsigned j = 2u * stages; j < 4u; ++j) {
+        s->z[j] = 0.0f;
+    }
+}
+
+FROST_HOT FROST_NOINLINE FROST_OVL(hlpf) static void hlpf_process(
+    FrostHlpf *s, const float *x, float *y, unsigned n, const float *p)
+{
+    if (!n) {
+        return;
+    }
+    for (unsigned i = 0; i < n; ++i) {
+        y[i] = x[i];
+    }
+    const unsigned hp = frost_pass_order(p[4]);
+    const unsigned lp = frost_pass_order(p[5]);
+    if (hp && p[0] > 20.5f) {
+        frost_pass_block(&s->hp, y, n, p, 1u, hp);
+    } else {
+        memset(&s->hp, 0, sizeof(s->hp));
+    }
+    if (lp && p[2] < 17999.0f) {
+        frost_pass_block(&s->lp, y, n, p + 2, 0u, lp);
+    } else {
+        memset(&s->lp, 0, sizeof(s->lp));
+    }
+    s->tick += n;
+    if ((s->tick & 63u) < n) {
+        FrostPassSection *sections[] = {&s->hp, &s->lp};
+        for (unsigned j = 0; j < 2u; ++j) {
+            FrostPassSection *section = sections[j];
+            if (frost_absf(section->first) < 1e-20f) {
+                section->first = 0.0f;
+            }
+            for (unsigned i = 0; i < 4u; ++i) {
+                if (frost_absf(section->z[i]) < 1e-20f) {
+                    section->z[i] = 0.0f;
+                }
+            }
+        }
+    }
 }
 FROST_HOT FROST_NOINLINE FROST_OVL(hlpf) void frost_hlpf_block(
     void *state, const float *x, float *y, unsigned n, const float *p, const float *p_start)
 {
-    FrostHlpf *s = (FrostHlpf *)state;
-    unsigned i;
-    unsigned k;
-    unsigned nhp = 0u; /* HP FREQ at the 20 Hz stop = OFF */
-    if (p[0] > 20.5f) {
-        nhp = p[4] > 0.5f ? 2u : 1u;
-    }
-    unsigned nlp = 0u; /* LP FREQ at the 18 kHz stop = OFF */
-    if (p[2] < 17999.0f) {
-        nlp = p[5] > 0.5f ? 2u : 1u;
-    }
-    float hz[4] = {s->hp.z[0], s->hp.z[1], s->hp.z[2], s->hp.z[3]};
-    float lz[4] = {s->lp.z[0], s->lp.z[1], s->lp.z[2], s->lp.z[3]};
-    float hc0 = 0.0f;
-    float hc1 = 0.0f;
-    float hc2 = 0.0f;
-    float lc0 = 0.0f;
-    float lc2 = 0.0f;
+    FrostHlpf *s = state;
+    unsigned pos = 0;
     (void)p_start;
-    if (nhp) {
-        hlpf_coeff(s->hp.c, p);
-        hc0 = s->hp.c[0];
-        hc1 = s->hp.c[1];
-        hc2 = s->hp.c[2];
-    }
-    if (nlp) {
-        hlpf_coeff(s->lp.c, p + 2);
-        lc0 = s->lp.c[0];
-        lc2 = s->lp.c[2];
-    }
-    for (i = 0; i < n; ++i) {
-        float v = x[i];
-        for (k = 0; k < nhp; ++k) {
-            float *z = hz + 2 * k;
-            float g = hc0;
-            float v1 = (z[0] + g * (v - z[1])) * hc2;
-            float v2 = z[1] + g * v1;
-            z[0] = 2.0f * v1 - z[0];
-            z[1] = 2.0f * v2 - z[1];
-            v = v - hc1 * v1 - v2;
+    while (pos < n) {
+        unsigned count = 64u - (s->tick & 63u);
+        if (count > n - pos) {
+            count = n - pos;
         }
-        for (k = 0; k < nlp; ++k) {
-            float *z = lz + 2 * k;
-            float g = lc0;
-            float v1 = (z[0] + g * (v - z[1])) * lc2;
-            float v2 = z[1] + g * v1;
-            z[0] = 2.0f * v1 - z[0];
-            z[1] = 2.0f * v2 - z[1];
-            v = v2;
-        }
-        y[i] = v;
+        hlpf_process(s, x + pos, y + pos, count, p);
+        pos += count;
     }
-    s->hp.z[0] = hz[0];
-    s->hp.z[1] = hz[1];
-    s->hp.z[2] = hz[2];
-    s->hp.z[3] = hz[3];
-    s->lp.z[0] = lz[0];
-    s->lp.z[1] = lz[1];
-    s->lp.z[2] = lz[2];
-    s->lp.z[3] = lz[3];
 }
 FROST_HOT FROST_NOINLINE FROST_OVL(hlpf)
 float frost_hlpf_sample(FrostHlpf *s, float x, const float *p)
 {
     float y;
-    frost_hlpf_block(s, &x, &y, 1u, p, p);
+    frost_hlpf_block(s, &x, &y, 1u, p, 0);
     return y;
 }
 #include "../../engine/overlay_far_off.h"

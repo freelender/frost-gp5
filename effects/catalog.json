@@ -787,6 +787,48 @@
       "folder": "effects/basseq",
       "status": "implemented",
       "physical": "not qualified"
+    },
+    {
+      "id": "parametric_eq",
+      "type_id": 117,
+      "folder": "effects/parametric_eq",
+      "status": "implemented",
+      "physical": "not qualified"
+    },
+    {
+      "id": "ge5",
+      "type_id": 118,
+      "folder": "effects/parametric_eq",
+      "status": "implemented",
+      "physical": "not qualified"
+    },
+    {
+      "id": "ge7",
+      "type_id": 119,
+      "folder": "effects/parametric_eq",
+      "status": "implemented",
+      "physical": "not qualified"
+    },
+    {
+      "id": "peq1",
+      "type_id": 120,
+      "folder": "effects/parametric_eq",
+      "status": "implemented",
+      "physical": "not qualified"
+    },
+    {
+      "id": "peq2",
+      "type_id": 121,
+      "folder": "effects/parametric_eq",
+      "status": "implemented",
+      "physical": "not qualified"
+    },
+    {
+      "id": "lh_shelf",
+      "type_id": 122,
+      "folder": "effects/parametric_eq",
+      "status": "implemented",
+      "physical": "not qualified"
     }
   ]
 }

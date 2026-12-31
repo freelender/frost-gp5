@@ -42,7 +42,8 @@ enum {
     FOOT_AB
 }; /* FOOTSWITCH -> FOOTSW: what a tap does on the CHAIN home */
 typedef struct {
-    int eq_db[3];       /* output BASS/MIDDLE/TREBLE, -12..12 dB */
+    FrostGlobalEqBand eq[3];
+    unsigned eq_enabled;
     int in_gain_db;     /* -20..+20 */
     unsigned out_level; /* 0..100 % */
     unsigned out_mode; /* 0 mono, 1 stereo, 2 balanced (mono signal inverted on the right output) */
@@ -134,9 +135,10 @@ static unsigned global_output_flags(void)
 void gp5_backlight_duty(unsigned percent);
 static void globals_defaults(FrostGlobals *g)
 {
-    g->eq_db[2] = 0;
-    g->eq_db[1] = 0;
-    g->eq_db[0] = 0;
+    for (unsigned i = 0; i < 3u; ++i) {
+        g->eq[i] = frost_global_eq_default(i);
+    }
+    g->eq_enabled = 0;
     g->in_gain_db = 0;
     g->out_level = 100;
     g->out_mode = 0;
@@ -165,16 +167,15 @@ static void globals_defaults(FrostGlobals *g)
 }
 static int globals_valid(const FrostGlobals *g)
 {
-    return g->eq_db[0] >= -12 && g->eq_db[0] <= 12 && g->eq_db[1] >= -12 && g->eq_db[1] <= 12 &&
-           g->eq_db[2] >= -12 && g->eq_db[2] <= 12 && g->in_gain_db >= -20 && g->in_gain_db <= 20 &&
-           g->out_level <= 100 && g->out_mode <= 2 && g->usb_rec <= 1u && g->cab_override <= 1 &&
-           g->brightness <= 100 && g->brightness % 10u == 0 && g->home < HOMES &&
-           g->foot_hold < HOLDS && g->set_loop < LOOPS &&
-           (g->last_preset < FROST_PRESETS || g->last_preset == 255) && g->tuner_ref >= 425u &&
-           g->tuner_ref <= 450u && g->tap_note <= 2u && g->tempo_light <= 1u &&
-           g->tap_tempo <= 1u && g->tap_target <= 1u && g->footswitch_ctl <= FOOT_AB &&
-           g->direct_monitor <= 1u && g->bluetooth <= 1u && g->led_on < FROST_LED_ON_CHOICES &&
-           g->led_off < FROST_LED_OFF_CHOICES && g->chain_size <= 2u && g->list_mode < LISTS &&
+    return g->in_gain_db >= -20 && g->in_gain_db <= 20 && g->out_level <= 100 && g->out_mode <= 2 &&
+           g->usb_rec <= 1u && g->cab_override <= 1 && g->brightness <= 100 &&
+           g->brightness % 10u == 0 && g->home < HOMES && g->foot_hold < HOLDS &&
+           g->set_loop < LOOPS && (g->last_preset < FROST_PRESETS || g->last_preset == 255) &&
+           g->tuner_ref >= 425u && g->tuner_ref <= 450u && g->tap_note <= 2u &&
+           g->tempo_light <= 1u && g->tap_tempo <= 1u && g->tap_target <= 1u &&
+           g->footswitch_ctl <= FOOT_AB && g->direct_monitor <= 1u && g->bluetooth <= 1u &&
+           g->led_on < FROST_LED_ON_CHOICES && g->led_off < FROST_LED_OFF_CHOICES &&
+           g->chain_size <= 2u && g->list_mode < LISTS &&
            (g->ab_preset < FROST_PRESETS || g->ab_preset == 255) && g->bass_input <= 1u;
 }
 /* record: 'FG' 1 0 | in_gain(i8) out_level out_mode cab brightness home last_preset 0 | ... |
@@ -216,8 +217,28 @@ static void globals_read(void)
     /* older record = song */
     g.set_loop = FROST_FILE_AT(d)[32] ? FROST_FILE_AT(d)[32] - 1u : LOOP_SONG;
     g.factory_state = FROST_FILE_AT(d)[13] <= 2u ? FROST_FILE_AT(d)[13] : 1u;
+    /* Bytes 34–49 extend the old record. Keep the original gain bytes readable. */
+    const unsigned eq_record = FROST_FILE_AT(d)[34];
+    g.eq_enabled = eq_record == 2u;
     for (unsigned i = 0; i < 3u; ++i) {
-        g.eq_db[i] = (int)(int8_t)FROST_FILE_AT(d)[14u + i];
+        const int db = (int8_t)FROST_FILE_AT(d)[14u + i];
+        g.eq[i] = frost_global_eq_default(i);
+        if (eq_record == 1u || eq_record == 2u) {
+            FrostGlobalEqBand band;
+            const int gain = (int8_t)FROST_FILE_AT(d)[47u + i];
+            if (frost_global_eq_unpack(files_word(d + 35u + 4u * i), &band) &&
+                frost_global_eq_gain_valid(gain)) {
+                band.gain_ddb = (int8_t)gain;
+                g.eq[i] = band;
+                continue;
+            }
+        }
+        if (db >= FROST_GLOBAL_EQ_MIN && db <= FROST_GLOBAL_EQ_MAX) {
+            g.eq[i].gain_ddb = (int8_t)(db * 10);
+            if (!eq_record && db) {
+                g.eq_enabled = 1;
+            }
+        }
     }
     /* 32t; 0 (older record) = quarter */
     g.tap_note = FROST_FILE_AT(d)[17] ? FROST_FILE_AT(d)[17] - 1u : 0u;
@@ -272,6 +293,15 @@ static int globals_save(uint32_t now)
     globals_due = 1;
     return 1; /* written by globals_service */
 }
+/* Merge live Global EQ moves into one write when the user stops editing. */
+static void globals_defer_eq_save(uint32_t now)
+{
+    const uint32_t due = now + 1500u;
+    globals_due = 1;
+    if ((int32_t)(due - globals_next) > 0) {
+        globals_next = due;
+    }
+}
 static int globals_write(uint32_t now)
 {
     if (store_job.step) {
@@ -309,8 +339,11 @@ static int globals_write(uint32_t now)
     store_buf[33] = globals.foot_hold == HOLD_SONG;
     store_buf[32] = (uint8_t)(globals.set_loop + 1u);
     store_buf[13] = (uint8_t)globals.factory_state;
+    store_buf[34] = globals.eq_enabled ? 2u : 1u;
     for (i = 0; i < 3u; ++i) {
-        store_buf[14u + i] = (uint8_t)(int8_t)globals.eq_db[i];
+        store_buf[14u + i] = globals.eq_enabled ? (uint8_t)(globals.eq[i].gain_ddb / 10) : 0u;
+        store_buf[47u + i] = (uint8_t)globals.eq[i].gain_ddb;
+        frost_wire_put32(store_buf + 35u + 4u * i, frost_global_eq_pack(globals.eq[i]));
     }
     store_buf[17] = (uint8_t)(globals.tap_note + 1u);
     store_buf[18] = (uint8_t)(globals.tempo_light + 1u);
@@ -448,7 +481,7 @@ static void globals_factory_erase(void)
     globals_kept_rec = 0; /* and the factory presets come again (factory_store.h) */
 }
 
-/* ---- DSP sync (reconcile) ---- */
+/* ---- DSP sync (reconcile, like fcm_client.h) ---- */
 enum { GLB_IDLE, GLB_SENT };
 typedef struct {
     unsigned state;
@@ -456,7 +489,9 @@ typedef struct {
     unsigned known;
     unsigned retries;
     unsigned eq_known;
-    int dsp_eq[3];
+    unsigned eq_refused;
+    uint32_t dsp_eq[3];
+    uint32_t dsp_eq_gains;
     int dsp_gain_ddb;
     unsigned dsp_cab;
     unsigned dsp_mode;
@@ -465,7 +500,9 @@ typedef struct {
 } FrostGlobalClient;
 static void global_client_init(FrostGlobalClient *c, uint32_t now)
 {
+    c->eq_refused = 0;
     c->eq_known = 0;
+    c->dsp_eq_gains = 0;
     c->dsp_eq[2] = 0;
     c->dsp_eq[1] = 0;
     c->dsp_eq[0] = 0;
@@ -483,10 +520,36 @@ static int global_client_base_wanted(const FrostGlobalClient *c)
     return !c->known || c->dsp_gain_ddb != globals.in_gain_db * 10 ||
            c->dsp_cab != globals.cab_override || c->dsp_mode != global_output_flags();
 }
+/* Glide to unity when disabled. Keep the actual gains in the settings record. */
+static uint32_t global_eq_dsp_word(unsigned band)
+{
+    FrostGlobalEqBand b = globals.eq[band];
+    if (!globals.eq_enabled) {
+        b.gain_ddb = 0;
+    }
+    return frost_global_eq_pack(b);
+}
+static uint32_t global_eq_dsp_gains(void)
+{
+    uint32_t gains = 0;
+    if (globals.eq_enabled) {
+        for (unsigned i = 0; i < 3u; ++i) {
+            gains |= (uint32_t)(uint8_t)globals.eq[i].gain_ddb << (8u * i);
+        }
+    }
+    return gains;
+}
 static int global_client_wanted(const FrostGlobalClient *c)
 {
-    return global_client_base_wanted(c) || !c->eq_known || c->dsp_eq[0] != globals.eq_db[0] ||
-           c->dsp_eq[1] != globals.eq_db[1] || c->dsp_eq[2] != globals.eq_db[2];
+    if (global_client_base_wanted(c) || !c->eq_known || c->dsp_eq_gains != global_eq_dsp_gains()) {
+        return 1;
+    }
+    for (unsigned i = 0; i < 3u; ++i) {
+        if (c->dsp_eq[i] != global_eq_dsp_word(i)) {
+            return 1;
+        }
+    }
+    return 0;
 }
 static int global_client_due(const FrostGlobalClient *c, const FrostEditor *e, uint32_t now)
 {
@@ -521,9 +584,10 @@ static unsigned global_client_next(FrostGlobalClient *c, FrostEditor *e, uint8_t
             frost_wire_put32(c->saved + 24, global_output_flags());
         } else {
             editor_header(c->saved, FROST_GLOBAL_EQ_COMMAND, FROST_GLOBAL_REQUEST_BYTES, token);
-            frost_wire_put32(c->saved + 12, FROST_GLOBAL_SET);
+            frost_wire_put32(c->saved + 4, FROST_GLOBAL_EQ_VERSION);
+            frost_wire_put32(c->saved + 12, FROST_GLOBAL_SET | (global_eq_dsp_gains() << 8));
             for (i = 0; i < 3u; ++i) {
-                frost_wire_put32(c->saved + 16 + 4 * i, (uint32_t)globals.eq_db[i]);
+                frost_wire_put32(c->saved + 16 + 4 * i, global_eq_dsp_word(i));
             }
         }
         c->state = GLB_SENT;
@@ -549,7 +613,7 @@ static int global_client_reply(FrostGlobalClient *c, const uint8_t *p, unsigned 
     uint32_t pause_ms; /* before the next check */
     c->awaiting = 0;
     if (!p || n != FROST_GLOBAL_REPLY_BYTES || p[0] != c->saved[0] || p[1] != 0x7f || p[2] != n ||
-        p[3] || frost_wire_get32(p + 4) != 1u ||
+        p[3] || frost_wire_get32(p + 4) != frost_wire_get32(c->saved + 4) ||
         frost_wire_get32(p + 8) != frost_wire_get32(c->saved + 8)) {
         return 0; /* resend */
     }
@@ -557,10 +621,19 @@ static int global_client_reply(FrostGlobalClient *c, const uint8_t *p, unsigned 
     c->state = GLB_IDLE;
     if (c->saved[0] == 0x50) {
         c->eq_known = status == FROST_SLOT_APPLIED;
+        if (status ==
+            FROST_SLOT_DSP_LIMIT) { /* no room beside this chain: switched off, its settings kept */
+            globals.eq_enabled = 0;
+            globals_defer_eq_save(now);
+            c->eq_refused = 1;
+            c->next_check = now;
+            return 0;
+        }
         if (c->eq_known) {
             for (unsigned i = 0; i < 3u; ++i) {
-                c->dsp_eq[i] = (int)(int32_t)frost_wire_get32(p + 16 + 4 * i);
+                c->dsp_eq[i] = frost_wire_get32(p + 16 + 4 * i);
             }
+            c->dsp_eq_gains = frost_wire_get32(p + 28);
         }
         pause_ms = c->eq_known ? 0u : 1000u;
         c->next_check = now + pause_ms;

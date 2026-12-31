@@ -802,7 +802,11 @@ API const char *ge_human_text(unsigned slot, unsigned p)
 {
     static char out[32];
     const FrostControlEffect *d = frost_control_find(editor.types[slot]);
-    formatted(out, &d->p[p], editor_integer(&editor, slot, p));
+    if (frost_type_category(editor.types[slot]) == FROST_CATEGORY_EQ) {
+        eq_formatted(out, &d->p[p], editor_integer(&editor, slot, p));
+    } else {
+        formatted(out, &d->p[p], editor_integer(&editor, slot, p));
+    }
     return out;
 }
 API int ge_type_change(unsigned slot, unsigned type)
@@ -1409,11 +1413,11 @@ API const char *ge_part_name(void)
 
 API int ge_global_eq(unsigned band)
 {
-    return band < 3 ? globals.eq_db[band] : 0;
+    return band < 3 ? globals.eq[band].gain_ddb / 10 : 0;
 }
 API int ge_dsp_eq(unsigned band)
 {
-    return band < 3 ? frost_global_eq.db[band] : 0;
+    return band < 3 ? frost_global_eq.target[band].gain_ddb / 10 : 0;
 }
 API unsigned ge_settings_back_row(void)
 {

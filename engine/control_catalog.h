@@ -77,46 +77,56 @@ static inline const FrostControlEffect *frost_control_find(unsigned type)
 /* Category-then-model picker order. Original generic types stay selectable
  * (listed last in their category) so existing presets/routes keep working. */
 static const unsigned char frost_picker_types[] = {
-    FROST_TS,       FROST_BD2,          FROST_KLON,      FROST_BLUESBREAKER, FROST_OCD,
-    FROST_SD1,      FROST_TIMMY,        FROST_OVERDRIVE, FROST_TREBLE_BOOST, FROST_TAPESAT,
-    FROST_BASSDRV,  FROST_DS1,          FROST_RAT,       FROST_DISTPLUS,     FROST_MT2,
-    FROST_HM2,      FROST_VINTAGE_FUZZ, FROST_MUFF,      FROST_FZ2,          FROST_CRUSHER,
-    FROST_CLIPPER,  FROST_OCTAVIA,      FROST_FRACTURE,  FROST_DD3,          FROST_DM2,
-    FROST_DELAY,    FROST_TAPE,         FROST_PINGPONG,  FROST_DUALECHO,     FROST_PITCHDLY,
-    FROST_ANTDLY,   FROST_GRAIN,        FROST_RV6,       FROST_SPRING,       FROST_REVERB,
-    FROST_SHIMMER,  FROST_FREEZE,       FROST_PAD,       FROST_REVERSE,      FROST_LOFI,
-    FROST_VERBITY2, FROST_DUCKVERB,     FROST_CLEARCOAT, FROST_PHASE90,      FROST_CE2,
-    FROST_MISTRESS, FROST_M117,         FROST_UNIVIBE,   FROST_VB2,          FROST_TR2,
-    FROST_HARMTREM, FROST_ROTARY,       FROST_RINGMOD,   FROST_CHORUS,       FROST_FLANGER,
-    FROST_AUTOWAH,  FROST_BASSWAH,      FROST_WAH,       FROST_FOXX,         FROST_DOUBLER,
-    FROST_SLICER,   FROST_AUTOPAN,      FROST_STUTTER,   FROST_TAPESTOP,     FROST_GLITCH,
-    FROST_RICOCHET, FROST_FILTRAMP,     FROST_FORMANT,   FROST_STEPS,        FROST_HAVOC,
-    FROST_ENSEMBLE, FROST_FLUTTER,      FROST_DYNACOMP,  FROST_COMPPLUS,     FROST_GE9,
-    FROST_CALI_EQ,  FROST_BASSEQ,       FROST_NS2,       FROST_NS1X,         FROST_MULTIBAND,
-    FROST_SWELL,    FROST_OPTO,         FROST_DEESS,     FROST_EXCITER,      FROST_POINT,
-    FROST_GATELOPE, FROST_POWERSAG,     FROST_GAIN,      FROST_GATE,         FROST_EQ,
-    FROST_IR,       FROST_EMPTY,        FROST_HLPF,      FROST_ACOUSTIC,     FROST_LINESEL,
-    FROST_RAINSEL,  FROST_SPLIT,        FROST_DELUXE,    FROST_TWIN,         FROST_AC30,
-    FROST_JC120,    FROST_JCM800,       FROST_RECTIFIER, FROST_5150,         FROST_SL100,
-    FROST_BASSAMP,  FROST_NAM,          FROST_DROP,      FROST_POG,          FROST_BASS,
-    FROST_SUBOCT,   FROST_FREQOUT,      FROST_NASTY,     FROST_SYNTH,        FROST_WHAMMY,
-    FROST_HARMNY};
+    FROST_TS,           FROST_BD2,          FROST_KLON,      FROST_BLUESBREAKER, FROST_OCD,
+    FROST_SD1,          FROST_TIMMY,        FROST_OVERDRIVE, FROST_TREBLE_BOOST, FROST_TAPESAT,
+    FROST_BASSDRV,      FROST_DS1,          FROST_RAT,       FROST_DISTPLUS,     FROST_MT2,
+    FROST_HM2,          FROST_VINTAGE_FUZZ, FROST_MUFF,      FROST_FZ2,          FROST_CRUSHER,
+    FROST_CLIPPER,      FROST_OCTAVIA,      FROST_FRACTURE,  FROST_DD3,          FROST_DM2,
+    FROST_DELAY,        FROST_TAPE,         FROST_PINGPONG,  FROST_DUALECHO,     FROST_PITCHDLY,
+    FROST_ANTDLY,       FROST_GRAIN,        FROST_RV6,       FROST_SPRING,       FROST_REVERB,
+    FROST_SHIMMER,      FROST_FREEZE,       FROST_PAD,       FROST_REVERSE,      FROST_LOFI,
+    FROST_VERBITY2,     FROST_DUCKVERB,     FROST_CLEARCOAT, FROST_PHASE90,      FROST_CE2,
+    FROST_MISTRESS,     FROST_M117,         FROST_UNIVIBE,   FROST_VB2,          FROST_TR2,
+    FROST_HARMTREM,     FROST_ROTARY,       FROST_RINGMOD,   FROST_CHORUS,       FROST_FLANGER,
+    FROST_AUTOWAH,      FROST_BASSWAH,      FROST_WAH,       FROST_FOXX,         FROST_DOUBLER,
+    FROST_SLICER,       FROST_AUTOPAN,      FROST_STUTTER,   FROST_TAPESTOP,     FROST_GLITCH,
+    FROST_RICOCHET,     FROST_FILTRAMP,     FROST_FORMANT,   FROST_STEPS,        FROST_HAVOC,
+    FROST_ENSEMBLE,     FROST_FLUTTER,      FROST_DYNACOMP,  FROST_COMPPLUS,     FROST_NS2,
+    FROST_NS1X,         FROST_MULTIBAND,    FROST_SWELL,     FROST_OPTO,         FROST_DEESS,
+    FROST_EXCITER,      FROST_POINT,        FROST_GATELOPE,  FROST_POWERSAG,     FROST_GAIN,
+    FROST_GATE,         FROST_IR,           FROST_EMPTY,     FROST_ACOUSTIC,     FROST_LINESEL,
+    FROST_RAINSEL,      FROST_SPLIT,        FROST_DELUXE,    FROST_TWIN,         FROST_AC30,
+    FROST_JC120,        FROST_JCM800,       FROST_RECTIFIER, FROST_5150,         FROST_SL100,
+    FROST_BASSAMP,      FROST_NAM,          FROST_DROP,      FROST_POG,          FROST_BASS,
+    FROST_SUBOCT,       FROST_FREQOUT,      FROST_NASTY,     FROST_SYNTH,        FROST_WHAMMY,
+    FROST_HARMNY,       FROST_HLPF,         FROST_LH_SHELF,  FROST_EQ,           FROST_GE5,
+    FROST_GE7,          FROST_BASSEQ,       FROST_GE9,       FROST_PEQ1,         FROST_PEQ2,
+    FROST_PARAMETRIC_EQ};
 static const unsigned char frost_picker_start[FROST_CATEGORIES + 1] = {
-    0, 11, 23, 32, 43, 72, 87, 97, 107, 116};
+    0, 11, 23, 32, 43, 72, 84, 92, 102, 111, 121};
 static const char *const frost_category_names[FROST_CATEGORIES] = {"OVERDRIVE",
                                                                    "DISTORTION",
                                                                    "DELAY",
                                                                    "REVERB",
                                                                    "MODULATION",
-                                                                   "DYNAMICS / EQ",
+                                                                   "DYNAMICS",
                                                                    "UTILITY / CAB",
                                                                    "AMP / CAPTURE",
-                                                                   "PITCH"};
+                                                                   "PITCH",
+                                                                   "EQ"};
 /* RGB888 of the generated website catalog: the same colours as the pedal's screen (frost_screen_rgb
  * in firmware/controller/slot_editor.h), so a block has one colour on the pedal and on the website.
  */
-static const unsigned long frost_category_rgb[FROST_CATEGORIES] = {
-    0xFFAE1F, 0xFF6A2B, 0x1FD6C2, 0x9C7BFF, 0xF25CCB, 0x3D8EFF, 0xA9B6CC, 0xFF4545, 0xB8DC2E};
+static const unsigned long frost_category_rgb[FROST_CATEGORIES] = {0xFFAE1F,
+                                                                   0xFF6A2B,
+                                                                   0x1FD6C2,
+                                                                   0x9C7BFF,
+                                                                   0xF25CCB,
+                                                                   0x3D8EFF,
+                                                                   0xA9B6CC,
+                                                                   0xFF4545,
+                                                                   0xB8DC2E,
+                                                                   0x52a9ecu};
 /* UI mapping only. DSP floats retain their original precise values until an
  * actual knob edit; displaying or bypassing must never quantize a snapshot. */
 static inline float frost_control_to_dsp(unsigned type, unsigned p, int knob)
@@ -141,6 +151,9 @@ static inline float frost_control_to_dsp(unsigned type, unsigned p, int knob)
     }
     if (type == FROST_GATE) {
         return frost_gate_knob[knob];
+    }
+    if (type == FROST_EQ && p > 0u) {
+        return p == 1u ? (float)knob * 0.1f : frost_eq_knob_gain(knob);
     }
     if (type == FROST_DELAY && p == 0) {
         return (float)knob;
@@ -176,6 +189,9 @@ static inline int frost_control_from_dsp(unsigned type, unsigned p, float value)
     c = &d->p[p];
     if (type == FROST_GATE) {
         return frost_human_gate_value(value);
+    }
+    if (type == FROST_EQ && p >= 2u) {
+        return frost_eq_gain_knob(value);
     }
     /* HIGH CUT stored as 0 (older presets) or below 1 kHz is off: show 20000. */
     if (type == FROST_IR && p == 2 && !(value >= 1000.0f)) {
@@ -887,7 +903,7 @@ static inline const char *frost_library_hint(unsigned type, unsigned p)
         return "0 DRY / 100 GRAINS ONLY";
     }
     if (type == FROST_BASSEQ) {
-        return p == 7 ? "OUTPUT LEVEL DB" : "BAND GAIN DB / 0 = FLAT";
+        return p == 0 ? "OUTPUT LEVEL DB" : "BAND GAIN DB / 0 = FLAT";
     }
     if (type == FROST_HARMNY) {
         if (p == 0) {
@@ -1287,8 +1303,13 @@ static inline const char *frost_library_hint(unsigned type, unsigned p)
         }
         return "AMP HEAD ONLY / ADD IR CAB";
     }
+    if (type == FROST_GE5 || type == FROST_GE7) {
+        return p == 0u   ? "GUITAR / BASS FREQUENCIES"
+               : p == 1u ? "OUTPUT LEVEL DB"
+                         : "BAND GAIN DB / 0 = FLAT";
+    }
     if (type == FROST_GE9) {
-        return p == 9 ? "OUTPUT LEVEL DB" : "BAND GAIN DB / 0 = FLAT";
+        return p == 0 ? "OUTPUT LEVEL DB" : "BAND GAIN DB / 0 = FLAT";
     }
     if (type == FROST_CALI_EQ) {
         return p == 5 ? "OUTPUT LEVEL DB" : "BAND GAIN DB / 0 = FLAT";
@@ -1377,7 +1398,9 @@ static inline const char *frost_control_hint(unsigned type, unsigned p)
         return "HIGHER = MORE GATING";
     }
     if (type == FROST_EQ) {
-        return "50 = FLAT BAND LEVEL";
+        return p == 0u   ? "GUITAR / BASS FREQUENCIES"
+               : p == 1u ? "OUTPUT LEVEL DB"
+                         : "BAND GAIN DB / 0 = FLAT";
     }
     if (type == FROST_IR || (type == FROST_OVERDRIVE && p == 2)) {
         return "50 = UNITY VOLUME";

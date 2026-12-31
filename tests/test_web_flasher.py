@@ -34,8 +34,8 @@ class WebFlasherTests(unittest.TestCase):
         self.assertEqual(d[0],{'kind':'frost','version':VERSION if CONFIGURED else '31Y18'});self.assertIn('error',d[1])
         if stock.exists():self.assertEqual(d[2]['kind'],'stock')
     def test_effect_catalog_matches_firmware(self):
-        d=json.loads((ROOT/'web/effects.json').read_text())
-        self.assertEqual(len(d['effects']),117);self.assertEqual(d['effects']['34']['short'],'DROP')
+        d=json.loads((ROOT/'web/effects-48k.json').read_text())
+        self.assertEqual(len(d['effects']),123);self.assertEqual(d['effects']['34']['short'],'DROP')
 if __name__=='__main__':unittest.main()
 
 @unittest.skipUnless(shutil.which('node'),'Node.js needed')

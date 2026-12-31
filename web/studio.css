@@ -196,17 +196,18 @@
 :root[data-skin="frost"] .workbench-controls .picker .noparams { grid-row: 3; margin: 6px 0 0; text-align: center; font-size: 11px; }
 :root[data-skin="frost"] .rig .workbench-controls:has(> .picker) > .knobrow { grid-column: 2; grid-row: 1; }
 :root[data-skin="frost"] .workbench-controls:has(> .picker) > .quality-field { grid-column: 3; grid-row: 1; }
-:root[data-skin="frost"] .rig .workbench-controls .knobrow { flex: none; display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: center; gap: 22px; margin: 0; height: auto; container-type: normal; }
+:root[data-skin="frost"] .rig .workbench-controls .knobrow { --switch-height: 48px; flex: none; display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: center; gap: 22px; margin: 0; height: auto; container-type: normal; }
 :root[data-skin="frost"] .rig .workbench-controls .knobrow { grid-column: 1; }
-:root[data-skin="frost"] .rig .workbench-controls .knobrow > .field { --knob: 100px; flex: none; width: 116px; min-width: 0; gap: 6px; }
+:root[data-skin="frost"] .rig .workbench-controls .knobrow .field { --knob: 100px; flex: none; width: 116px; min-width: 0; gap: 6px; grid-template-columns: minmax(0, 1fr); grid-template-rows: var(--knob) 26px auto; place-items: center; }
 :root[data-skin="frost"] .rig .workbench-controls .knobvalue { order: 2; font: 600 13px/1.3 var(--head); color: var(--txt); text-shadow: none; border: 1px solid var(--stroke2); border-radius: 16px; padding: 3px 12px; min-width: 68px; background: linear-gradient(180deg, var(--surface2), var(--bg)); box-shadow: none; }
 :root[data-skin="frost"] .rig .workbench-controls .knoblabel { order: 3; font: 500 11px/1.3 var(--head); letter-spacing: .06em; color: var(--muted); }
 :root[data-skin="frost"] .rig .workbench-controls .choicehead { display: none; }
-:root[data-skin="frost"] .rig .workbench-controls :is(.choicefield, .frost-togglefield) { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: var(--knob) 26px auto; row-gap: 6px; justify-items: center; align-items: center; }
-:root[data-skin="frost"] .rig .workbench-controls .choicepill { grid-row: 1; width: 100%; height: var(--knob); justify-content: center; align-items: center; }
-:root[data-skin="frost"] .rig .workbench-controls :is(.choicefield, .frost-togglefield) .knoblabel { grid-row: 3; margin: 0; }
-:root[data-skin="frost"] .rig .workbench-controls .choicepill select { min-width: 0; width: 116px; max-width: 116px; min-height: 42px; font-size: 12px; }
-:root[data-skin="frost"] .frost-toggle { grid-row: 1; display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: center; gap: 6px; min-height: 48px; width: 116px; max-width: 100%; padding: 10px 8px; border: 1px solid var(--stroke2); border-radius: 9px; color: var(--txt); background: linear-gradient(160deg, var(--surface2), var(--bg)); font: 600 11px/1.2 var(--head); cursor: pointer; }
+:root[data-skin="frost"] .rig .workbench-controls .knobrow :is(.knobdial, .choicepill, .frost-toggle) { grid-area: 1 / 1; align-self: center; }
+:root[data-skin="frost"] .rig .workbench-controls .knobrow output.knobvalue { grid-area: 2 / 1; }
+:root[data-skin="frost"] .rig .workbench-controls .knobrow .knoblabel { grid-area: 3 / 1; margin: 0; }
+:root[data-skin="frost"] .rig .workbench-controls .choicepill { width: 100%; height: var(--switch-height); justify-content: center; align-items: center; }
+:root[data-skin="frost"] .rig .workbench-controls .choicepill select { min-width: 0; width: 116px; max-width: 116px; height: 100%; font-size: 12px; }
+:root[data-skin="frost"] .frost-toggle { display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: center; gap: 6px; height: var(--switch-height); width: 116px; max-width: 100%; padding: 10px 8px; border: 1px solid var(--stroke2); border-radius: 9px; color: var(--txt); background: linear-gradient(160deg, var(--surface2), var(--bg)); font: 600 11px/1.2 var(--head); cursor: pointer; }
 :root[data-skin="frost"] .frost-togglestate { text-align: center; overflow-wrap: anywhere; }
 :root[data-skin="frost"] .frost-toggle:hover:not(:disabled) { border-color: var(--blue); }
 :root[data-skin="frost"] .frost-toggletrack { flex: none; position: relative; width: 36px; height: 20px; border-radius: 20px; background: var(--stroke2); box-shadow: inset 0 1px 3px #0006; transition: background .15s; }
@@ -286,6 +287,11 @@
 :root[data-skin="frost"] .workbench-drophint { font-size: 10px; color: var(--muted); }
 :root[data-skin="frost"] #view-live .rig .chainstrip .block.tail:hover { border-color: var(--blue); }
 @container (max-width: 118px) { :root[data-skin="frost"] .block:not(.empty) .workbench-meta > :last-child { display: none; } }
+@media (min-width: 1021px) and (max-width: 1450px) {
+  :root[data-skin="frost"] .sidebar { gap: 14px; }
+  :root[data-skin="frost"] .nav a { padding-inline: 8px; gap: 6px; }
+}
+
 @media (max-width: 1180px) {
   :root[data-skin="frost"] #view-live .rig { grid-template-columns: minmax(0, 1fr); }
   :root[data-skin="frost"] .fx-palette { grid-column: 1; grid-row: 2; max-height: 340px; }
@@ -364,9 +370,9 @@
   :root[data-skin="frost"] .rig .workbench-controls:has(> .picker) > .knobrow, :root[data-skin="frost"] .rig .workbench-controls:has(> .picker + .picker) > .knobrow { grid-column: 1; grid-row: auto; }
   :root[data-skin="frost"] .workbench-controls:has(> .picker) > .quality-field { grid-column: 1; grid-row: auto; }
   :root[data-skin="frost"] .rig .workbench-controls .knobrow { gap: 22px 10px; }
-  :root[data-skin="frost"] .rig .workbench-controls .knobrow > .field { --knob: 80px; width: 86px; }
-  :root[data-skin="frost"] .rig .workbench-controls .knobrow > .choicefield { width: 98px; }
-  :root[data-skin="frost"] .rig .workbench-controls .knobrow > .frost-togglefield { width: 116px; }
+  :root[data-skin="frost"] .rig .workbench-controls .knobrow .field { --knob: 80px; width: 86px; }
+  :root[data-skin="frost"] .rig .workbench-controls .knobrow .choicefield { width: 98px; }
+  :root[data-skin="frost"] .rig .workbench-controls .knobrow .frost-togglefield { width: 116px; }
   :root[data-skin="frost"] .rig .workbench-controls .choicepill select { width: 98px; max-width: 98px; }
   :root[data-skin="frost"] .workbench-help { margin: 12px 24px 18px; padding-top: 10px; }
   :root[data-skin="frost"] .boardhint { display: none; }

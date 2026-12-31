@@ -178,9 +178,9 @@ static const char *const frost_labels_instr[] = {"GTR", "BASS"};
     FROST_KNOB(X, "SUSTAIN", 50), FROST_KNOB(X, "LEVEL", 50), FROST_KNOB(X, "BLEND", 70),          \
         FROST_KNOB(X, "TONE", 50), FROST_SWITCH(X, "PICKUP", 2, 0, frost_labels_pickup)
 #define FROST_LIB_GE9(X)                                                                           \
-    FROST_BAND(X, "62.5"), FROST_BAND(X, "125"), FROST_BAND(X, "250"), FROST_BAND(X, "500"),       \
-        FROST_BAND(X, "1K"), FROST_BAND(X, "2K"), FROST_BAND(X, "4K"), FROST_BAND(X, "8K"),        \
-        FROST_BAND(X, "16K"), FROST_BAND(X, "LEVEL")
+    FROST_BAND(X, "LEVEL"), FROST_BAND(X, "62.5"), FROST_BAND(X, "125"), FROST_BAND(X, "250"),     \
+        FROST_BAND(X, "500"), FROST_BAND(X, "1K"), FROST_BAND(X, "2K"), FROST_BAND(X, "4K"),       \
+        FROST_BAND(X, "8K"), FROST_BAND(X, "16K")
 /* 32l: effects/extras */
 #define FROST_LIB_ROTARY(X)                                                                        \
     FROST_SWITCH(X, "SPEED", 2, 0, frost_labels_rotary), FROST_KNOB(X, "DEPTH", 70),               \
@@ -434,10 +434,10 @@ static const char *const frost_labels_fz2[] = {"BOOST", "I", "II"};
         FROST_KNOB(X, "SPEED", 30)
 /* effects/harmny: KEY C..B, SCALE MAJ/MIN/DORIAN/MIXO/PENTA, VOICE 3RD UP/5TH UP/6TH UP/OCT UP/3RD
  * DN/OCT DN, TRACK, MIX, LEVEL (50 = unity). */
-/* effects/basseq: the GEB-7's seven bands 50 Hz .. 10 kHz, +/-15 dB each, then LEVEL +/-15 dB. */
+/* effects/basseq's bands, played by effects/parametric_eq. */
 #define FROST_LIB_BASSEQ(X)                                                                        \
-    FROST_BAND(X, "50"), FROST_BAND(X, "120"), FROST_BAND(X, "400"), FROST_BAND(X, "500"),         \
-        FROST_BAND(X, "800"), FROST_BAND(X, "4.5K"), FROST_BAND(X, "10K"), FROST_BAND(X, "LEVEL")
+    FROST_BAND(X, "LEVEL"), FROST_BAND(X, "50"), FROST_BAND(X, "120"), FROST_BAND(X, "400"),       \
+        FROST_BAND(X, "500"), FROST_BAND(X, "800"), FROST_BAND(X, "4.5K"), FROST_BAND(X, "10K")
 #define FROST_LIB_HARMNY(X)                                                                        \
     FROST_SWITCH(X, "KEY", 11, 0, frost_labels_harmny_key),                                        \
         FROST_SWITCH(X, "SCALE", 4, 0, frost_labels_harmny_scale),                                 \
@@ -557,6 +557,7 @@ static const char *const frost_labels_fz2[] = {"BOOST", "I", "II"};
 
 static const char *const frost_labels_ns1x[] = {"REDUCE", "GATE", "MUTE"};
 static const char *const frost_labels_slope[] = {"12 DB", "24 DB"};
+static const char *const frost_labels_hlpf_slope[] = {"12 DB", "24 DB", "OFF", "6 DB", "18 DB"};
 static const char *const frost_labels_aw3[] = {"UP", "DOWN", "SHARP", "HUMAN", "TEMPO"};
 static const char *const frost_labels_vowels[] = {"A", "E", "I", "O", "U"};
 static const char *const frost_labels_foxx[] = {"6 STAGE", "10 STAGE"};
@@ -577,8 +578,8 @@ static const char *const frost_labels_acoustic[] = {"STANDARD", "JUMBO", "PIEZO"
     X("HP FREQ", "HZ", 20, 18000, 10, 80, 1, 0u, 0), X("HP Q", "", 50, 200, 1, 71, 100, 0u, 0),    \
         X("LP FREQ", "HZ", 20, 18000, 100, 18000, 1, 0u, 0),                                       \
         X("LP Q", "", 50, 200, 1, 71, 100, 0u, 0),                                                 \
-        FROST_SWITCH(X, "HP SLOPE", 1, 0, frost_labels_slope),                                     \
-        FROST_SWITCH(X, "LP SLOPE", 1, 0, frost_labels_slope)
+        FROST_SWITCH(X, "HP SLOPE", 4, 0, frost_labels_hlpf_slope),                                \
+        FROST_SWITCH(X, "LP SLOPE", 4, 0, frost_labels_hlpf_slope)
 #define FROST_LIB_LOWPASS(X)                                                                       \
     X("FREQ", "HZ", 20, 18000, 100, 8000, 1, 0u, 0), X("Q", "", 50, 200, 1, 71, 100, 0u, 0),       \
         FROST_SWITCH(X, "SLOPE", 1, 0, frost_labels_slope)
@@ -619,8 +620,32 @@ static const char *const frost_labels_acoustic[] = {"STANDARD", "JUMBO", "PIEZO"
 #define FROST_LIB_RECTIFIER(X) FROST_AMP_CONTROLS(X, "PRESENCE", 50, 50, 50)
 #define FROST_LIB_5150(X) FROST_AMP_CONTROLS(X, "PRESENCE", 50, 50, 50)
 
-/* The initialiser macros are laid out by hand: clang-format 18 patch releases disagree on them. */
-// clang-format off
+#define FROST_LIB_GE5(X)                                                                           \
+    FROST_INSTR(X), FROST_BAND(X, "LEVEL"), FROST_BAND(X, "80"), FROST_BAND(X, "240"),             \
+        FROST_BAND(X, "750"), FROST_BAND(X, "2.2K"), FROST_BAND(X, "6.6K")
+#define FROST_LIB_GE7(X)                                                                           \
+    FROST_INSTR(X), FROST_BAND(X, "LEVEL"), FROST_BAND(X, "80"), FROST_BAND(X, "170"),             \
+        FROST_BAND(X, "350"), FROST_BAND(X, "750"), FROST_BAND(X, "1.5K"), FROST_BAND(X, "3.2K"),  \
+        FROST_BAND(X, "6.6K")
+
+static const char *const frost_labels_peq_shelves[] = {"0", "1", "2", "3"};
+#define FROST_PEQ_BAND(X, n, freq)                                                                 \
+    X(n " Q/SHAPE", "", 0, 1000, 1, 71, 1, 0u, 0),                                                 \
+        X(n " FREQ", "HZ", 20, 18000, 10, freq, 1, 0u, 0),                                         \
+        X(n " GAIN", "DB", -180, 180, 1, 0, 10, 0u, 0)
+#define FROST_LIB_PEQ1(X)                                                                          \
+    FROST_SWITCH(X, "SHELF", 1, 0, frost_labels_onoff), FROST_PEQ_BAND(X, "B1", 1000)
+#define FROST_LIB_PEQ2(X)                                                                          \
+    FROST_SWITCH(X, "SHELVES", 2, 0, frost_labels_peq_shelves), FROST_PEQ_BAND(X, "B1", 250),      \
+        FROST_PEQ_BAND(X, "B2", 4000)
+#define FROST_SHELF_BAND(X, n, hz)                                                                 \
+    X(n " FREQ", "HZ", 20, 18000, 10, hz, 1, 0u, 0), X(n " SLOPE", "", 0, 10, 1, 10, 10, 0u, 0),   \
+        X(n " GAIN", "DB", -180, 180, 1, 0, 10, 0u, 0)
+#define FROST_LIB_LH_SHELF(X) FROST_SHELF_BAND(X, "LS", 250), FROST_SHELF_BAND(X, "HS", 4000)
+#define FROST_LIB_PARAMETRIC_EQ(X)                                                                 \
+    FROST_SWITCH(X, "SHELVES", 3, 0, frost_labels_peq_shelves), FROST_PEQ_BAND(X, "B1", 250),      \
+        FROST_PEQ_BAND(X, "B2", 1000), FROST_PEQ_BAND(X, "B3", 4000)
+
 #define FROST_LIB_DSP(label, unit, lo, hi, step, initial, scale, flags, labels)                    \
     {label,                                                                                        \
      (float)(lo) / (float)(scale),                                                                 \
@@ -645,6 +670,7 @@ enum {
     FROST_CATEGORY_UTILITY,
     FROST_CATEGORY_AMP,
     FROST_CATEGORY_PITCH,
+    FROST_CATEGORY_EQ,
     FROST_CATEGORIES
 };
 #define FROST_LIBRARY_MODELS(M)                                                                    \
@@ -678,7 +704,7 @@ enum {
     M(FROST_POG, "OCTAVE", "POLYPHONIC OCTAVER", FROST_LIB_POG, FROST_CATEGORY_PITCH)              \
     M(FROST_DYNACOMP, "SQUASH", "SQUASH COMP", FROST_LIB_DYNACOMP, FROST_CATEGORY_DYNAMICS)        \
     M(FROST_COMPPLUS, "BLEND", "BLEND COMP", FROST_LIB_COMPPLUS, FROST_CATEGORY_DYNAMICS)          \
-    M(FROST_GE9, "EQ-9", "9-BAND GRAPHIC EQ", FROST_LIB_GE9, FROST_CATEGORY_DYNAMICS)              \
+    M(FROST_GE9, "EQ-9", "9-BAND GRAPHIC EQ", FROST_LIB_GE9, FROST_CATEGORY_EQ)                    \
     M(FROST_NS2, "NOISE", "NOISE SUPPRESSOR", FROST_LIB_NS2, FROST_CATEGORY_DYNAMICS)              \
     M(FROST_NAM, "NAM", FROST_NAM_TITLE, FROST_LIB_NAM, FROST_CATEGORY_AMP)                        \
     M(FROST_DROP, "DROP", "DROP TUNE", FROST_LIB_DROP, FROST_CATEGORY_PITCH)                       \
@@ -688,8 +714,8 @@ enum {
       "THREE BAND COMPRESSOR",                                                                     \
       FROST_LIB_MULTIBAND,                                                                         \
       FROST_CATEGORY_DYNAMICS)                                                                     \
-    M(FROST_HLPF, "HLPF", "HIGH/LOW PASS", FROST_LIB_HLPF, FROST_CATEGORY_UTILITY)                 \
-    M(FROST_LOWPASS, "LPF", "LOW PASS FILTER", FROST_LIB_LOWPASS, FROST_CATEGORY_UTILITY)          \
+    M(FROST_HLPF, "HLPF", "HIGH/LOW PASS", FROST_LIB_HLPF, FROST_CATEGORY_EQ)                      \
+    M(FROST_LOWPASS, "LPF", "LOW PASS FILTER", FROST_LIB_LOWPASS, FROST_CATEGORY_EQ)               \
     M(FROST_AUTOWAH, "ENVWAH", "ENVELOPE AUTO WAH", FROST_LIB_AUTOWAH, FROST_CATEGORY_MODULATION)  \
     M(FROST_TREBLE_BOOST,                                                                          \
       "RANGER",                                                                                    \
@@ -718,7 +744,7 @@ enum {
     M(FROST_MUFF, "BIG PI", "BIG PI FUZZ", FROST_LIB_MUFF, FROST_CATEGORY_DISTORTION)              \
     M(FROST_BOOST, "BOOST", "CLEAN BOOST", FROST_LIB_BOOST, FROST_CATEGORY_OVERDRIVE)              \
     M(FROST_SWELL, "SWELL", "VOLUME SWELL", FROST_LIB_SWELL, FROST_CATEGORY_DYNAMICS)              \
-    M(FROST_CALI_EQ, "CALIEQ", "CALI 5-BAND EQ", FROST_LIB_CALI_EQ, FROST_CATEGORY_DYNAMICS)       \
+    M(FROST_CALI_EQ, "CALIEQ", "CALI 5-BAND EQ", FROST_LIB_CALI_EQ, FROST_CATEGORY_EQ)             \
     M(FROST_PINGPONG, "PING", "PING PONG DELAY", FROST_LIB_PINGPONG, FROST_CATEGORY_DELAY)         \
     M(FROST_SL100, "SL-100", "SUPER LEAD 100", FROST_LIB_SL100, FROST_CATEGORY_AMP)                \
     M(FROST_SD1, "YELLOW", "SUPER YELLOW OD", FROST_LIB_SD1, FROST_CATEGORY_OVERDRIVE)             \
@@ -791,7 +817,17 @@ enum {
     M(FROST_GRAIN, "GRAIN", "GRANULAR DELAY", FROST_LIB_GRAIN, FROST_CATEGORY_DELAY)               \
     M(FROST_PAD, "PAD", "SYNTH PAD", FROST_LIB_PAD, FROST_CATEGORY_REVERB)                         \
     M(FROST_HARMNY, "HARMNY", "HARMONIZER", FROST_LIB_HARMNY, FROST_CATEGORY_PITCH)                \
-    M(FROST_BASSEQ, "BASSEQ", "BASS GRAPHIC EQ", FROST_LIB_BASSEQ, FROST_CATEGORY_DYNAMICS)
+    M(FROST_BASSEQ, "BASSEQ", "BASS GRAPHIC EQ", FROST_LIB_BASSEQ, FROST_CATEGORY_EQ)              \
+    M(FROST_PARAMETRIC_EQ,                                                                         \
+      "PEQ-3",                                                                                     \
+      "3-BAND PARAMETRIC EQ",                                                                      \
+      FROST_LIB_PARAMETRIC_EQ,                                                                     \
+      FROST_CATEGORY_EQ)                                                                           \
+    M(FROST_GE5, "EQ-5", "5-BAND GRAPHIC EQ", FROST_LIB_GE5, FROST_CATEGORY_EQ)                    \
+    M(FROST_GE7, "EQ-7", "7-BAND GRAPHIC EQ", FROST_LIB_GE7, FROST_CATEGORY_EQ)                    \
+    M(FROST_PEQ1, "PEQ-1", "1-BAND PARAMETRIC EQ", FROST_LIB_PEQ1, FROST_CATEGORY_EQ)              \
+    M(FROST_PEQ2, "PEQ-2", "2-BAND PARAMETRIC EQ", FROST_LIB_PEQ2, FROST_CATEGORY_EQ)              \
+    M(FROST_LH_SHELF, "LHSHELF", "LOW/HIGH SHELF", FROST_LIB_LH_SHELF, FROST_CATEGORY_EQ)
 
 static inline unsigned frost_type_category(unsigned type)
 {
@@ -805,9 +841,10 @@ static inline unsigned frost_type_category(unsigned type)
     case FROST_CHORUS:
     case FROST_FLANGER:
         return FROST_CATEGORY_MODULATION;
+    case FROST_EQ:
+        return FROST_CATEGORY_EQ;
     case FROST_GAIN:
     case FROST_GATE:
-    case FROST_EQ:
     case FROST_IR:
     case FROST_EMPTY:
         return FROST_CATEGORY_UTILITY;

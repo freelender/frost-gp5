@@ -153,11 +153,9 @@ int frost_chain_capture_preset(const FrostChain *s, FrostPreset *out)
     out->pre_count = s->pre_count;
     for (i = 0; i < FROST_SLOTS; ++i) {
         unsigned type = s->slots[i].type;
-        /* REVERB QUALITY and CHORUS INSTR (parameter 3) live in the extended words: an HQ reverb
-         * or a BASS chorus alone still needs version 2, or it would read back STD / GTR. */
-        int has_fourth_value =
-            (type == FROST_REVERB || type == FROST_CHORUS) && s->slots[i].target[3] != 0.0f;
-        if (type != FROST_EMPTY && (type >= FROST_LEGACY_EFFECTS || has_fourth_value)) {
+        int has_fourth_value = s->slots[i].target[3] != 0.0f;
+        if (type != FROST_EMPTY &&
+            (type >= FROST_LEGACY_EFFECTS || type == FROST_EQ || has_fourth_value)) {
             out->version = FROST_PRESET_VERSION_EXTENDED;
         }
     }

@@ -33,16 +33,12 @@ static const FrostIR *read_ir(const FrostChain *chain, unsigned bank)
 __attribute__((noinline)) static uint32_t read_version(const FrostChain *chain)
 {
     unsigned i;
-    /* An original type (REVERB QUALITY HQ, CHORUS INSTR BASS) with a fourth value needs the
-     * extended words too. The test covers every original type: the others have three values or
-     * fewer and a zero fourth (effect.c sets it). */
-#if defined(__arm__) && defined(GP5_FIRMWARE)
-    /* keeps the body at its old 46 bytes (it was 44 without the old type test) */
-    __asm__ volatile("nop");
-#endif
+    /* EQ-3 has five controls. REVERB and CHORUS need extended words when
+     * their fourth control is nonzero. */
     for (i = 0; i < FROST_SLOTS; ++i) {
         if (chain->slots[i].type != FROST_EMPTY &&
-            (chain->slots[i].type >= FROST_LEGACY_EFFECTS || chain->slots[i].target[3] != 0.0f)) {
+            (chain->slots[i].type >= FROST_LEGACY_EFFECTS || chain->slots[i].type == FROST_EQ ||
+             chain->slots[i].target[3] != 0.0f)) {
             return FROST_PRESET_VERSION_EXTENDED;
         }
     }
@@ -156,9 +152,8 @@ FROST_LARGE_ONLY void frost_preset_read_command(const FrostSlotProtocol *s,
     if (request && bytes >= 12) {
         v[1] = frost_wire_get32(request + 8);
     }
-    int is_read_frame = request && bytes == 24 && request[0] == 0x44 && request[1] == 0x7f &&
-                        request[2] == 24 && !request[3];
-    if (is_read_frame) {
+    if (request && bytes == 24 && request[0] == 0x44 && request[1] == 0x7f && request[2] == 24 &&
+        !request[3]) {
         for (i = 0; i < 5; ++i) {
             v[i] = frost_wire_get32(request + 4 + 4 * i);
         }

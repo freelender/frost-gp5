@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
 from host import build
-CALI_EQ,GE9=59,31
+CALI_EQ=59
 FS=48000
 CENTRES=(80.,240.,750.,2200.,6600.)
 def sine(f,n,a=.1):return [a*math.sin(2*math.pi*f*i/FS) for i in range(n)]
@@ -19,8 +19,8 @@ class CaliEqTests(unittest.TestCase):
         c=cls.c=ct.CDLL(str(build(ROOT/('build/cali_eq_tests.dll' if os.name=='nt' else 'build/cali_eq_tests.so'),ROOT/'tests/new_effects_host.c')))
         c.ne_set.argtypes=[ct.c_uint,ct.c_float];c.ne_render.argtypes=[ct.POINTER(ct.c_float),ct.POINTER(ct.c_float),ct.c_uint]
         c.lib_bound.restype=ct.c_float;c.lib_name.restype=ct.c_char_p
-    def render(self,x,params=None):
-        self.c.ne_reset(CALI_EQ)
+    def render(self,x,params=None,effect=CALI_EQ):
+        self.c.ne_reset(effect)
         for i,v in (params or {}).items():self.assertEqual(self.c.ne_set(i,v),1,(i,v))
         a=(ct.c_float*len(x))(*x);b=(ct.c_float*len(x))();self.c.ne_render(a,b,len(x))
         y=list(b);self.assertTrue(all(math.isfinite(v) for v in y));return y
@@ -29,13 +29,21 @@ class CaliEqTests(unittest.TestCase):
         return self.render(sine(f,n),params)[n//2:]
     def test_registry_controls_category_and_picker(self):
         c=self.c
-        self.assertEqual(c.lib_name(CALI_EQ),b'CALIEQ');self.assertEqual(c.lib_category(CALI_EQ),5)
+        self.assertEqual(c.lib_name(CALI_EQ),b'CALIEQ')
         self.assertEqual(c.lib_workspace(CALI_EQ),0);self.assertEqual(c.lib_parameter_count(CALI_EQ),7)   # five bands, LEVEL, INSTR
         for p in range(6):
             self.assertEqual([c.lib_bound(CALI_EQ,p,i) for i in range(3)],[-12.,12.,0.],p)   # -12..+12 dB, flat by default
         d=json.loads((ROOT/'web/effects-48k.json').read_text())
         e=d['effects'][str(CALI_EQ)];self.assertEqual([p['name'] for p in e['params']],['80','240','750','2.2K','6.6K','LEVEL','INSTR'])
-        dyn=d['picker'][5];self.assertEqual(dyn.count(CALI_EQ),1);self.assertEqual(dyn.index(CALI_EQ),dyn.index(GE9)+1)
+        eq=d['categories'].index('EQ');self.assertEqual(c.lib_category(CALI_EQ),eq)
+        self.assertNotIn(CALI_EQ,d['picker'][eq])
+        self.assertEqual(e['alias'],118)
+    def test_legacy_id_uses_eq5_in_both_modes(self):
+        x=sine(240.,8192)
+        for mode in (0,1):
+            old={0:3.,2:-7.,4:1.,5:-4.,6:mode}
+            new={0:mode,1:-4.,2:3.,4:-7.,6:1.}
+            self.assertEqual(self.render(x,old),self.render(x,new,effect=118))
     def test_flat_is_transparent(self):
         for f in (100.,1000.,5000.):
             self.assertAlmostEqual(db(self.settled(f),f),0.,delta=.02,msg=f)
@@ -47,16 +55,11 @@ class CaliEqTests(unittest.TestCase):
         self.assertAlmostEqual(db(self.settled(1000.,{5:-6.}),1000.),-6.,delta=.05)
         self.assertAlmostEqual(db(self.settled(6600.,{0:12.}),6600.),0.,delta=.3)    # 80 Hz boost leaves 6.6 kHz alone
         self.assertAlmostEqual(db(self.settled(80.,{4:12.}),80.),0.,delta=.3)        # 6.6 kHz boost leaves 80 Hz alone
-    def ge9(self,f,params):
-        self.c.ne_reset(GE9)
-        for i,v in params.items():self.assertEqual(self.c.ne_set(i,v),1)
-        n=8192;x=sine(f,n);a=(ct.c_float*n)(*x);b=(ct.c_float*n)();self.c.ne_render(a,b,n);return db(list(b)[n//2:],f)
-    def test_bands_are_broader_than_ge9(self):
-        # 1.6-octave sections: half an octave from the centre a -12 dB cut still
-        # reaches deeper than EQ-9's one-octave band at the same distance.
-        cali=db(self.settled(750.*2**.5,{2:-12.}),750.*2**.5)
-        ge9=self.ge9(1000.*2**.5,{4:-12.})
-        self.assertLess(cali,ge9-1.);self.assertLess(cali,-4.);self.assertGreater(cali,-12.)
+    def test_band_has_a_broad_response(self):
+        # The EQ-5 bell gives about -10.4 dB half an octave from a -12 dB cut.
+        f=750.*2**.5
+        cut=db(self.settled(f,{2:-12.}),f)
+        self.assertAlmostEqual(cut,-10.4,delta=.3)
     def test_classic_v_scoops_mids_and_lifts_lows_and_highs(self):
         v={0:6.,1:0.,2:-8.,3:0.,4:5.}
         lo,mid,hi=(db(self.settled(f,v),f) for f in (80.,750.,6600.))

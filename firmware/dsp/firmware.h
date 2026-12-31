@@ -77,6 +77,10 @@ __attribute__((pure)) int frost_ovl_fits_cached(const unsigned *types);
 #include "firmware/protocol/tuner_wire.h"
 #include "effects/common/frost_dsp.h"
 unsigned frost_tuner_route(float *wet);
+#ifdef FROST_LOAD_ADMIT
+static unsigned frost_global_eq_admit(unsigned on);
+#define FROST_GLOBAL_EQ_ADMIT(on) frost_global_eq_admit(on)
+#endif
 #include "global_eq.h"
 #include "effects/tuner/tuner.c"
 /* Stage 2c tuner: active = output muted, chain skipped, delay line borrowed. */
@@ -107,6 +111,12 @@ FROST_NOINLINE void frost_tuner_run(const float *dry, float *wet)
 static FrostChain frost_chain FROST_LARGE_WORKSPACE;
 #else
 static FrostChain frost_chain;
+#endif
+#ifdef FROST_LOAD_ADMIT
+static unsigned frost_global_eq_admit(unsigned on)
+{
+    return frost_slots_global_eq(&frost_chain, on);
+}
 #endif
 #include "ir_files.h"
 #if defined(__arm__) && defined(GP5_FIRMWARE)
@@ -264,7 +274,7 @@ static float frost_ir_fft_spectrum[FROST_IR_FFT_PARTS][FROST_IR_FFT_SIZE];
  * 32l: was 8960; 256 bytes to frost_ovl_kernel; beta.10: 768 to the tail code (LARGE);
  * drives2: 16 and BASS-era: 64 to frost_ovl_kernel (room for 16 more effects) */
 #define FROST_OVL_POOL 10496u
-/* + 32 unused: see FROST_OVL_POOL */
+/* + 32 unused, pinned workspace padding: see FROST_OVL_POOL */
 static uint32_t frost_ovl_pool[(FROST_OVL_POOL + 32u) / 4u] FROST_LARGE_WORKSPACE;
 /* 2026-12-12: a second pool in the free end of LARGE, so no existing object moves. Pool offsets run
  * on from the first pool (FROST_OVL_POOL = the start of the second); a module never crosses from
@@ -315,7 +325,6 @@ static inline __attribute__((always_inline)) uint8_t *frost_ovl_at(unsigned offs
     M(harmtrem, FROST_HARMTREM, frost_harmtrem_sample)                                             \
     M(muff, FROST_MUFF, frost_muff_sample)                                                         \
     M(swell, FROST_SWELL, frost_swell_sample)                                                      \
-    M(cali_eq, FROST_CALI_EQ, frost_cali_eq_sample)                                                \
     M(pingpong, FROST_PINGPONG, frost_pingpong_sample)                                             \
     M(sl100, FROST_SL100, frost_sl100_sample)                                                      \
     M(sd1, FROST_SD1, frost_sd1_sample)                                                            \
@@ -370,7 +379,7 @@ static inline __attribute__((always_inline)) uint8_t *frost_ovl_at(unsigned offs
     M(grain, FROST_GRAIN, frost_grain_sample)                                                      \
     M(pad, FROST_PAD, frost_pad_sample)                                                            \
     M(harmny, FROST_HARMNY, frost_harmny_sample)                                                   \
-    M(basseq, FROST_BASSEQ, frost_basseq_sample)
+    M(parametric_eq, FROST_PARAMETRIC_EQ, frost_parametric_eq_sample)
 /* 2026-12-20 (ring parts, effects/delay/delay.h FROST_RING_PARTS): the tail delays' kernels with
  * the tail path, and CLEARCOAT's, VERBITY2's, SHIMMER's and REVERSE's that leave them room, after
  * every other module. A chain loads one of them instead of the type's own module only while a tail
@@ -448,6 +457,7 @@ typedef struct {
     /* frost_ovl_loaded_inv goes on here: VARS does not grow */
     uint32_t loaded_inv_high[FROST_OVL_MASK_WORDS - 2u];
     uint16_t at[FROST_MODULE_CAPACITY]; /* pool offset of each placed module */
+    uint8_t reserved[6];                /* Preserve the pinned size of the planner cache. */
     FrostMeterHeld meter; /* the level meters' held peaks (frost_meter_held). Was uint32_t
                            * unused[2], which keeps preset_transfer and all after it,
                            * frost_ovl_pool2 included, in place: 2026-12-16 was 72; the 280 bytes
@@ -584,6 +594,13 @@ FROST_GAP_OR() FROST_COLD int frost_ovl_fits(const unsigned *types)
  * the type's sample entry, so its loaded copy is at the loaded sample entry plus the
  * same distance. Dsp-data flash (runs once per route change; DSP code flash is full). */
 #define FROST_OVL_BLOCKS(B)                                                                        \
+    B(FROST_EQ, frost_ge3_sample, frost_ge3_block)                                                 \
+    B(FROST_PARAMETRIC_EQ, frost_parametric_eq_sample, frost_parametric_eq_block)                  \
+    B(FROST_GE5, frost_ge5_sample, frost_ge5_block)                                                \
+    B(FROST_GE7, frost_ge7_sample, frost_ge7_block)                                                \
+    B(FROST_PEQ1, frost_peq1_sample, frost_peq1_block)                                             \
+    B(FROST_PEQ2, frost_peq2_sample, frost_peq2_block)                                             \
+    B(FROST_LH_SHELF, frost_lh_shelf_sample, frost_lh_shelf_block)                                 \
     B(FROST_DELUXE, frost_amphead_sample, frost_amphead_block)                                     \
     B(FROST_JCM800, frost_amplead_sample, frost_amplead_block)                                     \
     B(FROST_BD2, frost_bd2_sample, frost_bd2_block)                                                \
@@ -595,7 +612,7 @@ FROST_GAP_OR() FROST_COLD int frost_ovl_fits(const unsigned *types)
     B(FROST_DD3, frost_dd3_sample, frost_dd3_block)                                                \
     B(FROST_GE9, frost_ge9_sample, frost_ge9_block)                                                \
     B(FROST_OCD, frost_ocd_sample, frost_ocd_block)                                                \
-    B(FROST_CALI_EQ, frost_cali_eq_sample, frost_cali_eq_block)                                    \
+    B(FROST_CALI_EQ, frost_cali_eq_alias_sample, frost_cali_eq_alias_block)                        \
     B(FROST_SD1, frost_sd1_sample, frost_sd1_block)                                                \
     B(FROST_MT2, frost_mt2_sample, frost_mt2_block)                                                \
     B(FROST_HM2, frost_hm2_sample, frost_hm2_block)                                                \
@@ -668,7 +685,7 @@ FROST_GAP_OR() FROST_COLD int frost_ovl_fits(const unsigned *types)
     B(FROST_GRAIN, frost_grain_sample, frost_grain_block)                                          \
     B(FROST_PAD, frost_pad_sample, frost_pad_block)                                                \
     B(FROST_HARMNY, frost_harmny_sample, frost_harmny_block)                                       \
-    B(FROST_BASSEQ, frost_basseq_sample, frost_basseq_block)                                       \
+    B(FROST_BASSEQ, frost_basseq_alias_sample, frost_basseq_alias_block)                           \
     B(FROST_DYNACOMP, frost_dynacomp_sample, frost_dynacomp_block)                                 \
     B(FROST_COMPPLUS, frost_compplus_sample, frost_compplus_block)                                 \
     B(FROST_NS2, frost_ns2_sample, frost_ns2_block)                                                \
@@ -745,6 +762,9 @@ typedef struct {
 #define FROST_OVL_COPYING 1u
 #define FROST_OVL_PLAN_PENDING 2u
 #define FROST_OVL_MAP_PENDING 3u
+#define FROST_OVL_PREPARE_PENDING                                                                  \
+    4u /* copied: frost_route_prepare is still to run. Stays set after a copy made all at once,    \
+          where nothing asks */
 static FrostOvlCopy frost_ovl_copy FROST_RAM_TAIL;
 /* FROST_OVL_DEFER_*: what frost_ovl_load leaves to the steps */
 unsigned frost_ovl_defer FROST_RAM_TAIL;
@@ -832,8 +852,9 @@ FROST_XCODE_TAIL FROST_COLD __attribute__((noinline)) unsigned frost_ovl_copy_st
         c->offset = 0;
     }
     if (c->active) {
-        c->active = 0;
+        c->active = FROST_OVL_PREPARE_PENDING;
         __asm__ volatile("dsb\nisb" ::: "memory");
+        return 1;
     }
     return 0;
 }
@@ -2064,11 +2085,17 @@ frost_quick_clear_flash_gap(void)
  * frost_ovl_copy_step hands over while one is pending: one part a block;
  * budget 0 only reports. Then the copy steps follow. Appended last in dsp-data
  * flash and called through FROST_FAR, so no existing address or call moves. */
+void frost_route_prepare(void);
 FROST_XCODE_AFTER_RODATA FROST_NOINLINE FROST_COLD unsigned frost_route_commit_step(unsigned budget)
 {
     FrostOvlCopy *c = &frost_ovl_copy;
     if (!budget) {
         return 1u;
+    }
+    if (c->active == FROST_OVL_PREPARE_PENDING) {
+        c->active = 0;
+        FROST_FAR(frost_route_prepare)();
+        return 0;
     }
     if (c->active == FROST_OVL_PLAN_PENDING) {
         /* An unchanged module set returns before the map: nothing to copy. */
@@ -2076,7 +2103,10 @@ FROST_XCODE_AFTER_RODATA FROST_NOINLINE FROST_COLD unsigned frost_route_commit_s
         frost_ovl_defer = FROST_OVL_DEFER_MAP;
         FROST_FAR(frost_ovl_plan_load)(&frost_chain);
         frost_ovl_defer = 0;
-        return c->active != 0;
+        if (!c->active) {
+            c->active = FROST_OVL_PREPARE_PENDING;
+        }
+        return 1u;
     }
     c->active = 0;
     frost_ovl_defer = FROST_OVL_DEFER_COPY;
@@ -2084,7 +2114,10 @@ FROST_XCODE_AFTER_RODATA FROST_NOINLINE FROST_COLD unsigned frost_route_commit_s
     FROST_FAR(frost_ovl_copy_start)();
     frost_ovl_defer = 0;
     __asm__ volatile("dsb\nisb" ::: "memory");
-    return FROST_FAR(frost_ovl_copy_step)(0u);
+    if (!FROST_FAR(frost_ovl_copy_step)(0u)) {
+        c->active = FROST_OVL_PREPARE_PENDING;
+    }
+    return 1u;
 }
 #endif
 /* Tuner on: the chain stands still, so a route change (an effect changed or moved from the website)
@@ -2121,3 +2154,24 @@ FROST_XCODE_AFTER_RODATA FROST_NOINLINE void frost_tuner_work(const float *dry, 
         frost_tuner_block(&frost_tuner, dry, GP5_BLOCK);
     }
 }
+#ifdef FROST_OVERLAYS
+/* The last silent block of a route change. It reads what the start of each effect's block reads
+ * from flash (instance_settled, the effect table, its parameters), which the steps before pushed
+ * out of the flash cache. Without it the first effect of the chain paid for all of that in the
+ * first block: up to 15,000 cycles, depending on where the code lay, and heavy presets missed that
+ * block (2026-12-29, pedal). Last in dsp-data flash and called through FROST_FAR, so no other
+ * function moves. */
+FROST_XCODE_AFTER_RODATA FROST_NOINLINE FROST_COLD void frost_route_prepare(void)
+{
+    unsigned i;
+    volatile int read;
+    for (i = 0; i < FROST_SLOTS; ++i) {
+        const FrostInstance *s = &frost_chain.slots[i];
+        const FrostEffect *d = FROST_FAR(frost_effect_find)(s->type);
+        if (d) {
+            read = FROST_FAR(instance_settled)(s, d);
+            (void)read;
+        }
+    }
+}
+#endif

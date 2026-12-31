@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { detectFrost } from '../../web/onboarding.js';
+import { detectFrost, showEqNews } from '../../web/onboarding.js';
 import { buildSysex, parseSysex } from '../../web/pedal.js';
 
 function fixture({ permission = 'granted', firmware = 'frost', name = 'GP-5 Open FW', connected = true } = {}) {
@@ -49,4 +49,11 @@ assert.equal(await detectFrost(changed.nav, () => idle), false);
 assert.deepEqual(changed.calls, [], 'do not probe if an operation started while checking permission');
 assert.equal(await detectFrost({}), false);
 assert.equal(await detectFrost({ requestMIDIAccess() {}, permissions: { query: async () => { throw Error('unsupported descriptor'); } } }), false);
+// The EQ popup: once in a browser, one at a time, and again if the page was closed before it was read.
+const kept = new Map(), storage = { getItem: k => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) };
+let shown = 0, close; const show = (title, lines, ok, options) => { shown++; assert.ok(title && ok && options.notice && lines.length === 3); return new Promise(done => { close = done; }); };
+const first = showEqNews(storage, show), second = showEqNews(storage, show);
+assert.equal(shown, 1, 'a second refresh waits for the popup on screen'); assert.equal(kept.size, 0, 'not remembered before it is closed');
+close(true); assert.equal(await first, true); assert.equal(await second, true); assert.equal(kept.size, 1);
+assert.equal(await showEqNews(storage, show), false); assert.equal(shown, 1);
 console.log('Read-only Frost detection: permission, identity, timeout, disconnect and busy checks passed (host mocks).');

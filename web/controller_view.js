@@ -3,10 +3,10 @@
 // any effect, presets, raw MIDI), write it into the controller (it keeps the setup when plugged straight into the GP-5
 // by its USB HOST port), watch each press light its switch and, while both are on this computer, pass the presses on
 // to the GP-5.
-import { CHOC, SWITCH_MIDI_BYTES, SWITCH_NAMES, SINGLE, ALTERNATE, HOLD, REPEAT, SHORT_LONG, KINDS, QUICK, QUICK_DEFAULTS, quickSetup, recognize, toMessage, setupOfRecord, recordOfSetup, parseRecord, buildRecord, describe, switchFor, recordAddress, recordAddress010, checkMidiPrefix010, pedalValue, usesRawValues, choiceValue, ChocolateLink, SimulatedChocolate, GESTURE_KINDS, gestureRecord, gesturesOf, actionOfQuick, describeAction, PairGate } from './chocolate.js?v=1.21.22';
-import { loadCatalog, formatValue } from './live.js?v=1.21.22';
-import { Tour } from './tour.js?v=1.21.22';
-import { keepName } from './i18n.js?v=1.21.22';
+import { CHOC, SWITCH_MIDI_BYTES, SWITCH_NAMES, SINGLE, ALTERNATE, HOLD, REPEAT, SHORT_LONG, KINDS, QUICK, QUICK_DEFAULTS, quickSetup, recognize, toMessage, setupOfRecord, recordOfSetup, parseRecord, buildRecord, describe, switchFor, recordAddress, recordAddress010, checkMidiPrefix010, pedalValue, usesRawValues, choiceValue, ChocolateLink, SimulatedChocolate, GESTURE_KINDS, gestureRecord, gesturesOf, actionOfQuick, describeAction, PairGate } from './chocolate.js?v=1.21.24';
+import { loadCatalog, formatValue } from './live.js?v=1.21.24';
+import { Tour } from './tour.js?v=1.21.24';
+import { keepName } from './i18n.js?v=1.21.24';
 
 // Pairs offered on this page (p: footswitches p and p+1 together). The Chocolate Plus keeps A+B and C+D for itself (its
 // E and F keys, which change its group) and sends nothing for them, so only B+C reaches Frost.
@@ -49,11 +49,14 @@ const MODES = { [ALTERNATE]: ['Alternate: 1st press, 2nd press', '1st press', '2
 // The names are the pedal's own menu words, so they are not translated.
 const LED_ON = [['MINT', '#3cf0b4'], ['GREEN', '#00ff00'], ['BLUE', '#0030ff'], ['ICE', '#30b0ff'], ['PURPLE', '#9000ff'], ['PINK', '#ff1880'], ['RED', '#ff0000'], ['ORANGE', '#ff4800'], ['YELLOW', '#ffd000'], ['WHITE', '#e0ffff'], ['EFFECT', null]];
 const LED_OFF = [['DIM RED', '#5c0a0a'], ['DARK', '#05070a'], ['DIM BLUE', '#0a1838'], ['DIM WHITE', '#3a3a3a'], ['DIM EFFECT', null]];
-const SWITCH_ART = '<svg class="fsart" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47" fill="url(#ctl-nut)"/><circle cx="50" cy="50" r="40" fill="none" stroke="var(--ctl-edge)" stroke-width="1.5" stroke-dasharray="3 4"/><circle cx="50" cy="50" r="33" fill="url(#ctl-ring)"/><circle cx="50" cy="50" r="25" fill="url(#ctl-cap)"/><ellipse cx="43" cy="40" rx="11" ry="6" fill="#ffffff30"/></svg>';
+const SWITCH_ART = '<svg class="fsart" viewBox="0 0 100 100" aria-hidden="true"><g class="vr-ctl-original"><circle cx="50" cy="50" r="47" fill="url(#ctl-nut)"/><circle cx="50" cy="50" r="40" fill="none" stroke="var(--ctl-edge)" stroke-width="1.5" stroke-dasharray="3 4"/><circle cx="50" cy="50" r="33" fill="url(#ctl-ring)"/><circle cx="50" cy="50" r="25" fill="url(#ctl-cap)"/><ellipse cx="43" cy="40" rx="11" ry="6" fill="#ffffff30"/></g><g class="vr-ctl-metal"><circle cx="50" cy="50" r="48" fill="#141515"/><circle cx="50" cy="50" r="43" fill="url(#vr-choc-washer)" stroke="#f3f3f0" stroke-width="1.2"/><path d="M25 11H75L94 50 75 89H25L6 50Z" fill="url(#vr-choc-nut)" stroke="#777" stroke-width="1.5"/><path d="M28 15H72L88 50 72 85H28L12 50Z" fill="none" stroke="#f7f7f5" stroke-width="2"/><circle cx="50" cy="50" r="33" fill="url(#vr-choc-washer)" stroke="#777" stroke-width="2"/><circle cx="50" cy="50" r="27" fill="url(#vr-choc-cap)" stroke="#666" stroke-width="1.5"/><circle cx="50" cy="50" r="23" fill="none" stroke="#fff" stroke-opacity=".6"/></g></svg>';
 const DEFS = '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>'
   + '<radialGradient id="ctl-nut" cx="40%" cy="35%"><stop offset="0" stop-color="var(--ctl-metal1)"/><stop offset="1" stop-color="var(--ctl-metal3)"/></radialGradient>'
   + '<radialGradient id="ctl-ring" cx="50%" cy="40%"><stop offset="0" stop-color="var(--ctl-metal3)"/><stop offset="1" stop-color="var(--ctl-metal2)"/></radialGradient>'
   + '<radialGradient id="ctl-cap" cx="38%" cy="32%"><stop offset="0" stop-color="var(--ctl-metal1)"/><stop offset=".7" stop-color="var(--ctl-metal2)"/><stop offset="1" stop-color="var(--ctl-metal3)"/></radialGradient>'
+  + '<linearGradient id="vr-choc-washer" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f6f6f5"/><stop offset=".28" stop-color="#999"/><stop offset=".52" stop-color="#fff"/><stop offset=".75" stop-color="#686968"/><stop offset="1" stop-color="#ddd"/></linearGradient>'
+  + '<linearGradient id="vr-choc-nut" x1="0" y1="0" x2="1" y2=".8"><stop stop-color="#fff"/><stop offset=".2" stop-color="#d2d2cf"/><stop offset=".45" stop-color="#777976"/><stop offset=".65" stop-color="#f4f4f2"/><stop offset="1" stop-color="#939490"/></linearGradient>'
+  + '<radialGradient id="vr-choc-cap" cx=".34" cy=".27" r=".9"><stop stop-color="#fff"/><stop offset=".6" stop-color="#f5f5f2"/><stop offset=".89" stop-color="#c8c8c7"/><stop offset="1" stop-color="#aaa"/></radialGradient>'
   + '</defs></svg>';
 
 function select(options, value, onchange) {
@@ -98,7 +101,13 @@ export class ControllerView {
       <div class="ctlstage">
         <div class="ctlbody">
           <div class="ctlback" aria-hidden="true"><span>USB</span><span>USB HOST</span><span class="ctlswitch"><b>H</b> · <b>U</b></span></div>
-          <div class="ctlrow" role="group" aria-label="Footswitches" data-role="row"></div>
+          <div class="ctlrow" role="group" aria-label="Footswitches" data-role="row">
+            <div class="vr-ctl-print" aria-hidden="true"><span class="vr-ctl-power">U O H</span><span class="vr-ctl-usb">USB</span><span class="vr-ctl-host">HOST</span><span class="vr-ctl-battery"></span><span class="vr-ctl-wireless"></span><span class="vr-ctl-brand">Chocolate Plus</span><span class="vr-ctl-pedal">PEDAL</span><span class="vr-ctl-maker">M-VAVE</span></div>
+            <div class="vr-ctl-screen" aria-hidden="true"><span data-role="vr-display">···</span><svg viewBox="0 0 52 29" focusable="false" aria-hidden="true">${[0,1,2].map(i => `<g transform="translate(${2+16*i} 1) skewX(-6)" data-digit="${i}">${['M4 2H13','M14 4V12','M14 16V24','M4 26H13','M3 16V24','M3 4V12','M4 14H13'].map((d,k) => `<path data-segment="${k}" d="${d}"/>`).join('')}</g>`).join('')}</svg></div>
+            <span class="vr-ctl-combo vr-ctl-e" aria-hidden="true">E</span>
+            <span class="vr-ctl-combo vr-ctl-f" aria-hidden="true">F</span>
+          </div>
+          <p class="vr-ctl-caption">Display preview · selected editing group, not live hardware readout</p>
           <div class="ctlpairs" role="group" aria-label="Two footswitches together" data-role="pairs"></div>
           <div class="ctlname" data-role="name">Chocolate Plus</div>
         </div>
@@ -531,6 +540,13 @@ export class ControllerView {
   render() {
     if (!this.root.querySelector('.ctlfs')) return;              // still being built
     const on = !!this.records;
+    const display = on ? String(this.group + 1).padStart(3,'0') : '···';
+    this.q('vr-display').textContent = display;
+    const segments = ['012345','12','01346','01236','1256','02356','023456','012','0123456','012356'];
+    this.root.querySelectorAll('.vr-ctl-screen [data-digit]').forEach((digit, i) => {
+      const active = segments[Number(display[i])] || '';
+      digit.querySelectorAll('[data-segment]').forEach(path => path.classList.toggle('active', active.includes(path.dataset.segment)));
+    });
     this.status();
     this.root.querySelectorAll('.ctlfs').forEach((b, i) => {
       const [plate, sub, own] = on ? this.plate(i) : ['—', ''];

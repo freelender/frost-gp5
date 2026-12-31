@@ -6,21 +6,19 @@
  * on the DSP meter); the budget keeps room for the work outside the effects
  * (~30-40k: audio I/O, IR link, line stage), knob-edit commands and route fades.
  *
- * Estimate = FROST_LOAD_BASE_CYCLES + sum of the per-type costs of every
- * non-empty slot (bypassed slots included: they can be switched on later).
- * Costs are the slot-load meter maxima measured on the pedal, each type alone
- * with default settings, rounded up to 100 cycles: the larger of the silent
- * sweep (2026-11-23, build 32h) and a sweep WHILE PLAYING (2026-11-24, build
- * 32v; reverbs and delays cost more with a signal). SPACE is costed per MODE
- * (frost_load_rv6_mode): a preset uses its stored mode, a route change the
- * slot's current mode, and a MODE edit is refused when the new mode would not
- * fit (frost_slots_apply). Checked against the pedal while playing:
- *   SCREAM UK-800 IR DIGI SPACE(mode 2)  274,100  measured 272-278k, late blocks (refused now)
- *   BOOST  UK-800 IR DIGI SPACE(mode 2)  248,000  (factory Singing Lead since beta.10)
- * UK-800/CALI/BROWN re-measured silent after the tightening (2026-11-24,
- * candidate amp1): 81,674 each; their cost does not depend on the signal.
- * Re-measure when an effect's cost changes
- * (each effect alone on the pedal with the slot-load meter, while playing). */
+ * Estimate = FROST_LOAD_BASE_CYCLES (+ FROST_LOAD_GLOBAL_EQ_CYCLES while Global EQ is on) + sum of
+ * the per-type costs of every non-empty slot (bypassed slots included: they can be switched on
+ * later). Costs are the slot-load meter maxima measured on the pedal, each type alone with default
+ * settings, rounded up to 100 cycles: the larger of the silent sweep (2026-11-23, build 32h) and a
+ * sweep WHILE PLAYING (2026-11-24, build 32v; reverbs and delays cost more with a signal). SPACE is
+ * costed per MODE (frost_load_rv6_mode): a preset uses its stored mode, a route change the slot's
+ * current mode, and a MODE edit is refused when the new mode would not fit (frost_slots_apply).
+ * Checked against the pedal while playing: SCREAM UK-800 IR DIGI SPACE(mode 2)  274,100  measured
+ * 272-278k, late blocks (refused now) BOOST  UK-800 IR DIGI SPACE(mode 2)  248,000  (factory
+ * Singing Lead since beta.10) UK-800/CALI/BROWN re-measured silent after the tightening
+ * (2026-11-24, candidate amp1): 81,674 each; their cost does not depend on the signal. Re-measure
+ * when an effect's cost changes (each effect alone on the pedal with the slot-load meter, while
+ * playing). */
 #include "engine/metadata.h"
 #include "engine/hot_code.h"
 /* Tables and estimator keep their original dsp-data flash placement. Overlay
@@ -115,9 +113,6 @@ static uint16_t
     frost_load_cost_ram[FROST_EFFECT_CAPACITY] FROST_RAM_TAIL; /* this one and the ones below:
                                                                   FROST_LOAD_HUNDREDS */
 static uint32_t frost_load_rv6_ram[4] FROST_RAM_TAIL;
-/* Unused. Keeps the tables after it and frost_ovl_pool2 at their addresses (tools/prepare_gp5.py
- * checks the pool). */
-__attribute__((used)) static uint32_t frost_load_spare[2] FROST_RAM_TAIL;
 static uint32_t frost_load_shimmer_ram[2] FROST_RAM_TAIL;
 static uint32_t frost_load_reverb_ram[2] FROST_RAM_TAIL;
 static uint32_t frost_load_reverse_ram[2] FROST_RAM_TAIL;
@@ -126,7 +121,16 @@ static uint32_t frost_load_verbity2_ram[2] FROST_RAM_TAIL;
 static uint32_t frost_load_lofi_ram[2] FROST_RAM_TAIL;
 static uint32_t frost_load_clearcoat_ram[2] FROST_RAM_TAIL;
 static uint32_t frost_load_dualecho_ram[2] FROST_RAM_TAIL;
+/* The empty chain's cost, with Global EQ's while that is on. It takes the cost table's last place,
+ * which no effect has, so no pinned address moves. */
+typedef char FrostLoadBasePlace[(FROST_EFFECTS < FROST_EFFECT_CAPACITY) ? 1 : -1];
+#define frost_load_base_ram frost_load_cost_ram[FROST_EFFECT_CAPACITY - 1u]
+#else
+static uint16_t frost_load_base_ram = FROST_LOAD_HUNDREDS(FROST_LOAD_BASE_CYCLES);
 #endif
+#define frost_load_global_eq_set(on)                                                               \
+    ((void)(frost_load_base_ram = (uint16_t)FROST_LOAD_HUNDREDS(                                   \
+                FROST_LOAD_BASE_CYCLES + ((on) ? FROST_LOAD_GLOBAL_EQ_CYCLES : 0u))))
 /* Cost, in hundreds of cycles, of type at mode (FROST_LOAD_MODE_UNKNOWN or out of range = the
  * table's default). In the cold tail with frost_load_mode_param (FROST_LOAD_LOOKUP): outlining it
  * in DSP .text shifted the boot layout. */
@@ -198,7 +202,7 @@ uint32_t frost_load_estimate_modes(const unsigned *types, const unsigned *modes)
 FROST_LARGE_ONLY uint32_t frost_load_estimate_modes(const unsigned *types, const unsigned *modes)
 {
     unsigned i;
-    uint32_t sum = FROST_LOAD_HUNDREDS(FROST_LOAD_BASE_CYCLES);
+    uint32_t sum = frost_load_base_ram;
     for (i = 0; i < FROST_SLOTS; ++i) {
         if (types[i] < FROST_EFFECTS) {
             sum += frost_load_mode_cost(types[i], modes ? modes[i] : FROST_LOAD_MODE_UNKNOWN);

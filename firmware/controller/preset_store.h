@@ -493,6 +493,7 @@ static void store_write_cabs(const uint32_t *w, unsigned nam_cab, unsigned ir_ca
         refs[0] = (uint16_t)nam_cab;
     }
 }
+#include "engine/graphic_eq.h"
 static int store_type_here(unsigned type)
 {
     unsigned i;
@@ -547,7 +548,15 @@ static int store_record_to_words(const uint8_t *rec, uint32_t *w)
             o1 = v.f;
             v.u = oc > 2 ? frost_wire_get32(s + 12) : 0;
             o2 = v.f;
-            if (type == FROST_LOWPASS) {
+            if (frost_graphic_alias(type) != type) {
+                float old[7];
+                for (j = 0; j < oc && j < 7u; ++j) {
+                    v.u = frost_wire_get32(s + 4 + 4 * j);
+                    old[j] = v.f;
+                }
+                mn = frost_graphic_alias_values(mp, old, oc);
+                type = frost_graphic_alias(type);
+            } else if (type == FROST_LOWPASS) {
                 type = FROST_HLPF;
                 mn = 6;
                 mp[0] = 20.0f;
@@ -613,10 +622,11 @@ static int store_record_to_words(const uint8_t *rec, uint32_t *w)
                     v.f = d->dsp[j].initial;
                 }
             } else {
-                v.u = j < s[3] && j < (store_rec_stride(rec) - 4u) / 4u
-                          ? frost_wire_get32(s + 4 + 4 * j)
+                const unsigned at = frost_graphic_stored(type, j);
+                v.u = at < s[3] && at < (store_rec_stride(rec) - 4u) / 4u
+                          ? frost_wire_get32(s + 4 + 4 * at)
                           : 0;
-                if (j >= s[3] || j >= (store_rec_stride(rec) - 4u) / 4u || v.f != v.f) {
+                if (at >= s[3] || at >= (store_rec_stride(rec) - 4u) / 4u || v.f != v.f) {
                     v.f = d->dsp[j].initial;
                 }
             }
@@ -676,7 +686,7 @@ store_words_to_record(const uint32_t *w, const char *name, const uint16_t *ir_re
         /* as many values as the effect has and the record has room for */
         s[3] = (uint8_t)(d ? STORE_AT_MOST(d->count, (store_rec_stride(rec) - 4u) / 4u) : 0);
         for (j = 0; d && j < d->count && j < (store_rec_stride(rec) - 4u) / 4u; ++j) {
-            frost_wire_put32(s + 4 + 4 * j,
+            frost_wire_put32(s + 4 + 4 * frost_graphic_stored(type, j),
                              j < 3 ? w[FROST_PW_PARAMS + 3 * i + j]
                                    : w[FROST_PW_IR + (FROST_PARAMETERS - 3u) * i + (j - 3)]);
         }

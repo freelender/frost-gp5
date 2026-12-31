@@ -17,9 +17,10 @@
     }
 #define FROST_HUMAN_EQ                                                                             \
     {                                                                                              \
-        {"BASS", "", 0, 100, 1, 50, 1, 0}, {"MID", "", 0, 100, 1, 50, 1, 0},                       \
+        {"INSTR", "", 0, 1, 1, 0, 1, frost_labels_instr}, {"LEVEL", "DB", -150, 150, 5, 0, 10, 0}, \
+            {"125", "DB", -150, 150, 5, 0, 10, 0}, {"1K", "DB", -150, 150, 5, 0, 10, 0},           \
         {                                                                                          \
-            "TREBLE", "", 0, 100, 1, 50, 1, 0                                                      \
+            "8K", "DB", -150, 150, 5, 0, 10, 0                                                     \
         }                                                                                          \
     }
 #define FROST_HUMAN_IR                                                                             \
@@ -66,6 +67,51 @@
             "QUALITY", "", 0, 1, 1, 0, 1, frost_labels_reverb_quality                              \
         }                                                                                          \
     }
+/* Three-band EQ retains the original preset and wire gain units. Use
+ * half-dB anchors on the controller, which has no floating-point libm. */
+static const float frost_eq_gain_steps[61] = {
+    1.7782794100e-01f, 1.8836490895e-01f, 1.9952623150e-01f, 2.1134890398e-01f, 2.2387211386e-01f,
+    2.3713737057e-01f, 2.5118864315e-01f, 2.6607250598e-01f, 2.8183829313e-01f, 2.9853826189e-01f,
+    3.1622776602e-01f, 3.3496543916e-01f, 3.5481338923e-01f, 3.7583740429e-01f, 3.9810717055e-01f,
+    4.2169650343e-01f, 4.4668359215e-01f, 4.7315125896e-01f, 5.0118723363e-01f, 5.3088444423e-01f,
+    5.6234132519e-01f, 5.9566214353e-01f, 6.3095734448e-01f, 6.6834391757e-01f, 7.0794578438e-01f,
+    7.4989420933e-01f, 7.9432823472e-01f, 8.4139514165e-01f, 8.9125093813e-01f, 9.4406087629e-01f,
+    1.0000000000e+00f, 1.0592537252e+00f, 1.1220184543e+00f, 1.1885022274e+00f, 1.2589254118e+00f,
+    1.3335214322e+00f, 1.4125375446e+00f, 1.4962356561e+00f, 1.5848931925e+00f, 1.6788040181e+00f,
+    1.7782794100e+00f, 1.8836490895e+00f, 1.9952623150e+00f, 2.1134890398e+00f, 2.2387211386e+00f,
+    2.3713737057e+00f, 2.5118864315e+00f, 2.6607250598e+00f, 2.8183829313e+00f, 2.9853826189e+00f,
+    3.1622776602e+00f, 3.3496543916e+00f, 3.5481338923e+00f, 3.7583740429e+00f, 3.9810717055e+00f,
+    4.2169650343e+00f, 4.4668359215e+00f, 4.7315125896e+00f, 5.0118723363e+00f, 5.3088444423e+00f,
+    5.6234132519e+00f};
+static inline float frost_eq_knob_gain(int knob)
+{
+    unsigned offset = (unsigned)(knob + 150);
+    unsigned i = offset / 5u;
+    float a = frost_eq_gain_steps[i];
+    return i == 60u ? a : a + (frost_eq_gain_steps[i + 1] - a) * ((float)(offset % 5u) * 0.2f);
+}
+static inline int frost_eq_gain_knob(float gain)
+{
+    unsigned low = 0;
+    unsigned high = 60;
+    if (!(gain > frost_eq_gain_steps[0])) {
+        return -150;
+    }
+    if (gain >= frost_eq_gain_steps[60]) {
+        return 150;
+    }
+    while (high - low > 1u) {
+        unsigned mid = (low + high) / 2u;
+        if (gain < frost_eq_gain_steps[mid]) {
+            high = mid;
+        } else {
+            low = mid;
+        }
+    }
+    float a = frost_eq_gain_steps[low];
+    float b = frost_eq_gain_steps[high];
+    return (int)(5.0f * (float)low + 5.0f * (gain - a) / (b - a) + 0.5f) - 150;
+}
 /* Threshold = 10^(-5 + 4 * knob/100). 0..100 spans -100..-20 dBFS
  * amplitude; one knob step is 0.8 dB. Constant data avoids controller libm. */
 static const float frost_gate_knob[101] = {

@@ -140,7 +140,7 @@ int main(int c, char **v)
                                     FROST_DYNACOMP,
                                     FROST_TS,
                                     FROST_NAM,
-                                    FROST_EQ,
+                                    FROST_PEQ1,
                                     FROST_CHORUS,
                                     FROST_DELAY,
                                     FROST_RV6};

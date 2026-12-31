@@ -640,7 +640,7 @@ API void ne_render_basseq_chunked(const float *x, float *l, float *r, unsigned n
     for (i = 0; i < n; i += chunk) {
         unsigned m = n - i < chunk ? n - i : chunk;
         frost_side_begin();
-        frost_basseq_block(&ne_instance.state, x + i, l + i, m, ne_instance.current, 0);
+        frost_basseq_alias_block(&ne_instance.state, x + i, l + i, m, ne_instance.current, 0);
         for (k = 0; k < m; ++k) {
             float v = frost_side_used ? frost_side[k] : 0.0f;
             r[i + k] = l[i + k] - v;

@@ -58,7 +58,7 @@ class SlotProtocolTests(unittest.TestCase):
     def test_byte_contract_and_default_snapshot(self):
         payload=request(id=0x12345678)
         self.assertEqual(payload[:16],bytes.fromhex('407f2400010000007856341200000000'))
-        for slot,type,count in ((0,0,2),(1,1,1),(2,2,3),(3,3,3),(4,EMPTY,0),(5,EMPTY,0)):
+        for slot,type,count in ((0,0,2),(1,1,1),(2,2,5),(3,3,3),(4,EMPTY,0),(5,EMPTY,0)):
             reply=self.snapshot(slot)
             self.assertEqual((reply['status'],reply['revision'],reply['type'],reply['count']),(OK,1,type,count))
             self.assertEqual(reply['values'][count:],[0.]*(3-count))
@@ -169,10 +169,10 @@ class SlotProtocolTests(unittest.TestCase):
 
     def test_all_registered_parameter_types_and_enable_snapshots(self):
         for id,(slot,type,param,value) in enumerate(((0,0,0,1.7),(1,1,0,.025),
-                (2,2,0,.5),(2,2,1,1.6),(2,2,2,.2),(3,3,0,.7)),start=10):
+                (2,2,0,1.),(2,2,1,-1.6),(2,2,2,.5),(2,2,3,1.6),(2,2,4,.2),(3,3,0,.7)),start=10):
             r=self.write(id=id,slot=slot,type=type,parameter=param,value=bits(value))
             self.assertEqual(r['status'],OK)
-            self.assertEqual(r['values'][param],ct.c_float(value).value)
+            if param < 3: self.assertEqual(r['values'][param],ct.c_float(value).value)
         for slot in range(4):
             r=self.write(id=20+slot,slot=slot,type=slot,op=ENABLE,parameter=UNUSED,value=0)
             self.assertEqual((r['status'],r['enabled']),(OK,0))
@@ -213,7 +213,7 @@ class SlotProtocolTests(unittest.TestCase):
         final=self.snapshot();self.assertEqual((final['status'],final['revision'],final['type']),(OK,3,2))
         self.assertEqual(self.send(payload)['status'],STALE)
         self.assertEqual(self.write(id=8,value=bits(1.5))['status'],WRONG_TYPE)
-        self.assertEqual(self.write(id=9,type=2,value=bits(1.5))['status'],OK)
+        self.assertEqual(self.write(id=9,type=2,parameter=2,value=bits(1.5))['status'],OK)
 
     def test_invalid_native_route_preserves_revision_and_replay(self):
         payload=request(id=7,op=PARAMETER,revision=1,type=0,parameter=0,value=bits(2.))

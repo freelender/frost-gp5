@@ -303,7 +303,7 @@ static FrostBlockFn blk_entry(unsigned type)
     case FROST_GE9:
         return frost_ge9_block;
     case FROST_BASSEQ:
-        return frost_basseq_block;
+        return frost_basseq_alias_block;
     case FROST_OCD:
         return frost_ocd_block;
     case FROST_MT2:
@@ -353,7 +353,7 @@ static FrostBlockFn blk_entry(unsigned type)
     case FROST_SD1:
         return frost_sd1_block;
     case FROST_CALI_EQ:
-        return frost_cali_eq_block;
+        return frost_cali_eq_alias_block;
     case FROST_DYNACOMP:
         return frost_dynacomp_block;
     case FROST_COMPPLUS:
@@ -366,6 +366,22 @@ static FrostBlockFn blk_entry(unsigned type)
         return frost_crusher_block;
     case FROST_BASS:
         return frost_bass_block;
+    case FROST_EQ:
+        return frost_ge3_block;
+    case FROST_HLPF:
+        return frost_hlpf_block;
+    case FROST_PARAMETRIC_EQ:
+        return frost_parametric_eq_block;
+    case FROST_GE5:
+        return frost_ge5_block;
+    case FROST_GE7:
+        return frost_ge7_block;
+    case FROST_PEQ1:
+        return frost_peq1_block;
+    case FROST_PEQ2:
+        return frost_peq2_block;
+    case FROST_LH_SHELF:
+        return frost_lh_shelf_block;
     case FROST_PINGPONG:
         return frost_pingpong_block;
     default:
@@ -480,7 +496,6 @@ static int blk_has_ref(unsigned type)
     case FROST_HARMTREM:
     case FROST_SWELL:
     case FROST_SD1:
-    case FROST_CALI_EQ:
         return 1;
     case FROST_DYNACOMP:
     case FROST_COMPPLUS:
@@ -522,8 +537,6 @@ static float blk_ref(unsigned type, FrostEffectState *s, float x, const float *p
         return ref_harmtrem_sample((FrostHarmTrem *)s, x, p);
     case FROST_SD1:
         return ref_sd1_sample((FrostDrive2 *)s, x, p);
-    case FROST_CALI_EQ:
-        return ref_cali_eq_sample((FrostCaliEq *)s, x, p);
     case FROST_DYNACOMP:
         return ref_dynacomp_sample((FrostDynaComp *)s, x, p);
     case FROST_COMPPLUS:
@@ -590,10 +603,9 @@ API int lib_block_reference_matches(unsigned type, unsigned total, unsigned seed
                 if (p[j] > q->maximum) {
                     p[j] = q->maximum;
                 }
-                if (!strcmp(q->name, "INSTR") && type != FROST_SD1 && type != FROST_CALI_EQ &&
-                    type != FROST_DYNACOMP) {
+                if (!strcmp(q->name, "INSTR") && type != FROST_SD1 && type != FROST_DYNACOMP) {
                     p[j] = 0.0f; /* the older references are the GTR kernels from before INSTR
-                                    (SD1's and CALI EQ's have it) */
+                                    (SD1's and SQUASH's have it) */
                 }
             }
         }

@@ -30,6 +30,12 @@ frost_ovl_plan_init(void)
     for (i = FROST_RECTIFIER; i <= FROST_5150; ++i) {
         frost_ovl_plan_cache.index[i] = frost_ovl_plan_cache.index[FROST_JCM800];
     }
+    frost_ovl_plan_cache.index[FROST_EQ] = frost_ovl_plan_cache.index[FROST_PARAMETRIC_EQ];
+    for (i = FROST_GE5; i <= FROST_LH_SHELF; ++i) {
+        frost_ovl_plan_cache.index[i] = frost_ovl_plan_cache.index[FROST_PARAMETRIC_EQ];
+    }
+    frost_ovl_plan_cache.index[FROST_CALI_EQ] = frost_ovl_plan_cache.index[FROST_PARAMETRIC_EQ];
+    frost_ovl_plan_cache.index[FROST_BASSEQ] = frost_ovl_plan_cache.index[FROST_PARAMETRIC_EQ];
     frost_ovl_plan_cache.first = FROST_OVL_MODULE_COUNT;
 #if defined(FROST_LOAD_ADMIT) && defined(__arm__) && defined(GP5_FIRMWARE)
     /* Retain the original flash tables and their addresses. */
@@ -37,6 +43,7 @@ frost_ovl_plan_init(void)
         frost_load_cost_ram[i] =
             (uint16_t)FROST_LOAD_HUNDREDS(((const volatile uint32_t *)frost_load_cost)[i]);
     }
+    frost_load_global_eq_set(0);
     for (i = 0; i < 4u; ++i) {
         frost_load_rv6_ram[i] =
             FROST_LOAD_HUNDREDS(((const volatile uint32_t *)frost_load_rv6_mode)[i]);
@@ -306,6 +313,8 @@ FROST_XCODE_TAIL FROST_NOINLINE FROST_COLD void frost_ovl_plan_load(const void *
     frost_nam_block_kernel = 0;
     frost_amphead_block_kernel = 0;
     frost_sl100_block_kernel = 0;
+    frost_ovl_plan_cache.index[FROST_CALI_EQ] = frost_ovl_plan_cache.index[FROST_PARAMETRIC_EQ];
+    frost_ovl_plan_cache.index[FROST_BASSEQ] = frost_ovl_plan_cache.index[FROST_PARAMETRIC_EQ];
     frost_ovl_plan_cache.first = FROST_OVL_MODULE_COUNT;
     /* Keep: wanted modules already intact in the pool stay where they are; each new
      * one goes into the first free gap. Modules no longer wanted stay usable until a
@@ -458,6 +467,19 @@ FROST_XCODE_TAIL FROST_NOINLINE FROST_COLD void frost_ovl_plan_load(const void *
                 for (i = FROST_RECTIFIER; i <= FROST_5150; ++i) {
                     frost_ovl_kernel[i] = frost_ovl_kernel[o->type];
                 }
+            }
+            if (o->type == FROST_PARAMETRIC_EQ) {
+#define FROST_EQ_ALIAS(type, fn)                                                                   \
+    frost_ovl_kernel[type] = (FrostOvlKernel)((uintptr_t)at_pos + (uintptr_t)fn - start)
+                FROST_EQ_ALIAS(FROST_EQ, frost_ge3_sample);
+                FROST_EQ_ALIAS(FROST_GE5, frost_ge5_sample);
+                FROST_EQ_ALIAS(FROST_GE7, frost_ge7_sample);
+                FROST_EQ_ALIAS(FROST_PEQ1, frost_peq1_sample);
+                FROST_EQ_ALIAS(FROST_PEQ2, frost_peq2_sample);
+                FROST_EQ_ALIAS(FROST_LH_SHELF, frost_lh_shelf_sample);
+                FROST_EQ_ALIAS(FROST_CALI_EQ, frost_cali_eq_alias_sample);
+                FROST_EQ_ALIAS(FROST_BASSEQ, frost_basseq_alias_sample);
+#undef FROST_EQ_ALIAS
             }
             /* one amp block pointer: the clean block if ampheads is loaded (it hands lead voices to
              * ampleads), else the lead block */
