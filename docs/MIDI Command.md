@@ -626,6 +626,7 @@ For example, DELAY **2 MIX** is the third control, so use the **Param 2** row.
 
 | Effect label | Controls in order (pedal range or choices) |
 |---|---|
+| PLATE | **0 DECAY** (0–100); **1 TONE** (0–100); **2 MOD** (0–100); **3 MIX** (0–100); **4 PREDELAY** (0–200 ms); **5 TAIL** (OFF / ON) |
 | SPACE | **0 MIX** (0–100); **1 TONE** (0–100); **2 TIME** (0–100); **3 MODE** (ROOM / HALL / PLATE / MOD); **4 TAIL** (OFF / ON); **5 PREDELAY** (0–60 ms) |
 | SPRING | **0 DWELL** (0–100); **1 MIX** (0–100); **2 TONE** (0–100); **3 TAIL** (OFF / ON); **4 DECAY** (0–100) |
 | REVERB | **0 DECAY** (0–100); **1 TONE** (0–100); **2 MIX** (0–100); **3 QUALITY** (STD / HQ) |

@@ -196,6 +196,9 @@ static const char *const frost_labels_fz2[]={"BOOST","I","II"};
 #define FROST_LIB_PAD(X) FROST_SWITCH(X,"HOLD",1,0,frost_labels_onoff),FROST_KNOB(X,"RISE",25),FROST_KNOB(X,"FALL",40),FROST_KNOB(X,"TONE",65),FROST_KNOB(X,"LEVEL",60),FROST_SWITCH(X,"FOOT",2,1,frost_labels_freeze_foot),FROST_SWITCH(X,"STACK",1,0,frost_labels_onoff),FROST_SWITCH(X,"AUTO",1,1,frost_labels_onoff),FROST_KNOB(X,"SWEEP",40),FROST_KNOB(X,"SPEED",30)
 /* effects/harmny: KEY C..B, SCALE MAJ/MIN/DORIAN/MIXO/PENTA, VOICE 3RD UP/5TH UP/6TH UP/OCT UP/3RD DN/OCT DN, TRACK, MIX, LEVEL (50 = unity). */
 /* effects/basseq's bands, played by effects/parametric_eq. */
+/* effects/plate: the synthesis.guru PLATE. DECAY the loop gain, TONE its damping (1.5 .. 6 kHz), MOD the tank's
+ * allpass modulation (25 = the original), MIX (dry at unity to 50, then out; wet up to 1.4 x), PREDELAY 0 .. 200 ms. */
+#define FROST_LIB_PLATE(X) FROST_KNOB(X,"DECAY",60),FROST_KNOB(X,"TONE",55),FROST_KNOB(X,"MOD",25),FROST_KNOB(X,"MIX",30),X("PREDELAY","MS",0,200,1,0,1,0u,0),FROST_SWITCH(X,"TAIL",1,0,frost_labels_onoff)
 #define FROST_LIB_BASSEQ(X) FROST_BAND(X,"LEVEL"),FROST_BAND(X,"50"),FROST_BAND(X,"120"),FROST_BAND(X,"400"),FROST_BAND(X,"500"),FROST_BAND(X,"800"),FROST_BAND(X,"4.5K"),FROST_BAND(X,"10K")
 #define FROST_LIB_HARMNY(X) FROST_SWITCH(X,"KEY",11,0,frost_labels_harmny_key),FROST_SWITCH(X,"SCALE",4,0,frost_labels_harmny_scale),FROST_SWITCH(X,"VOICE",5,0,frost_labels_harmny_voice),FROST_KNOB(X,"TRACK",50),FROST_KNOB(X,"MIX",50),FROST_KNOB(X,"LEVEL",50)
 #define FROST_LIB_GRAIN(X) X("TIME","MS",20,FROST_MS_MAX(1000,918),1,300,1,0u,0),X("SIZE","MS",20,200,1,80,1,0u,0),FROST_SWITCH(X,"DENSITY",2,1,frost_labels_grain_density),FROST_SWITCH(X,"PITCH",3,1,frost_labels_grain_pitch),FROST_KNOB(X,"REVERSE",0),FROST_KNOB(X,"SPRAY",20),FROST_KNOB(X,"FEEDBACK",30),FROST_SWITCH(X,"QUALITY",1,0,frost_labels_grain_quality),FROST_KNOB(X,"MIX",50)
@@ -358,7 +361,7 @@ enum { FROST_CATEGORY_OVERDRIVE, FROST_CATEGORY_DISTORTION, FROST_CATEGORY_DELAY
     M(FROST_GE7,"EQ-7","7-BAND GRAPHIC EQ",FROST_LIB_GE7,FROST_CATEGORY_EQ) \
     M(FROST_PEQ1,"PEQ-1","1-BAND PARAMETRIC EQ",FROST_LIB_PEQ1,FROST_CATEGORY_EQ) \
     M(FROST_PEQ2,"PEQ-2","2-BAND PARAMETRIC EQ",FROST_LIB_PEQ2,FROST_CATEGORY_EQ) \
-    M(FROST_LH_SHELF,"LHSHELF","LOW/HIGH SHELF",FROST_LIB_LH_SHELF,FROST_CATEGORY_EQ)
+    M(FROST_LH_SHELF,"LHSHELF","LOW/HIGH SHELF",FROST_LIB_LH_SHELF,FROST_CATEGORY_EQ) M(FROST_PLATE,"PLATE","SG PLATE REVERB",FROST_LIB_PLATE,FROST_CATEGORY_REVERB)
 
 static inline unsigned frost_type_category(unsigned type)
 {

@@ -81,6 +81,7 @@ enum { FROST_GAIN, FROST_GATE, FROST_EQ, FROST_IR, FROST_OVERDRIVE, FROST_DELAY,
        FROST_PEQ1,
        FROST_PEQ2,
        FROST_LH_SHELF,
+       FROST_PLATE,     /* effects/plate: synthesis.guru plate reverb (Dattorro-style tank, delay ring before ANT DELAY's tail) */
        FROST_EFFECTS,
        FROST_EMPTY = 255, FROST_PARAMETERS = 10 };
 /* Room reserved in the DSP's RAM tables (2026-12-14): an effect or an overlay module more moves no address there.
@@ -128,7 +129,7 @@ FROST_META_INLINE unsigned frost_type_workspace(unsigned type)
 {
     switch(type){
     case FROST_IR:return FROST_WORKSPACE_IR;
-    case FROST_DELAY:case FROST_DD3:case FROST_DM2:case FROST_TAPE:case FROST_PINGPONG:case FROST_SHIMMER:case FROST_FREEZE:case FROST_REVERSE:case FROST_LOFI:case FROST_VERBITY2:case FROST_DUCKVERB:case FROST_CLEARCOAT:case FROST_DUALECHO:case FROST_TAPESTOP:case FROST_PITCHDLY:case FROST_HAVOC:case FROST_GRAIN:case FROST_PAD:return FROST_WORKSPACE_DELAY;
+    case FROST_DELAY:case FROST_DD3:case FROST_DM2:case FROST_TAPE:case FROST_PINGPONG:case FROST_SHIMMER:case FROST_FREEZE:case FROST_REVERSE:case FROST_LOFI:case FROST_VERBITY2:case FROST_DUCKVERB:case FROST_CLEARCOAT:case FROST_DUALECHO:case FROST_TAPESTOP:case FROST_PITCHDLY:case FROST_HAVOC:case FROST_GRAIN:case FROST_PAD:case FROST_PLATE:return FROST_WORKSPACE_DELAY;
     case FROST_CHORUS:case FROST_FLANGER:case FROST_CE2:case FROST_MISTRESS:case FROST_M117:case FROST_VB2:case FROST_POG:case FROST_DROP:case FROST_DOUBLER:case FROST_GLITCH:case FROST_RICOCHET:
     case FROST_NASTY:case FROST_ENSEMBLE:case FROST_FLUTTER:case FROST_WHAMMY:case FROST_HARMNY:
         return FROST_WORKSPACE_MODULATION;
@@ -149,7 +150,7 @@ FROST_META_INLINE unsigned frost_type_is_reverb(unsigned type)
 #define FROST_ANTDLY_OFF 18432u
 FROST_META_INLINE unsigned frost_antdly_partner_ok(unsigned type)
 {return type==FROST_SHIMMER || type==FROST_FREEZE || type==FROST_REVERSE || type==FROST_LOFI || type==FROST_DUCKVERB || type==FROST_PITCHDLY ||
-        type==FROST_PAD || type==FROST_HAVOC;}   /* 2026-12-24: PAD (17,006 words) and HAVOC (4,096) too */
+        type==FROST_PAD || type==FROST_HAVOC || type==FROST_PLATE;}   /* 2026-12-24: PAD (17,006 words) and HAVOC (4,096) too; PLATE (18,432) */
 /* 2026-12-20: tail delays. DIGI, TAPE, BBD and PING can run in the delay ring's free end beside one delay-class
  * owner that leaves room (the reverbs on the ring, FREEZE and PITCH DELAY). The owner keeps the ring's start and its
  * header (position, valid, rate); the tail delay keeps its position, fill count and resampler in its own slot state
@@ -190,6 +191,7 @@ FROST_META_INLINE unsigned frost_ring_room(unsigned owner)
     /* 2026-12-24: PAD and HAVOC outside the switch, whose lookup table (resident DSP flash) stays SHIMMER..PITCHDLY */
     if(owner>FROST_PITCHDLY)return owner==FROST_PAD?FROST_RING_ROOM(17006u,17006u,7u):
                                    owner==FROST_HAVOC?FROST_RING_ROOM(FROST_RING_HAVOC_WORDS,FROST_RING_HAVOC_WORDS,7u):
+                                   owner==FROST_PLATE?FROST_RING_ROOM(FROST_ANTDLY_OFF,FROST_ANTDLY_OFF,7u):   /* PLATE: effects/plate FROST_PLATE_WORDS */
                                    FROST_RING_ROOM(FROST_RING_WORDS,FROST_RING_WORDS,7u);
     switch(owner){
     case FROST_SHIMMER:return FROST_RING_ROOM(FROST_RING_SH_STD,18432u,6u);   /* QUALITY 0 STD, 1 HQ (2026-12-20: STD in 15,360) */

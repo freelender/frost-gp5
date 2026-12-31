@@ -30,7 +30,10 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA={
      58400, 29500, 33000, 71400, 22000,
      /* PEQ-3, EQ-5, EQ-7, PEQ-1, PEQ-2, LHSHELF.
       * Cortex-M4 emulator estimates with margin for flash and transitions. NOT pedal-measured. */
-     14000, 17500, 22000, 8000, 11000, 11500
+     14000, 17500, 22000, 8000, 11000, 11500,
+     60000   /* PLATE (123), NOT pedal-measured (2026-12-31): ARM emulator 25,700 instructions a block at the dearest
+              * settings (26,100 STEREO), scaled by the line through DUCKVERB and PAD (emulator against these pedal
+              * figures: 8,145 -> 25,500, 12,150 -> 33,000), about 58,400, rounded up. Measure on the pedal before release. */
 };
 /* NAM with its tone or cuts in use (type 33 in the table: all flat). Pedal 2026-12-23, NAM alone over the empty chain, median:
  * 11,012 flat, 15,394 tone, 15,622 both cuts, 20,015 everything. An earlier image measured 13,272 flat, so the table keeps

@@ -99,7 +99,7 @@ class NativeCatalogSizesTest(CatalogSizesTest):
         self.eq_aliases.update(int(t) for t, effect in self.catalog.items() if "alias" in effect or effect['short'] == 'BASSEQ')
 
     def test_native_catalog_keeps_the_legacy_ids(self):
-        self.assertEqual(set(self.catalog) - set(self.regular), {str(t) for t in range(117,123)})
+        self.assertEqual(set(self.catalog) - set(self.regular), {str(t) for t in range(117,124)})
 
 
 if __name__ == '__main__':
