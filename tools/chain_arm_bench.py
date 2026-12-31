@@ -122,9 +122,9 @@ def run(e,t,params,mode,warm=300,blocks=32,chain=None):
         out+=e.u.mem_read(e.sym['bench_out'],256)
     return sum(c)/len(c),bytes(out)
 def names():
-    t=(ROOT/'engine/metadata.h').read_text(encoding='utf-8');i=t.index('enum { FROST_GAIN');j=t.index('FROST_EFFECTS,',i)
+    t=(ROOT/'engine/metadata.h').read_text(encoding='utf-8');i=re.search(r'enum\s*\{(?=\s*FROST_GAIN\b)',t).end();j=t.index('FROST_EFFECTS,',i)
     out=[];v=0
-    for k in (x.strip() for x in re.sub(r'/\*.*?\*/','',t[i+6:j],flags=re.S).split(',')):
+    for k in (x.strip() for x in re.sub(r'/\*.*?\*/','',t[i:j],flags=re.S).split(',')):
         if not k:continue
         if '=' in k:k,val=(x.strip() for x in k.split('='));v=int(val)
         out.append((v,k[6:]));v+=1
