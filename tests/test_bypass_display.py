@@ -71,6 +71,32 @@ class BypassDisplayTests(unittest.TestCase):
   c=self.c;self.select();self.cc(127);c.ge_pump(50);self.assertEqual(c.ge_bypass_status(),2)
   self.cc(0);c.ge_pump(15);self.assertEqual(c.ge_bypass_status(),0)
   self.cc(127);c.ge_pump(15);self.assertEqual(c.ge_bypass_status(),1);self.assertEqual(c.ge_led(),0x01000000)
+ def test_true_reentry_requires_a_new_applied_route_reply(self):
+  c=self.c;self.select();c.ge_ana_mock(1,1);self.cc(127);c.ge_pump(15)
+  self.assertEqual(c.ge_bypass_status(),3)
+  self.cc(0)
+  for _ in range(5):
+   c.ge_pump(1)
+   if not c.ge_dsp_global_flags()&2:break
+  self.assertFalse(c.ge_dsp_global_flags()&2)
+  self.cc(127)
+  self.assertEqual(c.ge_bypass_status(),1)
+  self.assertEqual(c.ge_led(),0x01000000)
+  c.ge_pump(15);self.assertEqual(c.ge_bypass_status(),3);self.check_card(0)
+
+ def test_inflight_old_ack_cannot_confirm_new_engagement(self):
+  c=self.c;self.select();c.ge_ana_mock(1,1);self.cc(127);c.ge_pump(15)
+  self.assertEqual(c.ge_bypass_status(),3)
+  c.ge_advance(150)
+  self.assertEqual(c.ge_prepare(),28)
+  self.assertEqual(c.ge_prepared_word(0)&255,0x54)
+  self.cc(0);self.cc(127)
+  self.assertEqual(c.ge_bypass_status(),1)
+  c.ge_deliver() # reply to the poll prepared before this off/on interval
+  self.assertEqual(c.ge_bypass_status(),1)
+  self.assertEqual(c.ge_led(),0x01000000)
+  c.ge_pump(15);self.assertEqual(c.ge_bypass_status(),3)
+
  def test_old_dsp_explicit_ack_reports_digital_fallback(self):
   c=self.c;c.ge_init();c.ge_ana_mock(0,0);c.ge_pump(100)
   self.select();self.cc(127);c.ge_pump(50)

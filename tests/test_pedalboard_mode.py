@@ -50,6 +50,22 @@ class PedalboardTests(unittest.TestCase):
   self.select(b);c.ge_foot();self.assertEqual(c.ge_board_auto(),0)
   self.settle();self.route(1);self.assertEqual(sum(self.states()),0)
   c.ge_ana_mock(1,1);self.settle();self.assertEqual(c.ge_bypass_status(),3)
+ def test_auto_reentry_waits_for_new_route_ack(self):
+  c=self.c;self.all_off();self.mode();c.ge_ana_mock(1,1);self.settle()
+  self.assertEqual(c.ge_bypass_status(),3)
+  a=self.types()[0];self.select(a);c.ge_foot()
+  for _ in range(20):
+   c.ge_pump(1)
+   if not c.ge_board_auto() and not c.ge_dsp_global_flags()&2:break
+  self.route(0)
+  c.ge_foot()
+  for _ in range(20):
+   c.ge_pump(1)
+   if c.ge_board_auto():break
+  self.assertEqual(c.ge_board_auto(),1)
+  self.assertEqual(c.ge_bypass_status(),1)
+  self.assertEqual(c.ge_led(),0x01000000)
+  self.settle();self.route(1);self.assertEqual(c.ge_bypass_status(),3)
  def test_browsing_does_not_change_signal_or_preset(self):
   c=self.c;self.mode();before=self.states();bypass=c.ge_board_auto();preset=c.ge_current_preset()
   for _ in range(15):c.ge_turn(1);self.settle();self.assertEqual(before,self.states());self.route(bypass);self.assertEqual(c.ge_current_preset(),preset)

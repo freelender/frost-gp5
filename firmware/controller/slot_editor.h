@@ -775,6 +775,7 @@ static unsigned bypass_ui_intent(uint32_t now)
     if (key != bypass_ui_key) {
         bypass_ui_key = key;
         bypass_ui_since = now;
+        global_ana_invalidate_route(&global_client, now);
     }
     return key;
 }
@@ -791,7 +792,7 @@ static unsigned bypass_status(uint32_t now)
     unsigned unconfirmed = (uint32_t)(now - bypass_ui_since) >= BYPASS_UI_UNKNOWN_MS
                                ? BYPASS_UNKNOWN
                                : BYPASS_CHECKING;
-    if (!global_client.known || !(global_client.dsp_mode & FROST_GLOBAL_BYPASS)) {
+    if (!global_client.known || global_client.dsp_mode != global_output_flags()) {
         return unconfirmed;
     }
     /* Only a legacy status ACK establishes that this DSP lacks the extension.
@@ -800,8 +801,8 @@ static unsigned bypass_status(uint32_t now)
     if (global_client.ana_unsupported) {
         return BYPASS_DIGITAL;
     }
-    if (global_client.ana_known && global_client.ana_pref == globals.analog_bypass &&
-        !global_client.ana_applied &&
+    if (global_client.ana_route_valid && global_client.ana_known &&
+        global_client.ana_pref == globals.analog_bypass && !global_client.ana_applied &&
         (!globals.analog_bypass ||
          (uint32_t)(now - global_client.ana_time) < FROST_ANALOG_STALE_MS)) {
         if (intent == 2u && (uint32_t)(now - bypass_ui_since) < BYPASS_UI_SETTLE_MS) {
@@ -4335,6 +4336,7 @@ unsigned fw_editor_request(uint8_t *p)
 {
     midi_service();
     board_auto_service(gp5_ms());
+    (void)bypass_ui_intent(gp5_ms());
     unsigned old = preset_client.state;
     unsigned saving = capture_client.state;
     unsigned n;

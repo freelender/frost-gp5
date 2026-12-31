@@ -566,6 +566,9 @@ typedef struct {
     unsigned ana_known, ana_pref, ana_applied, ana_failed, ana_attempted, ana_supported,
         ana_unsupported;
     uint32_t ana_time, ana_next;
+    /* Route acknowledgement is separate from the confirmed preference used
+     * by automatic bypass. An in-flight poll cannot confirm a later intent. */
+    unsigned ana_route_valid, ana_request_current;
 } FrostGlobalClient;
 static void global_client_init(FrostGlobalClient *c, uint32_t now)
 {
@@ -587,6 +590,14 @@ static void global_client_init(FrostGlobalClient *c, uint32_t now)
     c->ana_known = c->ana_pref = c->ana_applied = c->ana_failed = c->ana_attempted =
         c->ana_supported = c->ana_unsupported = 0;
     c->ana_time = c->ana_next = now;
+    c->ana_route_valid = 0u;
+    c->ana_request_current = 0u;
+}
+static void global_ana_invalidate_route(FrostGlobalClient *c, uint32_t now)
+{
+    c->ana_route_valid = 0u;
+    c->ana_request_current = 0u;
+    c->ana_next = now;
 }
 static int global_client_base_wanted(const FrostGlobalClient *c)
 {
@@ -653,7 +664,7 @@ static int global_ana_due(const FrostGlobalClient *c, uint32_t now)
         return 0;
     }
     return !c->ana_known || c->ana_pref != globals.analog_bypass ||
-           (globals.analog_bypass && bypass_requested()) || c->ana_applied;
+           (bypass_requested() && (globals.analog_bypass || !c->ana_route_valid)) || c->ana_applied;
 }
 /* Discovery or a preference update while the normal DSP path is active
  * is background work: do not take the next slot from a queued parameter,
@@ -666,6 +677,8 @@ static int global_ana_urgent(const FrostGlobalClient *c, uint32_t now)
 static void global_ana_failed(FrostGlobalClient *c, uint32_t now)
 {
     c->ana_known = c->ana_applied = 0;
+    c->ana_route_valid = 0u;
+    c->ana_request_current = 0u;
     c->ana_failed = 1;
     c->ana_next = now + 1000u;
     c->state = GLB_IDLE;
@@ -674,7 +687,8 @@ static void global_ana_failed(FrostGlobalClient *c, uint32_t now)
 static unsigned global_ana_led(const FrostGlobalClient *c, uint32_t now)
 {
     return globals.analog_bypass && bypass_requested() && !globals.out_mode && !globals.usb_rec &&
-           c->ana_known && c->ana_pref == 1u && c->ana_applied == 1u &&
+           c->known && c->dsp_mode == global_output_flags() && c->ana_route_valid && c->ana_known &&
+           c->ana_pref == 1u && c->ana_applied == 1u &&
            (uint32_t)(now - c->ana_time) < FROST_ANALOG_STALE_MS;
 }
 static int global_client_due(const FrostGlobalClient *c, const FrostEditor *e, uint32_t now)
@@ -726,6 +740,7 @@ static unsigned global_client_next(FrostGlobalClient *c, FrostEditor *e, uint8_t
             frost_wire_put32(c->saved + 20, 0u);
             frost_wire_put32(c->saved + 24, 0u);
             c->ana_attempted = globals.analog_bypass;
+            c->ana_request_current = 1u;
         }
         c->state = GLB_SENT;
         c->retries = 0;
@@ -769,7 +784,11 @@ static int global_client_reply(FrostGlobalClient *c, const uint8_t *p, unsigned 
         c->ana_unsupported = 0;
         c->ana_failed = 0;
         c->ana_time = now;
-        c->ana_next = now + FROST_ANALOG_POLL_MS;
+        c->ana_route_valid = c->ana_request_current && c->known &&
+                             c->dsp_mode == global_output_flags() &&
+                             c->ana_pref == globals.analog_bypass;
+        c->ana_request_current = 0u;
+        c->ana_next = c->ana_route_valid ? now + FROST_ANALOG_POLL_MS : now;
         c->state = GLB_IDLE;
         return 1;
     }
