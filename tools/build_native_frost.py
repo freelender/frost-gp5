@@ -26,7 +26,8 @@ SWAPPED = {"process_frame": ("irl_work", "irl_find"),
            "mix_block": ("irl_spis_start", "irl_spis_done")}
 HOT = tuple(name for old in HOT_CODE for name in SWAPPED.get(old, (old,)))
 # The names that must end up there: the rest are the other native image's, or go into their callers.
-HOT_PRESENT = ("gp5_link_irq", "irl_work", "frost_native_unpack20*", "nam_conv*", "cabq_run*", "usb_audio_link_block")
+HOT_PRESENT = ("gp5_link_irq", "irl_work", "frost_native_unpack20*", "nam_conv*", "cabq_run*",
+               "gp5_usb_audio_record", "usb_audio_link_block")
 FILES = 0x13F000, 0x160000               # firmware/controller/flash_files.h
 STORE = 0x060000, 0x13C000               # captures, firmware/native_nam/nds32/storage.h
 CHECK_MEMORY_MB = 700
@@ -75,23 +76,45 @@ def copy_source(work, reference, taps, test):
 def adapt_controller(stage, platform, hot=HOT):
     """48 kHz, 320 MHz, the audio code in RAM and flash writes between audio blocks. platform: the NAM Loader's."""
     controller = stage / "platform/nds32"
+    # This CPU-only sector-copy buffer can live in cacheable RAM; reserve scarce low RAM for DMA buffers.
+    edit(controller / "gp5_store.c", (
+        '#define LOWRAM __attribute__((section(".lowram")))',
+        "#define LOWRAM"))
+    profile_path = stage / "firmwares/frost/firmware.json"
+    profile = json.loads(profile_path.read_text(encoding="utf-8"))
+    profile["audio"].update(sample_rate=48000, link=True, link_words=208)
+    profile["control"]["mhz"] = 320
+    profile["usb_audio"] = {"record_from": "control"}
+    profile["bluetooth"] = True
+    profile_path.write_text(json.dumps(profile, indent=2) + "\n", encoding="utf-8")
+
+    # Share the unused native-link reservation with the boot-only rehearsal buffers.
+    prepare_words = 5 * 64
+    edit(stage / "firmwares/frost/dsp/nam_link.h", (
+        "frost_nam_free[1591]", f"frost_nam_free[{1591 - prepare_words}]"))
+    edit(stage / "firmwares/frost/dsp/firmware.h",
+        ("    int32_t input[GP5_BLOCK] = {0};\n    int32_t left[GP5_BLOCK];\n    int32_t right[GP5_BLOCK];\n",
+         "    /* Boot-only rehearsal buffers stay off the 4 KB DSP stack. */\n"
+         "    static int32_t input[GP5_BLOCK] FROST_NAM_RAM;\n"
+         "    static int32_t left[GP5_BLOCK] FROST_NAM_RAM;\n"
+         "    static int32_t right[GP5_BLOCK] FROST_NAM_RAM;\n"),
+        ("        uint32_t scratch_left[GP5_BLOCK];\n        uint32_t scratch_right[GP5_BLOCK];\n",
+         "        static uint32_t scratch_left[GP5_BLOCK] FROST_NAM_RAM;\n"
+         "        static uint32_t scratch_right[GP5_BLOCK] FROST_NAM_RAM;\n"))
+
     layout = (platform / "platform/nds32/start/app.ld").read_text()
     low = layout[layout.index("    .lowram (NOLOAD)"):layout.index("    .noinit (NOLOAD)")]
     script = controller / "start/app.ld"
     if "LOW (rw)" not in script.read_text():
         edit(script, ("    RAM (rwx)", "    LOW (rw)  : ORIGIN = 0x20000000, LENGTH = 0x3000\n    RAM (rwx)"))
     edit(script, ("    /DISCARD/", low + "    /DISCARD/"))
-    edit(controller / "build.sh", (
-        "-DGP5_USB_PLAY_AT=166u -DGP5_USB_REC_AT=166u",
-        "-DGP5_USB_PLAY_AT=200u -DGP5_USB_REC_AT=0u -DGP5_SAMPLE_RATE=48000u -DGP5_CTL_MHZ=320u"))
     adapt_hot_code(stage, hot, "firmware.c")
 
     for name in ("hal/clock.c", "hal/clock.h", "hal/timer.h", "hal/tick.c", "led.c"):
         shutil.copyfile(platform / "platform/nds32" / name, controller / name)
     edit(controller / "gp5_firmware.h",
-         ("#define GP5_SAMPLE_RATE 44100u", "#ifndef GP5_SAMPLE_RATE\n#define GP5_SAMPLE_RATE 48000u\n#endif"),
-         ("#define GP5_CTL_MHZ 288u", "#ifndef GP5_CTL_MHZ\n#define GP5_CTL_MHZ 320u\n#endif"))
-    edit(controller / "main.c", ("#define ITERS_PER_MS 100000u", "#define ITERS_PER_MS (100000u * GP5_CTL_MHZ / 288u)"))
+         ("#define GP5_SAMPLE_RATE 44100u", "#define GP5_SAMPLE_RATE 48000u"),
+         ("#define GP5_CTL_MHZ 288u", "#define GP5_CTL_MHZ 320u"))
     edit(controller / "usb_midi.c", ('"F144"', '"F148"'))      # Windows keeps the audio format by serial number
     # Frost's files and the stored captures; everything between and Valeton's presets above are out of reach.
     for name in ("hal/flash.c", "hal/flash.h"):

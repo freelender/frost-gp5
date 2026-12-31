@@ -51,7 +51,7 @@ static void irl_work(const int32_t *rx, int32_t *tx)
 {
     static int32_t dry[64];
     static int32_t model[64];
-    static uint32_t rec[64];
+    static int32_t rec[64];
     static int32_t ir_level;
     static unsigned was_dry;
     unsigned played = 0;
@@ -71,13 +71,12 @@ static void irl_work(const int32_t *rx, int32_t *tx)
         return;
     }
 #ifdef FROST_USB_AUDIO
-    /* the recording comes in mono, two samples a word (GP5_USB_REC_AT is 0: the driver reads this
-     * buffer) */
+    /* the recording comes in mono, two samples a word */
     for (i = 0; i < 64u; ++i) {
-        uint32_t w = ((uint32_t)in[206u + i / 2u] >> (i & 1u ? 16 : 0)) & 0xffffu;
-        rec[i] = w | w << 16;
+        rec[i] = (int32_t)(((uint32_t)in[206u + i / 2u] >> (i & 1u ? 16 : 0)) << 16);
     }
-    usb_audio_link_block((const int32_t *)rec, out, t0);
+    gp5_usb_audio_record(rec, rec);
+    usb_audio_link_block(rx, out, t0);
 #endif
     irl.dsp = (uint32_t)in[5 - 1];
     irl.remote = (uint32_t)in[3] & 1u;
