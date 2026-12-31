@@ -599,8 +599,8 @@ guitar out (100 = reverb only), **PREDELAY** puts 0 to 200 ms between the note a
 the reverb (from about 100 ms it is a clear gap). With **TAIL** on, the reverb rings out when you switch the block off.
 PLATE uses the delay memory up to the part ANT DELAY plays in, so an ANT DELAY
 slapback (or a DIGI, TAPE or BBD up to about 150 ms) can share the chain with it;
-no other delay can. It starts about 21 ms after you switch it on (it clears its
-memory first).
+no other delay can. It takes about 27% of the DSP, more than any other reverb.
+It starts about 21 ms after you switch it on (it clears its memory first).
 
 ### Ducking reverb
 

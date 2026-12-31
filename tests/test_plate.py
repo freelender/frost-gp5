@@ -1,6 +1,6 @@
 """PLATE (123): the synthesis.guru plate reverb on the delay ring, through the real registry and its block entry
-(tests/new_effects_host.c). Host evidence only: its DSP cost in engine/load_costs.h is an estimate until it is
-measured on the pedal. ANT DELAY beside it (the ring's tail untouched) is checked in test_antdly.py."""
+(tests/new_effects_host.c). Host evidence only: its DSP cost in engine/load_costs.h was measured on
+the pedal. ANT DELAY beside it (the ring's tail untouched) is checked in test_antdly.py."""
 import ctypes as ct,json,math,random,unittest
 from new_effect_probe import FS,ROOT,Probe,rms
 DECAY,TONE,MOD,MIX,PREDELAY,TAIL=range(6)

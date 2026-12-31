@@ -141,10 +141,9 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA = {
     8000,
     11000,
     11500,
-    60000 /* PLATE (123), NOT pedal-measured (2026-12-31): ARM emulator 25,700 instructions a block
-           * at the dearest settings (26,100 STEREO), scaled by the line through DUCKVERB and PAD
-           * (emulator against these pedal figures: 8,145 -> 25,500, 12,150 -> 33,000), about
-           * 58,400, rounded up. Measure on the pedal before release. */
+    70000 /* PLATE (123). Pedal 2026-12-31, alone over the empty chain, steady mean: MONO 61,200 to
+           * 66,000, STEREO 66,800 at the defaults and 69,300 at the dearest settings, rounded up.
+           * Single blocks peaked at 72,000. */
 };
 /* NAM with its tone or cuts in use (type 33 in the table: all flat). Pedal 2026-12-23, NAM alone
  * over the empty chain, median: 11,012 flat, 15,394 tone, 15,622 both cuts, 20,015 everything. An

@@ -30,8 +30,8 @@ reset the window is cleared in pieces over 1,024 samples, dry only meanwhile.
 resampling; fixed LFO rates (0.55 and 0.71 Hz) and a parabolic sine instead of random rates and sin(); a mono
 output that is the mean of the two sides. The original's on/off fade and KICK are the engine's or absent.
 
-**Cost.** ARM emulator: about 25,700 instructions a 64-sample block at the dearest settings (26,100 in STEREO).
-engine/load_costs.h carries 60,000 cycles, scaled from DUCKVERB and PAD; it is NOT a pedal measurement.
+**Cost.** Pedal, 2026-12-31, over the empty chain: 61,200 to 66,000 cycles a 64-sample block in MONO, 66,800 to
+69,300 in STEREO, single blocks up to 72,000. engine/load_costs.h carries 70,000, about 27% of the DSP.
 
 Tests: tests/test_plate.py (registry, block = sample bit for bit in any chunk size, mid = mono output, silence,
 decay, pre-delay, bounds, exact silence at the end), tests/test_antdly.py (ANT DELAY's tail untouched).
