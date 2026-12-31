@@ -53,22 +53,23 @@
 #include <stdint.h>
 
 #ifndef FROST_L2CAP_MTU_MAX
-#define FROST_L2CAP_MTU_MAX 672u          /* largest receive MTU of any channel, and MTUsig */
+#define FROST_L2CAP_MTU_MAX 672u /* largest receive MTU of any channel, and MTUsig */
 #endif
 #ifdef FROST_BT_OWN
-#define FROST_L2CAP_RX_RING 5120u         /* some 50 ms of music while the main loop is busy */
+#define FROST_L2CAP_RX_RING 5120u /* some 50 ms of music while the main loop is busy */
 #endif
 #ifndef FROST_L2CAP_RX_RING
-#define FROST_L2CAP_RX_RING 2048u         /* interrupt-to-main-loop fragment ring, bytes */
+#define FROST_L2CAP_RX_RING 2048u /* interrupt-to-main-loop fragment ring, bytes */
 #endif
 #ifndef FROST_L2CAP_TX_RING
-#define FROST_L2CAP_TX_RING 1024u         /* outgoing PDU ring, bytes */
+#define FROST_L2CAP_TX_RING 1024u /* outgoing PDU ring, bytes */
 #endif
 #define FROST_L2CAP_CHANNELS 4
 #ifndef FROST_L2CAP_SERVICES
 #define FROST_L2CAP_SERVICES 3
 #endif
-#define FROST_L2CAP_FRAGMENT_MAX 1021u    /* largest ACL payload (3-DH5); the radio says what it uses */
+#define FROST_L2CAP_FRAGMENT_MAX                                                                   \
+    1021u /* largest ACL payload (3-DH5); the radio says what it uses */
 #define FROST_L2CAP_TX_RESERVE 200u
 #define FROST_L2CAP_TX_BURST 4
 #define FROST_L2CAP_RTX_MS 10000u
@@ -86,18 +87,18 @@
 enum {
     FROST_L2CAP_EV_LINK_UP = 1,
     FROST_L2CAP_EV_LINK_DOWN,
-    FROST_L2CAP_EV_CHANNEL_OPEN,       /* [channel index] */
-    FROST_L2CAP_EV_CHANNEL_CLOSED,     /* [channel index] */
-    FROST_L2CAP_EV_CHANNEL_REFUSED,    /* [connection result sent] */
-    FROST_L2CAP_EV_RX_OVERFLOW,        /* the fragment ring was full: input lost */
-    FROST_L2CAP_EV_BAD_PDU,            /* [CID] a PDU was cut, too long or for no channel */
-    FROST_L2CAP_EV_TIMEOUT             /* [channel index] RTX or configuration timer */
+    FROST_L2CAP_EV_CHANNEL_OPEN,    /* [channel index] */
+    FROST_L2CAP_EV_CHANNEL_CLOSED,  /* [channel index] */
+    FROST_L2CAP_EV_CHANNEL_REFUSED, /* [connection result sent] */
+    FROST_L2CAP_EV_RX_OVERFLOW,     /* the fragment ring was full: input lost */
+    FROST_L2CAP_EV_BAD_PDU,         /* [CID] a PDU was cut, too long or for no channel */
+    FROST_L2CAP_EV_TIMEOUT          /* [channel index] RTX or configuration timer */
 };
 
 typedef struct {
     uint16_t psm;
-    uint16_t mtu;                      /* receive MTU; 0 = 672 */
-    uint8_t need_encryption;           /* refuse with "security block" on a clear link */
+    uint16_t mtu;            /* receive MTU; 0 = 672 */
+    uint8_t need_encryption; /* refuse with "security block" on a clear link */
     /* Return 1 to take a new channel (index ch), 0 for "no resources". */
     int (*accept)(void *ctx, uint8_t ch);
     void (*open)(void *ctx, uint8_t ch, uint16_t peer_mtu);
@@ -116,13 +117,24 @@ typedef struct {
 } frost_l2cap_ops;
 
 typedef struct {
-    uint16_t fragment;                 /* largest ACL payload the radio sends; 0 = 17 (DM1) */
+    uint16_t fragment; /* largest ACL payload the radio sends; 0 = 17 (DM1) */
 } frost_l2cap_config;
 
 typedef struct {
-    uint8_t state, svc, flags, req_code, req_ident, conn_ident, cfg_ident, cfg_result;
-    uint16_t local_cid, remote_cid, peer_mtu, rx_mtu;
-    uint32_t req_deadline, cfg_deadline;
+    uint8_t state;
+    uint8_t svc;
+    uint8_t flags;
+    uint8_t req_code;
+    uint8_t req_ident;
+    uint8_t conn_ident;
+    uint8_t cfg_ident;
+    uint8_t cfg_result;
+    uint16_t local_cid;
+    uint16_t remote_cid;
+    uint16_t peer_mtu;
+    uint16_t rx_mtu;
+    uint32_t req_deadline;
+    uint32_t cfg_deadline;
 } frost_l2cap_channel;
 
 typedef struct {
@@ -131,21 +143,34 @@ typedef struct {
     frost_l2cap_service svc[FROST_L2CAP_SERVICES];
     uint8_t svc_count;
     /* interrupt -> main loop */
-    volatile uint16_t rx_head, rx_tail;
-    volatile uint8_t rx_lost, down_req;
+    volatile uint16_t rx_head;
+    volatile uint16_t rx_tail;
+    volatile uint8_t rx_lost;
+    volatile uint8_t down_req;
     uint8_t down_seen;
     uint8_t rx_ring[FROST_L2CAP_RX_RING];
     /* recombination */
     uint8_t pdu[4 + FROST_L2CAP_MTU_MAX];
-    uint16_t pdu_have, pdu_want, pdu_seen, sig_off;
-    uint8_t pdu_state;                 /* 0 none, 1 collecting, 2 complete (waiting to dispatch) */
+    uint16_t pdu_have;
+    uint16_t pdu_want;
+    uint16_t pdu_seen;
+    uint16_t sig_off;
+    uint8_t pdu_state; /* 0 none, 1 collecting, 2 complete (waiting to dispatch) */
     /* sending */
-    uint16_t tx_head, tx_tail, tx_sent;
+    uint16_t tx_head;
+    uint16_t tx_tail;
+    uint16_t tx_sent;
     uint8_t tx_ring[FROST_L2CAP_TX_RING];
     /* link */
-    uint8_t up, encrypted, next_ident;
+    uint8_t up;
+    uint8_t encrypted;
+    uint8_t next_ident;
     uint32_t now;
-    struct { uint8_t ident; uint16_t dcid, scid; } last_disc;
+    struct {
+        uint8_t ident;
+        uint16_t dcid;
+        uint16_t scid;
+    } last_disc;
     frost_l2cap_channel ch[FROST_L2CAP_CHANNELS];
 } frost_l2cap;
 
@@ -167,8 +192,12 @@ void frost_l2cap_set_encrypted(frost_l2cap *l, int on);
 /* Send one SDU (head then body, either may be empty) on an open channel. Returns 1 when
  * queued, 0 when the send ring has no room now, -1 when the channel is not open or the
  * SDU is larger than the peer's MTU. */
-int frost_l2cap_send(frost_l2cap *l, uint8_t ch, const uint8_t *head, uint16_t head_len,
-                     const uint8_t *body, uint16_t body_len);
+int frost_l2cap_send(frost_l2cap *l,
+                     uint8_t ch,
+                     const uint8_t *head,
+                     uint16_t head_len,
+                     const uint8_t *body,
+                     uint16_t body_len);
 /* Start disconnecting a channel (L2CAP_DISCONNECTION_REQ). */
 void frost_l2cap_close(frost_l2cap *l, uint8_t ch);
 uint16_t frost_l2cap_tx_free(const frost_l2cap *l);

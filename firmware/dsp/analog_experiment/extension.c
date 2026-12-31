@@ -24,20 +24,26 @@ extern FrostTuner frost_tuner;
 extern FrostLineOutput line_output;
 extern uint32_t frost_global_mode;
 extern uint32_t frost_nam_free[1591];
-extern void fw_output_block(const int32_t *,const int32_t *,volatile uint32_t *,volatile uint32_t *,uint32_t);
+extern void fw_output_block(
+    const int32_t *, const int32_t *, volatile uint32_t *, volatile uint32_t *, uint32_t);
 extern void frost_nam_spi_quiet(void);
 extern void frost_irl_flash_control(uint32_t);
 #define FROST_TUNER_ACTIVE frost_tuner.active
 /* Prefix of the pinned NAM link structure; checked against upstream source. */
-typedef struct {float *hold; float usb_direct_gain;uint32_t usb_direct_off;
-float gain;uint32_t block,frame_ok,started,quiet;} AnaIrlPrefix;
-#define FROST_IRL ((volatile AnaIrlPrefix *)(0x1001E800u+2u*1128u))
+typedef struct {
+    float *hold;
+    float usb_direct_gain;
+    uint32_t usb_direct_off;
+    float gain;
+    uint32_t block, frame_ok, started, quiet;
+} AnaIrlPrefix;
+#define FROST_IRL ((volatile AnaIrlPrefix *)(0x1001E800u + 2u * 1128u))
 #define FROST_MEDIA_RECORD ((volatile uint32_t *)0x1001FE00u)
 #define ADMA 0x40030000u
 #ifndef REG
 #define REG(a) (*(volatile uint32_t *)(a))
 #endif
-_Static_assert(sizeof(FrostChain)==0xc10,"chain ABI differs");
-_Static_assert(sizeof(FrostTuner)==0x50,"tuner ABI differs");
-_Static_assert(sizeof(FrostLineOutput)==0x38,"line output ABI differs");
+_Static_assert(sizeof(FrostChain) == 0xc10, "chain ABI differs");
+_Static_assert(sizeof(FrostTuner) == 0x50, "tuner ABI differs");
+_Static_assert(sizeof(FrostLineOutput) == 0x38, "line output ABI differs");
 #include "analog_route_test_integration.h"

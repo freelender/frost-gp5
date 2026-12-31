@@ -30,11 +30,20 @@
  * (50: how long the bottom holds), ATTACK 0..100 (0 fastest), MIX 0..100 (100).
  * No workspace. */
 typedef struct {
-    float lp[2],hp[2];   /* low-pass and high-pass states, one per bank */
-    float bass,gap;      /* the high-pass corner (0..1) and the low-pass corner's lead over it */
-    unsigned count;      /* samples processed: the bank and the flush */
+    /* low-pass and high-pass states, one per bank */
+    float lp[2];
+    float hp[2];
+    /* the high-pass corner (0..1) and the low-pass corner's lead over it */
+    float bass;
+    float gap;
+    unsigned count; /* samples processed: the bank and the flush */
 } FrostGatelope;
 void frost_gatelope_reset(FrostGatelope *s);
-float frost_gatelope_sample(FrostGatelope *s,float x,const float *p);
-void frost_gatelope_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start);   /* settled block entry */
+float frost_gatelope_sample(FrostGatelope *s, float x, const float *p);
+void frost_gatelope_block(void *state,
+                          const float *x,
+                          float *y,
+                          unsigned n,
+                          const float *p,
+                          const float *p_start); /* settled block entry */
 #endif

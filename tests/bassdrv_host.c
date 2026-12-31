@@ -8,8 +8,25 @@
 #define API __attribute__((visibility("default")))
 #endif
 static FrostBassdrv bd_state;
-API void bd_reset(void){frost_bassdrv_reset(&bd_state);}
-API void bd_block(const float *x,float *y,unsigned n,const float *p,unsigned chunk)
-{unsigned i;if(!chunk)return;for(i=0;i<n;i+=chunk){unsigned m=n-i<chunk?n-i:chunk;frost_bassdrv_block(&bd_state,x+i,y+i,m,p,0);}}
-API void bd_sample(const float *x,float *y,unsigned n,const float *p)
-{unsigned i;for(i=0;i<n;++i)y[i]=frost_bassdrv_sample(&bd_state,x[i],p);}
+API void bd_reset(void)
+{
+    frost_bassdrv_reset(&bd_state);
+}
+API void bd_block(const float *x, float *y, unsigned n, const float *p, unsigned chunk)
+{
+    unsigned i;
+    if (!chunk) {
+        return;
+    }
+    for (i = 0; i < n; i += chunk) {
+        unsigned m = n - i < chunk ? n - i : chunk;
+        frost_bassdrv_block(&bd_state, x + i, y + i, m, p, 0);
+    }
+}
+API void bd_sample(const float *x, float *y, unsigned n, const float *p)
+{
+    unsigned i;
+    for (i = 0; i < n; ++i) {
+        y[i] = frost_bassdrv_sample(&bd_state, x[i], p);
+    }
+}

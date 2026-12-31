@@ -13,9 +13,18 @@
  *  0 50  1 120  2 400  3 500  4 800  5 4.5K  6 10K  7 LEVEL
  * No buffer, no workspace. Mono. */
 #define FROST_BASSEQ_BANDS 7u
-typedef struct { float s[FROST_BASSEQ_BANDS][2],k[FROST_BASSEQ_BANDS],db[FROST_BASSEQ_BANDS]; } FrostBassEq;
+typedef struct {
+    float s[FROST_BASSEQ_BANDS][2];
+    float k[FROST_BASSEQ_BANDS];
+    float db[FROST_BASSEQ_BANDS];
+} FrostBassEq;
 void frost_basseq_reset(FrostBassEq *s);
-float frost_basseq_sample(FrostBassEq *s,float x,const float *p);
-void frost_basseq_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start);   /* settled block entry */
+float frost_basseq_sample(FrostBassEq *s, float x, const float *p);
+void frost_basseq_block(void *state,
+                        const float *x,
+                        float *y,
+                        unsigned n,
+                        const float *p,
+                        const float *p_start); /* settled block entry */
 extern const float frost_basseq_centres[FROST_BASSEQ_BANDS];
 #endif

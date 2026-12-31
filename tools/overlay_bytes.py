@@ -8,9 +8,9 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 source=(ROOT/'firmware/dsp/firmware.h').read_text(encoding='utf-8')
 block=re.search(r'#define FROST_OVL_MODULES\(M\)(?:[^\n]*\\\n)+[^\n]*',source).group(0)
-names=re.findall(r'M\(\w+,(FROST_\w+),',block)
+names=re.findall(r'M\(\s*\w+,\s*(FROST_\w+),',block)
 # 2026-12-20: the tail delays' ring parts follow every other module (firmware.h FROST_OVL_RING_MODULES)
-ring_names=re.findall(r'M\(\w+,(FROST_\w+),',re.search(r'#define FROST_OVL_RING_MODULES\(M\)[^\n]*',source).group(0))
+ring_names=re.findall(r'M\(\s*\w+,\s*(FROST_\w+),',re.search(r'#define FROST_OVL_RING_MODULES\(M\)(?:[^\n]*\\\n)*[^\n]*',source).group(0))
 ids={}
 for header in ('engine/metadata.h','engine/library.h'):
     for body in re.findall(r'enum[^{;]*\{([^}]*)\}',(ROOT/header).read_text(encoding='utf-8')):
@@ -36,6 +36,6 @@ for at in range(0,len(image)-row.size*(len(types)+len(ring_types)),4):
         if table:found.append(table)
 if len(found)!=1:raise SystemExit(f'module table not found ({len(found)} matches): is this image built from this source?')
 out=ROOT/'tools/overlay_bytes_48k.json'
-pools={key:int(size.group(1)) for key,name in (('pool','POOL'),('pool2','POOL2')) if (size:=re.search(rf'#define FROST_OVL_{name} (\d+)u',source))}
+pools={key:int(size.group(1)) for key,name in (('pool','POOL'),('pool2','POOL2')) if (size:=re.search(rf'#define FROST_OVL_{name}[\s\\]+(\d+)u',source))}
 out.write_text(json.dumps({**pools,'bytes':found[0][0],'ring':found[0][1]})+'\n',encoding='utf-8')   # ring: a tail delay's code beside an owner
 print('wrote',out,len(types),'modules')

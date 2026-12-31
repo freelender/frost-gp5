@@ -18,16 +18,29 @@
  * QUALITY STD/HQ. No libm, no divide in the sample loop. */
 #include "../delay/delay.h"
 #define DE_LINE_WORDS 11024u
-typedef char FrostDualEchoFits[(2u*DE_LINE_WORDS<=FROST_DELAY_WORDS)?1:-1];
+typedef char FrostDualEchoFits[(2u * DE_LINE_WORDS <= FROST_DELAY_WORDS) ? 1 : -1];
 typedef struct {
-    FrostDelay *ring;        /* first member: engine/effect.c sets it like TAPE's */
-    unsigned pos,valid;      /* one write index for both lines; words recorded so far */
-    unsigned clear;          /* samples of the reset clear done */
-    unsigned hq,ph;          /* QUALITY the lines were cleared for; STD: which half of the pair */
-    float dist[2],lp[2];     /* each line's gliding distance (0 = not set yet) and TONE state */
-    float za[2],uh,ol[2],zi[2];   /* STD: input anti-alias, first half of the pair; mid and side */
+    FrostDelay *ring; /* first member: engine/effect.c sets it like TAPE's */
+    unsigned pos;     /* one write index for both lines */
+    unsigned valid;   /* words recorded so far */
+    unsigned clear;   /* samples of the reset clear done */
+    unsigned hq;      /* QUALITY the lines were cleared for */
+    unsigned ph;      /* STD: which half of the pair */
+    /* each line's gliding distance (0 = not set yet) and TONE state */
+    float dist[2];
+    float lp[2];
+    /* STD: input anti-alias, first half of the pair; mid and side */
+    float za[2];
+    float uh;
+    float ol[2];
+    float zi[2];
 } FrostDualEcho;
 void frost_dualecho_reset(FrostDualEcho *s);
-float frost_dualecho_sample(FrostDualEcho *s,float x,const float *p);
-void frost_dualecho_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start);   /* settled block entry */
+float frost_dualecho_sample(FrostDualEcho *s, float x, const float *p);
+void frost_dualecho_block(void *state,
+                          const float *x,
+                          float *y,
+                          unsigned n,
+                          const float *p,
+                          const float *p_start); /* settled block entry */
 #endif

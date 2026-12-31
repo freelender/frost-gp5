@@ -228,7 +228,7 @@ def stage(platform,destination,controller='generic',bank=None,audio_input='synth
                 '__builtin_memcpy(__gap_code_start,__gap_code_load,(uint32_t)__gap_code_end-(uint32_t)__gap_code_start);} /* FROST_GAP_CODE */\n'))
         # The planner's RAM rows (FrostOvlRow, firmware/dsp/firmware.h) keep start / 8, size and entry in 16 bits each:
         # stop the link if a module does not fit them. The second pool must not move either (release profile).
-        rows=re.findall(r'\bM\((\w+),FROST_\w+,(\w+)\)',(ROOT/'firmware/dsp/firmware.h').read_text(encoding='utf-8'))
+        rows=re.findall(r'\bM\(\s*(\w+),\s*FROST_\w+,\s*(\w+)\s*\)',(ROOT/'firmware/dsp/firmware.h').read_text(encoding='utf-8'))
         if sorted(i for i,_ in rows)!=sorted(OVERLAYS):raise ValueError('The overlay sections here and FROST_OVL_MODULES differ')
         checks=''.join('ASSERT(__ovl_%s_start %% 8 == 0 && __ovl_%s_start / 8 < 65536, "overlay %s: start")\n'
                        'ASSERT(__ovl_%s_end - __ovl_%s_start + 7 < 65536, "overlay %s: size")\n'
@@ -248,10 +248,10 @@ def stage(platform,destination,controller='generic',bank=None,audio_input='synth
         dsp_link=dsp_link.replace('void dsp_link_poll(void)\n{','extern void frost_bts_wait(void);\nvoid dsp_link_poll(void)\n{',1)
         assert 'extern void frost_bts_wait' in dsp_link
         # ... and longer frames go out in bursts with 3 ms of silence between them (paced_uart.inc)
-        pace='while((uint32_t)(gp5_ms()-since)<3u){}'
+        pace=r'while\s*\(\(uint32_t\)\(gp5_ms\(\)\s*-\s*since\)\s*<\s*3u\)\s*\{\s*\}'
         paced=(ROOT/'firmware/controller/paced_uart.inc').read_text(encoding='utf-8')
-        assert paced.count(pace)==1 and dsp_link.count('#include "paced_uart.inc"')==1
-        dsp_link=dsp_link.replace('#include "paced_uart.inc"',paced.replace(pace,'frost_bts_wait();'+pace))
+        assert len(re.findall(pace,paced))==1 and dsp_link.count('#include "paced_uart.inc"')==1
+        dsp_link=dsp_link.replace('#include "paced_uart.inc"',re.sub(pace,lambda m:'frost_bts_wait();'+m[0],paced))
     (destination/'platform/nds32/dsp_link.c').write_text(dsp_link)
     builder=destination/'platform/dsp/build.py';text=builder.read_text();needle='        binf = d / "hello.bin"'
     if text.count(needle)!=1:raise ValueError('DSP ELF retention patch mismatch')

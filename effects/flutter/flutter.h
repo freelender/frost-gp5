@@ -23,14 +23,15 @@
  * GTR / BASS (the lows below 150 Hz keep their pitch).
  * Workspace: the modulation ring, through buf; a null buf passes the input through. */
 typedef struct {
-    int16_t *buf;       /* first member: the workspace's 16-bit ring */
-    unsigned wr;        /* write position, 0..2047 */
-    float phase;        /* sweep, 0..1 (the original's sweep / 2 pi) */
-    float nextmax;      /* this cycle's share of SPEED, 0.24..0.98 */
-    uint32_t rng;       /* xorshift32, a new share each cycle */
-    float blp;          /* INSTR BASS: the lows of the 150 Hz split */
+    int16_t *buf;  /* first member: the workspace's 16-bit ring */
+    unsigned wr;   /* write position, 0..2047 */
+    float phase;   /* sweep, 0..1 (the original's sweep / 2 pi) */
+    float nextmax; /* this cycle's share of SPEED, 0.24..0.98 */
+    uint32_t rng;  /* xorshift32, a new share each cycle */
+    float blp;     /* INSTR BASS: the lows of the 150 Hz split */
 } FrostFlutter;
 void frost_flutter_reset(FrostFlutter *s);
-float frost_flutter_sample(FrostFlutter *s,float x,const float *p);
-void frost_flutter_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start);
+float frost_flutter_sample(FrostFlutter *s, float x, const float *p);
+void frost_flutter_block(
+    void *state, const float *x, float *y, unsigned n, const float *p, const float *p_start);
 #endif

@@ -28,18 +28,23 @@
 #define FROST_DROP_FADE_MAX 1024u
 #endif
 #ifndef FROST_DROP_EVERY
-#define FROST_DROP_EVERY 8u   /* coarse candidate every 8 samples */
+#define FROST_DROP_EVERY 8u /* coarse candidate every 8 samples */
 #endif
 #ifndef FROST_DROP_GOOD
 #define FROST_DROP_GOOD 0.97f
 #endif
 typedef struct {
-    FrostModulation *ring;   /* history: FrostPsHistory, layout-compatible */
+    FrostModulation *ring; /* history: FrostPsHistory, layout-compatible */
     FrostPsInput in;
     FrostPsSplicer head;
-    FrostPsConfig cfg;       /* splicer settings for the current DROP step */
+    FrostPsConfig cfg; /* splicer settings for the current DROP step */
 } FrostDropTune;
 void frost_drop_reset(FrostDropTune *s);
-float frost_drop_sample(FrostDropTune *s,float x,const float *p);
-void frost_drop_block(void *state,const float *x,float *y,unsigned count,const float *p,const float *p_start);   /* settled block entry */
+float frost_drop_sample(FrostDropTune *s, float x, const float *p);
+void frost_drop_block(void *state,
+                      const float *x,
+                      float *y,
+                      unsigned count,
+                      const float *p,
+                      const float *p_start); /* settled block entry */
 #endif

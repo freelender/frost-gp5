@@ -5,7 +5,7 @@
 #include "../common/frost_dsp.h"
 #include "../../engine/hot_code.h"
 #include "../reverb/voicing.h"
-#include "../delay/delay.h"   /* FROST_DR_POLE */
+#include "../delay/delay.h" /* FROST_DR_POLE */
 #include "../../engine/stereo.h"
 /* ---------------- RV-6-style family --------------------------------------
  * Four-line feedback delay network with a Householder (orthogonal) mixing
@@ -20,39 +20,82 @@
  * the network's input back in the first words of the workspace; 0 is the reverb without it, bit
  * for bit. STEREO output: the mid is the mono output, the side the orthogonal (+ + - -) sum of the
  * same four lines, so left + right is the mono output exactly. */
-typedef struct { unsigned short fdn[4],ap[4]; float rt_min,rt_log2,ap_gain,tone,mod; } Rv6Mode16;
-const Rv6Mode16 rv6_modes16[FROST_RV6_MODES]={
-    {{293,401,499,587},{113,157,0,0},0.3f,2.737f,0.6f,0.8f,0.0f},
-    {{1009,1151,1291,1373},{149,211,0,0},1.0f,3.0f,0.6f,1.0f,0.0f},
-    {{659,773,887,1013},{89,127,163,211},0.7f,2.837f,0.7f,1.5f,0.0f},
-    {{1009,1151,1291,1373},{149,211,0,0},1.0f,3.0f,0.6f,1.0f,6.0f}};
+typedef struct {
+    unsigned short fdn[4];
+    unsigned short ap[4];
+    float rt_min;
+    float rt_log2;
+    float ap_gain;
+    float tone;
+    float mod;
+} Rv6Mode16;
+const Rv6Mode16 rv6_modes16[FROST_RV6_MODES] = {
+    {{293, 401, 499, 587}, {113, 157, 0, 0}, 0.3f, 2.737f, 0.6f, 0.8f, 0.0f},
+    {{1009, 1151, 1291, 1373}, {149, 211, 0, 0}, 1.0f, 3.0f, 0.6f, 1.0f, 0.0f},
+    {{659, 773, 887, 1013}, {89, 127, 163, 211}, 0.7f, 2.837f, 0.7f, 1.5f, 0.0f},
+    {{1009, 1151, 1291, 1373}, {149, 211, 0, 0}, 1.0f, 3.0f, 0.6f, 1.0f, 6.0f}};
 /* Nine slots (2026-12-01): ROOM, HALL, PLATE and MOD run the wet network at 24,000 Hz
  * (frost_16_rv6_block -> r16_rv6_half): the input is low-passed (0.25/0.5/0.25) and
  * halved, every line is about half as long (primes near fdn/2, ap/2: same delay in
  * seconds), every coefficient is set for the half rate, and the wet output is linearly
  * interpolated back to 48,000 Hz and mixed with the untouched dry signal. About half the
  * cost; the tail loses the octave above ~10 kHz. */
-/* Against ringing (2026-12-28): the lines are longer and further apart than half of the full-rate ones (more
- * resonances, none far above the rest), and lines 0 and 2 move (r16_rv6_moving), so none stays on one note. */
-typedef struct { unsigned short fdn[4],ap[4]; float tone,rt,level; } Rv6Half16;   /* tone: TONE cutoff factor, rt: decay-time factor; level: wet level at MIX 1, times 0.014 as before. tone and level keep the treble decay and the loudness of the lines used until then */
-const Rv6Half16 rv6_half16[FROST_RV6_MODES]={
-    {{167,419,661,821},{67,89,113,0},0.60f,1.0f,1.25f*0.014f},
-    {{587,787,971,1151},{113,163,0,0},0.83f,1.0f,1.13f*0.014f},
-    {{431,661,911,1187},{47,67,89,113},0.77f,1.0f,1.22f*0.014f},
-    {{587,787,971,1151},{113,163,0,0},0.83f,1.0f,1.05f*0.014f}};
-typedef char Rv6WorkspaceFits[(587u+787u+971u+1151u+113u+163u+RV6_PRE_WORDS<=FROST_REVERB_SAMPLES)?1:-1];
+/* Against ringing (2026-12-28): the lines are longer and further apart than half of the full-rate
+ * ones (more resonances, none far above the rest), and lines 0 and 2 move (r16_rv6_moving), so none
+ * stays on one note. */
+/* tone: TONE cutoff factor, rt: decay-time factor; level: wet level at MIX 1, times 0.014 as
+ * before. tone and level keep the treble decay and the loudness of the lines used until then */
+typedef struct {
+    unsigned short fdn[4];
+    unsigned short ap[4];
+    float tone;
+    float rt;
+    float level;
+} Rv6Half16;
+const Rv6Half16 rv6_half16[FROST_RV6_MODES] = {
+    {{167, 419, 661, 821}, {67, 89, 113, 0}, 0.60f, 1.0f, 1.25f * 0.014f},
+    {{587, 787, 971, 1151}, {113, 163, 0, 0}, 0.83f, 1.0f, 1.13f * 0.014f},
+    {{431, 661, 911, 1187}, {47, 67, 89, 113}, 0.77f, 1.0f, 1.22f * 0.014f},
+    {{587, 787, 971, 1151}, {113, 163, 0, 0}, 0.83f, 1.0f, 1.05f * 0.014f}};
+typedef char Rv6WorkspaceFits
+    [(587u + 787u + 971u + 1151u + 113u + 163u + RV6_PRE_WORDS <= FROST_REVERB_SAMPLES) ? 1 : -1];
 unsigned frost_16_rv6_mode_samples(unsigned mode)
 {
-    unsigned i,n=RV6_PRE_WORDS;if(mode>=FROST_RV6_MODES)return 0;
-    for(i=0;i<4;++i)n+=rv6_half16[mode].fdn[i]+rv6_half16[mode].ap[i];
+    unsigned i;
+    unsigned n = RV6_PRE_WORDS;
+    if (mode >= FROST_RV6_MODES) {
+        return 0;
+    }
+    for (i = 0; i < 4; ++i) {
+        n += rv6_half16[mode].fdn[i] + rv6_half16[mode].ap[i];
+    }
     return n;
 }
 void r16_model_clear(FrostReverbModelState *m)
-{/* Reverse traversal also prevents GCC from merging this helper with the
+{ /* Reverse traversal also prevents GCC from merging this helper with the
    * frozen boot-region model_clear (its original callers must stay intact). */
- unsigned i;for(i=FROST_REVERB_MODEL_LINES;i;){--i;m->position[i]=m->valid[i]=0;}
- for(i=32;i;)m->z[--i]=0.0f;m->index=0;}
-void frost_16_rv6_reset(FrostReverbModel16 *s){if(s->ws){r16_model_clear(&s->ws->model);s->ws->model.mode=255u;for(unsigned i=0;i<12;++i)s->ws->error[i]=0.0f;}}
+    unsigned i;
+    for (i = FROST_REVERB_MODEL_LINES; i;) {
+        --i;
+        m->valid[i] = 0;
+        m->position[i] = 0;
+    }
+    for (i = 32; i;) {
+        --i;
+        m->z[i] = 0.0f;
+    }
+    m->index = 0;
+}
+void frost_16_rv6_reset(FrostReverbModel16 *s)
+{
+    if (s->ws) {
+        r16_model_clear(&s->ws->model);
+        s->ws->model.mode = 255u;
+        for (unsigned i = 0; i < 12; ++i) {
+            s->ws->error[i] = 0.0f;
+        }
+    }
+}
 /* Always inlined (never emitted out of line: no new boot-region code). */
 #define R16_FINLINE static inline __attribute__((always_inline))
 /* 27b: no fused multiply-add contraction in the target RV-6 code, so the
@@ -75,34 +118,87 @@ void frost_16_rv6_reset(FrostReverbModel16 *s){if(s->ws){r16_model_clear(&s->ws-
  * returns the same +0.0f the counter check returned (no RV-6 read uses delay 0
  * or a delay beyond its line), so outputs are identical. */
 #if defined(__arm__) && defined(GP5_FIRMWARE) && defined(__GNUC__)
-#define RV6_SETUP __attribute__((optimize("Os","no-tree-loop-distribute-patterns","fp-contract=off")))   /* small */
+/* small */
+#define RV6_SETUP                                                                                  \
+    __attribute__((optimize("Os", "no-tree-loop-distribute-patterns", "fp-contract=off")))
 #else
 #define RV6_SETUP
 #endif
-/* The next count (up to 32) half-rate samples of the moving lines, before the network writes them: line 0 to t, line
- * 2 to t+32. The delay goes from the line's length to some words less and back, step/1024 word a sample (a
- * triangle; phase counts samples, exactly), read between two words. No line is shorter than 32 samples and that
- * way together, so nothing is read before it is written. */
-#define RV6_MOVE(line) (8192u-1024u*(line))   /* times step, 1024 a word: 16 and 12 words in all at step 2 (MOD 32 and 24 at step 4), 1.46 and 1.95 Hz */
-FROST_HOT FROST_LARGE_ONLY RV6_SETUP FROST_NOINLINE void r16_rv6_moving(float *t,const int16_t *b,const unsigned *offs,const unsigned *pos,float *phase,unsigned step,unsigned count);
-FROST_HOT FROST_LARGE_ONLY RV6_SETUP FROST_NOINLINE void r16_rv6_moving(float *t,const int16_t *b,const unsigned *offs,const unsigned *pos,float *phase,unsigned step,unsigned count)
+/* The next count (up to 32) half-rate samples of the moving lines, before the network writes them:
+ * line 0 to t, line 2 to t+32. The delay goes from the line's length to some words less and back,
+ * step/1024 word a sample (a triangle; phase counts samples, exactly), read between two words. No
+ * line is shorter than 32 samples and that way together, so nothing is read before it is written.
+ */
+/* times step, 1024 a word: 16 and 12 words in all at step 2 (MOD 32 and 24 at step 4), 1.46 and
+ * 1.95 Hz */
+#define RV6_MOVE(line) (8192u - 1024u * (line))
+FROST_HOT FROST_LARGE_ONLY RV6_SETUP FROST_NOINLINE void r16_rv6_moving(float *t,
+                                                                        const int16_t *b,
+                                                                        const unsigned *offs,
+                                                                        const unsigned *pos,
+                                                                        float *phase,
+                                                                        unsigned step,
+                                                                        unsigned count);
+FROST_HOT FROST_LARGE_ONLY RV6_SETUP FROST_NOINLINE void r16_rv6_moving(float *t,
+                                                                        const int16_t *b,
+                                                                        const unsigned *offs,
+                                                                        const unsigned *pos,
+                                                                        float *phase,
+                                                                        unsigned step,
+                                                                        unsigned count)
 {
     unsigned j;
-    for(j=0;j<4u;j+=2u){
-        const int16_t *const line=b+offs[j],*const end=b+offs[j+1u];const unsigned range=RV6_MOVE(j)*step;
-        unsigned c=(unsigned)phase[j],n=count,p=pos[j];
-        while(n){
-            /* at: how much shorter than the line now, in words/1024; on the way back a whole word counts as 1024 of the one before */
-            const unsigned back=c>=range,at=(back?2u*range-c:c)-back,f=(at&1023u)+back;
-            unsigned k=(back?f:1024u-f)/step;const int16_t *r=line+p+(at>>10);float a,g=(float)f*(1.0f/1024.0f),d=(float)step*(1.0f/1024.0f);
-            if(back)d=-d;
-            if(k>n)k=n;
-            n-=k;p+=k;c+=k*step;if(c>=2u*range)c=0;
-            if(r>=end)r-=end-line;
-            a=frost_rv16f_get(*r);
-            do{float v;if(++r==end)r=line;v=frost_rv16f_get(*r);*t++=a+g*(v-a);a=v;g+=d;}while(--k);
+    for (j = 0; j < 4u; j += 2u) {
+        const int16_t *const line = b + offs[j];
+        const int16_t *const end = b + offs[j + 1u];
+        const unsigned range = RV6_MOVE(j) * step;
+        unsigned c = (unsigned)phase[j];
+        unsigned n = count;
+        unsigned p = pos[j];
+        while (n) {
+            /* at: how much shorter than the line now, in words/1024; on the way back a whole word
+             * counts as 1024 of the one before */
+            const unsigned back = c >= range;
+            const unsigned way = back ? 2u * range - c : c;
+            const unsigned at = way - back;
+            const unsigned f = (at & 1023u) + back;
+            const unsigned left = back ? f : 1024u - f;
+            unsigned k = left / step;
+            const int16_t *r = line + p + (at >> 10);
+            float a;
+            float g = (float)f * (1.0f / 1024.0f);
+            float d = (float)step * (1.0f / 1024.0f);
+            if (back) {
+                d = -d;
+            }
+            if (k > n) {
+                k = n;
+            }
+            n -= k;
+            p += k;
+            c += k * step;
+            if (c >= 2u * range) {
+                c = 0;
+            }
+            if (r >= end) {
+                r -= end - line;
+            }
+            a = frost_rv16f_get(*r);
+            do {
+                float v;
+                ++r;
+                if (r == end) {
+                    r = line;
+                }
+                v = frost_rv16f_get(*r);
+                *t++ = a + g * (v - a);
+                a = v;
+                g += d;
+                --k;
+            } while (k);
         }
-        phase[j]=(float)c;t+=32u-count;
+        phase[j] = (float)c;
+        t += 32u - count;
     }
 }
 /* Steady body for every mode.
@@ -115,48 +211,128 @@ FROST_HOT FROST_LARGE_ONLY RV6_SETUP FROST_NOINLINE void r16_rv6_moving(float *t
  * becomes +/-8 with v's sign; NaN, +/-0 and |v|<=8 pass unchanged. Integer
  * compares avoid the FPU compare/status transfers of the float form. */
 R16_FINLINE uint32_t r16_rv6_rail_bits(uint32_t u)
-{uint32_t a=u&0x7fffffffu;if(a>0x41000000u && a<=0x7f800000u)u=(u&0x80000000u)|0x41000000u;return u;}
-typedef union { float f; uint32_t u; } Rv6Bits16;
-R16_FINLINE float r16_rv6_rail(float v)
-{Rv6Bits16 w;w.f=v;w.u=r16_rv6_rail_bits(w.u);return w.f;}
-FROST_HOT FROST_CORE FROST_NOINLINE FROST_DSP_RAM_NOFMA void r16_rv6_steady(int16_t *samples,const unsigned *offs,const unsigned *len,unsigned lines,
-                                               unsigned *pos,float *z,float *error,float a,float ap_gain,float hp60,float lvl,
-                                               const float *x,float *out,unsigned count,const float *t,
-                                               float send_a,float bass_a)
 {
-    float l0=z[0],l1=z[1],l2=z[2],l3=z[3],g0=z[4],g1=z[5],g2=z[6],g3=z[7],h=z[15];
-    int16_t *ap[4];unsigned base,n,i,k,nap=lines-4u;
-    for(base=0;base<count;base+=n){
-        int16_t *f0,*f1,*f2,*f3;const float *xs=x+base;float *os=out+base;
-        n=count-base;
-        for(i=0;i<lines;++i)if(len[i]-pos[i]<n)n=len[i]-pos[i];   /* >=1: pos<len */
-        f0=samples+offs[0]+pos[0];f1=samples+offs[1]+pos[1];
-        f2=samples+offs[2]+pos[2];f3=samples+offs[3]+pos[3];
-        for(i=0;i<nap;++i)ap[i]=samples+offs[4+i]+pos[4+i];
-        for(k=0;k<n;++k){
-            float in=0.35f*xs[k],r0,r1,r2,r3,sum,wet;
-            in=frost_hp(&z[17],frost_hp(&z[16],in,send_a),send_a);   /* frost_reverb_send at this rate */
-            for(i=0;i<nap;++i){float d=frost_rv16f_get(ap[i][k]),y=d-ap_gain*in;ap[i][k]=frost_rv16f_put(r16_rv6_rail(in+ap_gain*y),&error[4+i]);in=y;}
-            r0=frost_lp(&l0,t[0],a)*g0;
-            r1=frost_lp(&l1,frost_rv16f_get(f1[k]),a)*g1;
-            r2=frost_lp(&l2,t[32],a)*g2;++t;
-            r3=frost_lp(&l3,frost_rv16f_get(f3[k]),a)*g3;
-            {
-                r0-=(1.0f-g0)*frost_lp(&z[18],r0,bass_a);r1-=(1.0f-g1)*frost_lp(&z[19],r1,bass_a);   /* frost_reverb_bass */
-                r2-=(1.0f-g2)*frost_lp(&z[20],r2,bass_a);r3-=(1.0f-g3)*frost_lp(&z[21],r3,bass_a);
-            }
-            sum=0.5f*(r0+r1+r2+r3);
-            f0[k]=frost_rv16f_put(r16_rv6_rail(r0-sum+in),&error[0]);f1[k]=frost_rv16f_put(r16_rv6_rail(r1-sum+in),&error[1]);
-            f2[k]=frost_rv16f_put(r16_rv6_rail(r2-sum+in),&error[2]);f3[k]=frost_rv16f_put(r16_rv6_rail(r3-sum+in),&error[3]);
-            wet=0.6f*(r0-r1+r2-r3);
-            wet=frost_hp(&h,wet,hp60);
-            os[k]=r16_rv6_rail(xs[k]+lvl*wet);   /* 31o: == frost_rail(v,8.0f) */
-        }
-        for(i=0;i<lines;++i){pos[i]+=n;if(pos[i]==len[i])pos[i]=0;}
+    uint32_t a = u & 0x7fffffffu;
+    if (a > 0x41000000u && a <= 0x7f800000u) {
+        u = (u & 0x80000000u) | 0x41000000u;
     }
-    z[0]=l0;z[1]=l1;z[2]=l2;z[3]=l3;z[15]=h;
+    return u;
 }
-#if defined(__arm__) && defined(GP5_FIRMWARE) && defined(FROST_OVERLAYS) && defined(FROST_LARGE_CODE)
+typedef union {
+    float f;
+    uint32_t u;
+} Rv6Bits16;
+R16_FINLINE float r16_rv6_rail(float v)
+{
+    Rv6Bits16 w;
+    w.f = v;
+    w.u = r16_rv6_rail_bits(w.u);
+    return w.f;
+}
+FROST_HOT FROST_CORE FROST_NOINLINE FROST_DSP_RAM_NOFMA void r16_rv6_steady(int16_t *samples,
+                                                                            const unsigned *offs,
+                                                                            const unsigned *len,
+                                                                            unsigned lines,
+                                                                            unsigned *pos,
+                                                                            float *z,
+                                                                            float *error,
+                                                                            float a,
+                                                                            float ap_gain,
+                                                                            float hp60,
+                                                                            float lvl,
+                                                                            const float *x,
+                                                                            float *out,
+                                                                            unsigned count,
+                                                                            const float *t,
+                                                                            float send_a,
+                                                                            float bass_a)
+{
+    float l0 = z[0];
+    float l1 = z[1];
+    float l2 = z[2];
+    float l3 = z[3];
+    float g0 = z[4];
+    float g1 = z[5];
+    float g2 = z[6];
+    float g3 = z[7];
+    float h = z[15];
+    int16_t *ap[4];
+    unsigned base;
+    unsigned n;
+    unsigned i;
+    unsigned k;
+    unsigned nap = lines - 4u;
+    for (base = 0; base < count; base += n) {
+        int16_t *f0;
+        int16_t *f1;
+        int16_t *f2;
+        int16_t *f3;
+        const float *xs = x + base;
+        float *os = out + base;
+        n = count - base;
+        for (i = 0; i < lines; ++i) {
+            if (len[i] - pos[i] < n) {
+                n = len[i] - pos[i]; /* >=1: pos<len */
+            }
+        }
+        f0 = samples + offs[0] + pos[0];
+        f1 = samples + offs[1] + pos[1];
+        f2 = samples + offs[2] + pos[2];
+        f3 = samples + offs[3] + pos[3];
+        for (i = 0; i < nap; ++i) {
+            ap[i] = samples + offs[4 + i] + pos[4 + i];
+        }
+        for (k = 0; k < n; ++k) {
+            float in = 0.35f * xs[k];
+            float r0;
+            float r1;
+            float r2;
+            float r3;
+            float sum;
+            float wet;
+            in = frost_hp(
+                &z[17], frost_hp(&z[16], in, send_a), send_a); /* frost_reverb_send at this rate */
+            for (i = 0; i < nap; ++i) {
+                float d = frost_rv16f_get(ap[i][k]);
+                float y = d - ap_gain * in;
+                ap[i][k] = frost_rv16f_put(r16_rv6_rail(in + ap_gain * y), &error[4 + i]);
+                in = y;
+            }
+            r0 = frost_lp(&l0, t[0], a) * g0;
+            r1 = frost_lp(&l1, frost_rv16f_get(f1[k]), a) * g1;
+            r2 = frost_lp(&l2, t[32], a) * g2;
+            ++t;
+            r3 = frost_lp(&l3, frost_rv16f_get(f3[k]), a) * g3;
+            {
+                r0 -= (1.0f - g0) * frost_lp(&z[18], r0, bass_a);
+                r1 -= (1.0f - g1) * frost_lp(&z[19], r1, bass_a); /* frost_reverb_bass */
+                r2 -= (1.0f - g2) * frost_lp(&z[20], r2, bass_a);
+                r3 -= (1.0f - g3) * frost_lp(&z[21], r3, bass_a);
+            }
+            sum = 0.5f * (r0 + r1 + r2 + r3);
+            f0[k] = frost_rv16f_put(r16_rv6_rail(r0 - sum + in), &error[0]);
+            f1[k] = frost_rv16f_put(r16_rv6_rail(r1 - sum + in), &error[1]);
+            f2[k] = frost_rv16f_put(r16_rv6_rail(r2 - sum + in), &error[2]);
+            f3[k] = frost_rv16f_put(r16_rv6_rail(r3 - sum + in), &error[3]);
+            wet = 0.6f * (r0 - r1 + r2 - r3);
+            wet = frost_hp(&h, wet, hp60);
+            os[k] = r16_rv6_rail(xs[k] + lvl * wet); /* 31o: == frost_rail(v,8.0f) */
+        }
+        for (i = 0; i < lines; ++i) {
+            pos[i] += n;
+            if (pos[i] == len[i]) {
+                pos[i] = 0;
+            }
+        }
+    }
+    z[0] = l0;
+    z[1] = l1;
+    z[2] = l2;
+    z[3] = l3;
+    z[15] = h;
+}
+#if defined(__arm__) && defined(GP5_FIRMWARE) && defined(FROST_OVERLAYS) &&                        \
+    defined(FROST_LARGE_CODE)
 #define FROST_RV6_BATCH_CLEAR 1
 /* The fresh-block setup stays inside this LARGE-resident body. Calls into
  * flash code (model clear, memcpy, memset, a clear helper) each cost about
@@ -167,88 +343,240 @@ FROST_HOT FROST_CORE FROST_NOINLINE FROST_DSP_RAM_NOFMA void r16_rv6_steady(int1
 #define R16_RV6_KEEP_LOOP() ((void)0)
 #endif
 /* Never called: the room the removed SHIMMER mode's code took in LARGE, so every hot function after
- * it keeps its address (moving them has cost DSP on the pedal: compare builds by symbol address). */
+ * it keeps its address (moving them has cost DSP on the pedal: compare builds by symbol address).
+ */
 #if defined(__arm__) && defined(GP5_FIRMWARE) && defined(FROST_LARGE_CODE)
-#define R16_LAYOUT_GAP(name,bytes) __attribute__((section(".lcode"),naked,noinline,used)) void name(void);\
-    __attribute__((section(".lcode"),naked,noinline,used)) void name(void){__asm__ volatile(".space " #bytes);}
+#define R16_LAYOUT_GAP(name, bytes)                                                                \
+    __attribute__((section(".lcode"), naked, noinline, used)) void name(void);                     \
+    __attribute__((section(".lcode"), naked, noinline, used)) void name(void)                      \
+    {                                                                                              \
+        __asm__ volatile(".space " #bytes);                                                        \
+    }
 #else
-#define R16_LAYOUT_GAP(name,bytes)
+#define R16_LAYOUT_GAP(name, bytes)
 #endif
-#undef SPRING_A   /* reverbs.c (full rate) in the single-file host builds */
+#undef SPRING_A /* reverbs.c (full rate) in the single-file host builds */
 #undef SPRING_B
 #define SPRING_A 840u
 #define SPRING_B 986u
 #define SPRING_RING 1024u
-#define SPRING_BACK_A 1151u   /* the ways back, after the two rings */
+#define SPRING_BACK_A 1151u /* the ways back, after the two rings */
 #define SPRING_BACK_B 587u
 #define SPRING_HALF 32u
-#define SPRING_BRIGHT 0.8f   /* pre-emphasis above 1 kHz */
-#define SPRING_TREBLE -0.07f /* zero of the TONE filter: gives back the treble the two resamplers take */
-/* One pole, one zero: the full-rate one-pole low-pass (coefficient a) at the half rate, within 0.02 dB up to
- * 5 kHz (the bare mapped pole is 0.5 dB too bright there, at every pass of the loop). */
-typedef struct { float b0,b1,p; } SpringLp;
-R16_FINLINE SpringLp spring_lp(float a,float zero){SpringLp c;c.p=(1.0f-a)*(1.0f-a);c.b1=zero*(1.0f-c.p);c.b0=(1.0f-c.p)-c.b1;return c;}
-R16_FINLINE float spring_lp_run(float *s,float x,const SpringLp *c){float y=c->b0*x+*s;*s=c->b1*x+c->p*y;return y;}
-/* Four sections on one sample. The new value takes the place of the [n-2] one, so the next sample calls it
- * with each pair swapped: no copies. */
-#define SPRING_4(io,x1,x2,c1,c2,d1,d2,e1,e2,f1,f2) {\
-    const float x=(io),c=x2+a1*(x1-c1)+a2*(x-c2),d=c2+a1*(c1-d1)+a2*(c-d2),e=d2+a1*(d1-e1)+a2*(d-e2),f=e2+a1*(e1-f1)+a2*(e-f2);\
-    x2=x;c2=c;d2=d;e2=e;f2=f;(io)=f;}
-/* n half-rate samples (1..SPRING_HALF) of spring j: its line read and the twelve sections. No line is shorter than a run, so each step is a loop of its own with its states in registers.
- * Here since 2026-12-12, in the room of the removed SHIMMER code; padded, so no other LARGE function moves. */
-FROST_HOT FROST_LARGE_ONLY FROST_NOFMA FROST_NOINLINE void r16_spring_sections(FrostReverb16 *w,unsigned j,float *b,unsigned n);
-FROST_HOT FROST_LARGE_ONLY FROST_NOFMA FROST_NOINLINE void r16_spring_sections(FrostReverb16 *w,unsigned j,float *b,unsigned n)
+#define SPRING_BRIGHT 0.8f /* pre-emphasis above 1 kHz */
+/* zero of the TONE filter: gives back the treble the two resamplers take */
+#define SPRING_TREBLE -0.07f
+/* One pole, one zero: the full-rate one-pole low-pass (coefficient a) at the half rate, within 0.02
+ * dB up to 5 kHz (the bare mapped pole is 0.5 dB too bright there, at every pass of the loop). */
+typedef struct {
+    float b0;
+    float b1;
+    float p;
+} SpringLp;
+R16_FINLINE SpringLp spring_lp(float a, float zero)
 {
-    const FrostReverbModelState *m=&w->model;
-    const unsigned len=j?SPRING_B:SPRING_A,pos=m->position[0],valid=m->valid[0];const int16_t *line=w->samples+j*SPRING_RING;
+    SpringLp c;
+    c.p = (1.0f - a) * (1.0f - a);
+    c.b1 = zero * (1.0f - c.p);
+    c.b0 = (1.0f - c.p) - c.b1;
+    return c;
+}
+R16_FINLINE float spring_lp_run(float *s, float x, const SpringLp *c)
+{
+    float y = c->b0 * x + *s;
+    *s = c->b1 * x + c->p * y;
+    return y;
+}
+/* Four sections on one sample. The new value takes the place of the [n-2] one, so the next sample
+ * calls it with each pair swapped: no copies. */
+#define SPRING_4(io, x1, x2, c1, c2, d1, d2, e1, e2, f1, f2)                                       \
+    {                                                                                              \
+        const float x = (io);                                                                      \
+        const float c = x2 + a1 * (x1 - c1) + a2 * (x - c2);                                       \
+        const float d = c2 + a1 * (c1 - d1) + a2 * (c - d2);                                       \
+        const float e = d2 + a1 * (d1 - e1) + a2 * (d - e2);                                       \
+        const float f = e2 + a1 * (e1 - f1) + a2 * (e - f2);                                       \
+        x2 = x;                                                                                    \
+        c2 = c;                                                                                    \
+        d2 = d;                                                                                    \
+        e2 = e;                                                                                    \
+        f2 = f;                                                                                    \
+        (io) = f;                                                                                  \
+    }
+/* n half-rate samples (1..SPRING_HALF) of spring j: its line read and the twelve sections. No line
+ * is shorter than a run, so each step is a loop of its own with its states in registers. Here since
+ * 2026-12-12, in the room of the removed SHIMMER code; padded, so no other LARGE function moves. */
+FROST_HOT FROST_LARGE_ONLY FROST_NOFMA FROST_NOINLINE void
+r16_spring_sections(FrostReverb16 *w, unsigned j, float *b, unsigned n);
+FROST_HOT FROST_LARGE_ONLY FROST_NOFMA FROST_NOINLINE void
+r16_spring_sections(FrostReverb16 *w, unsigned j, float *b, unsigned n)
+{
+    const FrostReverbModelState *m = &w->model;
+    const unsigned len = j ? SPRING_B : SPRING_A;
+    const unsigned pos = m->position[0];
+    const unsigned valid = m->valid[0];
+    const int16_t *line = w->samples + j * SPRING_RING;
     /* r^2 and -2 r cos(72 deg) with r = a^(2/5), a = 0.62 and 0.66 */
-    const float a2=j?0.736824308f:0.703730523f,a1=j?-0.694164719f:-0.67839675f;float *q=w->spring_allpass+j*30u;
-    unsigned k,g;
-    for(k=0;k<n;++k)b[k]=valid+k<len?0.0f:frost_rv16f_get(line[(pos+k-len)&(SPRING_RING-1u)]);
-    /* y[n] = a2 (x[n] - y[n-2]) + a1 (x[n-1] - y[n-1]) + x[n-2]; a section's output is the next one's input. */
-    for(g=0;g<FROST_SPRING_STAGES/4u;++g,q+=10){
-        float x1=q[0],x2=q[1],c1=q[2],c2=q[3],d1=q[4],d2=q[5],e1=q[6],e2=q[7],f1=q[8],f2=q[9];
-        for(k=0;k+1u<n;k+=2u){SPRING_4(b[k],x1,x2,c1,c2,d1,d2,e1,e2,f1,f2)SPRING_4(b[k+1u],x2,x1,c2,c1,d2,d1,e2,e1,f2,f1)}
-        if(k<n){SPRING_4(b[k],x1,x2,c1,c2,d1,d2,e1,e2,f1,f2)
-            q[0]=x2;q[1]=x1;q[2]=c2;q[3]=c1;q[4]=d2;q[5]=d1;q[6]=e2;q[7]=e1;q[8]=f2;q[9]=f1;}
-        else{q[0]=x1;q[1]=x2;q[2]=c1;q[3]=c2;q[4]=d1;q[5]=d2;q[6]=e1;q[7]=e2;q[8]=f1;q[9]=f2;}
+    const float a2 = j ? 0.736824308f : 0.703730523f;
+    const float a1 = j ? -0.694164719f : -0.67839675f;
+    float *q = w->spring_allpass + j * 30u;
+    unsigned k;
+    unsigned g;
+    for (k = 0; k < n; ++k) {
+        b[k] = valid + k < len ? 0.0f : frost_rv16f_get(line[(pos + k - len) & (SPRING_RING - 1u)]);
+    }
+    /* y[n] = a2 (x[n] - y[n-2]) + a1 (x[n-1] - y[n-1]) + x[n-2]; a section's output is the next
+     * one's input. */
+    for (g = 0; g < FROST_SPRING_STAGES / 4u; ++g) {
+        float x1 = q[0];
+        float x2 = q[1];
+        float c1 = q[2];
+        float c2 = q[3];
+        float d1 = q[4];
+        float d2 = q[5];
+        float e1 = q[6];
+        float e2 = q[7];
+        float f1 = q[8];
+        float f2 = q[9];
+        for (k = 0; k + 1u < n; k += 2u) {
+            SPRING_4(b[k], x1, x2, c1, c2, d1, d2, e1, e2, f1, f2)
+            SPRING_4(b[k + 1u], x2, x1, c2, c1, d2, d1, e2, e1, f2, f1)
+        }
+        if (k < n) {
+            SPRING_4(b[k], x1, x2, c1, c2, d1, d2, e1, e2, f1, f2)
+            q[0] = x2;
+            q[1] = x1;
+            q[2] = c2;
+            q[3] = c1;
+            q[4] = d2;
+            q[5] = d1;
+            q[6] = e2;
+            q[7] = e1;
+            q[8] = f2;
+            q[9] = f1;
+        } else {
+            q[0] = x1;
+            q[1] = x2;
+            q[2] = c1;
+            q[3] = c2;
+            q[4] = d1;
+            q[5] = d2;
+            q[6] = e1;
+            q[7] = e2;
+            q[8] = f1;
+            q[9] = f2;
+        }
+        q += 10;
     }
 }
-R16_LAYOUT_GAP(r16_rv6_gap_steady,0)
-/* STEREO, before the network runs (count full-rate samples): (+ + - -) of the four words the network reads in this
- * block, through its low-pass and its bass shelf (with the second line's gain; all are linear, so one filter does
- * for the sum), then interpolated as the mid. t: what lines 0 and 2 give (r16_rv6_moving). It is added to the side
- * of a stereo block before SPACE (PING, or two paths of SPLIT). In the free LARGE room (FROST_GAP_OR), so the
- * network's code keeps its addresses. PREDELAY: r16_rv6_predelay (../reverb/reverb16.c). */
+R16_LAYOUT_GAP(r16_rv6_gap_steady, 0)
+/* STEREO, before the network runs (count full-rate samples): (+ + - -) of the four words the
+ * network reads in this block, through its low-pass and its bass shelf (with the second line's
+ * gain; all are linear, so one filter does for the sum), then interpolated as the mid. t: what
+ * lines 0 and 2 give (r16_rv6_moving). It is added to the side of a stereo block before SPACE
+ * (PING, or two paths of SPLIT). In the free LARGE room (FROST_GAP_OR), so the network's code keeps
+ * its addresses. PREDELAY: r16_rv6_predelay (../reverb/reverb16.c). */
 #ifdef FROST_GAP_CODE_ON
-#define RV6_SIDE_PLACE __attribute__((section(".frost_gap_code.side"))) RV6_SETUP   /* after the code already there */
+/* after the code already there */
+#define RV6_SIDE_PLACE __attribute__((section(".frost_gap_code.side"))) RV6_SETUP
 #else
 #define RV6_SIDE_PLACE FROST_LARGE_ONLY RV6_SETUP
 #endif
-RV6_SIDE_PLACE FROST_NOINLINE void r16_rv6_side(FrostReverbModelState *m,const unsigned *offs,const unsigned *pos,const float *z,unsigned count,float a,float lvl,const float *t);
-void r16_rv6_sum(float *u,const float *stop,const int16_t *b,const unsigned *offs,const unsigned *pos,const float *z);   /* below, after r16_rv6_half */
-RV6_SIDE_PLACE FROST_NOINLINE void r16_rv6_side(FrostReverbModelState *m,const unsigned *offs,const unsigned *pos,const float *z,unsigned count,float a,float lvl,const float *t)
+RV6_SIDE_PLACE FROST_NOINLINE void r16_rv6_side(FrostReverbModelState *m,
+                                                const unsigned *offs,
+                                                const unsigned *pos,
+                                                const float *z,
+                                                unsigned count,
+                                                float a,
+                                                float lvl,
+                                                const float *t);
+void r16_rv6_sum(float *u,
+                 const float *stop,
+                 const int16_t *b,
+                 const unsigned *offs,
+                 const unsigned *pos,
+                 const float *z); /* below, after r16_rv6_half */
+RV6_SIDE_PLACE FROST_NOINLINE void r16_rv6_side(FrostReverbModelState *m,
+                                                const unsigned *offs,
+                                                const unsigned *pos,
+                                                const float *z,
+                                                unsigned count,
+                                                float a,
+                                                float lvl,
+                                                const float *t)
 {
-    FrostReverb16 *ws=(FrostReverb16 *)(void *)((char *)m-offsetof(FrostReverb16,model));const int16_t *b=ws->samples;float *e=ws->error,u[32],*v;
-    const float shelf=1.0f-z[5],on=e[RV6_ON];const unsigned ph=m->z[24]!=0.0f;unsigned q=frost_side_pos,k=(count+ph)/2u,add;
-    float h1,h2,h3,lp,bass,gain,*o;
-    for(v=u;v!=u+k;++v,++t)*v=z[4]*t[0]-z[6]*t[32];
-    r16_rv6_sum(u,v,b,offs,pos,z);
-    h1=e[RV6_SIDE_1];h2=e[RV6_SIDE_2];h3=e[RV6_SIDE_3];lp=e[RV6_SIDE_LP];bass=e[RV6_SIDE_BASS];gain=e[RV6_SIDE_GAIN];
-    if(frost_side_used && !q)q=FROST_SIDE_BLOCK;   /* written by SPLIT: the whole block */
-    frost_side_used=1u;add=q>=FROST_SIDE_BLOCK;o=frost_side+(q&(FROST_SIDE_BLOCK-1u));frost_side_pos=q+count;
-    v=u;if(ph)goto odd;
-    while(count){
-        float y=h2*lvl,s;
-        if(add)y+=*o;
-        *o++=y;if(!--count)break;
-odd:    s=frost_lp(&lp,0.6f**v++,a);s-=shelf*frost_lp(&bass,s,FROST_DR_POLE(frost_onepole(300.0f)));
-        gain+=0.0625f*(on-gain);s*=gain;
-        y=0.0625f*(9.0f*(h2+h1)-(h3+s))*lvl;h3=h2;h2=h1;h1=s;
-        if(add)y+=*o;
-        *o++=y;--count;
+    FrostReverb16 *ws = (FrostReverb16 *)(void *)((char *)m - offsetof(FrostReverb16, model));
+    const int16_t *b = ws->samples;
+    float *e = ws->error;
+    float u[32];
+    float *v;
+    const float shelf = 1.0f - z[5];
+    const float on = e[RV6_ON];
+    const unsigned ph = m->z[24] != 0.0f;
+    unsigned q = frost_side_pos;
+    unsigned k = (count + ph) / 2u;
+    unsigned add;
+    float h1;
+    float h2;
+    float h3;
+    float lp;
+    float bass;
+    float gain;
+    float *o;
+    for (v = u; v != u + k; ++v) {
+        *v = z[4] * t[0] - z[6] * t[32];
+        ++t;
     }
-    e[RV6_SIDE_LP]=lp;e[RV6_SIDE_BASS]=bass;e[RV6_SIDE_GAIN]=gain;e[RV6_SIDE_1]=h1;e[RV6_SIDE_2]=h2;e[RV6_SIDE_3]=h3;
+    r16_rv6_sum(u, v, b, offs, pos, z);
+    h1 = e[RV6_SIDE_1];
+    h2 = e[RV6_SIDE_2];
+    h3 = e[RV6_SIDE_3];
+    lp = e[RV6_SIDE_LP];
+    bass = e[RV6_SIDE_BASS];
+    gain = e[RV6_SIDE_GAIN];
+    if (frost_side_used && !q) {
+        q = FROST_SIDE_BLOCK; /* written by SPLIT: the whole block */
+    }
+    frost_side_used = 1u;
+    add = q >= FROST_SIDE_BLOCK;
+    o = frost_side + (q & (FROST_SIDE_BLOCK - 1u));
+    frost_side_pos = q + count;
+    v = u;
+    if (ph) {
+        goto odd;
+    }
+    while (count) {
+        float y = h2 * lvl;
+        float s;
+        if (add) {
+            y += *o;
+        }
+        *o++ = y;
+        --count;
+        if (!count) {
+            break;
+        }
+    odd:
+        s = frost_lp(&lp, 0.6f * *v++, a);
+        s -= shelf * frost_lp(&bass, s, FROST_DR_POLE(frost_onepole(300.0f)));
+        gain += 0.0625f * (on - gain);
+        s *= gain;
+        y = 0.0625f * (9.0f * (h2 + h1) - (h3 + s)) * lvl;
+        h3 = h2;
+        h2 = h1;
+        h1 = s;
+        if (add) {
+            y += *o;
+        }
+        *o++ = y;
+        --count;
+    }
+    e[RV6_SIDE_LP] = lp;
+    e[RV6_SIDE_BASS] = bass;
+    e[RV6_SIDE_GAIN] = gain;
+    e[RV6_SIDE_1] = h1;
+    e[RV6_SIDE_2] = h2;
+    e[RV6_SIDE_3] = h3;
 }
 /* Half-rate wrapper (see rv6_half16). Per full-rate sample: z[24] phase, z[25..26] the two
  * previous inputs, z[27..29] the last three half-rate wet samples h1, h2, h3. On odd phases a
@@ -256,84 +584,244 @@ odd:    s=frost_lp(&lp,0.6f**v++,a);s-=shelf*frost_lp(&bass,s,FROST_DR_POLE(fros
  * = u and level 1, so wet = output - u) and the full-rate wet is the half-band midpoint
  * (9 (h2 + h1) - (h3 + h0)) / 16 of the newest four; on even phases it is h1. Any chunking
  * gives the same result. External linkage (boot layout rule). */
-void r16_rv6_half(FrostReverbModelState *m,int16_t *samples,const unsigned *offs,const unsigned *len,unsigned lines,
-                  unsigned *pos,float *z,float *error,float a,float ap_gain,float lvl,const float *x,float *out,unsigned count,const float *t);
-FROST_HOT FROST_LARGE_ONLY FROST_NOFMA FROST_CORE FROST_NOINLINE void r16_rv6_half(FrostReverbModelState *m,int16_t *samples,const unsigned *offs,const unsigned *len,unsigned lines,
-                  unsigned *pos,float *z,float *error,float a,float ap_gain,float lvl,const float *x,float *out,unsigned count,const float *t)
+void r16_rv6_half(FrostReverbModelState *m,
+                  int16_t *samples,
+                  const unsigned *offs,
+                  const unsigned *len,
+                  unsigned lines,
+                  unsigned *pos,
+                  float *z,
+                  float *error,
+                  float a,
+                  float ap_gain,
+                  float lvl,
+                  const float *x,
+                  float *out,
+                  unsigned count,
+                  const float *t);
+FROST_HOT FROST_LARGE_ONLY FROST_NOFMA FROST_CORE FROST_NOINLINE void
+r16_rv6_half(FrostReverbModelState *m,
+             int16_t *samples,
+             const unsigned *offs,
+             const unsigned *len,
+             unsigned lines,
+             unsigned *pos,
+             float *z,
+             float *error,
+             float a,
+             float ap_gain,
+             float lvl,
+             const float *x,
+             float *out,
+             unsigned count,
+             const float *t)
 {
-    float xd[33],od[33],x1=m->z[25],x2=m->z[26],h1=m->z[27],h2=m->z[28],h3=m->z[29];
-    unsigned i,k=0,ph=m->z[24]!=0.0f,fast=!ph && !(count&1u);
+    float xd[33];
+    float od[33];
+    float x1 = m->z[25];
+    float x2 = m->z[26];
+    float h1 = m->z[27];
+    float h2 = m->z[28];
+    float h3 = m->z[29];
+    unsigned i;
+    unsigned k = 0;
+    unsigned ph = m->z[24] != 0.0f;
+    unsigned fast = !ph && !(count & 1u);
     /* fast: the usual call (even phase, even count), the same operations pair by pair */
-    if(fast){for(k=0;k<count>>1;++k){xd[k]=0.25f*x1+0.5f*x[2u*k]+0.25f*x[2u*k+1u];x1=x[2u*k+1u];}x2=x[count-2u];}
-    else for(i=0;i<count;++i){if(ph)xd[k++]=0.25f*x2+0.5f*x1+0.25f*x[i];x2=x1;x1=x[i];ph^=1u;}
-    r16_rv6_predelay((FrostReverb16 *)(void *)samples,xd,k);   /* samples: the workspace's first member */
+    if (fast) {
+        for (k = 0; k < count >> 1; ++k) {
+            xd[k] = 0.25f * x1 + 0.5f * x[2u * k] + 0.25f * x[2u * k + 1u];
+            x1 = x[2u * k + 1u];
+        }
+        x2 = x[count - 2u];
+    } else {
+        for (i = 0; i < count; ++i) {
+            if (ph) {
+                xd[k++] = 0.25f * x2 + 0.5f * x1 + 0.25f * x[i];
+            }
+            x2 = x1;
+            x1 = x[i];
+            ph ^= 1u;
+        }
+    }
+    r16_rv6_predelay(
+        (FrostReverb16 *)(void *)samples, xd, k); /* samples: the workspace's first member */
     /* One-pole coefficients as two full-rate steps (a' = 1 - (1-a)^2): the same decay per
      * second as the full-rate filters. a arrives already mapped (frost_16_rv6_block). */
-    if(k){float h60=1.0f-frost_onepole(60.0f),snd=1.0f-frost_onepole(180.0f),bas=1.0f-frost_onepole(300.0f);
-        r16_rv6_steady(samples,offs,len,lines,pos,z,error,a,ap_gain,1.0f-h60*h60,1.0f,xd,od,k,t,
-                       1.0f-snd*snd,1.0f-bas*bas);}
-    if(fast){
-        for(k=0;k<count>>1;++k){
-            float h0=od[k]-xd[k],y=0.0625f*(9.0f*(h2+h1)-(h3+h0));
-            out[2u*k]=r16_rv6_rail(x[2u*k]+lvl*h2);out[2u*k+1u]=r16_rv6_rail(x[2u*k+1u]+lvl*y);
-            h3=h2;h2=h1;h1=h0;
+    if (k) {
+        float h60 = 1.0f - frost_onepole(60.0f);
+        float snd = 1.0f - frost_onepole(180.0f);
+        float bas = 1.0f - frost_onepole(300.0f);
+        r16_rv6_steady(samples,
+                       offs,
+                       len,
+                       lines,
+                       pos,
+                       z,
+                       error,
+                       a,
+                       ap_gain,
+                       1.0f - h60 * h60,
+                       1.0f,
+                       xd,
+                       od,
+                       k,
+                       t,
+                       1.0f - snd * snd,
+                       1.0f - bas * bas);
+    }
+    if (fast) {
+        for (k = 0; k < count >> 1; ++k) {
+            float h0 = od[k] - xd[k];
+            float y = 0.0625f * (9.0f * (h2 + h1) - (h3 + h0));
+            out[2u * k] = r16_rv6_rail(x[2u * k] + lvl * h2);
+            out[2u * k + 1u] = r16_rv6_rail(x[2u * k + 1u] + lvl * y);
+            h3 = h2;
+            h2 = h1;
+            h1 = h0;
         }
-    }else{
-        ph=m->z[24]!=0.0f;k=0;
-        for(i=0;i<count;++i){
+    } else {
+        ph = m->z[24] != 0.0f;
+        k = 0;
+        for (i = 0; i < count; ++i) {
             float y;
-            if(ph){float h0=od[k]-xd[k];++k;y=0.0625f*(9.0f*(h2+h1)-(h3+h0));h3=h2;h2=h1;h1=h0;}else y=h2;
-            out[i]=r16_rv6_rail(x[i]+lvl*y);ph^=1u;
+            if (ph) {
+                float h0 = od[k] - xd[k];
+                ++k;
+                y = 0.0625f * (9.0f * (h2 + h1) - (h3 + h0));
+                h3 = h2;
+                h2 = h1;
+                h1 = h0;
+            } else {
+                y = h2;
+            }
+            out[i] = r16_rv6_rail(x[i] + lvl * y);
+            ph ^= 1u;
         }
     }
-    m->z[24]=ph?1.0f:0.0f;m->z[25]=x1;m->z[26]=x2;m->z[27]=h1;m->z[28]=h2;m->z[29]=h3;
+    m->z[24] = ph ? 1.0f : 0.0f;
+    m->z[25] = x1;
+    m->z[26] = x2;
+    m->z[27] = h1;
+    m->z[28] = h2;
+    m->z[29] = h3;
 }
 /* The side's sum, u to stop: adds lines 1 and 3 from their write position on, round their end. */
-FROST_HOT FROST_LARGE_ONLY RV6_SETUP FROST_CORE FROST_NOINLINE void r16_rv6_sum(float *u,const float *stop,const int16_t *b,const unsigned *offs,const unsigned *pos,const float *z)
+FROST_HOT FROST_LARGE_ONLY RV6_SETUP FROST_CORE FROST_NOINLINE void
+r16_rv6_sum(float *u,
+            const float *stop,
+            const int16_t *b,
+            const unsigned *offs,
+            const unsigned *pos,
+            const float *z)
 {
-    float *v;unsigned j;
-    for(j=1;j<4u;j+=2u){
-        const int16_t *const line=b+offs[j],*r=line+pos[j],*const end=b+offs[j+1u];const float g=(j==1u?z[5]:-z[7])*FROST_RV16F_INVERSE;
-        for(v=u;v!=stop;){
-            const float *to=stop-v>end-r?v+(end-r):stop;
-            do{*v+=g*frost_rv16f_half_to_float((uint16_t)*r++);++v;}while(v!=to);
-            r=line;
+    float *v;
+    unsigned j;
+    for (j = 1; j < 4u; j += 2u) {
+        const int16_t *const line = b + offs[j];
+        const int16_t *r = line + pos[j];
+        const int16_t *const end = b + offs[j + 1u];
+        const float gain = j == 1u ? z[5] : -z[7];
+        const float g = gain * FROST_RV16F_INVERSE;
+        for (v = u; v != stop;) {
+            const float *to = stop - v > end - r ? v + (end - r) : stop;
+            do {
+                *v += g * frost_rv16f_half_to_float((uint16_t)*r++);
+                ++v;
+            } while (v != to);
+            r = line;
         }
     }
 }
-FROST_HOT FROST_LARGE_ONLY RV6_SETUP FROST_CORE FROST_NOINLINE void frost_16_rv6_block(FrostReverbModel16 *s,const float *x,float *out,unsigned count,const float *p)
+FROST_HOT FROST_LARGE_ONLY RV6_SETUP FROST_CORE FROST_NOINLINE void frost_16_rv6_block(
+    FrostReverbModel16 *s, const float *x, float *out, unsigned count, const float *p)
 {
-    FrostReverb16 *w=s->ws;FrostReverbModelState *m=&w->model;
-    unsigned mode=(unsigned)(p[3]+0.5f),i,off=RV6_PRE_WORDS,nap,fresh=0,offs[8],len[8],pos[8];const Rv6Mode16 *c;const Rv6Half16 *hv;
-    const unsigned short *fdn,*apl;
-    float a,z[22u],ap_gain,lvl,tone,t[64];
-    if(!count)return;
-    if(mode>=FROST_RV6_MODES)mode=FROST_RV6_HALL;
-    if(mode!=m->mode){
+    FrostReverb16 *w = s->ws;
+    FrostReverbModelState *m = &w->model;
+    unsigned mode = (unsigned)(p[3] + 0.5f);
+    unsigned i;
+    unsigned off = RV6_PRE_WORDS;
+    unsigned nap;
+    unsigned fresh = 0;
+    unsigned offs[8];
+    unsigned len[8];
+    unsigned pos[8];
+    const Rv6Mode16 *c;
+    const Rv6Half16 *hv;
+    const unsigned short *fdn;
+    const unsigned short *apl;
+    float a;
+    float z[22u];
+    float ap_gain;
+    float lvl;
+    float tone;
+    float t[64];
+    if (!count) {
+        return;
+    }
+    if (mode >= FROST_RV6_MODES) {
+        mode = FROST_RV6_HALL;
+    }
+    if (mode != m->mode) {
 #ifdef FROST_RV6_BATCH_CLEAR
         /* r16_model_clear plus the fresh error[] clear in one word loop: the
          * model (mode is rewritten below) is directly followed by error[]. */
-        _Static_assert(offsetof(FrostReverbModelState,position)==0 && offsetof(FrostReverb16,error)==offsetof(FrostReverb16,model)+sizeof(FrostReverbModelState),"RV6 model/error layout");
-        {typedef uint32_t __attribute__((may_alias)) w32;w32 *q=(w32 *)(void *)m,*e=(w32 *)(void *)(w->error+12);
-         do{*q++=0;R16_RV6_KEEP_LOOP();}while(q!=e);}
+        _Static_assert(offsetof(FrostReverbModelState, position) == 0 &&
+                           offsetof(FrostReverb16, error) ==
+                               offsetof(FrostReverb16, model) + sizeof(FrostReverbModelState),
+                       "RV6 model/error layout");
+        {
+            typedef uint32_t __attribute__((may_alias)) w32;
+            w32 *q = (w32 *)(void *)m;
+            w32 *e = (w32 *)(void *)(w->error + 12);
+            do {
+                *q++ = 0;
+                R16_RV6_KEEP_LOOP();
+            } while (q != e);
+        }
 #else
         r16_model_clear(m);
 #endif
-        m->mode=mode;m->z[8]=-1.0f;fresh=1;}
+        m->mode = mode;
+        m->z[8] = -1.0f;
+        fresh = 1;
+    }
     /* Every mode runs its wet network at half rate. */
-    c=&rv6_modes16[mode];hv=&rv6_half16[mode];fdn=hv->fdn;apl=hv->ap;
-    if(p[2]!=m->z[8]){float rt=c->rt_min*frost_exp2(c->rt_log2*p[2]*0.01f)*hv->rt;m->z[8]=p[2];
-        for(i=0;i<4;++i)m->z[4+i]=frost_exp2(-9.9657843f*(float)fdn[i]/(24000.0f*rt));}
-    tone=p[1]*0.01f;a=frost_onepole(frost_clampf(1500.0f*frost_exp2(3.0f*tone)*c->tone*hv->tone,500.0f,15000.0f));
-    a=1.0f-(1.0f-a)*(1.0f-a);   /* two full-rate steps per half-rate sample */
-    for(i=0;i<4;++i){offs[i]=off;len[i]=fdn[i];off+=fdn[i];}
-    for(nap=0;nap<4 && apl[nap];++nap){offs[4+nap]=off;len[4+nap]=apl[nap];off+=apl[nap];}
-    /* Clear exactly the active partition (off == frost_16_rv6_mode_samples(mode)), two int16 samples per word. The
-     * target clears four words per iteration inline; the host retains the original loop. */
-    if(fresh){typedef uint32_t __attribute__((may_alias)) w32;w32 *q=(w32 *)(void *)w->samples;unsigned nw=off>>1;
+    c = &rv6_modes16[mode];
+    hv = &rv6_half16[mode];
+    fdn = hv->fdn;
+    apl = hv->ap;
+    if (p[2] != m->z[8]) {
+        float rt = c->rt_min * frost_exp2(c->rt_log2 * p[2] * 0.01f) * hv->rt;
+        m->z[8] = p[2];
+        for (i = 0; i < 4; ++i) {
+            m->z[4 + i] = frost_exp2(-9.9657843f * (float)fdn[i] / (24000.0f * rt));
+        }
+    }
+    tone = p[1] * 0.01f;
+    a = frost_onepole(
+        frost_clampf(1500.0f * frost_exp2(3.0f * tone) * c->tone * hv->tone, 500.0f, 15000.0f));
+    a = 1.0f - (1.0f - a) * (1.0f - a); /* two full-rate steps per half-rate sample */
+    for (i = 0; i < 4; ++i) {
+        offs[i] = off;
+        len[i] = fdn[i];
+        off += fdn[i];
+    }
+    for (nap = 0; nap < 4 && apl[nap]; ++nap) {
+        offs[4 + nap] = off;
+        len[4 + nap] = apl[nap];
+        off += apl[nap];
+    }
+    /* Clear exactly the active partition (off == frost_16_rv6_mode_samples(mode)), two int16
+     * samples per word. The target clears four words per iteration inline; the host retains the
+     * original loop. */
+    if (fresh) {
+        typedef uint32_t __attribute__((may_alias)) w32;
+        w32 *q = (w32 *)(void *)w->samples;
+        unsigned nw = off >> 1;
 #ifdef FROST_RV6_BATCH_CLEAR
-        register uint32_t *clear_p __asm__("r0")=q;
-        register unsigned clear_n __asm__("r1")=nw;
+        register uint32_t *clear_p __asm__("r0") = q;
+        register unsigned clear_n __asm__("r1") = nw;
         /* Self-contained: saves and restores r0-r5 itself and uses no FPU
          * registers, so only r12, flags and memory are clobbered. */
         __asm__ volatile("push {r0-r5}\n\t"
@@ -343,31 +831,76 @@ FROST_HOT FROST_LARGE_ONLY RV6_SETUP FROST_CORE FROST_NOINLINE void frost_16_rv6
                          "2: ands r1,r1,#3\n\tbeq 4f\n\t"
                          "3: str r2,[r0],#4\n\tsubs r1,r1,#1\n\tbne 3b\n\t"
                          "4: pop {r0-r5}"
-                         : : "r"(clear_p),"r"(clear_n) : "r12","cc","memory");
+                         :
+                         : "r"(clear_p), "r"(clear_n)
+                         : "r12", "cc", "memory");
 #else
-        for(i=0;i<nw;++i)q[i]=0;
+        for (i = 0; i < nw; ++i) {
+            q[i] = 0;
+        }
 #endif
-        if(off&1u)w->samples[off-1u]=0;
+        if (off & 1u) {
+            w->samples[off - 1u] = 0;
+        }
 #ifndef FROST_RV6_BATCH_CLEAR
-        for(i=0;i<12;++i)w->error[i]=0.0f;
+        for (i = 0; i < 12; ++i) {
+            w->error[i] = 0.0f;
+        }
 #endif
     }
-    for(i=0;i<8u;++i){pos[i]=m->position[i];R16_RV6_KEEP_LOOP();}
-    for(i=0;i<22u;++i){z[i]=m->z[i];R16_RV6_KEEP_LOOP();}
-    w->error[RV6_KNOB]=p[5];w->error[RV6_ON]=p[FROST_PARAMETERS];
-    ap_gain=c->ap_gain;lvl=hv->level*p[0];
-    for(i=0;i<count;i+=64u){
-        const unsigned n=count-i<64u?count-i:64u;
-        r16_rv6_moving(t,w->samples,offs,pos,z+10,c->mod!=0.0f?4u:2u,(n+(m->z[24]!=0.0f))/2u);
-        if(frost_side_on())r16_rv6_side(m,offs,pos,z,n,a,lvl,t);
-        r16_rv6_half(m,w->samples,offs,len,4u+nap,pos,z,w->error,a,ap_gain,lvl,x+i,out+i,n,t);
+    for (i = 0; i < 8u; ++i) {
+        pos[i] = m->position[i];
+        R16_RV6_KEEP_LOOP();
     }
-    for(i=0;i<8u;++i){m->position[i]=pos[i];R16_RV6_KEEP_LOOP();}
-    for(i=0;i<22u;++i){m->z[i]=z[i];R16_RV6_KEEP_LOOP();}
+    for (i = 0; i < 22u; ++i) {
+        z[i] = m->z[i];
+        R16_RV6_KEEP_LOOP();
+    }
+    w->error[RV6_KNOB] = p[5];
+    w->error[RV6_ON] = p[FROST_PARAMETERS];
+    ap_gain = c->ap_gain;
+    lvl = hv->level * p[0];
+    for (i = 0; i < count; i += 64u) {
+        const unsigned n = count - i < 64u ? count - i : 64u;
+        const unsigned step = c->mod != 0.0f ? 4u : 2u;
+        r16_rv6_moving(t, w->samples, offs, pos, z + 10, step, (n + (m->z[24] != 0.0f)) / 2u);
+        if (frost_side_on()) {
+            r16_rv6_side(m, offs, pos, z, n, a, lvl, t);
+        }
+        r16_rv6_half(m,
+                     w->samples,
+                     offs,
+                     len,
+                     4u + nap,
+                     pos,
+                     z,
+                     w->error,
+                     a,
+                     ap_gain,
+                     lvl,
+                     x + i,
+                     out + i,
+                     n,
+                     t);
+    }
+    for (i = 0; i < 8u; ++i) {
+        m->position[i] = pos[i];
+        R16_RV6_KEEP_LOOP();
+    }
+    for (i = 0; i < 22u; ++i) {
+        m->z[i] = z[i];
+        R16_RV6_KEEP_LOOP();
+    }
 }
-R16_LAYOUT_GAP(r16_rv6_gap_block,12)   /* 220 until SPRING needed 48 of it (2026-12-12); 48 until PREDELAY and STEREO (2026-12-28) */
-FROST_HOT FROST_LARGE_ONLY FROST_NOFMA FROST_CORE float frost_16_rv6_sample(FrostReverbModel16 *s,float x,const float *p)
-{float y;frost_16_rv6_block(s,&x,&y,1u,p);return y;}
+R16_LAYOUT_GAP(r16_rv6_gap_block, 12) /* 220 until SPRING needed 48 of it (2026-12-12); 48 until
+                                         PREDELAY and STEREO (2026-12-28) */
+FROST_HOT FROST_LARGE_ONLY FROST_NOFMA FROST_CORE float
+frost_16_rv6_sample(FrostReverbModel16 *s, float x, const float *p)
+{
+    float y;
+    frost_16_rv6_block(s, &x, &y, 1u, p);
+    return y;
+}
 #if defined(__arm__) && defined(GP5_FIRMWARE) && defined(__GNUC__)
 #pragma GCC pop_options
 #endif
@@ -377,114 +910,259 @@ FROST_HOT FROST_LARGE_ONLY FROST_NOFMA FROST_CORE float frost_16_rv6_sample(Fros
  * of 12 stretched first-order allpass sections A(z^5), the parametric
  * dispersion approach of Valimaki, Parker and Abel (JAES 2010) used to make
  * the chirped echoes ("drip") of real springs, plus a ~3.9 kHz loss filter,
- * 141 Hz high-pass (once a loop; 4.5 kHz and 100 Hz in the shorter loops until 2026-12-28) and the tank decay DECAY sets (50: ~1.8 s nominal). Recovery: 150 Hz HP; TONE
- * is the passive high cut after recovery (2..10 kHz, higher = brighter); MIX
- * (the 6G15 MIXER) adds the wet spring to the unity dry signal. */
-/* 2026-12-12: the tank runs at 24,000 Hz; the dry signal and the mix stay at 48,000 Hz (input low-passed
- * 0.25/0.5/0.25 and halved, output through the half-band midpoint, as r16_rv6_half).
- * Dispersion: a stretch of 5 has no half. Below 11 kHz each old section A(z^5) has one pole pair, at
- * 4,410 Hz with radius a^(1/5); a second-order allpass with those poles at the half rate (radius a^(2/5),
- * angle 72 degrees) gives the same group delay within 0.005 ms, so the chirp ("drip") is the same.
- * Lines: half the old lengths plus the 0.03 ms the new sections lack, so the tank's modes stay where they
- * were (the primes 773 and 907 move them by about 1 Hz at 1 kHz: up to 4 dB on held notes). Both
- * springs use one write position in two 1,024-word rings.
- * Against ringing (2026-12-28): as in a real tank, the sound is heard after one way along the spring and
- * comes again after a way back, a second line (48 and 24 ms, crossed: the loops are 83 and 66 ms). Twice as many
- * resonances, and the ways back move (r16_rv6_moving, 16 and 12 words), so none stays on one note: the
- * strongest stood 35 dB over a noise tail, now 5. The first splash is as before and never moves. */
-unsigned frost_16_spring_samples(void){return 2u*SPRING_RING+SPRING_BACK_A+SPRING_BACK_B;}
-void frost_16_spring_reset(FrostReverbModel16 *s){if(s->ws){r16_model_clear(&s->ws->model);s->ws->model.mode=255u;for(unsigned i=0;i<12;++i)s->ws->error[i]=0.0f;}}
-/* What the n next samples of the two ways back give, to t and t+32. */
-R16_FINLINE void r16_spring_back(FrostReverb16 *w,float *t,unsigned n)
+ * 141 Hz high-pass (once a loop; 4.5 kHz and 100 Hz in the shorter loops until 2026-12-28) and the
+ * tank decay DECAY sets (50: ~1.8 s nominal). Recovery: 150 Hz HP; TONE is the passive high cut
+ * after recovery (2..10 kHz, higher = brighter); MIX (the 6G15 MIXER) adds the wet spring to the
+ * unity dry signal. */
+/* 2026-12-12: the tank runs at 24,000 Hz; the dry signal and the mix stay at 48,000 Hz (input
+ * low-passed 0.25/0.5/0.25 and halved, output through the half-band midpoint, as r16_rv6_half).
+ * Dispersion: a stretch of 5 has no half. Below 11 kHz each old section A(z^5) has one pole pair,
+ * at 4,410 Hz with radius a^(1/5); a second-order allpass with those poles at the half rate (radius
+ * a^(2/5), angle 72 degrees) gives the same group delay within 0.005 ms, so the chirp ("drip") is
+ * the same. Lines: half the old lengths plus the 0.03 ms the new sections lack, so the tank's modes
+ * stay where they were (the primes 773 and 907 move them by about 1 Hz at 1 kHz: up to 4 dB on held
+ * notes). Both springs use one write position in two 1,024-word rings. Against ringing
+ * (2026-12-28): as in a real tank, the sound is heard after one way along the spring and comes
+ * again after a way back, a second line (48 and 24 ms, crossed: the loops are 83 and 66 ms). Twice
+ * as many resonances, and the ways back move (r16_rv6_moving, 16 and 12 words), so none stays on
+ * one note: the strongest stood 35 dB over a noise tail, now 5. The first splash is as before and
+ * never moves. */
+unsigned frost_16_spring_samples(void)
 {
-    unsigned offs[4];offs[0]=0;offs[1]=offs[2]=SPRING_BACK_A;offs[3]=SPRING_BACK_A+SPRING_BACK_B;
-    r16_rv6_moving(t,w->samples+2u*SPRING_RING,offs,w->model.position+1,w->model.z+14,2u,n);
+    return 2u * SPRING_RING + SPRING_BACK_A + SPRING_BACK_B;
+}
+void frost_16_spring_reset(FrostReverbModel16 *s)
+{
+    if (s->ws) {
+        r16_model_clear(&s->ws->model);
+        s->ws->model.mode = 255u;
+        for (unsigned i = 0; i < 12; ++i) {
+            s->ws->error[i] = 0.0f;
+        }
+    }
+}
+/* What the n next samples of the two ways back give, to t and t+32. */
+R16_FINLINE void r16_spring_back(FrostReverb16 *w, float *t, unsigned n)
+{
+    unsigned offs[4];
+    offs[0] = 0;
+    offs[2] = SPRING_BACK_A;
+    offs[1] = SPRING_BACK_A;
+    offs[3] = SPRING_BACK_A + SPRING_BACK_B;
+    r16_rv6_moving(
+        t, w->samples + 2u * SPRING_RING, offs, w->model.position + 1, w->model.z + 14, 2u, n);
 }
 /* n half-rate samples of the tank: u in, wet out. */
-R16_FINLINE void spring_tank(FrostReverb16 *w,const float *u,float *wet,unsigned n,float drive,float den)
+R16_FINLINE void
+spring_tank(FrostReverb16 *w, const float *u, float *wet, unsigned n, float drive, float den)
 {
-    FrostReverbModelState *m=&w->model;const SpringLp loss=spring_lp(frost_onepole(3900.0f),0.07f),cut=spring_lp(m->z[9]/(1.0f+m->z[9]),SPRING_TREBLE);const float ga=m->z[12],gb=m->z[13];
-    const unsigned pos=m->position[0],valid=m->valid[0];unsigned k,j,pa=m->position[1],pb=m->position[3];float r[2][SPRING_HALF],t[2u*SPRING_HALF];
-    int16_t *const back=w->samples+2u*SPRING_RING;
-    r16_spring_back(w,t,n);
-    for(j=0;j<2u;++j){
-        float *b=r[j],z=m->z[1u+j],h=m->z[3u+j];
-        r16_spring_sections(w,j,b,n);
-        for(k=0;k<n;++k)b[k]=frost_hp(&h,spring_lp_run(&z,b[k],&loss),FROST_DR_POLE(frost_onepole(141.0f)));
-        m->z[1u+j]=z;m->z[3u+j]=h;
+    FrostReverbModelState *m = &w->model;
+    const SpringLp loss = spring_lp(frost_onepole(3900.0f), 0.07f);
+    const SpringLp cut = spring_lp(m->z[9] / (1.0f + m->z[9]), SPRING_TREBLE);
+    const float ga = m->z[12];
+    const float gb = m->z[13];
+    const unsigned pos = m->position[0];
+    const unsigned valid = m->valid[0];
+    unsigned k;
+    unsigned j;
+    unsigned pa = m->position[1];
+    unsigned pb = m->position[3];
+    float r[2][SPRING_HALF];
+    float t[2u * SPRING_HALF];
+    int16_t *const back = w->samples + 2u * SPRING_RING;
+    r16_spring_back(w, t, n);
+    for (j = 0; j < 2u; ++j) {
+        float *b = r[j];
+        float z = m->z[1u + j];
+        float h = m->z[3u + j];
+        r16_spring_sections(w, j, b, n);
+        for (k = 0; k < n; ++k) {
+            b[k] =
+                frost_hp(&h, spring_lp_run(&z, b[k], &loss), FROST_DR_POLE(frost_onepole(141.0f)));
+        }
+        m->z[1u + j] = z;
+        m->z[3u + j] = h;
     }
     {
-        float z0=m->z[0],z5=m->z[5],z6=m->z[6],z7=m->z[7],z10=m->z[10];
-        for(k=0;k<n;++k){
-            const float x=u[k],ca=r[0][k],cb=r[1][k];const unsigned i=(pos+k)&(SPRING_RING-1u);
-            float in=drive*(x+SPRING_BRIGHT*frost_hp(&z0,x,FROST_DR_POLE(frost_onepole(1000.0f)))),q;
-            if(in>3.0f)in=1.0f;else if(in< -3.0f)in=-1.0f;else{q=in*in;in=in*(27.0f+q)/(27.0f+9.0f*q);}   /* frost_soft_clip */
-            in=1.037f*0.5f*in*den;   /* 1.037 and 1.00718 (loop, r16_spring_knobs): passband loss of the mapped high-passes */
-            in=frost_hp(&z7,in,FROST_DR_POLE(frost_onepole(180.0f)));in=frost_hp(&z10,in,FROST_DR_POLE(frost_onepole(180.0f)));
-            w->samples[i]=frost_rv16f_put(r16_rv6_rail(in+ga*t[k]),&w->error[0]);
-            w->samples[SPRING_RING+i]=frost_rv16f_put(r16_rv6_rail(in+gb*t[SPRING_HALF+k]),&w->error[1]);
-            back[pa]=frost_rv16f_put(ca,&w->error[2]);if(++pa==SPRING_BACK_A)pa=0;
-            back[SPRING_BACK_A+pb]=frost_rv16f_put(cb,&w->error[3]);if(++pb==SPRING_BACK_B)pb=0;
-            wet[k]=spring_lp_run(&z6,frost_hp(&z5,ca+cb,FROST_DR_POLE(frost_onepole(150.0f))),&cut);
+        float z0 = m->z[0];
+        float z5 = m->z[5];
+        float z6 = m->z[6];
+        float z7 = m->z[7];
+        float z10 = m->z[10];
+        for (k = 0; k < n; ++k) {
+            const float x = u[k];
+            const float ca = r[0][k];
+            const float cb = r[1][k];
+            const unsigned i = (pos + k) & (SPRING_RING - 1u);
+            float in = drive * (x + SPRING_BRIGHT *
+                                        frost_hp(&z0, x, FROST_DR_POLE(frost_onepole(1000.0f))));
+            float q;
+            if (in > 3.0f) {
+                in = 1.0f;
+            } else if (in < -3.0f) {
+                in = -1.0f;
+            } else {
+                q = in * in;
+                in = in * (27.0f + q) / (27.0f + 9.0f * q);
+            } /* frost_soft_clip */
+            in = 1.037f * 0.5f * in * den; /* 1.037 and 1.00718 (loop, r16_spring_knobs): passband
+                                              loss of the mapped high-passes */
+            in = frost_hp(&z7, in, FROST_DR_POLE(frost_onepole(180.0f)));
+            in = frost_hp(&z10, in, FROST_DR_POLE(frost_onepole(180.0f)));
+            w->samples[i] = frost_rv16f_put(r16_rv6_rail(in + ga * t[k]), &w->error[0]);
+            w->samples[SPRING_RING + i] =
+                frost_rv16f_put(r16_rv6_rail(in + gb * t[SPRING_HALF + k]), &w->error[1]);
+            back[pa] = frost_rv16f_put(ca, &w->error[2]);
+            ++pa;
+            if (pa == SPRING_BACK_A) {
+                pa = 0;
+            }
+            back[SPRING_BACK_A + pb] = frost_rv16f_put(cb, &w->error[3]);
+            ++pb;
+            if (pb == SPRING_BACK_B) {
+                pb = 0;
+            }
+            wet[k] = spring_lp_run(
+                &z6, frost_hp(&z5, ca + cb, FROST_DR_POLE(frost_onepole(150.0f))), &cut);
         }
-        m->z[0]=z0;m->z[5]=z5;m->z[6]=z6;m->z[7]=z7;m->z[10]=z10;
+        m->z[0] = z0;
+        m->z[5] = z5;
+        m->z[6] = z6;
+        m->z[7] = z7;
+        m->z[10] = z10;
     }
-    m->position[0]=(pos+n)&(SPRING_RING-1u);m->position[1]=pa;m->position[3]=pb;m->valid[0]=valid+n<SPRING_RING?valid+n:SPRING_RING;
+    m->position[0] = (pos + n) & (SPRING_RING - 1u);
+    m->position[1] = pa;
+    m->position[3] = pb;
+    m->valid[0] = valid + n < SPRING_RING ? valid + n : SPRING_RING;
 }
-/* TONE or DECAY moved (z[8] and z[11]: the knobs). z[9]: 2 pi 2000 2^(0.0232 TONE) / 48000, the cutoff that
- * spring_tank makes its coefficient of. z[12], z[13]: the two loop gains; DECAY 50 has the fixed decay of
- * before the knob, 0 decays about 2.8 times as fast, 100 that much slower. From flash: only while a
- * knob moves. */
-void r16_spring_knobs(float *z,float tone,float decay);
-FROST_XCODE_AFTER_RODATA RV6_SETUP FROST_NOINLINE void r16_spring_knobs(float *z,float tone,float decay)
+/* TONE or DECAY moved (z[8] and z[11]: the knobs). z[9]: 2 pi 2000 2^(0.0232 TONE) / 48000, the
+ * cutoff that spring_tank makes its coefficient of. z[12], z[13]: the two loop gains; DECAY 50 has
+ * the fixed decay of before the knob, 0 decays about 2.8 times as fast, 100 that much slower. From
+ * flash: only while a knob moves. */
+void r16_spring_knobs(float *z, float tone, float decay);
+FROST_XCODE_AFTER_RODATA RV6_SETUP FROST_NOINLINE void
+r16_spring_knobs(float *z, float tone, float decay)
 {
-    const float k=frost_exp2(1.5f-0.03f*decay);z[8]=tone;z[11]=decay;
-    z[9]=frost_exp2(0.0232f*tone-1.9334664f);
-    z[12]=1.00718f*frost_exp2(-0.4054f*k-0.0127f);z[13]=1.00718f*frost_exp2(-0.3212f*k-0.0099f);   /* the same decay in both loops */
+    const float k = frost_exp2(1.5f - 0.03f * decay);
+    z[8] = tone;
+    z[11] = decay;
+    z[9] = frost_exp2(0.0232f * tone - 1.9334664f);
+    z[12] = 1.00718f * frost_exp2(-0.4054f * k - 0.0127f);
+    z[13] = 1.00718f * frost_exp2(-0.3212f * k - 0.0099f); /* the same decay in both loops */
 }
 /* SPRING is new here. From flash: once. */
 void r16_spring_start(FrostReverb16 *w);
 FROST_XCODE_AFTER_RODATA RV6_SETUP FROST_NOINLINE void r16_spring_start(FrostReverb16 *w)
 {
-    typedef uint32_t __attribute__((may_alias)) w32;w32 *q=(w32 *)(void *)&w->model;unsigned i;
-    for(i=0;i<sizeof w->model/4u;++i){q[i]=0;R16_RV6_KEEP_LOOP();}
-    w->model.mode=254u;w->model.z[8]=-1.0f;
-    for(i=0;i<60u;++i){w->spring_allpass[i]=0.0f;R16_RV6_KEEP_LOOP();}
-    q=(w32 *)(void *)(w->samples+2u*SPRING_RING);
-    for(i=0;i<(SPRING_BACK_A+SPRING_BACK_B)/2u;++i){q[i]=0;R16_RV6_KEEP_LOOP();}
+    typedef uint32_t __attribute__((may_alias)) w32;
+    w32 *q = (w32 *)(void *)&w->model;
+    unsigned i;
+    for (i = 0; i < sizeof w->model / 4u; ++i) {
+        q[i] = 0;
+        R16_RV6_KEEP_LOOP();
+    }
+    w->model.mode = 254u;
+    w->model.z[8] = -1.0f;
+    for (i = 0; i < 60u; ++i) {
+        w->spring_allpass[i] = 0.0f;
+        R16_RV6_KEEP_LOOP();
+    }
+    q = (w32 *)(void *)(w->samples + 2u * SPRING_RING);
+    for (i = 0; i < (SPRING_BACK_A + SPRING_BACK_B) / 2u; ++i) {
+        q[i] = 0;
+        R16_RV6_KEEP_LOOP();
+    }
 }
 /* Settled block; the per-sample entry is a one-sample block. Resampler state as r16_rv6_half's:
  * z[24] phase, z[25..26] the two previous inputs, z[27..29] the last three wet samples. */
-FROST_HOT FROST_LARGE_ONLY RV6_SETUP FROST_NOINLINE __attribute__((aligned(8))) void frost_16_spring_block(FrostReverbModel16 *s,const float *x,float *out,unsigned count,const float *p)
+FROST_HOT FROST_LARGE_ONLY RV6_SETUP FROST_NOINLINE __attribute__((aligned(8))) void
+frost_16_spring_block(
+    FrostReverbModel16 *s, const float *x, float *out, unsigned count, const float *p)
 {
-    FrostReverb16 *w=s->ws;FrostReverbModelState *m=&w->model;unsigned base,n,i,k;
-    const float d=p[0]*0.01f,drive=0.4f+6.0f*d*d,den=1.0f/(0.4f+3.6f*d*d),lvl=0.8f*p[1]*0.01f;   /* DWELL: 4 dB louder in all, mostly more drive; MIX 100: about as loud as the dry signal (0.625 with the shorter loops) */
-    float u[SPRING_HALF],wet[SPRING_HALF];
-    if(!count){   /* never in a chain */
+    FrostReverb16 *w = s->ws;
+    FrostReverbModelState *m = &w->model;
+    unsigned base;
+    unsigned n;
+    unsigned i;
+    unsigned k;
+    const float d = p[0] * 0.01f;
+    const float drive = 0.4f + 6.0f * d * d;
+    const float den = 1.0f / (0.4f + 3.6f * d * d);
+    const float lvl =
+        0.8f * p[1] * 0.01f; /* DWELL: 4 dB louder in all, mostly more drive; MIX 100: about as loud
+                                as the dry signal (0.625 with the shorter loops) */
+    float u[SPRING_HALF];
+    float wet[SPRING_HALF];
+    if (!count) { /* never in a chain */
 #if defined(__arm__) && defined(GP5_FIRMWARE)
-        /* 54 bytes, so later LARGE code does not move. */
-        #define SPRING_NOPS5 "nop\n\tnop\n\tnop\n\tnop\n\tnop\n\t"   /* spelled out: GCC counts .rept as one instruction */
-        __asm__ volatile(SPRING_NOPS5 SPRING_NOPS5 SPRING_NOPS5 SPRING_NOPS5 "nop\n\tnop\n\t" SPRING_NOPS5);
+/* 54 bytes, so later LARGE code does not move. */
+/* spelled out: GCC counts .rept as one instruction */
+#define SPRING_NOPS5 "nop\n\tnop\n\tnop\n\tnop\n\tnop\n\t"
+        __asm__ volatile(SPRING_NOPS5 SPRING_NOPS5 SPRING_NOPS5 SPRING_NOPS5
+                         "nop\n\tnop\n\t" SPRING_NOPS5);
 #endif
         return;
     }
-    if(m->mode!=254u){
+    if (m->mode != 254u) {
         FROST_FAR(r16_spring_start)(w);
     }
-    if(p[2]!=m->z[8] || p[4]!=m->z[11])FROST_FAR(r16_spring_knobs)(m->z,p[2],p[4]);
-    for(base=0;base<count;base+=n){
-        const float *xs=x+base;float *os=out+base,x1=m->z[25],x2=m->z[26],h1=m->z[27],h2=m->z[28],h3=m->z[29];
-        const unsigned ph=m->z[24]!=0.0f;unsigned odd=ph;
-        n=count-base;if(n>64u-ph)n=64u-ph;
-        for(i=k=0;i<n;++i){const float v=xs[i];if(odd)u[k++]=0.25f*x2+0.5f*x1+0.25f*v;x2=x1;x1=v;odd^=1u;}
-        if(k)spring_tank(w,u,wet,k,drive,den);
-        for(i=k=0,odd=ph;i<n;++i){
-            float y=h2;
-            if(odd){const float h0=wet[k++];y=0.0625f*(9.0f*(h2+h1)-(h3+h0));h3=h2;h2=h1;h1=h0;}
-            os[i]=r16_rv6_rail(xs[i]+lvl*y);odd^=1u;
+    if (p[2] != m->z[8] || p[4] != m->z[11]) {
+        FROST_FAR(r16_spring_knobs)(m->z, p[2], p[4]);
+    }
+    for (base = 0; base < count; base += n) {
+        const float *xs = x + base;
+        float *os = out + base;
+        float x1 = m->z[25];
+        float x2 = m->z[26];
+        float h1 = m->z[27];
+        float h2 = m->z[28];
+        float h3 = m->z[29];
+        const unsigned ph = m->z[24] != 0.0f;
+        unsigned odd = ph;
+        n = count - base;
+        if (n > 64u - ph) {
+            n = 64u - ph;
         }
-        m->z[24]=odd?1.0f:0.0f;m->z[25]=x1;m->z[26]=x2;m->z[27]=h1;m->z[28]=h2;m->z[29]=h3;
+        k = 0;
+        for (i = 0; i < n; ++i) {
+            const float v = xs[i];
+            if (odd) {
+                u[k++] = 0.25f * x2 + 0.5f * x1 + 0.25f * v;
+            }
+            x2 = x1;
+            x1 = v;
+            odd ^= 1u;
+        }
+        if (k) {
+            spring_tank(w, u, wet, k, drive, den);
+        }
+        k = 0;
+        odd = ph;
+        for (i = 0; i < n; ++i) {
+            float y = h2;
+            if (odd) {
+                const float h0 = wet[k++];
+                y = 0.0625f * (9.0f * (h2 + h1) - (h3 + h0));
+                h3 = h2;
+                h2 = h1;
+                h1 = h0;
+            }
+            os[i] = r16_rv6_rail(xs[i] + lvl * y);
+            odd ^= 1u;
+        }
+        m->z[24] = odd ? 1.0f : 0.0f;
+        m->z[25] = x1;
+        m->z[26] = x2;
+        m->z[27] = h1;
+        m->z[28] = h2;
+        m->z[29] = h3;
     }
 }
-FROST_HOT FROST_LARGE_ONLY FROST_NOFMA FROST_NOINLINE float frost_16_spring_sample(FrostReverbModel16 *s,float x,const float *p)
-{float y;frost_16_spring_block(s,&x,&y,1u,p);return y;}
+FROST_HOT FROST_LARGE_ONLY FROST_NOFMA FROST_NOINLINE float
+frost_16_spring_sample(FrostReverbModel16 *s, float x, const float *p)
+{
+    float y;
+    frost_16_spring_block(s, &x, &y, 1u, p);
+    return y;
+}

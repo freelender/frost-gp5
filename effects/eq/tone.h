@@ -7,10 +7,14 @@
 #else
 #define FROST_TONE_INLINE static inline
 #endif
-FROST_TONE_INLINE float frost_tone_sample(float x,const float *gain,float *z)
+FROST_TONE_INLINE float frost_tone_sample(float x, const float *gain, float *z)
 {
-    z[0]+=0.03219703f*(x-z[0]);z[1]+=0.2790958f*(x-z[1]);
-    if(gain[0]==1.0f && gain[1]==1.0f && gain[2]==1.0f)return x;
-    return x+z[0]*(gain[0]-1.0f)+(z[1]-z[0])*(gain[1]-1.0f)+(x-z[1])*(gain[2]-1.0f);
+    z[0] += 0.03219703f * (x - z[0]);
+    z[1] += 0.2790958f * (x - z[1]);
+    if (gain[0] == 1.0f && gain[1] == 1.0f && gain[2] == 1.0f) {
+        return x;
+    }
+    return x + z[0] * (gain[0] - 1.0f) + (z[1] - z[0]) * (gain[1] - 1.0f) +
+           (x - z[1]) * (gain[2] - 1.0f);
 }
 #endif

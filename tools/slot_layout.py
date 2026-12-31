@@ -6,7 +6,7 @@ slots every value is the original layout (route 32/44 bytes, 1071 preset words, 
 import re
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
-N = int(re.search(r'#define FROST_SLOT_COUNT (\d+)u', (ROOT / 'engine/metadata.h').read_text()).group(1))
+N = int(re.search(r'#define FROST_SLOT_COUNT[\s\\]+(\d+)u', (ROOT / 'engine/metadata.h').read_text()).group(1))
 EMPTY = 255
 
 
