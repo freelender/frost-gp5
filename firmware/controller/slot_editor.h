@@ -2796,7 +2796,7 @@ static unsigned board_ctl_targets(void)
 }
 /* Pedalboard mode uses the same CTL assignment for onboard and MIDI.
  * A mixed group engages all its members; a fully engaged group disengages. */
-static void board_ctl_toggle(void)
+static void board_ctl_apply(unsigned odd)
 {
     unsigned targets = board_ctl_targets();
     unsigned mask = 0;
@@ -2809,8 +2809,15 @@ static void board_ctl_toggle(void)
             mask |= 1u << i;
         }
     }
-    if (editor_queue_mask(&editor,
-                          (mask & targets) == targets ? mask & ~targets : mask | targets)) {
+    /* An even but nonzero number of queued toggles leaves a uniform group as
+     * it was. A mixed group would turn fully on, then fully off. Apply that
+     * final mask without briefly engaging extra effects. */
+    unsigned active = mask & targets;
+    if (!odd && (!active || active == targets)) {
+        return;
+    }
+    unsigned next = odd && active != targets ? mask | targets : mask & ~targets;
+    if (editor_queue_mask(&editor, next)) {
         changed = 1;
         ++generation;
     }
@@ -5289,7 +5296,7 @@ static void foot_release(void)
             ctl_pending = 0;
             foot_pending = 0;
             if (!foot_long && view == FROST_PEDALBOARD) {
-                board_ctl_toggle();
+                board_ctl_apply(1u);
             }
             foot_long = 0;
             return;

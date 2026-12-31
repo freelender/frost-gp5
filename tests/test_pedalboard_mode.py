@@ -330,5 +330,26 @@ class PedalboardTests(unittest.TestCase):
   midi_ctl();self.assertEqual(self.states()[a],0);self.assertEqual(self.states()[b],0);self.assertEqual(self.states()[solo],1)
 
 
+ def test_queued_midi_ctl_matches_idle_group_toggle(self):
+  c=self.c;self.all_off();self.mode(analog=False);a,b=self.assign_group()
+  solo=next(i for i in self.types() if i not in (a,b))
+  c.ge_enable(solo,1);self.settle()
+  def tap():
+   for i,v in enumerate((5,0,0,0)+(0,)*8):c.ge_midi(11,0xbf,16+i,v)
+   c.ge_midi(11,0xbf,28,0);c.ge_midi(11,0xbf,29,0)
+  for start in ((1,0),(0,1),(0,0),(1,1)):
+   for presses in (2,3,4,1):
+    with self.subTest(start=start,presses=presses):
+     c.ge_enable(a,start[0]);c.ge_enable(b,start[1]);self.settle()
+     c.ge_host_wrote_flash();self.assertEqual(c.ge_midi_editable(),0)
+     for _ in range(presses):tap()
+     self.assertEqual((self.states()[a],self.states()[b]),start)
+     c.ge_advance(2001);self.settle()
+     enabled=all(start)
+     for _ in range(presses):enabled=not enabled
+     self.assertEqual((self.states()[a],self.states()[b]),(enabled,enabled))
+     self.assertEqual(self.states()[solo],1)
+
+
 class PedalboardUSBTests(PedalboardTests):
  usb=True

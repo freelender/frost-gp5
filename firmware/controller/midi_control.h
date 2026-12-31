@@ -402,7 +402,7 @@ static unsigned fsw_waits(unsigned kind, unsigned a)
 static void fsw_ctl(void)
 {
     if (board_mode()) {
-        board_ctl_toggle();
+        board_ctl_apply(1u);
         return;
     }
     unsigned i;
@@ -435,10 +435,13 @@ static void fsw_fire(FrostFsw *s, unsigned g)
     if (!fsw_has(s, g) || a > 127u) {
         return;
     }
-    /* Busy: run it later. A switch (kinds 3..5) keeps its parity, so pressing it twice during a
-     * preset load leaves the effect as it was instead of switching it once; a fixed value (kind 1)
-     * runs once. */
+    /* Busy: run it later. Low bits keep switch parity; high bits record a
+     * nonzero number of CTL gestures, which can change a mixed Board group
+     * even with even parity. Fixed values (kind 1) run once. */
     if (fsw_waits(kind, a) && !midi_editable()) {
+        if (kind == 5u) {
+            s->later |= (uint8_t)(1u << (g + 4u));
+        }
         if (kind >= 3u) {
             s->later ^= (uint8_t)(1u << g);
         } else {
@@ -611,9 +614,16 @@ static void fsw_service(uint32_t now)
         unsigned g;
         if (s->later && midi_editable()) {
             for (g = 0; g < 4u; ++g) {
-                if (s->later & (1u << g)) {
-                    s->later &= (uint8_t) ~(1u << g);
+                unsigned odd = s->later & (1u << g);
+                unsigned ctl = s->later & (1u << (g + 4u));
+                if (!midi_editable()) {
+                    break;
+                }
+                s->later &= (uint8_t) ~((1u << g) | (1u << (g + 4u)));
+                if (odd) {
                     fsw_fire(s, g);
+                } else if (ctl && s->def[4u * g] == 5u && board_mode()) {
+                    board_ctl_apply(0u);
                 }
             }
         }
@@ -777,8 +787,11 @@ static void midi_setlist_service(void)
     set_want_order = 255u;
     setlist_unpick();
     if (is_home_view(view) && view != SETLIST_HOME) {
-        if (view == CHAIN || view == STOMP) {
+        if (view == CHAIN || view == STOMP || view == FROST_PEDALBOARD) {
             list_base = view;
+        }
+        if (list_base == FROST_PEDALBOARD) {
+            board_group = 0;
         }
         view = SETLIST_HOME;
     }
