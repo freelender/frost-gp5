@@ -76,6 +76,10 @@ typedef char
 #define PL_LFOB (0.71f / FROST_HALF_FS)
 #define PL_SCALE 0.74f /* the tank's size against the original: the line gain to this power */
 
+#define PL_WORD_MIN 0x3300d959u /* 3e-8: the least size stored, as float bits */
+#define PL_WORD_MAX 0x41ffe000u /* 31.984375: the largest half float over FROST_RV16F_SCALE */
+#define PL_WET_MAX 8.0f
+
 /* The window starts silent (cleared by the block entry); the LFOs start apart. Cold, at the tail of
  * dsp-data flash (resident DSP flash is nearly full). */
 FROST_XCODE_TAIL_APPEND FROST_COLD void frost_plate_reset(FrostPlate *s)
@@ -103,11 +107,27 @@ pl_rd(const int16_t *b, unsigned base, unsigned d, unsigned t)
 }
 /* Store as a half float; under 3e-8 (about -150 dBFS, the half floats' smallest normal) store +0,
  * so a fading tail cannot hang in a rounding loop among the subnormals and silence comes back
- * exactly. */
+ * exactly. Past the half floats' range (+/-31.98) store the rail: an infinity would go round the
+ * tank as NaN, and the chain would drop out and restart every effect. One compare covers both. */
 static inline __attribute__((always_inline)) void
 pl_wr(int16_t *b, unsigned base, unsigned t, float v)
 {
-    b[pl_at(base, 0u, t)] = (v < 3e-8f && v > -3e-8f) ? (int16_t)0 : frost_rv16f_put(v, 0);
+    union {
+        float f;
+        uint32_t u;
+    } w;
+    uint32_t a;
+    w.f = v;
+    a = w.u & 0x7fffffffu;
+    if (a - PL_WORD_MIN > PL_WORD_MAX - PL_WORD_MIN) {
+        w.u = a < PL_WORD_MIN ? 0u : (w.u & 0x80000000u) | PL_WORD_MAX;
+    }
+    b[pl_at(base, 0u, t)] = frost_rv16f_put(w.f, 0);
+}
+/* The wet's rail, well inside what the chain takes from a block (FROST_SIGNAL_LIMIT). */
+static inline __attribute__((always_inline)) float pl_rail(float v)
+{
+    return v > PL_WET_MAX ? PL_WET_MAX : v < -PL_WET_MAX ? -PL_WET_MAX : v;
 }
 /* Read d (fractional) steps back, linear interpolation. */
 static inline __attribute__((always_inline)) float
@@ -311,8 +331,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(plate) void frost_plate_block(
                      pl_rd(b, PB_AD1, PL_TB4, t) - pl_rd(b, PB_B2, PL_TB5, t) -
                      pl_rd(b, PB_BD2, PL_TB6, t);
                 /* 0.35 x (l +/- r) / 2: left + right is twice the mono output */
-                mid = 0.175f * (yl + yr);
-                side = 0.175f * (yl - yr);
+                mid = pl_rail(0.175f * (yl + yr));
+                side = pl_rail(0.175f * (yl - yr));
                 if (++t == PL_N) {
                     t = 0u;
                 }

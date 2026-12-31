@@ -63,6 +63,15 @@ class PlateTests(Probe,unittest.TestCase):
         x=[.9 if (i//60)%2 else -.9 for i in range(20000)]+[0.]*int(10*FS)
         for p in ({DECAY:100.,TONE:100.,MOD:100.,MIX:100.},{DECAY:100.,TONE:0.,MOD:0.,MIX:100.,PREDELAY:200.}):
             with self.subTest(p=p):self.assertLess(max(abs(v) for v in self.render(x,p)),8.0)
+    def test_loud_sustained_notes_do_not_overflow_the_tank(self):
+        """A boosted note held at DECAY 100 (238.9 Hz rings the tank most): the half floats' range is railed, so no
+        infinity or NaN goes round, every sample stays inside the chain's +/-16 and the reverb then fades."""
+        x=[0.]*CLEAR+[2.*math.sin(2*math.pi*238.9*i/FS) for i in range(4*FS)]+[0.]*(4*FS)
+        for amp in (1.,2.):
+            with self.subTest(amp=amp):
+                y=self.render([amp*v for v in x],{DECAY:100.,MOD:0.,MIX:100.})
+                self.assertTrue(all(abs(v)<16. for v in y))             # false for NaN too
+                self.assertLess(rms(y[-FS//2:]),.75*rms(y[4*FS:4*FS+FS//2]))
     def test_tail_ends_in_exact_silence(self):
         """At the default DECAY the tail reaches exact zero: half floats round a fading tail down to +0 and the filter
         states are flushed, so silence stays silence (no denormals, no endless hiss)."""
