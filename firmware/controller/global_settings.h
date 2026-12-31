@@ -568,7 +568,8 @@ typedef struct {
     uint32_t ana_time, ana_next;
     /* Route acknowledgement is separate from the confirmed preference used
      * by automatic bypass. An in-flight poll cannot confirm a later intent. */
-    unsigned ana_route_valid, ana_request_current;
+    unsigned ana_route_valid;
+    unsigned ana_request_current;
 } FrostGlobalClient;
 static void global_client_init(FrostGlobalClient *c, uint32_t now)
 {
