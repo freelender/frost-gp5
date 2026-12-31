@@ -643,7 +643,12 @@ static int global_ana_due(const FrostGlobalClient *c, uint32_t now)
     if ((int32_t)(now - c->ana_next) < 0) {
         return 0;
     }
-    if (c->ana_failed && c->ana_attempted == globals.analog_bypass) {
+    /* An explicit legacy ACK is terminal for this preference, but a lost
+     * reply is not proof of unsupported hardware. Retry after the existing
+     * backoff while bypass is requested or a known extension may retain
+     * an applied route. Do not endlessly probe an idle unknown legacy DSP. */
+    if (c->ana_failed && c->ana_attempted == globals.analog_bypass &&
+        (c->ana_unsupported || (!bypass_requested() && !c->ana_supported))) {
         return 0;
     }
     return !c->ana_known || c->ana_pref != globals.analog_bypass ||
@@ -703,7 +708,7 @@ static unsigned global_client_next(FrostGlobalClient *c, FrostEditor *e, uint8_t
             frost_wire_put32(c->saved + 16, (uint32_t)(globals.in_gain_db * 10));
             frost_wire_put32(c->saved + 20, globals.cab_override);
             frost_wire_put32(c->saved + 24, global_output_flags());
-        } else if (global_client_wanted(c)) {
+        } else if (global_client_wanted(c) && !global_ana_urgent(c, now)) {
             editor_header(c->saved, FROST_GLOBAL_EQ_COMMAND, FROST_GLOBAL_REQUEST_BYTES, token);
             frost_wire_put32(c->saved + 4, c->eq_version);
             frost_wire_put32(

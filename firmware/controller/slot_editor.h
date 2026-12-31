@@ -758,12 +758,13 @@ static unsigned refusal_code(void)
  * requested or stale analog route as TRUE.  The DSP reply reports its applied
  * GPIO state, not independent electrical feedback.  Until the request is
  * acknowledged use a neutral checking state instead of an incorrect colour. */
-enum { BYPASS_NONE, BYPASS_CHECKING, BYPASS_DIGITAL, BYPASS_TRUE };
+enum { BYPASS_NONE, BYPASS_CHECKING, BYPASS_DIGITAL, BYPASS_TRUE, BYPASS_UNKNOWN };
 /* Presentation-only settling window: an eligible TRUE request reaches the
  * DSP's digital bypass flag before the independently acknowledged analog
  * switch. Never flash green for this normal intermediate state. A confirmed
  * digital fallback may still be displayed if analog does not settle. */
 #define BYPASS_UI_SETTLE_MS 750u
+#define BYPASS_UI_UNKNOWN_MS 2000u
 static unsigned bypass_ui_key;
 static uint32_t bypass_ui_since;
 static unsigned bypass_ui_intent(uint32_t now)
@@ -787,11 +788,15 @@ static unsigned bypass_status(uint32_t now)
         bypass_ui_since = now;
         return BYPASS_TRUE;
     }
+    unsigned unconfirmed = (uint32_t)(now - bypass_ui_since) >= BYPASS_UI_UNKNOWN_MS
+                               ? BYPASS_UNKNOWN
+                               : BYPASS_CHECKING;
     if (!global_client.known || !(global_client.dsp_mode & FROST_GLOBAL_BYPASS)) {
-        return BYPASS_CHECKING;
+        return unconfirmed;
     }
     /* Only a legacy status ACK establishes that this DSP lacks the extension.
-     * A timeout/stale reply cannot establish the physical route, so remains CHECKING. */
+     * A timeout cannot establish the physical route. Stop displaying a progress
+     * message after a bounded interval; retry without claiming true bypass. */
     if (global_client.ana_unsupported) {
         return BYPASS_DIGITAL;
     }
@@ -804,7 +809,7 @@ static unsigned bypass_status(uint32_t now)
         }
         return BYPASS_DIGITAL;
     }
-    return BYPASS_CHECKING;
+    return unconfirmed;
 }
 static void popup_tick(uint32_t now)
 {
@@ -2192,6 +2197,7 @@ static void render_stage2b(const char *message)
             unsigned status = bypass_status(gp5_ms());
             const char *route = status == BYPASS_TRUE      ? "TRUE BYPASS"
                                 : status == BYPASS_DIGITAL ? "DIGITAL BYPASS"
+                                : status == BYPASS_UNKNOWN ? "BYPASS UNKNOWN"
                                 : status == BYPASS_CHECKING ||
                                         (global_client.dsp_mode & FROST_GLOBAL_BYPASS) ||
                                         global_client.ana_applied
@@ -2807,7 +2813,8 @@ static void render_board(void)
     unsigned items[FROST_SLOT_COUNT], n = 0, at = 0, active = 0, i, mask = chain_shown();
     unsigned state = bypass_status(gp5_ms());
     const uint16_t green = COLOR(95, 230, 120);
-    const char *route = midi_bypass               ? "MANUAL BYPASS"
+    const char *route = state == BYPASS_UNKNOWN   ? "BYPASS UNKNOWN"
+                        : midi_bypass             ? "MANUAL BYPASS"
                         : state == BYPASS_TRUE    ? "TRUE BYPASS"
                         : state == BYPASS_DIGITAL ? "DIGITAL BYPASS"
                         : state == BYPASS_CHECKING ||
@@ -3004,6 +3011,7 @@ static void render(void)
             uint16_t ink = bypass == BYPASS_DIGITAL ? COLOR(95, 230, 120) : INK;
             const char *title = bypass == BYPASS_TRUE      ? "TRUE BYPASS"
                                 : bypass == BYPASS_DIGITAL ? "DIGITAL BYPASS"
+                                : bypass == BYPASS_UNKNOWN ? "BYPASS UNKNOWN"
                                                            : "CHECKING BYPASS";
             round_box(0, 0, 160, 80, 5, BG, ink);
             if (board_mode && view == PRESET_HOME) {
@@ -3730,7 +3738,7 @@ unsigned fw_active(void)
         if (bypass == BYPASS_DIGITAL) {
             return GP5_LED(0, 2, 0);
         }
-        if (bypass == BYPASS_CHECKING) {
+        if (bypass == BYPASS_CHECKING || bypass == BYPASS_UNKNOWN) {
             return GP5_LED(0, 0, 0);
         }
     }

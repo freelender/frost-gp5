@@ -78,8 +78,24 @@ class BypassDisplayTests(unittest.TestCase):
   self.assertEqual(c.ge_ana_indicator(),0)
  def test_timeout_does_not_claim_a_confirmed_route(self):
   c=self.c;c.ge_ana_mock(2,0);self.select();self.cc(127);c.ge_pump(200)
-  self.assertEqual(c.ge_ana_failed(),1);self.assertEqual(c.ge_bypass_status(),1)
+  self.assertEqual(c.ge_ana_failed(),1);self.assertEqual(c.ge_bypass_status(),4)
   self.assertEqual(c.ge_led(),0x01000000)
+  unknown=self.pixels()
+  c.ge_ana_mock(1,1);c.ge_pump(70)
+  self.assertEqual(c.ge_ana_failed(),0);self.assertEqual(c.ge_bypass_status(),3)
+  self.assertNotEqual(self.check_card(0),unknown)
+  self.cc(0);c.ge_pump(15)
+  self.assertEqual(c.ge_bypass_status(),0)
+
+ def test_recover_lost_confirmation_after_true_was_applied(self):
+  c=self.c;self.select();self.cc(127);c.ge_ana_mock(1,1);c.ge_pump(30)
+  self.assertEqual(c.ge_bypass_status(),3)
+  c.ge_ana_mock(2,0);c.ge_pump(150)
+  self.assertEqual(c.ge_bypass_status(),4)
+  self.assertEqual(c.ge_led(),0x01000000)
+  c.ge_ana_mock(1,1);c.ge_pump(70)
+  self.assertEqual(c.ge_bypass_status(),3)
+  self.check_card(0)
 
 
 class BypassDisplayUSBTests(BypassDisplayTests):
