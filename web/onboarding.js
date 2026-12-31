@@ -1,5 +1,5 @@
 // Read-only identity check. Never prompts for permission or starts an editor session.
-import { buildSysex, parseSysex } from './pedal.js?v=1.21.23';
+import { buildSysex, parseSysex } from './pedal.js?v=1.21.24';
 
 const EQ_NEWS = 'frost.news.eq-order';
 let eqNews = null;

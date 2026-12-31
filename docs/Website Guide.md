@@ -70,10 +70,13 @@ The site downloads a versioned editor shell for offline use. After the initial
 download, the main editor can open without internet access; external services,
 web fonts and firmware downloads still need a connection. About & credits shows
 the web version and build identity, and Check for updates checks the published
-site. A new editor release downloads in the background and displays Update
-available. Save any live edits, conversions or audio sessions, stop audio and
-disconnect the pedal before selecting Update and reload. Close other Frost
-windows if asked. The app never reloads an open session automatically to apply
+site and waits for the verified download. If an update is ready, a manual
+check opens the confirmation in the About page. A background check displays
+Update available without interrupting work. Save any live edits, conversions
+or audio sessions, stop audio and disconnect the pedal before confirming
+Update and reload. Close other Frost windows if asked. The studio retries if
+a published build is still propagating and reports success when the new shell
+loads. The app never reloads an open session automatically to apply
 an update. Closing all Frost windows allows a downloaded update to activate
 normally. No firmware image or firmware manifest is cached by the app.
 

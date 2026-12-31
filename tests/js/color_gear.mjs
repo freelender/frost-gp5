@@ -3,10 +3,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 const web = new URL('../../web/', import.meta.url);
-const { isGraphicEq } = await import('../../web/gear.js?v=1.21.23');
+const { isGraphicEq } = await import('../../web/gear.js?v=1.21.24');
 const { effects, colors } = JSON.parse(readFileSync(new URL('effects.json', web), 'utf8'));
 const pictures = new Set();
-const C = await import('../../web/color.js?v=1.21.23'), { ICONS } = await import('../../web/color_icons.js?v=1.21.23');
+const C = await import('../../web/color.js?v=1.21.24'), { ICONS } = await import('../../web/color_icons.js?v=1.21.24');
 const native = JSON.parse(readFileSync(new URL('effects-48k.json', web), 'utf8'));
 for (const eff of Object.values(native.effects)) {
   const bands = eff.eq_bands?.length ?? eff.peq_bands ?? (eff.short === 'LHSHELF' ? 2 : 0);

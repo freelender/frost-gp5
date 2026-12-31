@@ -1,7 +1,7 @@
 // Interaction pattern follows Mic Mechanic X's EQ view: drag frequency/gain,
 // scroll Q or Shelf, arrows for frequency/gain and Alt+arrows for Q. No audio access.
 // Response math mirrors effects/parametric_eq's TPT state-variable sections.
-import { EqView, frequencyPosition, positionFrequency } from './eq_visualizer.js?v=1.21.23';
+import { EqView, frequencyPosition, positionFrequency } from './eq_visualizer.js?v=1.21.24';
 const FS = 48000;
 const TYPES = ['Bell', 'Low Shelf', 'High Shelf'];
 export const DEFAULTS = [0, 71, 250, 0, 71, 1000, 0, 71, 4000, 0];

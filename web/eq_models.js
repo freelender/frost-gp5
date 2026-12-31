@@ -1,5 +1,5 @@
 // Each adapter preserves its effect's filter design and wire parameter layout.
-import { createParametricEqModel, prepareSection, sectionDb } from './parametric_eq.js?v=1.21.23';
+import { createParametricEqModel, prepareSection, sectionDb } from './parametric_eq.js?v=1.21.24';
 const FS = 48000;
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 const warp = hz => Math.tan(Math.PI * hz / FS);
