@@ -113,7 +113,8 @@ enum {
 };
 static FrostGlobals globals;
 /* Performance controls are volatile: MIDI never saves global preferences. */
-static unsigned midi_bypass, board_auto_bypass;
+static unsigned midi_bypass;
+static unsigned board_auto_bypass;
 static unsigned bypass_requested(void)
 {
     return midi_bypass || board_auto_bypass;
@@ -563,9 +564,15 @@ typedef struct {
     unsigned dsp_mode;
     uint32_t next_check;
     uint8_t saved[FROST_GLOBAL_REQUEST_BYTES];
-    unsigned ana_known, ana_pref, ana_applied, ana_failed, ana_attempted, ana_supported,
-        ana_unsupported;
-    uint32_t ana_time, ana_next;
+    unsigned ana_known;
+    unsigned ana_pref;
+    unsigned ana_applied;
+    unsigned ana_failed;
+    unsigned ana_attempted;
+    unsigned ana_supported;
+    unsigned ana_unsupported;
+    uint32_t ana_time;
+    uint32_t ana_next;
     /* Route acknowledgement is separate from the confirmed preference used
      * by automatic bypass. An in-flight poll cannot confirm a later intent. */
     unsigned ana_route_valid;
@@ -588,9 +595,15 @@ static void global_client_init(FrostGlobalClient *c, uint32_t now)
     c->dsp_mode = 0;
     c->dsp_cab = 0;
     c->next_check = now;
-    c->ana_known = c->ana_pref = c->ana_applied = c->ana_failed = c->ana_attempted =
-        c->ana_supported = c->ana_unsupported = 0;
-    c->ana_time = c->ana_next = now;
+    c->ana_unsupported = 0;
+    c->ana_supported = 0;
+    c->ana_attempted = 0;
+    c->ana_failed = 0;
+    c->ana_applied = 0;
+    c->ana_pref = 0;
+    c->ana_known = 0;
+    c->ana_next = now;
+    c->ana_time = now;
     c->ana_route_valid = 0u;
     c->ana_request_current = 0u;
 }
@@ -677,7 +690,8 @@ static int global_ana_urgent(const FrostGlobalClient *c, uint32_t now)
 }
 static void global_ana_failed(FrostGlobalClient *c, uint32_t now)
 {
-    c->ana_known = c->ana_applied = 0;
+    c->ana_applied = 0;
+    c->ana_known = 0;
     c->ana_route_valid = 0u;
     c->ana_request_current = 0u;
     c->ana_failed = 1;
