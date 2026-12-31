@@ -7,6 +7,11 @@ ROOT=Path(__file__).resolve().parents[1]
 
 class WebModuleTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which('node'),'Node.js needed')
+    def test_pedalboard_color_protocol(self):
+        for script in ('preset_color.mjs','preset_color_studio.mjs','preset_color_editor.mjs'):
+            subprocess.run(['node',str(ROOT/'tests/js'/script)],cwd=ROOT,check=True,capture_output=True,text=True,timeout=60)
+
+    @unittest.skipUnless(shutil.which('node'),'Node.js needed')
     def test_virtual_rig_skin(self):
         subprocess.run(['node',str(ROOT/'tests/js/virtual_rig.mjs')],cwd=ROOT,check=True,capture_output=True,text=True)
 

@@ -1,48 +1,48 @@
 // Frost web: connection, navigation, live editor, AMP models, cabinets, presets, firmware.
 // Device protocols live in pedal.js / store.js / live.js / firmware.js; this file is the page glue.
-import { MidiPedal, PedalFiles, checkRecord, recordLabel, crc32 } from './pedal.js?v=1.21.24';
-import { BlePedal } from './ble.js?v=1.21.24';
-import { Store, groupCache, PRESETS, parsePresetFile, recordCrc, assetName, presetEffectPositions, defaultCopyPositions, copyPresetEffects, samePresetRecord, presetName, editorCopySource } from './store.js?v=1.21.24';
-import { convertIr, readWav, irWav } from './ir.js?v=1.21.24';
-import { LiveView, loadCatalog, useCatalog, isNative, hasCab, formatValue } from './live.js?v=1.21.24';
-import { chainColor } from './color.js?v=1.21.24';
-import { niceName, gearKind } from './gear.js?v=1.21.24';
-import { initFirmware, isBusy } from './firmware.js?v=1.21.24';
-import { SetlistView } from './setlist_view.js?v=1.21.24';
-import { SetlistStore } from './setlist.js?v=1.21.24';
-import { simulatedPedal } from './sim.js?v=1.21.24';
-import { DemoStore, readPresetRecord, buildPresetRecord } from './demo_store.js?v=1.21.24';
-import { hasEqSuite, isOld, playedBlock, storedOtherwise, wholeCatalog } from './gain_filters.js?v=1.21.24';
-import { storedValuesToHuman } from './stored_units.js?v=1.21.24';
-import { NativeLibrary } from './native/library.js?v=1.21.24';
-import { CAPTURES } from './native/files.js?v=1.21.24';
-import { libraryRoute, fileKind, matchingSlots, useLibraryFile, suggestedSlot } from './model_library.js?v=1.21.24';
-import { startI18n, keepName, translate } from './i18n.js?v=1.21.24';
-import { startSkins } from './skin.js?v=1.21.24';
-import { virtualRig, virtualCabArt, virtualNamArt, AMP_VISUAL_CATALOG, captureProfile } from './virtual_rig.js?v=1.21.24';
-import { startPoster } from './poster.js?v=1.21.24';
-import { isApple, needsSecureAddress, showBluetoothHelp } from './bluetooth_help.js?v=1.21.24';
-import { startPhoneMenu } from './phone_menu.js?v=1.21.24';
-import { startSections } from './phone_sections.js?v=1.21.24';
-import { startPhoneKeyboard } from './phone_keyboard.js?v=1.21.24';
-import { ControllerView, controllerHasWork } from './controller_view.js?v=1.21.24';
-import { LooperView } from './looper_view.js?v=1.21.24';
-import { TunerPedal } from './tuner_view.js?v=1.21.24';
-import { MetronomeView } from './metronome_view.js?v=1.21.24';
-import { UsageView } from './usage_view.js?v=1.21.24';
-import { LevelMeters } from './level_meter.js?v=1.21.24';
-import { afterConnect as reportUsage } from './telemetry.js?v=1.21.24';
-import { tempo, attachPedalTapSender } from './tempo.js?v=1.21.24';
-import { detectFrost, showEqNews } from './onboarding.js?v=1.21.24';
-import { startDiagnostics, openDiagnostic } from './diagnostic.js?v=1.21.24';
-import { openBugReport } from './bug_report.js?v=1.21.24';
-import { openInputPanel } from './input_panel.js?v=1.21.24';
-import { firmwareVersion } from './telemetry.js?v=1.21.24';
-import { validatePresetChain } from './dsp_cost.js?v=1.21.24';
-import { initPwa } from './pwa.js?v=1.21.24';
-import { GlobalEqView } from './global_eq.js?v=1.21.24';
+import { MidiPedal, PedalFiles, checkRecord, recordLabel, crc32 } from './pedal.js?v=1.21.26';
+import { BlePedal } from './ble.js?v=1.21.26';
+import { Store, groupCache, PRESETS, parsePresetFile, recordCrc, assetName, presetEffectPositions, defaultCopyPositions, copyPresetEffects, samePresetRecord, presetName, editorCopySource, BOARD_COLORS } from './store.js?v=1.21.26';
+import { convertIr, readWav, irWav } from './ir.js?v=1.21.26';
+import { LiveView, loadCatalog, useCatalog, isNative, hasCab, formatValue } from './live.js?v=1.21.26';
+import { chainColor } from './color.js?v=1.21.26';
+import { niceName, gearKind } from './gear.js?v=1.21.26';
+import { initFirmware, isBusy } from './firmware.js?v=1.21.26';
+import { SetlistView } from './setlist_view.js?v=1.21.26';
+import { SetlistStore } from './setlist.js?v=1.21.26';
+import { simulatedPedal } from './sim.js?v=1.21.26';
+import { DemoStore, readPresetRecord, buildPresetRecord } from './demo_store.js?v=1.21.26';
+import { hasEqSuite, isOld, playedBlock, storedOtherwise, wholeCatalog } from './gain_filters.js?v=1.21.26';
+import { storedValuesToHuman } from './stored_units.js?v=1.21.26';
+import { NativeLibrary } from './native/library.js?v=1.21.26';
+import { CAPTURES } from './native/files.js?v=1.21.26';
+import { libraryRoute, fileKind, matchingSlots, useLibraryFile, suggestedSlot } from './model_library.js?v=1.21.26';
+import { startI18n, keepName, translate } from './i18n.js?v=1.21.26';
+import { startSkins } from './skin.js?v=1.21.26';
+import { virtualRig, virtualCabArt, virtualNamArt, AMP_VISUAL_CATALOG, captureProfile } from './virtual_rig.js?v=1.21.26';
+import { startPoster } from './poster.js?v=1.21.26';
+import { isApple, needsSecureAddress, showBluetoothHelp } from './bluetooth_help.js?v=1.21.26';
+import { startPhoneMenu } from './phone_menu.js?v=1.21.26';
+import { startSections } from './phone_sections.js?v=1.21.26';
+import { startPhoneKeyboard } from './phone_keyboard.js?v=1.21.26';
+import { ControllerView, controllerHasWork } from './controller_view.js?v=1.21.26';
+import { LooperView } from './looper_view.js?v=1.21.26';
+import { TunerPedal } from './tuner_view.js?v=1.21.26';
+import { MetronomeView } from './metronome_view.js?v=1.21.26';
+import { UsageView } from './usage_view.js?v=1.21.26';
+import { LevelMeters } from './level_meter.js?v=1.21.26';
+import { afterConnect as reportUsage } from './telemetry.js?v=1.21.26';
+import { tempo, attachPedalTapSender } from './tempo.js?v=1.21.26';
+import { detectFrost, showEqNews } from './onboarding.js?v=1.21.26';
+import { startDiagnostics, openDiagnostic } from './diagnostic.js?v=1.21.26';
+import { openBugReport } from './bug_report.js?v=1.21.26';
+import { openInputPanel } from './input_panel.js?v=1.21.26';
+import { firmwareVersion } from './telemetry.js?v=1.21.26';
+import { validatePresetChain } from './dsp_cost.js?v=1.21.26';
+import { initPwa } from './pwa.js?v=1.21.26';
+import { GlobalEqView } from './global_eq.js?v=1.21.26';
 
-export const VERSION = '1.21.24';
+export const VERSION = '1.21.26';
 const $ = id => document.getElementById(id);
 const pad2 = i => String(i).padStart(2, '0');
 const state = {
@@ -200,6 +200,8 @@ function show(view, focus = false) {
     }
     endCompare(true);
   }
+  if (view !== 'live') $('editor-color-palette').close();
+  $('editor-preset-color').classList.toggle('not-editor', view !== 'live');
   if (route.kind) libraryKind = route.kind;
   if (view !== 'live') tunerPedal?.stop();   // the tuner listens only while the Editor is shown (the Looper keeps playing elsewhere)
   for (const s of document.querySelectorAll('.view')) s.hidden = s.id !== 'view-' + view;
@@ -265,6 +267,7 @@ function renderDirty() {
   if (!state.dirty && draft) forgetDraft();
   const db = $('draft-banner'); if (db) { db.hidden = flatSkin() || !(offered && !!offered.native === isNative() && shown && !cmp && !state.dirty); if (!db.hidden) offerDraft(offered); }
   renderEditTools();
+  renderEditorColor();
 }
 /** Undo, Redo, Compare and the save buttons: what each can do right now. */
 function renderEditTools() {
@@ -309,7 +312,7 @@ const looper = new LooperView($('looper'), {
   feet: () => controller?.feet() || null,
 });
 const metronome = new MetronomeView($('metronome'), { toast: (text, kind) => toast(text, kind) });
-import('./di_player.js?v=1.21.24').then(m => m.mountDiPlayer($('di-player'), { toast: (text, kind) => toast(text, kind) })).catch(() => { $('di-player').hidden = true; });
+import('./di_player.js?v=1.21.26').then(m => m.mountDiPlayer($('di-player'), { toast: (text, kind) => toast(text, kind) })).catch(() => { $('di-player').hidden = true; });
 // The one global tempo, tapped to the pedal when the "Send to pedal" option is on: on the pedal's own
 // already-open MIDI output (the same one the editor and controller use, never a second connection), and
 // only while a real pedal is connected -- in the demo (or with nothing connected) getOutput() is null and
@@ -386,16 +389,31 @@ async function connect(link) {
     state.link = ble ? 'ble' : 'usb';
     Object.assign(state, { pedal, files, store: who.storage >= 2 ? new Store(files, who.storage, ble ? groupCache(localStorage) : null) : null, mode: 'frost', dirty: false, current: null, reading: true, part: 0 });
     showStatus(); renderPresetNav(); toast('Connected to the GP-5.', 'ok');
+    const store = state.store;
+    // Optional read-only discovery belongs after the first live chain, not on its critical path.
+    // Older native firmware may silently ignore 7E 25; the selector stays hidden in the meantime.
+    const detectColors = async () => {
+      if (state.pedal !== pedal || state.store !== store) return;
+      try { await store?.detectBoardColors(p => pedal.ask(p)); } catch { /* optional feature; reconnect to retry */ }
+    };
     // Bluetooth is slow: the chain comes first, so the pedals are on screen before the storage is read
     let on = false;
     if (ble) for (let i = 0; i < 2 && !on && state.pedal === pedal; i++) on = await live.attach(p => pedal.ask(p), { native: state.store?.native });
     if (state.pedal !== pedal) return;
     if (on) { setLivePanel(); renderPresetNav(); await live.pause(true); }
-    try { if (state.store) await state.store.migrate(); } finally { if (on && !state.op) live.pause(false); }
-    if (!ble) on = await live.attach(p => pedal.ask(p), { native: state.store?.native });
+    try {
+      if (ble) await detectColors(); // the first board is already visible; polling is paused for storage reads
+      if (state.pedal !== pedal || state.store !== store) return;
+      if (store) await store.migrate();
+    } finally { if (on && !state.op && state.pedal === pedal) live.pause(false); }
+    if (state.pedal !== pedal || state.store !== store) return;
+    if (!ble) on = await live.attach(p => pedal.ask(p), { native: store?.native });
+    if (state.pedal !== pedal || state.store !== store) return;
     if (!on) notice(ble ? 'The pedal did not send its chain over Bluetooth. Move closer to it and connect again.' : 'This Frost version has no live editing yet (needs 31y18 or later). Install the latest Frost from the Firmware page.');
     else if (!ble) meters.start(p => pedal.ask(p), () => state.pedal === pedal && !state.op && !isBusy() && !live.paused && !state.reconnecting && document.visibilityState === 'visible');
     setLivePanel();
+    if (!ble) await detectColors();
+    if (state.pedal !== pedal || state.store !== store) return;
     await refreshAll();
   } catch (e) {
     disconnect(); status('error', 'Connection failed'); notice(e.message || String(e));
@@ -780,7 +798,7 @@ $('amp-name').oninput = () => { $('amp-name').value = $('amp-name').value.replac
  *  { record, quality }; state.stopConversion() rejects it with an error marked cancelled. */
 function convertNam(nam, name, { progress = () => {}, info = () => {} } = {}) {
   const workers = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1));
-  const w = new Worker(new URL('./convert_worker.js?v=1.21.24', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('./convert_worker.js?v=1.21.26', import.meta.url), { type: 'module' });
   const t = state.train, trainAudio = t ? { x: Float32Array.from(t.x), rate: t.rate } : null;
   const cabIr = state.bakeCab ? Float32Array.from(state.bakeCab.h) : null;
   return new Promise((resolve, reject) => {
@@ -1099,7 +1117,7 @@ function processCab() {
 async function cabLevel(cab) {
   const out = $('cab-level'); out.hidden = true;
   if (!$('cab-autolevel').checked || !cab) return;
-  const { irLoudness, suggestVol } = await import('./level_match.js?v=1.21.24');
+  const { irLoudness, suggestVol } = await import('./level_match.js?v=1.21.26');
   if (state.cab !== cab) return;
   const s = suggestVol(irLoudness(cab.h)), db = `${s.offsetDb >= 0 ? '+' : ''}${s.offsetDb.toFixed(1)}`;
   out.textContent = s.clamped ? `Auto-level: this cabinet plays ${db} dB from the common level, more than the CAB block VOL can make up. Set VOL to ${s.vol} to come closest.`
@@ -1130,7 +1148,7 @@ $('cab-write').onclick = async () => {
 // then handed to the cabinet import above as a 32-bit float WAV, so it is converted and written like any other file.
 const blendIr = { a: null, b: null };
 let blendTimer = 0, blendName = '';
-const blendModule = () => import('./ir_blend.js?v=1.21.24');
+const blendModule = () => import('./ir_blend.js?v=1.21.26');
 const blendNum = (id, lo, hi) => { const v = Number($(id).value); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : 0; };
 function blendOptions() {
   return { mix: blendNum('blend-mix', 0, 100), invertB: $('blend-invert').checked, delayMs: blendNum('blend-delay', -20, 20),
@@ -1177,7 +1195,7 @@ $('blend-align').onclick = async () => {
 // Pick a capture or an IR on tone3000.com and load it here (web/tone3000.js). Without a registered TONE3000 app the
 // button opens tone3000.com in a new tab: download the file there and drop it on this page.
 async function tone3000Pick(kind) {
-  const T = await import('./tone3000.js?v=1.21.24'), note = $(`${libraryPrefix(kind)}-tone3000-note`);
+  const T = await import('./tone3000.js?v=1.21.26'), note = $(`${libraryPrefix(kind)}-tone3000-note`);
   if (!T.CLIENT_ID) {
     window.open(T.SITE, '_blank', 'noopener');
     note.textContent = kind === 'cabs' ? 'TONE3000 opened in a new tab. Download an IR (.wav) there, then drop it here.'
@@ -1221,7 +1239,7 @@ const leveledRecords = new WeakMap();
 async function outRecord(r) {
   if (!$('amp-autolevel').checked) return r;
   if (!leveledRecords.has(r)) {
-    const { levelMatchFcm } = await import('./level_match.js?v=1.21.24');
+    const { levelMatchFcm } = await import('./level_match.js?v=1.21.26');
     try { leveledRecords.set(r, levelMatchFcm(r)); } catch { leveledRecords.set(r, { record: r, applied: false }); }
   }
   return leveledRecords.get(r).record;
@@ -1788,6 +1806,96 @@ function libDetail() {
   for (const b of box.querySelectorAll('button:not(.copy-effects-btn)')) b.disabled = true;
   box.querySelector('.libdsub')?.after(hx('p', 'libnone', 'Apply or discard the pending preset order before using these actions.'));
 }
+/** The Editor uses the same capability and checked metadata write as the preset library. */
+function editorColorTarget() {
+  const i = state.current, store = state.store, p = state.presets[i], expected = state.presets?.records?.[i];
+  if (!live.attached || state.reading || state.fresh || !store?.boardColors ||
+      !(state.mode === 'demo' || (state.mode === 'frost' && state.pedal)) ||
+      !p?.boardColorEligible || !expected) return null;
+  return { i, store, expected, color: p.boardColor || 0 };
+}
+function editorColorBlocked() {
+  return !!(state.op || state.loading || state.stale || state.reconnecting || state.dirty || state.compare || state.partial || lib.pending || isBusy());
+}
+function renderEditorColor() {
+  const button = $('editor-preset-color'), dialog = $('editor-color-palette'), target = editorColorTarget();
+  button.hidden = !target;
+  button.disabled = !target || editorColorBlocked();
+  if (dialog.open && (button.disabled || dialog.dataset.slot !== String(target?.i))) dialog.close();
+  if (!target) return;
+  const c = BOARD_COLORS[target.color];
+  button.style.setProperty('--preset-swatch', c.background);
+  button.title = button.disabled ? 'Save your edits or wait before changing preset color.' : 'Preset display color: ' + c.name;
+  button.setAttribute('aria-label', 'Preset display color: ' + c.name);
+}
+$('editor-color-close').onclick = () => $('editor-color-palette').close();
+$('editor-preset-color').onclick = () => {
+  const target = editorColorTarget();
+  if (!target || editorColorBlocked()) return;
+  const dialog = $('editor-color-palette'), options = $('editor-color-options');
+  dialog.dataset.slot = String(target.i); options.replaceChildren();
+  BOARD_COLORS.forEach((c, color) => {
+    const choice = hx('button', 'editor-color-choice'); choice.type = 'button';
+    choice.setAttribute('aria-pressed', String(color === target.color));
+    choice.setAttribute('aria-label', c.name);
+    const chip = hx('span', 'editor-color-chip');
+    chip.style.backgroundColor = c.background; chip.style.color = c.ink;
+    chip.setAttribute('aria-hidden', 'true');
+    choice.append(chip, hx('span', 'editor-color-name', c.name));
+    choice.onclick = async () => {
+      dialog.close();
+      if (color === target.color) return;
+      const matches = () => {
+        const now = editorColorTarget();
+        return now && now.i === target.i && now.store === target.store &&
+          samePresetRecord(now.expected, target.expected) && !state.dirty && !state.compare && !state.partial && !lib.pending;
+      };
+      if (!matches() || editorColorBlocked()) { toast('The preset changed. Choose its color again.', 'bad'); return; }
+      if (await exclusive('Saving Pedalboard display color', async () => {
+        const status = await live.live?.presetStatus();
+        if (!matches() || !status || status.busy || status.queued !== 255 || status.current !== target.i)
+          throw new Error('The playing preset changed or is busy. Refresh and try again.');
+        await target.store.presetSetBoardColor(target.i, target.expected, color);
+      }, refreshPresets)) toast(`Saved ${c.name} display color for preset ${pad2(target.i+1)}.`, 'ok');
+    };
+    options.append(choice);
+  });
+  dialog.showModal();
+  options.querySelector('[aria-pressed="true"]')?.focus();
+};
+/** Preview the actual firmware palette; save only the selected preset's display metadata. */
+function boardColorPicker(i, p) {
+  const store = state.store, box = hx('section', 'lib-board-color');
+  box.append(hx('h3', 'libdsec', 'Pedalboard display color'));
+  if (!p.boardColorEligible) { box.append(hx('p','libnone','Open this preset and save it once in the current firmware before changing its display color.')); return box; }
+  const savedColor = p.boardColor || 0, expected = state.presets?.records?.[i];
+  const preview = hx('div','board-color-preview');
+  preview.append(hx('small','',pad2(i+1)), keepName(hx('strong','',p.name || '(no name)'),true));
+  const label = hx('label','board-color-label','Background color');
+  const select = hx('select'); select.setAttribute('aria-label','Pedalboard display background color');
+  BOARD_COLORS.forEach((c,n)=>select.add(new Option(c.name,n)));
+  select.value = String(savedColor); label.append(select);
+  const save = hx('button','btn primary','Save color'); save.type='button';
+  const paint = () => {
+    const n = Number(select.value), c = BOARD_COLORS[n];
+    preview.style.backgroundColor = c.background; preview.style.color = c.ink;
+    save.disabled = !!state.op || !!lib.pending || !expected || n === savedColor;
+  };
+  select.disabled = !!state.op || !!lib.pending || !expected;
+  select.onchange = paint; paint();
+  save.onclick = async () => {
+    const color = Number(select.value);
+    if (state.mode !== 'frost' || state.store !== store || !state.pedal || lib.sel !== i || lib.pending || !expected || state.op || isBusy()) return;
+    if (!samePresetRecord(expected, state.presets?.records?.[i])) { toast('The preset changed. Refresh and try again.', 'bad'); return; }
+    save.disabled = select.disabled = true;
+    if (await exclusive('Saving Pedalboard display color', async () => {
+      if (state.store !== store || !state.pedal || lib.sel !== i || lib.pending || !samePresetRecord(expected, state.presets?.records?.[i])) throw new Error('The pedal or preset changed. Refresh and retry.');
+      await store.presetSetBoardColor(i, expected, color);
+    }, refreshPresets)) toast(`Saved ${BOARD_COLORS[color].name} display color for preset ${pad2(i+1)}.`, 'ok');
+  };
+  box.append(preview, label, save, hx('p','board-color-hint','Changes the large preset-name card in Pedalboard mode. Text contrast is automatic. Bypass indicators and the sound stay unchanged.'));
+  return box;
+}
 function libDetailBuild() {
   const box = $('lib-detail'), i = lib.sel; box.textContent = '';
   const p = i != null ? state.presets[i] : null;
@@ -1813,6 +1921,7 @@ function libDetailBuild() {
     li.append(sw, hx('span', 'code', b.code), hx('span', 'fx', niceName(b.eff.name)), hx('span', 'val', b.param), hx('i', 'led' + (b.on ? ' on' : ''))); ul.append(li);
   }
   box.append(ul);
+  if (state.mode === 'frost' && state.pedal && state.store.boardColors) box.append(boardColorPicker(i,p));
   const copy = hx('button', 'btn ghost copy-effects-btn', 'Copy effects…'); copy.type = 'button';
   copy.disabled = !!state.op || !c?.blocks.some(b => b.eff && ![3, 33].includes(b.type)); copy.onclick = () => copyEffectsTo(i).catch(e => toast(e.message || String(e), 'bad'));
   box.append(copy);
@@ -2238,8 +2347,16 @@ function studioDevice() {
 /** In the Color skins the preset switcher lives in the title bar; every other skin keeps it in the editor heading. */
 function placePresetNav() {
   const nav = $('preset-nav'), slot = $('studio-preset-slot'), home = document.querySelector('#view-live .headingbuttons');
-  if (isColorSkin()) { if (nav.parentElement !== slot) slot.append(nav); }
-  else if (nav.parentElement !== home) home.prepend(nav);
+  const color = $('editor-preset-color'), title = $('studio-preset-title');
+  if (isColorSkin()) {
+    if (nav.parentElement !== slot) slot.append(nav);
+    const mobile = document.documentElement.dataset.palette === 'poster' && matchMedia('(max-width: 760px), (max-width: 1000px) and (max-height: 500px)').matches;
+    const colorHome = mobile ? document.querySelector('.posterfoot') || title : title;
+    if (color.parentElement !== colorHome) colorHome.append(color);
+  } else {
+    if (nav.parentElement !== home) home.prepend(nav);
+    if (color.parentElement !== nav) nav.insertBefore(color, $('preset-next'));
+  }
 }
 /** Color skins title bar: the preset name takes the room left between the switcher's start and the right-hand buttons
  *  (a 24px gap kept), so the name is cut only when the window really is too narrow. */
@@ -2251,7 +2368,7 @@ function fitPresetNav() {
   nav.style.setProperty('--namew', `${Math.max(96, Math.min(300, Math.floor(room)))}px`);
 }
 new MutationObserver(() => { placePresetNav(); fitPresetNav(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-skin'] });
-addEventListener('resize', fitPresetNav);
+addEventListener('resize', () => { placePresetNav(); fitPresetNav(); });
 if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(fitPresetNav); const tr = document.querySelector('.topright'); if (tr) ro.observe(tr); }
 placePresetNav(); studioTitle(); studioDevice(); fitPresetNav();
 $('studio-search').onclick = () => {
