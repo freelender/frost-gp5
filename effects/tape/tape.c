@@ -18,7 +18,9 @@ FROST_RING_VIEW_FN(tape_ring, FROST_TAPE) /* the tail delay's ring view (delay.h
 FROST_RING_VIEW_FN(tape, FROST_TAPE) /* the tail delay's ring view (delay.h) */
 #endif
 
-void frost_tape_reset(FrostTape *s)
+/* At the end of the DSP data flash: the 76 bytes it leaves keep the command loop (resp_main) at its
+ * address after OpenGP5 1.2.0 made audio_poll 78 bytes longer. */
+FROST_XCODE_AFTER_RODATA void frost_tape_reset(FrostTape *s)
 {
     FrostDelay *r = s->ring;
     memset(s, 0, sizeof(*s));

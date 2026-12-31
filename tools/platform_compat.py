@@ -114,10 +114,22 @@ def patch_responder(text):
     a=text.index('CMD_RAM static uint8_t crc8(');b=text.index('CMD_RAM static void log_frame',a)
     if hashlib.sha256(text[a:b].encode()).hexdigest()!='164be81fdd40d23129913b68dcf1ef6503ad897c76c64e492e82c69ef2f40493':
         raise ValueError('Pinned DSP transmit hooks mismatch')
-    log_start=text.index('#include "gp5_fmt.h"',a)
-    log_end=text.index('CMD_RAM static void send_frame(',log_start)
-    log=text[log_start:log_end]
-    text=text[:a]+'#include "link_tx_platform.inc"\n\n'+log+text[b:]
+    text=text[:a]+'#include "link_tx_platform.inc"\n\n'+text[b:]
+    # Without the platform's DSP log (a printf with double maths, 2.9 KB, for one line at start-up) and its flash
+    # reader (0x7F08/0x7F09, no Frost tool asks): they moved Frost's flash code, whose speed depends on where it sits
+    # in the small fetch cache. The build with them took 4,000 to 16,000 cycles more a block (pedal, 2026-12-31).
+    for begin,end in (('#ifdef GP5_FW_ID\n        {   static int told;','#endif\n'),
+                      ('#if defined(GP5_FIRMWARE) && defined(AUDIO_LEVEL)\n    case 0x7F08:','#endif\n')):
+        if text.count(begin)!=1:raise ValueError('Pinned DSP extra command mismatch')
+        a=text.index(begin);b=text.index(end,a)+len(end)
+        text=text[:a]+text[b:]
+    # Frost puts nothing in the platform's code-RAM section (prepare_gp5.py asserts it), so nothing to copy.
+    copy='''    for (d = __code_ram_start, s = __code_ram_load; d < __code_ram_end; ) *d++ = *s++;
+    __asm volatile("dsb\\n" "isb\\n" ::: "memory");
+'''
+    if text.count(copy)!=1:raise ValueError('Pinned DSP code RAM copy mismatch')
+    text=text.replace(copy,'')
+    if 'gp5_log' in text or 'gp5_vfmt' in text:raise ValueError('Pinned DSP log mismatch')
 
     # Paint the reserved stack before the first C call. Pin both reset sequence
     # and linker contract; never clear a live stack from a command or fw_init.
@@ -228,9 +240,13 @@ def patch_audio(text):
     text=text.replace('        uint32_t t0 = REG(0xE0001004u);                        /* DWT cycle counter */',
                       '        uint32_t t0 = REG(0xE0001004u);                        /* DWT cycle counter */\n'
                       '        uint32_t frost_input_end = t0, frost_process_end = t0;')
+    # Quiet before an update: silence. The platform copies the integer input here, but fw_output_block reads floats.
     call='fw_process(blk, bl, br);'
-    text=text.replace(call,'frost_input_end=REG(0xE0001004u); '+call+
-                      ' frost_process_end=REG(0xE0001004u);',1)
+    for old,new in (('            for (int i = 0; i < 64; i++) { bl[i] = blk[i]; br[i] = blk[i]; }',
+                     '            memset(bl, 0, sizeof bl); memset(br, 0, sizeof br);'),
+                    ('else '+call,'else { frost_input_end=REG(0xE0001004u); '+call+' frost_process_end=REG(0xE0001004u); }')):
+        if text.count(old)!=1:raise ValueError('Pinned audio block mismatch')
+        text=text.replace(old,new)
     text=text.replace('        uint32_t dt = REG(0xE0001004u) - t0;',
                       '        uint32_t frost_end = REG(0xE0001004u);\n'
                       '        uint32_t dt = frost_end - t0;')

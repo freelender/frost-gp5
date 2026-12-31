@@ -146,7 +146,8 @@ def stage(platform,destination,controller='generic',bank=None,audio_input='synth
     # New cold callbacks must not enter the boot-sensitive .text* function order.
     link=destination/'platform/dsp/link.ld';quick_link=link.read_text()
     if quick_link.count('*(.rodata*)')!=1:raise ValueError('Pinned DSP cold-tail linker anchor mismatch')
-    link.write_text(quick_link.replace('*(.rodata*)','*(.frost_quick_cold) *(.rodata*)',1))
+    link.write_text(quick_link.replace('*(.rodata*)','*(.frost_quick_cold) *(.rodata*)',1)+
+                    '\nASSERT(SIZEOF(.code_ram) == 0, "Frost leaves out the start-up copy of .code_ram (platform_compat.py)")\n')
     if large_code:
         # .lcode ends at 0x10007ED0 at least (2026-12-15): when its code shrinks (block entries took
         # ring_read/ring_write out) the gap stays, so frost_ovl_pool and all LARGE after it keep their

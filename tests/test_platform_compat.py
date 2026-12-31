@@ -261,6 +261,7 @@ __declspec(dllexport) unsigned old_poll(void){
         a=patched.index('        int32_t g = (int32_t)ST[24];')
         b=patched.index('\n    }\n#else',a)
         prefix='''#include <stdint.h>
+#include <string.h>
 #include "firmware/dsp/timing_watch.h"
 #define GP5_FIRMWARE 1
 #define ADMA 0x40030000u
@@ -271,11 +272,12 @@ static uint32_t dsp_quiet;
 static uint32_t *reg(uint32_t addr){if(addr==0xE0001004u){clock_value+=100;return &clock_value;}return &pending;}
 #define REG(a) (*reg(a))
 static void fw_process(const int32_t *x,int32_t *l,int32_t *r)
-{(void)x;clock_value+=400;for(unsigned i=0;i<64;++i)l[i]=r[i]=0;}
+{(void)x;clock_value+=400;for(unsigned i=0;i<64;++i)l[i]=r[i]=dsp_quiet?99:0;}
 static void block(void){
 '''
         suffix='''
 }
+API void quiet(unsigned on){dsp_quiet=on;}
 API void run(unsigned flags){unsigned i;frost_timing_init(&frost_timing);clock_value=0;pending=flags;
 for(i=0;i<32;++i)ST[i]=0;ST[24]=65536;for(i=0;i<64;++i){inL[i]=100;inR[i]=0;outL[i]=outR[i]=123;}block();}
 API unsigned value(unsigned i){uint32_t v[]={ST[29],ST[30],ST[31],ST[26],frost_timing.records[0].total,
@@ -291,6 +293,17 @@ API unsigned silent(void){for(unsigned i=0;i<64;++i)if(outL[i] || outR[i])return
             c.run(flags)
             self.assertEqual([c.value(i) for i in range(9)],[700,700,int(bool(flags)),50,700,100,500,100,flags])
             self.assertEqual(c.silent(),1)
+        # Before an update the effects stop and the output is silence, not integer samples read as floats.
+        c.quiet(1);c.run(0)
+        self.assertEqual(c.silent(),1);self.assertEqual(c.value(6),0)
+
+    def test_platform_code_frost_never_uses_is_left_out(self):
+        from platform_compat import patch_responder
+        original=(self.platform/'platform/dsp/responder.c').read_text()
+        patched=patch_responder(original)
+        for gone in ('gp5_log','gp5_vfmt','case 0x7F08:','case 0x7F09:','__code_ram_load; d'):
+            self.assertIn(gone,original);self.assertNotIn(gone,patched)
+        for kept in ('case 0x7F04:','case 0x7F05:','case 0x6000:'):self.assertIn(kept,patched)
 
     def test_actual_audio_init_prepares_before_hardware_or_dma_activity(self):
         from platform_compat import patch_audio
