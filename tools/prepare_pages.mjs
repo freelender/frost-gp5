@@ -52,7 +52,11 @@ export async function stagePwa(target) {
   return { version, build };
 }
 
-export async function preparePages({ out, firmware, checksums, version }) {
+export async function preparePages({ out, firmware, checksums, version, tone3000ClientId = process.env.TONE3000_CLIENT_ID || '' }) {
+  // This is a public OAuth application identifier, not an API secret.
+  // A repository variable lets every deployment use its owner's application.
+  if (tone3000ClientId && !/^t3k_pub_[A-Za-z0-9_-]{8,160}$/.test(tone3000ClientId))
+    throw new Error('TONE3000_CLIENT_ID must be a publishable t3k_pub_ key, never a secret.');
   if (!out) throw new Error('--out is required');
   const target = path.resolve(out), relative = path.relative(root, target);
   if (!relative || (!relative.startsWith('..' + path.sep) && relative !== '..' && !path.isAbsolute(relative)) ||
@@ -80,6 +84,12 @@ export async function preparePages({ out, firmware, checksums, version }) {
   }
   await mkdir(target, { recursive: true });
   await cp(path.join(root, 'web'), target, { recursive: true });
+  if (tone3000ClientId) {
+    const file = path.join(target, 'tone3000.js'), source = await readFile(file, 'utf8');
+    const placeholder = "export const CLIENT_ID = '';";
+    if (!source.includes(placeholder)) throw new Error('Missing TONE3000 public client placeholder.');
+    await writeFile(file, source.replace(placeholder, 'export const CLIENT_ID = ' + JSON.stringify(tone3000ClientId) + ';'));
+  }
   await writeFile(path.join(target, '.nojekyll'), '');
   for (const name of ['LICENSE', 'THIRD_PARTY_NOTICES.md']) await cp(path.join(root, name), path.join(target, name));
   const manifest = JSON.parse(await readFile(path.join(target, 'firmware/manifest.json'), 'utf8'));

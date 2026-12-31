@@ -204,7 +204,7 @@ Object.assign(globalThis, {
 const { initPwa } = await import('../../web/pwa.js');
 const { controllerHasWork } = await import('../../web/controller_view.js');
 const controller = { dirty: false, busy: false };
-await initPwa({ version: '1.21.24', blocked: () => blocked || controllerHasWork(controller), confirm: async () => { confirms++; return accept; } });
+await initPwa({ version: '1.21.25', blocked: () => blocked || controllerHasWork(controller), confirm: async () => { confirms++; return accept; } });
 byId('view-about').hidden = false;
 assert.equal(byId('pwa-badge').hidden, true);
 swEvents.controllerchange(); assert.equal(reloads, 0);

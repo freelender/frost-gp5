@@ -7,25 +7,25 @@
 <meta name="description" content="Install the Frost firmware on a Valeton GP-5, edit effects live, and load AMP models and cabinet IRs from your browser.">
 <meta name="theme-color" content="#080d16">
 <meta name="frost-build" content="">
-<link rel="manifest" href="manifest.webmanifest?v=1.21.24">
+<link rel="manifest" href="manifest.webmanifest?v=1.21.25">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="frost_mark.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=1.21.24">
-<link rel="stylesheet" href="rig.css?v=1.21.24">
-<link rel="stylesheet" href="color-shell.css?v=1.21.24">
-<link rel="stylesheet" href="color-kit.css?v=1.21.24">
-<link rel="stylesheet" href="color.css?v=1.21.24">
-<link rel="stylesheet" href="color-ui.css?v=1.21.24">
-<link rel="stylesheet" href="color-dark.css?v=1.21.24">
-<link rel="stylesheet" href="color-poster.css?v=1.21.24">
-<link rel="stylesheet" href="studio.css?v=1.21.24">
-<link rel="stylesheet" href="usage.css?v=1.21.24">
-<link rel="stylesheet" href="mobile.css?v=1.21.24">
-<link rel="stylesheet" href="studio-phone.css?v=1.21.24">
-<link rel="stylesheet" href="virtual-rig.css?v=1.21.24">
+<link rel="stylesheet" href="style.css?v=1.21.25">
+<link rel="stylesheet" href="rig.css?v=1.21.25">
+<link rel="stylesheet" href="color-shell.css?v=1.21.25">
+<link rel="stylesheet" href="color-kit.css?v=1.21.25">
+<link rel="stylesheet" href="color.css?v=1.21.25">
+<link rel="stylesheet" href="color-ui.css?v=1.21.25">
+<link rel="stylesheet" href="color-dark.css?v=1.21.25">
+<link rel="stylesheet" href="color-poster.css?v=1.21.25">
+<link rel="stylesheet" href="studio.css?v=1.21.25">
+<link rel="stylesheet" href="usage.css?v=1.21.25">
+<link rel="stylesheet" href="mobile.css?v=1.21.25">
+<link rel="stylesheet" href="studio-phone.css?v=1.21.25">
+<link rel="stylesheet" href="virtual-rig.css?v=1.21.25">
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
@@ -212,11 +212,12 @@
 
     <!-- Shared amp/cabinet library -->
     <section id="view-models" class="view" aria-labelledby="h-models" hidden>
-      <div class="heading"><div><div class="eyebrow">Your sound library</div><h1 id="h-models">NAMs &amp; IRs.</h1><p>Manage your amp captures and cabinets. Import a file, then choose it in the Editor.</p></div><div><button class="btn ghost" id="model-import" type="button">Import file…</button><input id="model-file" type="file" accept=".nam,.fcm,.wav" multiple hidden></div></div>
+      <div class="heading"><div><div class="eyebrow">Your sound library</div><h1 id="h-models">NAMs &amp; IRs.</h1><p>Manage your amp captures and cabinets. Import a file, then choose it in the Editor.</p></div><div class="actions t3k-entry"><button class="btn primary" id="model-tone3000" type="button">Browse TONE3000</button><button class="btn ghost" id="model-import" type="button">Import file…</button><input id="model-file" type="file" accept=".nam,.fcm,.wav" multiple hidden></div></div>
       <div class="model-tabs" role="group" aria-label="Library type">
         <button class="btn" id="models-tab-amps" aria-pressed="true" aria-controls="models-amps">Amp models</button>
         <button class="btn" id="models-tab-cabs" aria-pressed="false" aria-controls="models-cabs">Cabinet IRs</button>
       </div>
+      <p class="micro" id="model-tone3000-note" role="status"></p>
       <p class="hint" id="models-hint">Drop .nam, .fcm or cabinet .wav files anywhere on this page to add them; several .nam captures are converted one by one. Files stay on your computer.</p>
       <details id="vr-amp-catalog" class="panel pad" hidden>
         <summary>Amp visual catalog</summary>
@@ -477,6 +478,6 @@
   <div class="limithint">REMOVE AN EFFECT</div>
   <button class="btn small ghost" id="limit-close" type="button">OK</button>
 </div>
-<script type="module" src="app.js?v=1.21.24"></script>
+<script type="module" src="app.js?v=1.21.25"></script>
 </body>
 </html>

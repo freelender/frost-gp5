@@ -4,11 +4,29 @@
 // token (no secret: PKCE), which lists the tone's files and downloads the chosen one. Nothing is stored after the tab
 // closes. Using it needs a client id from TONE3000's developer settings (an app registered by the site's owner, under
 // TONE3000's terms and design requirements); without one, CLIENT_ID stays empty and the page offers the plain way:
-// open tone3000.com, download the file there, and drop it here.
+// users can configure their own publishable key in the browser, never a secret.
 export const SITE = 'https://www.tone3000.com';
 export const API = SITE + '/api/v1';
-/** The publishable client id of this site's TONE3000 app. Empty: not registered, so only the download-and-drop way. */
+/** Optional publishable client ID for a registered site. A personal key can also be entered in the UI. */
 export const CLIENT_ID = '';
+export const CLIENT_KEY = 'frost-tone3000-client-id';
+export function validClientId(value) {
+  const key = String(value || '').trim();
+  return /^t3k_pub_[A-Za-z0-9_-]{8,160}$/.test(key);
+}
+export function clientId(storage = globalThis.localStorage) {
+  if (validClientId(CLIENT_ID)) return CLIENT_ID;
+  try { const key = storage?.getItem?.(CLIENT_KEY); if (validClientId(key)) return key.trim(); } catch {}
+  return CLIENT_ID;
+}
+export function saveClientId(key, storage = globalThis.localStorage) {
+  if (validClientId(CLIENT_ID)) throw new Error('This deployment already has a registered TONE3000 application.');
+  if (!validClientId(key)) throw new Error('Enter the publishable client ID, not a secret key.');
+  storage?.setItem?.(CLIENT_KEY, key.trim());
+  return key.trim();
+}
+export function clearClientId(storage = globalThis.localStorage) { storage?.removeItem?.(CLIENT_KEY); }
+
 /** Where a local relay (tools/tone3000_proxy.py) is set, if TONE3000's API does not answer this site from the browser. */
 export const PROXY_KEY = 'frost-tone3000-proxy';
 /** NAM sizes in the order Frost prefers them: A2 "lite" converts fastest and fits the pedal best. */
@@ -25,11 +43,14 @@ export async function pkcePair(c = globalThis.crypto) {
   return { verifier, challenge };
 }
 /** TONE3000's authorize URL for picking one tone. kind 'amps': NAM captures; 'cabs': IRs. */
-export function authorizeUrl({ clientId, redirectUri, challenge, state, kind }) {
+export function authorizeUrl({ clientId, redirectUri, challenge, state, kind, flow = 'select' }) {
   const q = new URLSearchParams({ client_id: clientId, redirect_uri: redirectUri, response_type: 'code', code_challenge: challenge,
-    code_challenge_method: 'S256', state, prompt: 'select_tone' });
-  if (kind === 'cabs') q.set('format', 'ir'); else if (kind === 'amps') { q.set('format', 'nam'); q.set('architecture', '2'); }
-  return `${SITE}/oauth/authorize?${q}`;
+    code_challenge_method: 'S256', state });
+  if (flow === 'auth') { q.set('menubar','true'); return `${API}/oauth/authorize?${q}`; }
+  q.set('prompt','select_tone');
+  if (kind === 'cabs') { q.set('format', 'ir'); q.set('gears','cab'); } else if (kind === 'amps') { q.set('format', 'nam'); q.set('architecture', '2'); }
+  q.set('menubar', 'true'); q.set('preview', 'true');
+  return `${API}/oauth/authorize?${q}`;
 }
 /** What TONE3000 put on the redirect: { code, state, toneId, canceled, error }. */
 export function parseCallback(search) {
@@ -49,21 +70,49 @@ export async function exchangeCode({ code, verifier, redirectUri, clientId = CLI
   const j = await r.json(); if (!j.access_token) throw new Error('TONE3000 sent no access token.');
   return j.access_token;
 }
-async function getJson(url, token, fetchFn) {
-  const r = await fetchFn(url, { headers: { Authorization: `Bearer ${token}` } });
-  if (!r.ok) throw new Error(`TONE3000 answered ${r.status}.`);
+async function getJson(url, token, fetchFn, signal) {
+  const r = await fetchFn(url, { headers: { Authorization: `Bearer ${token}` }, signal });
+  if (!r.ok) { const e = new Error(r.status === 401 ? 'Your TONE3000 session expired. Sign in again.' : r.status === 429 ? 'TONE3000 is limiting requests. Try again in a moment.' : `TONE3000 answered ${r.status}.`); e.status = r.status; throw e; }
   return r.json();
 }
-/** The tone and its downloadable files. */
-export async function toneFiles({ toneId, token, base = API, fetchFn = fetch }) {
-  const tone = await getJson(`${base}/tones/${encodeURIComponent(toneId)}`, token, fetchFn).catch(() => null);
-  const list = await getJson(`${base}/models?tone_id=${encodeURIComponent(toneId)}`, token, fetchFn);
-  return { tone, models: Array.isArray(list) ? list : list?.data ?? [] };
+// Use the documented bounded library endpoints. Full-catalog search is handled by Select OAuth.
+export async function userProfile({ token, base = API, fetchFn = fetch, signal }) {
+  return getJson(`${base}/user`, token, fetchFn, signal);
+}
+export async function libraryTones({ section, kind, page = 1, query = '', token, base = API, fetchFn = fetch, signal }) {
+  if (!['favorited','created','downloaded','trending','latest'].includes(section)) throw new Error('Unknown tone library.');
+  const bounded = ['trending','latest'].includes(section), q = new URLSearchParams();
+  if (kind === 'cabs' && section !== 'latest') q.set('gear','cab');
+  if (!bounded) { q.set('page', String(page)); q.set('page_size','20'); if (query.trim()) q.set('query',query.trim()); }
+  const list = await getJson(`${base}/tones/${section}${q.size ? '?' + q : ''}`, token, fetchFn, signal);
+  const data = Array.isArray(list?.data) ? list.data : [];
+  return { tones: data.filter(t => toneMatches(t,kind)), more: !bounded && Number(list?.total_pages) > page };
+}
+export function filterDisplayedTones(tones, query) {
+  const words=String(query || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if(!words.length) return tones;
+  return tones.filter(t=>{
+    const text=[t.title,t.gear,t.format,t.user?.username,t.creator?.username,t.description].filter(Boolean).join(' ').toLowerCase();
+    return words.every(word=>text.includes(word));
+  });
+}
+export function toneMatches(tone,kind) {
+  return kind === 'cabs' ? tone?.format === 'ir' && (tone.gear == null || tone.gear === 'cab') : tone?.format === 'nam' && (tone.a2_models_count == null || tone.a2_models_count > 0);
+}
+/** The tone and its available file variants, with explicit pagination. */
+export async function toneFiles({ toneId, token, base = API, fetchFn = fetch, signal, page = 1, kind = 'amps' }) {
+  if (!/^\d+$/.test(String(toneId))) throw new Error('Invalid TONE3000 tone.');
+  const id = encodeURIComponent(toneId), q = new URLSearchParams({tone_id:id, page:String(page), page_size:'300'});
+  if (kind === 'amps') q.set('architecture','2');
+  const tone = await getJson(`${base}/tones/${id}`, token, fetchFn, signal);
+  if (!toneMatches(tone,kind)) throw new Error(kind === 'cabs' ? 'This is not a cabinet IR tone.' : 'This is not a compatible NAM A2 tone.');
+  const list = await getJson(`${base}/models?${q}`, token, fetchFn, signal);
+  return { tone, models: Array.isArray(list?.data) ? list.data : [], more: Number(list?.total_pages) > page };
 }
 /** The files Frost can use, best first: for AMP models only NAM A2 captures (lite first); for cabinets every IR. */
 export function usable(models, kind) {
   const rank = m => { const k = SIZES.indexOf(String(m.size ?? '').toLowerCase()); return k < 0 ? SIZES.length : k; };
-  if (kind === 'cabs') return models.filter(m => m.model_url);   // the picker only offers IR tones for cabinets
+  if (kind === 'cabs') return models.filter(m => m.model_url && m.architecture_version == null);   // the picker only offers IR tones for cabinets
   return models.filter(m => m.model_url && String(m.architecture_version ?? '') === '2').sort((a, b) => rank(a) - rank(b));
 }
 /** A file name for a TONE3000 model, with the extension Frost's import goes by. */
@@ -73,12 +122,33 @@ export function fileName(m, tone, kind) {
 }
 /** The local relay's root (http://127.0.0.1:PORT), or '' when the page talks to TONE3000 directly. */
 export function relayRoot(storage = globalThis.localStorage) { const b = apiBase(storage); return b === API ? '' : b.replace(/\/api\/v1$/, ''); }
-/** Download one model file (the model URL needs the token too), through the relay when one is set. */
-export async function download({ model, token, relay = '', fetchFn = fetch }) {
-  const url = relay ? `${relay}/fetch?url=${encodeURIComponent(model.model_url)}` : model.model_url;
-  const r = await fetchFn(url, { headers: { Authorization: `Bearer ${token}` } });
-  if (!r.ok) throw new Error(`TONE3000 download failed (${r.status}).`);
-  return new Uint8Array(await r.arrayBuffer());
+// Never send a bearer credential to an untrusted host, even if it appeared in model metadata.
+export function trustedModelUrl(raw) {
+  const u = new URL(raw);
+  if (u.protocol !== 'https:' || u.username || u.password || u.port ||
+      !(u.hostname === 'tone3000.com' || u.hostname.endsWith('.tone3000.com'))) throw new Error('Unrecognized TONE3000 file address.');
+  return u.href;
+}
+export const MAX_MODEL_BYTES = 20_000_000;
+/** Fetch a selected model into memory. No browser download or pedal write is triggered. */
+export async function download({ model, token, relay = '', fetchFn = fetch, signal }) {
+  const source = trustedModelUrl(model.model_url);
+  if (relay && !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(relay)) throw new Error('Invalid local relay.');
+  const url = relay ? `${relay}/fetch?url=${encodeURIComponent(source)}` : source;
+  const r = await fetchFn(url, { headers: { Authorization: `Bearer ${token}` }, signal, cache: 'no-store' });
+  if (!r.ok) { const e=new Error(r.status===401?'Your TONE3000 session expired. Sign in again.':`TONE3000 download failed (${r.status}).`); e.status=r.status; throw e; }
+  if (Number(r.headers?.get?.('content-length')) > MAX_MODEL_BYTES) throw new Error('The selected file is too large.');
+  if (r.body?.getReader) {
+    const reader = r.body.getReader(), chunks = []; let total = 0;
+    try { for (;;) { const {done,value} = await reader.read(); if (done) break; total += value.byteLength; if (total > MAX_MODEL_BYTES) { await reader.cancel(); throw new Error('The selected file is too large.'); } chunks.push(value); } }
+    finally { reader.releaseLock(); }
+    const bytes = new Uint8Array(total); let offset = 0;
+    for (const chunk of chunks) { bytes.set(chunk,offset); offset += chunk.byteLength; }
+    return bytes;
+  }
+  const bytes = new Uint8Array(await r.arrayBuffer());
+  if (bytes.byteLength > MAX_MODEL_BYTES) throw new Error('The selected file is too large.');
+  return bytes;
 }
 /** The creator credit TONE3000 asks apps to show. */
 export function credit(tone) {

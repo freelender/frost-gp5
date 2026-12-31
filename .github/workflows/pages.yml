@@ -55,6 +55,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ inputs.release_tag }}
+          TONE3000_CLIENT_ID: ${{ vars.TONE3000_CLIENT_ID }}
         shell: bash
         run: |
           if [[ "$RELEASE_TAG" =~ ^frost-screen-[0-9]{8}(-[0-9]+)?$ ]]; then

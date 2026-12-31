@@ -9,8 +9,9 @@ class PagesTests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
         self.work=Path(self.tmp.name);self.out=self.work/'site'
-    def run_stage(self,*args,ok=True):
-        r=subprocess.run(['node',str(ROOT/'tools/prepare_pages.mjs'),'--out',str(self.out),*map(str,args)],cwd=ROOT,capture_output=True,text=True,timeout=30)
+    def run_stage(self,*args,ok=True,client_id=''):
+        env={**os.environ,'TONE3000_CLIENT_ID':client_id}
+        r=subprocess.run(['node',str(ROOT/'tools/prepare_pages.mjs'),'--out',str(self.out),*map(str,args)],cwd=ROOT,env=env,capture_output=True,text=True,timeout=30)
         if ok:self.assertEqual(r.returncode,0,r.stderr)
         else:self.assertNotEqual(r.returncode,0,r.stdout)
         return r
@@ -25,6 +26,22 @@ class PagesTests(unittest.TestCase):
         self.assertTrue((self.out/'LICENSE').exists());self.assertTrue((self.out/'index.html').exists())
         row=json.loads((self.out/'firmware/manifest.json').read_text(encoding='utf-8'))[0]
         self.assertEqual((row['file'],row['sha256']),('',''));self.assertFalse(list(self.out.rglob('*.bin')))
+    def test_publishable_client_is_deployment_specific_and_fingerprinted(self):
+        self.run_stage()
+        plain=json.loads((self.out/'version.json').read_text())['build']
+        self.assertIn("CLIENT_ID = ''", (self.out/'tone3000.js').read_text())
+        self.out=self.work/'configured'
+        key='t3k_pub_fixture_app_123'
+        self.run_stage(client_id=key)
+        configured=json.loads((self.out/'version.json').read_text())['build']
+        self.assertNotEqual(plain,configured)
+        self.assertIn(key,(self.out/'tone3000.js').read_text())
+        self.assertNotIn(key,(ROOT/'web/tone3000.js').read_text())
+        self.assertIn(configured,(self.out/'sw.js').read_text())
+        self.out=self.work/'invalid'
+        err=self.run_stage(client_id='t3k_cs_secret_fixture',ok=False)
+        self.assertNotIn('t3k_cs_secret_fixture',err.stderr)
+        self.assertFalse(self.out.exists())
     def test_existing_output_and_source_paths_are_rejected(self):
         self.out.mkdir();self.run_stage(ok=False)
         self.out=ROOT/'build/forbidden-pages';self.run_stage(ok=False);self.assertFalse(self.out.exists())
