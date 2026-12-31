@@ -1780,7 +1780,7 @@ API unsigned ge_ana_ack(void)
 API const char *ge_ana_label(void)
 {
     static char buf[24];
-    settings_value(SET_BYPASS_TYPE, buf);
+    settings_value(FROST_SET_BYPASS_TYPE, buf);
     return buf;
 }
 API void ge_ana_mock(unsigned support, unsigned applied)

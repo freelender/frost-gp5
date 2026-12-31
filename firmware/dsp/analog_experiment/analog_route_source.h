@@ -5,40 +5,41 @@
 #include "analog_route_state.h"
 #include "gp5_analog_route_candidate.h"
 #include "firmware/protocol/analog_wire.h"
-#define ANA_LEASE_BLOCKS 1200u
-#define ANA_PREF frost_nam_free[4]
-#define ANA_LEASE frost_nam_free[5]
+#define FROST_ANA_LEASE_BLOCKS 1200u
+#define FROST_ANA_PREF frost_nam_free[4]
+#define FROST_ANA_LEASE frost_nam_free[5]
 #if defined(__clang__)
-#define ANA_EXTRA FROST_XCODE_TAIL_APPEND __attribute__((noinline))
+#define FROST_ANA_EXTRA FROST_XCODE_TAIL_APPEND __attribute__((noinline))
 #else
-#define ANA_EXTRA FROST_XCODE_TAIL_APPEND __attribute__((noinline, noipa))
+#define FROST_ANA_EXTRA FROST_XCODE_TAIL_APPEND __attribute__((noinline, noipa))
 #endif
-#define ANA_INLINE static inline __attribute__((always_inline))
-ANA_INLINE AnaState ana_load(void)
+#define FROST_ANA_INLINE static inline __attribute__((always_inline))
+FROST_ANA_INLINE FrostAnaState ana_load(void)
 {
-    return (AnaState){frost_nam_free[0], frost_nam_free[1], frost_nam_free[2]};
+    return (FrostAnaState){frost_nam_free[0], frost_nam_free[1], frost_nam_free[2]};
 }
-ANA_INLINE void ana_save(AnaState s)
+FROST_ANA_INLINE void ana_save(FrostAnaState s)
 {
     frost_nam_free[0] = s.phase;
     frost_nam_free[1] = s.count;
     frost_nam_free[2] = s.blocked;
 }
-ANA_INLINE void ana_hw_action(enum AnaAction action)
+FROST_ANA_INLINE void ana_hw_action(enum FrostAnaAction action)
 {
-    if (action != ANA_NO_CHANGE) {
-        REG(GP5_ANA_GPIO_BASE + (action == ANA_SELECT ? 0x10u : 0x0cu)) = GP5_ANA_ROUTE_BIT;
+    if (action != FROST_ANA_NO_CHANGE) {
+        REG(FROST_GP5_ANA_GPIO_BASE + (action == FROST_ANA_SELECT ? 0x10u : 0x0cu)) =
+            FROST_GP5_ANA_ROUTE_BIT;
     }
 }
-ANA_INLINE void ana_boot(void)
+FROST_ANA_INLINE void ana_boot(void)
 {
-    REG(GP5_ANA_GPIO_BASE + 0x24u) &= ~GP5_ANA_MUX_MASK;
-    REG(GP5_ANA_GPIO_BASE + 0x08u) |= GP5_ANA_ROUTE_BIT;
-    REG(GP5_ANA_GPIO_BASE + 0x0cu) = GP5_ANA_ROUTE_BIT;
-    ana_save((AnaState){0});
+    REG(FROST_GP5_ANA_GPIO_BASE + 0x24u) &= ~FROST_GP5_ANA_MUX_MASK;
+    REG(FROST_GP5_ANA_GPIO_BASE + 0x08u) |= FROST_GP5_ANA_ROUTE_BIT;
+    REG(FROST_GP5_ANA_GPIO_BASE + 0x0cu) = FROST_GP5_ANA_ROUTE_BIT;
+    ana_save((FrostAnaState){0});
     frost_nam_free[3] = 1u;
 }
-ANA_INLINE unsigned frost_ana_eligible(void)
+FROST_ANA_INLINE unsigned frost_ana_eligible(void)
 {
     return !(frost_global_mode & (1u | FROST_GLOBAL_BALANCED | FROST_GLOBAL_USB_DRY)) &&
            !FROST_TUNER_ACTIVE && !frost_chain.faults && !line_output.flags && !FROST_IRL->quiet &&
@@ -49,47 +50,52 @@ void frost_ana_render(const int32_t *left,
                       volatile uint32_t *out_left,
                       volatile uint32_t *out_right,
                       uint32_t requested);
-ANA_EXTRA void frost_ana_render(const int32_t *left,
-                                const int32_t *right,
-                                volatile uint32_t *out_left,
-                                volatile uint32_t *out_right,
-                                uint32_t requested)
+FROST_ANA_EXTRA void frost_ana_render(const int32_t *left,
+                                      const int32_t *right,
+                                      volatile uint32_t *out_left,
+                                      volatile uint32_t *out_right,
+                                      uint32_t requested)
 {
     if (!frost_nam_free[3]) {
         ana_boot(); /* first real muted output block; NOT rehearsal */
     }
-    AnaState s = ana_load();
-    if (ANA_LEASE) {
-        --ANA_LEASE;
+    FrostAnaState s = ana_load();
+    if (FROST_ANA_LEASE) {
+        --FROST_ANA_LEASE;
     }
-    unsigned req = (frost_global_mode & FROST_GLOBAL_BYPASS) != 0 && ANA_PREF == 1u;
-    if (req && !ANA_LEASE && (s.phase == ANA_ON || s.phase == ANA_DRAIN)) {
+    unsigned req = (frost_global_mode & FROST_GLOBAL_BYPASS) != 0 && FROST_ANA_PREF == 1u;
+    if (req && !FROST_ANA_LEASE && (s.phase == FROST_ANA_ON || s.phase == FROST_ANA_DRAIN)) {
         s.blocked = 1u;
     }
-    unsigned want = ana_want(&s, req, frost_ana_eligible() && requested <= 65536u) && ANA_LEASE;
+    unsigned want =
+        ana_want(&s, req, frost_ana_eligible() && requested <= 65536u) && FROST_ANA_LEASE;
     unsigned mute = ana_mute(&s, want);
     fw_output_block(left, right, out_left, out_right, mute && requested <= 65536u ? 0u : requested);
-    want = ana_want(&s, req, frost_ana_eligible() && requested <= 65536u) && ANA_LEASE;
+    want = ana_want(&s, req, frost_ana_eligible() && requested <= 65536u) && FROST_ANA_LEASE;
     if (mute) {
         for (unsigned i = 0; i < GP5_BLOCK; ++i) {
             FROST_MEDIA_RECORD[i] = 0u;
         }
     }
-    ana_hw_action(ana_step(&s, want, line_output.gain == 0u && !(REG(0x40030004u) & 0xfu)));
+    enum FrostAnaAction action =
+        ana_step(&s, want, line_output.gain == 0u && !(REG(0x40030004u) & 0xfu));
+    ana_hw_action(action);
     ana_save(s);
 }
-static ANA_EXTRA void frost_ana_inhibit(void)
+static FROST_ANA_EXTRA void frost_ana_inhibit(void)
 {
     if (frost_nam_free[3]) {
-        AnaState s = ana_load();
-        ana_hw_action(ana_force_normal(&s));
+        FrostAnaState s = ana_load();
+        enum FrostAnaAction action = ana_force_normal(&s);
+        ana_hw_action(action);
         ana_save(s);
     }
 }
 /* Called from the regular DSP dispatcher, with its actual validated buffer. */
-static ANA_EXTRA int frost_ana_command(const uint8_t *p, uint32_t n)
+static FROST_ANA_EXTRA int frost_ana_command(const uint8_t *p, uint32_t n)
 {
-    uint32_t status = FROST_SLOT_BAD_FRAME, token = 0;
+    uint32_t status = FROST_SLOT_BAD_FRAME;
+    uint32_t token = 0;
     if (p && n >= 12u) {
         token = frost_wire_get32(p + 8);
     }
@@ -105,17 +111,17 @@ static ANA_EXTRA int frost_ana_command(const uint8_t *p, uint32_t n)
             status = FROST_SLOT_BAD_VALUE;
         } else {
             unsigned desired = frost_wire_get32(p + 16);
-            if (desired != ANA_PREF) {
+            if (desired != FROST_ANA_PREF) {
                 if (!desired) {
                     frost_ana_inhibit();
                 } else if (frost_global_mode & FROST_GLOBAL_BYPASS) {
-                    AnaState s = ana_load();
+                    FrostAnaState s = ana_load();
                     s.blocked = 1;
                     ana_save(s);
                 }
-                ANA_PREF = desired;
+                FROST_ANA_PREF = desired;
             }
-            ANA_LEASE = desired ? ANA_LEASE_BLOCKS : 0u;
+            FROST_ANA_LEASE = desired ? FROST_ANA_LEASE_BLOCKS : 0u;
             status = FROST_SLOT_APPLIED;
         }
     }
@@ -124,8 +130,8 @@ static ANA_EXTRA int frost_ana_command(const uint8_t *p, uint32_t n)
     response[1] = FROST_ANALOG_VERSION;
     response[2] = token;
     response[3] = status;
-    response[4] = ANA_PREF;
-    response[5] = ana_load().phase == ANA_ON;
+    response[4] = FROST_ANA_PREF;
+    response[5] = ana_load().phase == FROST_ANA_ON;
     response[6] = 0u;
     response[7] = 0u;
     gp5_reply((const uint8_t *)response, FROST_ANALOG_REPLY);

@@ -22,7 +22,7 @@
 #define FROST_GLB_BYTES 64u
 /* HOME: CHAIN or STOMP (2026-12-05). PRESET and SETLIST are kept only to read older records: they
  * are now the LIST screen (globals.list_mode), a stop before block 1 in both homes. */
-enum { HOME_CHAIN, HOME_PRESET, HOME_STOMP, HOME_SETLIST, HOME_PEDALBOARD, HOMES };
+enum { HOME_CHAIN, HOME_PRESET, HOME_STOMP, HOME_SETLIST, FROST_HOME_PEDALBOARD, HOMES };
 enum { LIST_PRESETS, LIST_SETLIST, LISTS };
 enum {
     LOOP_SONG,
@@ -41,8 +41,8 @@ enum {
     FOOT_BLOCK,
     FOOT_CTL,
     FOOT_AB,
-    FOOT_BYPASS,
-    FOOT_MODES
+    FROST_FOOT_BYPASS,
+    FROST_FOOT_MODES
 }; /* FOOTSWITCH -> FOOTSW: what a tap does on the CHAIN home */
 typedef struct {
     FrostGlobalEqBand eq[3];
@@ -185,7 +185,7 @@ static int globals_valid(const FrostGlobals *g)
            g->set_loop < LOOPS && (g->last_preset < FROST_PRESETS || g->last_preset == 255) &&
            g->tuner_ref >= 425u && g->tuner_ref <= 450u && g->tap_note <= 2u &&
            g->tempo_light <= 1u && g->tap_tempo <= 1u && g->tap_target <= 1u &&
-           g->footswitch_ctl < FOOT_MODES && g->direct_monitor <= 1u && g->bluetooth <= 1u &&
+           g->footswitch_ctl < FROST_FOOT_MODES && g->direct_monitor <= 1u && g->bluetooth <= 1u &&
            g->led_on < FROST_LED_ON_CHOICES && g->led_off < FROST_LED_OFF_CHOICES &&
            g->chain_size <= 2u && g->list_mode < LISTS &&
            (g->ab_preset < FROST_PRESETS || g->ab_preset == 255) && g->bass_input <= 1u &&
@@ -260,7 +260,7 @@ static void globals_read(void)
     g.out_mode = FROST_FILE_AT(d)[6];
     g.cab_override = FROST_FILE_AT(d)[7];
     g.brightness = FROST_FILE_AT(d)[8];
-    g.home = (board_flags & 4u) ? HOME_PEDALBOARD : FROST_FILE_AT(d)[9];
+    g.home = (board_flags & 4u) ? FROST_HOME_PEDALBOARD : FROST_FILE_AT(d)[9];
     g.last_preset = FROST_FILE_AT(d)[10];
     /* 0 (a 31v record) = 440 */
     g.tuner_ref = FROST_FILE_AT(d)[11] ? 400u + FROST_FILE_AT(d)[11] : 440u;
@@ -305,7 +305,7 @@ static void globals_read(void)
     g.tap_target = FROST_FILE_AT(d)[20] ? FROST_FILE_AT(d)[20] - 1u : 0u;
     /* A/B has its own byte: an earlier firmware reads BLOCK */
     if (board_flags & 2u) {
-        g.footswitch_ctl = FOOT_BYPASS;
+        g.footswitch_ctl = FROST_FOOT_BYPASS;
     } else {
         g.footswitch_ctl = FROST_FILE_AT(d)[29] == 1u ? FOOT_AB : FROST_FILE_AT(d)[21];
     }
@@ -393,7 +393,7 @@ static int globals_write(uint32_t now)
     store_buf[6] = (uint8_t)globals.out_mode;
     store_buf[7] = (uint8_t)globals.cab_override;
     store_buf[8] = (uint8_t)globals.brightness;
-    store_buf[9] = (uint8_t)(globals.home == HOME_PEDALBOARD ? HOME_CHAIN : globals.home);
+    store_buf[9] = (uint8_t)(globals.home == FROST_HOME_PEDALBOARD ? HOME_CHAIN : globals.home);
     store_buf[10] = (uint8_t)globals.last_preset;
     store_buf[11] = (uint8_t)(globals.tuner_ref - 400u);
     store_buf[12] = globals.foot_hold == HOLD_BACK ? 2u : 1u;
@@ -423,9 +423,10 @@ static int globals_write(uint32_t now)
     store_buf[31] = (uint8_t)(globals.bass_input + 1u);
     store_buf[28] = (uint8_t)(globals_kept_rec + 1u);
     store_buf[50] = FROST_GLB_BOARD_TAG;
-    store_buf[51] =
-        (uint8_t)((globals.analog_bypass != 0u) | ((globals.footswitch_ctl == FOOT_BYPASS) << 1) |
-                  ((globals.home == HOME_PEDALBOARD) << 2) | ((globals.artwork_off != 0u) << 3));
+    store_buf[51] = (uint8_t)((globals.analog_bypass != 0u) |
+                              ((globals.footswitch_ctl == FROST_FOOT_BYPASS) << 1) |
+                              ((globals.home == FROST_HOME_PEDALBOARD) << 2) |
+                              ((globals.artwork_off != 0u) << 3));
     frost_wire_put32(store_buf + 60, store_crc_ram(store_buf, 60));
     {
         uint32_t d = globals_record();

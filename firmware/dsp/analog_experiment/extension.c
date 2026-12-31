@@ -35,11 +35,14 @@ typedef struct {
     float usb_direct_gain;
     uint32_t usb_direct_off;
     float gain;
-    uint32_t block, frame_ok, started, quiet;
-} AnaIrlPrefix;
-#define FROST_IRL ((volatile AnaIrlPrefix *)(0x1001E800u + 2u * 1128u))
+    uint32_t block;
+    uint32_t frame_ok;
+    uint32_t started;
+    uint32_t quiet;
+} FrostAnaIrlPrefix;
+#define FROST_IRL ((volatile FrostAnaIrlPrefix *)(0x1001E800u + 2u * 1128u))
 #define FROST_MEDIA_RECORD ((volatile uint32_t *)0x1001FE00u)
-#define ADMA 0x40030000u
+#define FROST_ANA_ADMA 0x40030000u
 #ifndef REG
 #define REG(a) (*(volatile uint32_t *)(a))
 #endif

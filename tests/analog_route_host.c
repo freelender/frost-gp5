@@ -1,9 +1,9 @@
 /* Pure state machine test, deliberately no GPIO/audio hardware. */
 #include "../firmware/dsp/analog_experiment/analog_route_state.h"
-static AnaState state;
+static FrostAnaState state;
 void ar_reset(void)
 {
-    state = (AnaState){0};
+    state = (FrostAnaState){0};
 }
 unsigned ar_want(unsigned request, unsigned eligible)
 {

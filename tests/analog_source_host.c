@@ -5,16 +5,23 @@
 #include "../firmware/protocol/global_wire.h"
 #define FROST_XCODE_TAIL_APPEND
 #define GP5_BLOCK 64u
-static uint32_t frost_nam_free[1591], gpio[16], dma_flags, record[GP5_BLOCK];
-static uint32_t frost_global_mode, requested_level, reply_words[8];
+static uint32_t frost_nam_free[1591];
+static uint32_t gpio[16];
+static uint32_t dma_flags;
+static uint32_t record[GP5_BLOCK];
+static uint32_t frost_global_mode;
+static uint32_t requested_level;
+static uint32_t reply_words[8];
 static struct {
     unsigned faults;
 } frost_chain;
 static struct {
-    unsigned gain, flags;
+    unsigned gain;
+    unsigned flags;
 } line_output;
 static struct {
-    unsigned quiet, frame_ok;
+    unsigned quiet;
+    unsigned frame_ok;
 } irl;
 static unsigned tuner_active;
 #define FROST_TUNER_ACTIVE tuner_active
@@ -52,8 +59,14 @@ void ana_source_reset(void)
     memset(frost_nam_free, 0, sizeof frost_nam_free);
     memset(gpio, 0, sizeof gpio);
     memset(reply_words, 0, sizeof reply_words);
-    frost_global_mode = requested_level = dma_flags = frost_chain.faults = line_output.flags =
-        line_output.gain = tuner_active = irl.quiet = 0;
+    irl.quiet = 0;
+    tuner_active = 0;
+    line_output.gain = 0;
+    line_output.flags = 0;
+    frost_chain.faults = 0;
+    dma_flags = 0;
+    requested_level = 0;
+    frost_global_mode = 0;
     irl.frame_ok = 1;
 }
 void ana_source_pref(unsigned version, unsigned token, unsigned value, unsigned reserved);
@@ -76,7 +89,8 @@ void ana_source_run(unsigned mode, unsigned tuner, unsigned link_ok, unsigned fa
     tuner_active = tuner;
     irl.frame_ok = link_ok;
     frost_chain.faults = fault;
-    while (n--) {
+    while (n) {
+        --n;
         frost_ana_render(x, x, y, y, 65536u);
     }
 }

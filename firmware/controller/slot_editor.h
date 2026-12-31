@@ -112,9 +112,9 @@ enum {
     NAM_LIST,
     IR_LIST /* the NAM model and CAB IR pickers, lists like PRESETS */,
     PRESET_NAME /* PRESETS -> NAME: the name editor */,
-    PEDALBOARD,
-    BOARD_CTL_LIST,
-    PRESET_COLOR
+    FROST_PEDALBOARD,
+    FROST_BOARD_CTL_LIST,
+    FROST_PRESET_COLOR
 };
 static FrostEditor editor;
 static FrostPresetClient preset_client;
@@ -185,8 +185,8 @@ enum {
     SET_EQ_Q3,
     SET_EQ_POWER,
     SET_EQ_SHELVES,
-    SET_BYPASS_TYPE,
-    SET_ARTWORK,
+    FROST_SET_BYPASS_TYPE,
+    FROST_SET_ARTWORK,
     SET_ROWS
 };
 #define FROST_LONG_PRESS_MS 700u
@@ -225,7 +225,7 @@ static const uint8_t settings_menus[SM_MENUS][13] = {
     {SET_IN_GAIN,
      SET_OUT_LEVEL,
      SET_OUT_MODE,
-     SET_BYPASS_TYPE,
+     FROST_SET_BYPASS_TYPE,
      SET_CAB,
      SE_EQ,
      SET_DIRECT_MONITOR,
@@ -236,14 +236,14 @@ static const uint8_t settings_menus[SM_MENUS][13] = {
     {SET_IN_GAIN,
      SET_OUT_LEVEL,
      SET_OUT_MODE,
-     SET_BYPASS_TYPE,
+     FROST_SET_BYPASS_TYPE,
      SET_CAB,
      SE_EQ,
      SET_INSTRUMENT,
      SET_BACK,
      255},
 #endif
-    {SET_HOME, SET_CHAIN, SET_LIST, SET_LOOP, SET_BRIGHT, SET_ARTWORK, SET_BACK, 255, 255},
+    {SET_HOME, SET_CHAIN, SET_LIST, SET_LOOP, SET_BRIGHT, FROST_SET_ARTWORK, SET_BACK, 255, 255},
 #ifdef FROST_USB_AUDIO
     {SET_FIRMWARE, SET_VERSION, SET_BLUETOOTH, SET_RESET, SET_FACTORY, SET_BACK, 255, 255, 255},
 #else
@@ -337,21 +337,24 @@ static unsigned editor_transport_status;
 static unsigned midi_volume = 127;
 static void midi_init(void);
 static void midi_boot(void);
-static unsigned board_mode, board_tuner_inhibit, board_group, board_ctl_pos;
-enum { FOOT_BOARD_PENDING = FOOT_MODES, FOOT_BOARD_GROUP_PENDING };
+static unsigned board_mode;
+static unsigned board_tuner_inhibit;
+static unsigned board_group;
+static unsigned board_ctl_pos;
+enum { FROST_FOOT_BOARD_PENDING = FROST_FOOT_MODES, FROST_FOOT_BOARD_GROUP_PENDING };
 static unsigned home_view(void)
 {
-    return globals.home == HOME_PEDALBOARD ? PEDALBOARD
-           : globals.home == HOME_STOMP    ? STOMP
-                                           : CHAIN;
+    return globals.home == FROST_HOME_PEDALBOARD ? FROST_PEDALBOARD
+           : globals.home == HOME_STOMP          ? STOMP
+                                                 : CHAIN;
 }
 /* The LIST screen (DISPLAY -> LIST), a stop before block 1 in CHAIN and STOMP: the preset or the
  * setlist, full screen; list_base is the home it was reached from (PARA goes back to its blocks).
  */
 static unsigned list_view(void)
 {
-    return globals.home != HOME_PEDALBOARD && globals.list_mode == LIST_SETLIST ? SETLIST_HOME
-                                                                                : PRESET_HOME;
+    return globals.home != FROST_HOME_PEDALBOARD && globals.list_mode == LIST_SETLIST ? SETLIST_HOME
+                                                                                      : PRESET_HOME;
 }
 static unsigned list_base;
 /* The screen at start: the home, or the setlist card when LIST is SETLIST (so its first song
@@ -359,12 +362,13 @@ static unsigned list_base;
 static unsigned start_view(void)
 {
     list_base = home_view();
-    return globals.home != HOME_PEDALBOARD && globals.list_mode == LIST_SETLIST ? SETLIST_HOME
-                                                                                : list_base;
+    return globals.home != FROST_HOME_PEDALBOARD && globals.list_mode == LIST_SETLIST ? SETLIST_HOME
+                                                                                      : list_base;
 }
 static int is_home_view(unsigned v)
 {
-    return v == CHAIN || v == PRESET_HOME || v == STOMP || v == SETLIST_HOME || v == PEDALBOARD;
+    return v == CHAIN || v == PRESET_HOME || v == STOMP || v == SETLIST_HOME ||
+           v == FROST_PEDALBOARD;
 }
 static unsigned preset_choice;
 static unsigned preset_action;
@@ -758,20 +762,27 @@ static unsigned refusal_code(void)
  * requested or stale analog route as TRUE.  The DSP reply reports its applied
  * GPIO state, not independent electrical feedback.  Until the request is
  * acknowledged use a neutral checking state instead of an incorrect colour. */
-enum { BYPASS_NONE, BYPASS_CHECKING, BYPASS_DIGITAL, BYPASS_TRUE, BYPASS_UNKNOWN };
+enum {
+    FROST_BYPASS_NONE,
+    FROST_BYPASS_CHECKING,
+    FROST_BYPASS_DIGITAL,
+    FROST_BYPASS_TRUE,
+    FROST_BYPASS_UNKNOWN
+};
 /* Presentation-only settling window: an eligible TRUE request reaches the
  * DSP's digital bypass flag before the independently acknowledged analog
  * switch. Never flash green for this normal intermediate state. A confirmed
  * digital fallback may still be displayed if analog does not settle. */
-#define BYPASS_UI_SETTLE_MS 750u
-#define BYPASS_UI_UNKNOWN_MS 2000u
+#define FROST_BYPASS_UI_SETTLE_MS 750u
+#define FROST_BYPASS_UI_UNKNOWN_MS 2000u
 static unsigned bypass_ui_key;
 static uint32_t bypass_ui_since;
 static unsigned bypass_ui_intent(uint32_t now)
 {
-    unsigned key = bypass_requested() && view != TUNER
-                       ? (globals.analog_bypass && !globals.out_mode && !globals.usb_rec ? 2u : 1u)
-                       : 0u;
+    unsigned key = 0u;
+    if (bypass_requested() && view != TUNER) {
+        key = globals.analog_bypass && !globals.out_mode && !globals.usb_rec ? 2u : 1u;
+    }
     if (key != bypass_ui_key) {
         bypass_ui_key = key;
         bypass_ui_since = now;
@@ -783,15 +794,15 @@ static unsigned bypass_status(uint32_t now)
 {
     unsigned intent = bypass_ui_intent(now);
     if (!intent) {
-        return BYPASS_NONE;
+        return FROST_BYPASS_NONE;
     }
     if (global_ana_led(&global_client, now)) {
         bypass_ui_since = now;
-        return BYPASS_TRUE;
+        return FROST_BYPASS_TRUE;
     }
-    unsigned unconfirmed = (uint32_t)(now - bypass_ui_since) >= BYPASS_UI_UNKNOWN_MS
-                               ? BYPASS_UNKNOWN
-                               : BYPASS_CHECKING;
+    unsigned unconfirmed = (uint32_t)(now - bypass_ui_since) >= FROST_BYPASS_UI_UNKNOWN_MS
+                               ? FROST_BYPASS_UNKNOWN
+                               : FROST_BYPASS_CHECKING;
     if (!global_client.known || global_client.dsp_mode != global_output_flags()) {
         return unconfirmed;
     }
@@ -799,16 +810,16 @@ static unsigned bypass_status(uint32_t now)
      * A timeout cannot establish the physical route. Stop displaying a progress
      * message after a bounded interval; retry without claiming true bypass. */
     if (global_client.ana_unsupported) {
-        return BYPASS_DIGITAL;
+        return FROST_BYPASS_DIGITAL;
     }
     if (global_client.ana_route_valid && global_client.ana_known &&
         global_client.ana_pref == globals.analog_bypass && !global_client.ana_applied &&
         (!globals.analog_bypass ||
          (uint32_t)(now - global_client.ana_time) < FROST_ANALOG_STALE_MS)) {
-        if (intent == 2u && (uint32_t)(now - bypass_ui_since) < BYPASS_UI_SETTLE_MS) {
-            return BYPASS_CHECKING;
+        if (intent == 2u && (uint32_t)(now - bypass_ui_since) < FROST_BYPASS_UI_SETTLE_MS) {
+            return FROST_BYPASS_CHECKING;
         }
-        return BYPASS_DIGITAL;
+        return FROST_BYPASS_DIGITAL;
     }
     return unconfirmed;
 }
@@ -1459,7 +1470,7 @@ static void settings_value(unsigned row, char out[24])
         *q = 0;
         break;
     }
-    case SET_BYPASS_TYPE: {
+    case FROST_SET_BYPASS_TYPE: {
         const char *t = globals.analog_bypass ? "TRUE" : "DIGITAL";
         while (*t) {
             *q++ = *t++;
@@ -1507,7 +1518,7 @@ static void settings_value(unsigned row, char out[24])
         *q = 0;
         break;
     }
-    case SET_ARTWORK: {
+    case FROST_SET_ARTWORK: {
         const char *t = globals.artwork_off ? "OFF" : "ON";
         while (*t) {
             *q++ = *t++;
@@ -1521,9 +1532,9 @@ static void settings_value(unsigned row, char out[24])
         *q = 0;
         break;
     case SET_HOME: {
-        const char *t = globals.home == HOME_PEDALBOARD ? "PEDALBOARD"
-                        : globals.home == HOME_STOMP    ? "STOMP"
-                                                        : "CHAIN";
+        const char *t = globals.home == FROST_HOME_PEDALBOARD ? "PEDALBOARD"
+                        : globals.home == HOME_STOMP          ? "STOMP"
+                                                              : "CHAIN";
         while (*t) {
             *q++ = *t++;
         }
@@ -1548,7 +1559,7 @@ static void settings_value(unsigned row, char out[24])
     }
     case SET_HOLD: {
         const char *t;
-        if (globals.home == HOME_PEDALBOARD || globals.footswitch_ctl == FOOT_BYPASS) {
+        if (globals.home == FROST_HOME_PEDALBOARD || globals.footswitch_ctl == FROST_FOOT_BYPASS) {
             t = "TUNER";
         } else if (globals.foot_hold == HOLD_SONG) {
             t = "SONG";
@@ -1608,9 +1619,9 @@ static void settings_value(unsigned row, char out[24])
     }
     case SET_FOOTSWITCH: {
         const char *t;
-        if (globals.home == HOME_PEDALBOARD) {
+        if (globals.home == FROST_HOME_PEDALBOARD) {
             t = "SELECTED";
-        } else if (globals.footswitch_ctl == FOOT_BYPASS) {
+        } else if (globals.footswitch_ctl == FROST_FOOT_BYPASS) {
             t = "BYPASS";
         } else if (globals.home == HOME_STOMP) {
             t = "SELECTED";
@@ -2026,8 +2037,8 @@ typedef struct {
     const char *name;
     uint16_t bg;
     uint16_t ink;
-} PresetColor;
-static const PresetColor preset_colors[FROST_PRESET_COLORS] = {
+} FrostPresetColor;
+static const FrostPresetColor preset_colors[FROST_PRESET_COLORS] = {
     {"DEFAULT", COLOR(236, 230, 214), COLOR(0, 0, 0)},
     {"BLACK", COLOR(14, 14, 14), COLOR(255, 255, 255)},
     {"NAVY", COLOR(22, 44, 86), COLOR(255, 255, 255)},
@@ -2163,7 +2174,7 @@ static void render_stage2b(const char *message)
         char num[4] = "--";
         char name[17];
         unsigned n;
-        const PresetColor *palette =
+        const FrostPresetColor *palette =
             &preset_colors[board_mode ? store_preset_color(current_preset) : 0u];
         const uint16_t card = palette->bg;
         const uint16_t ink = board_mode ? palette->ink : COLOR(0x0E, 0x0E, 0x0E);
@@ -2196,10 +2207,10 @@ static void render_stage2b(const char *message)
 #endif
         if (board_mode) {
             unsigned status = bypass_status(gp5_ms());
-            const char *route = status == BYPASS_TRUE      ? "TRUE BYPASS"
-                                : status == BYPASS_DIGITAL ? "DIGITAL BYPASS"
-                                : status == BYPASS_UNKNOWN ? "BYPASS UNKNOWN"
-                                : status == BYPASS_CHECKING ||
+            const char *route = status == FROST_BYPASS_TRUE      ? "TRUE BYPASS"
+                                : status == FROST_BYPASS_DIGITAL ? "DIGITAL BYPASS"
+                                : status == FROST_BYPASS_UNKNOWN ? "BYPASS UNKNOWN"
+                                : status == FROST_BYPASS_CHECKING ||
                                         (global_client.dsp_mode & FROST_GLOBAL_BYPASS) ||
                                         global_client.ana_applied
                                     ? "CHECKING"
@@ -2496,7 +2507,8 @@ static void render_stage2b(const char *message)
             {
                 char shown[17];
                 unsigned k = 0;
-                int scale, adv;
+                int scale;
+                int adv;
                 while (label[k] && k < 15u) {
                     shown[k] = label[k];
                     ++k;
@@ -2746,15 +2758,19 @@ static unsigned board_ctl_slot(unsigned pos)
     unsigned i;
     for (i = 0; i < FROST_SLOT_COUNT; ++i) {
         unsigned s = editor.order[i];
-        if (editor.types[s] != FROST_EMPTY && !pos--) {
-            return s;
+        if (editor.types[s] != FROST_EMPTY) {
+            if (!pos) {
+                return s;
+            }
+            --pos;
         }
     }
     return FROST_SLOT_COUNT;
 }
 static unsigned board_ctl_count(void)
 {
-    unsigned n = 0, i;
+    unsigned n = 0;
+    unsigned i;
     for (i = 0; i < FROST_SLOT_COUNT; ++i) {
         if (editor.types[i] != FROST_EMPTY) {
             ++n;
@@ -2764,7 +2780,8 @@ static unsigned board_ctl_count(void)
 }
 static unsigned board_ctl_targets(void)
 {
-    unsigned i, mask = 0;
+    unsigned i;
+    unsigned mask = 0;
     ctl_sync();
     for (i = 0; i < FROST_SLOT_COUNT; ++i) {
         if (editor.types[i] != FROST_EMPTY) {
@@ -2777,7 +2794,9 @@ static unsigned board_ctl_targets(void)
  * A mixed group engages all its members; a fully engaged group disengages. */
 static void board_ctl_toggle(void)
 {
-    unsigned targets = board_ctl_targets(), mask = 0, i;
+    unsigned targets = board_ctl_targets();
+    unsigned mask = 0;
+    unsigned i;
     if (!targets || !editor_editable(&editor)) {
         return;
     }
@@ -2794,7 +2813,10 @@ static void board_ctl_toggle(void)
 }
 static void render_board_ctl(const char *message)
 {
-    unsigned count = board_ctl_count(), first, i, mask = board_ctl_targets();
+    unsigned count = board_ctl_count();
+    unsigned first;
+    unsigned i;
+    unsigned mask = board_ctl_targets();
     if (board_ctl_pos >= count) {
         board_ctl_pos = count - 1u;
     }
@@ -2811,19 +2833,26 @@ static void render_board_ctl(const char *message)
 }
 static void render_board(void)
 {
-    unsigned items[FROST_SLOT_COUNT], n = 0, at = 0, active = 0, i, mask = chain_shown();
+    unsigned items[FROST_SLOT_COUNT];
+    unsigned n = 0;
+    unsigned at = 0;
+    unsigned active = 0;
+    unsigned i;
+    unsigned mask = chain_shown();
     unsigned state = bypass_status(gp5_ms());
     const uint16_t green = COLOR(95, 230, 120);
-    const char *route = state == BYPASS_UNKNOWN   ? "BYPASS UNKNOWN"
-                        : midi_bypass             ? "MANUAL BYPASS"
-                        : state == BYPASS_TRUE    ? "TRUE BYPASS"
-                        : state == BYPASS_DIGITAL ? "DIGITAL BYPASS"
-                        : state == BYPASS_CHECKING ||
+    const char *route = state == FROST_BYPASS_UNKNOWN   ? "BYPASS UNKNOWN"
+                        : midi_bypass                   ? "MANUAL BYPASS"
+                        : state == FROST_BYPASS_TRUE    ? "TRUE BYPASS"
+                        : state == FROST_BYPASS_DIGITAL ? "DIGITAL BYPASS"
+                        : state == FROST_BYPASS_CHECKING ||
                                 (global_client.dsp_mode & FROST_GLOBAL_BYPASS) ||
                                 global_client.ana_applied
                             ? "CHECKING"
                             : "DSP ACTIVE";
-    uint16_t route_ink = state == BYPASS_TRUE ? INK : state == BYPASS_DIGITAL ? green : FOCUS;
+    uint16_t route_ink = state == FROST_BYPASS_TRUE      ? INK
+                         : state == FROST_BYPASS_DIGITAL ? green
+                                                         : FOCUS;
     for (i = 0; i < FROST_SLOT_COUNT; ++i) {
         unsigned s = editor.order[i];
         if (editor.types[s] != FROST_EMPTY && editor.enabled[s]) {
@@ -2841,11 +2870,13 @@ static void render_board(void)
         at = 0;
     }
     unsigned empty = editor.types[selected] == FROST_EMPTY;
-    unsigned on = !empty && editor.enabled[selected],
-             pending = !empty && editor.desired_enabled[selected] != editor.enabled[selected];
-    unsigned mixed = 0, targets = 0;
+    unsigned on = !empty && editor.enabled[selected];
+    unsigned pending = !empty && editor.desired_enabled[selected] != editor.enabled[selected];
+    unsigned mixed = 0;
+    unsigned targets = 0;
     if (board_group) {
-        unsigned applied = 0, desired = 0;
+        unsigned applied = 0;
+        unsigned desired = 0;
         targets = board_ctl_targets();
         for (i = 0; i < FROST_SLOT_COUNT; ++i) {
             if ((targets >> i) & 1u) {
@@ -2863,7 +2894,9 @@ static void render_board(void)
         mixed = applied && !on;
     }
     uint16_t c = on ? green : WIRE;
-    char pos[8], count[8], *q = number(pos, board_group ? 1u : at + 2u);
+    char pos[8];
+    char count[8];
+    char *q = number(pos, board_group ? 1u : at + 2u);
     *q++ = '/';
     q = number(q, n + 1u);
     *q = 0;
@@ -2911,7 +2944,9 @@ static void render_board(void)
         const FrostControlEffect *model = frost_control_find(editor.types[selected]);
         const char *name = model ? model->short_name : board_slot_name(selected);
         const char *status = pending ? "WAIT" : on ? "ON" : "OFF";
-        int n = (int)length(status), scale = pending ? 1 : 2, adv = 6 * scale + 1;
+        int n = (int)length(status);
+        int scale = pending ? 1 : 2;
+        int adv = 6 * scale + 1;
         text_heavy_center(17, name, INK, 1);
         gear_draw(37, 28, 1, gear_slot_look(selected), on);
         text_stretch(99 - (n * adv - 1) / 2, 41, status, pending ? FOCUS : c, scale, scale);
@@ -2924,12 +2959,16 @@ static void render_board(void)
             } else if (len <= 10u) {
                 text_heavy_center(25, name, INK, 1);
             } else {
-                char a[11], b[11];
-                unsigned split = 0, k, best = 99;
+                char a[11];
+                char b[11];
+                unsigned split = 0;
+                unsigned k;
+                unsigned best = 99;
                 for (k = 1; k < len && k < 10u; ++k) {
                     if (name[k] == ' ' && len - k - 1u <= 10u) {
-                        unsigned left = k, right = len - k - 1u,
-                                 diff = left > right ? left - right : right - left;
+                        unsigned left = k;
+                        unsigned right = len - k - 1u;
+                        unsigned diff = left > right ? left - right : right - left;
                         if (diff < best) {
                             best = diff;
                             split = k;
@@ -2952,16 +2991,13 @@ static void render_board(void)
                 text_heavy_center(30, b, INK, 1);
             }
         }
-        text_heavy_center(46,
-                          empty     ? (board_group ? "SET" : "ADD")
-                          : pending ? "WAIT"
-                          : mixed   ? "MIXED"
-                          : on      ? "ON"
-                                    : "OFF",
-                          pending ? FOCUS
-                          : mixed ? FOCUS
-                                  : c,
-                          2);
+        const char *status;
+        if (empty) {
+            status = board_group ? "SET" : "ADD";
+        } else {
+            status = pending ? "WAIT" : mixed ? "MIXED" : on ? "ON" : "OFF";
+        }
+        text_heavy_center(46, status, pending || mixed ? FOCUS : c, 2);
     }
     text(4, 70, count, active ? green : MUTED);
     text(156 - 10 * 6 + 1, 70, "TURN / TAP", MUTED);
@@ -2998,22 +3034,22 @@ static void render(void)
     rect(0, 0, 160, 80, BG);
     /* A standing-height readable home card; menus, tuner and existing
      * emergency/refusal/looper popups retain their ordinary controls. */
-    if (view == PEDALBOARD) {
+    if (view == FROST_PEDALBOARD) {
         render_board();
         return;
     }
-    if (view == BOARD_CTL_LIST) {
+    if (view == FROST_BOARD_CTL_LIST) {
         render_board_ctl(message);
         return;
     }
     if (is_home_view(view) && (!board_mode || view == PRESET_HOME)) {
         unsigned bypass = bypass_status(gp5_ms());
-        if (bypass != BYPASS_NONE) {
-            uint16_t ink = bypass == BYPASS_DIGITAL ? COLOR(95, 230, 120) : INK;
-            const char *title = bypass == BYPASS_TRUE      ? "TRUE BYPASS"
-                                : bypass == BYPASS_DIGITAL ? "DIGITAL BYPASS"
-                                : bypass == BYPASS_UNKNOWN ? "BYPASS UNKNOWN"
-                                                           : "CHECKING BYPASS";
+        if (bypass != FROST_BYPASS_NONE) {
+            uint16_t ink = bypass == FROST_BYPASS_DIGITAL ? COLOR(95, 230, 120) : INK;
+            const char *title = bypass == FROST_BYPASS_TRUE      ? "TRUE BYPASS"
+                                : bypass == FROST_BYPASS_DIGITAL ? "DIGITAL BYPASS"
+                                : bypass == FROST_BYPASS_UNKNOWN ? "BYPASS UNKNOWN"
+                                                                 : "CHECKING BYPASS";
             round_box(0, 0, 160, 80, 5, BG, ink);
             if (board_mode && view == PRESET_HOME) {
                 /* Full standing-height status on the preset card, not just a tiny footer.
@@ -3200,8 +3236,8 @@ static void render(void)
                 list_row(i, answers[first + i], INK, preset_action == first + i, 0);
             }
         }
-    } else if (view == PRESET_COLOR) {
-        const PresetColor *p = &preset_colors[preset_color_pick];
+    } else if (view == FROST_PRESET_COLOR) {
+        const FrostPresetColor *p = &preset_colors[preset_color_pick];
         char label[17];
         store_preset_name(preset_choice, label);
         round_fill(0, 0, 160, 80, 6, p->bg);
@@ -3530,10 +3566,11 @@ void fw_init(void)
     frost_line_control_init(&line_control);
 #endif
     globals_load();
-    board_mode = globals.home == HOME_PEDALBOARD;
+    board_mode = globals.home == FROST_HOME_PEDALBOARD;
     board_auto_bypass = 0;
     board_tuner_inhibit = 0;
-    board_group = board_ctl_pos = 0;
+    board_ctl_pos = 0;
+    board_group = 0;
     bypass_ui_key = 0;
     bypass_ui_since = gp5_ms();
     globals_apply_direct_monitor();
@@ -3733,13 +3770,13 @@ unsigned fw_active(void)
     uint32_t now;
     {
         unsigned bypass = bypass_status(gp5_ms());
-        if (bypass == BYPASS_TRUE) {
+        if (bypass == FROST_BYPASS_TRUE) {
             return GP5_LED(2, 2, 2);
         }
-        if (bypass == BYPASS_DIGITAL) {
+        if (bypass == FROST_BYPASS_DIGITAL) {
             return GP5_LED(0, 2, 0);
         }
-        if (bypass == BYPASS_CHECKING || bypass == BYPASS_UNKNOWN) {
+        if (bypass == FROST_BYPASS_CHECKING || bypass == FROST_BYPASS_UNKNOWN) {
             return GP5_LED(0, 0, 0);
         }
     }
@@ -4170,7 +4207,8 @@ static void global_bypass_request(unsigned on, uint32_t now)
  * bypass release so the unchanged DSP's safety lockout can clear. */
 static void board_auto_service(uint32_t now)
 {
-    unsigned want = board_auto_bypass, i;
+    unsigned want = board_auto_bypass;
+    unsigned i;
     if (!board_mode) {
         want = 0;
     } else if (view == TUNER || tuner_client.dsp_active) {
@@ -4949,7 +4987,7 @@ static void foot_back(void)
     case PRESET_CONFIRM:
         view = PRESETS;
         break;
-    case PRESET_COLOR:
+    case FROST_PRESET_COLOR:
         view = PRESET_CONFIRM;
         preset_color_notice = 0;
         break;
@@ -4961,8 +4999,8 @@ static void foot_back(void)
     case IR_LIST:
         view = PARAMETERS;
         break;
-    case BOARD_CTL_LIST:
-        view = PEDALBOARD;
+    case FROST_BOARD_CTL_LIST:
+        view = FROST_PEDALBOARD;
         break;
     default:
         view = home_view();
@@ -4999,25 +5037,25 @@ static void foot_press(uint32_t now)
     }
     /* Dedicated whole-pedal mode wins over home-specific actions and tap tempo.
      * Commit only on a debounced short release; a long hold never changes bypass. */
-    if (view == PEDALBOARD) {
+    if (view == FROST_PEDALBOARD) {
         foot_held = 0;
         foot_down = 1;
         foot_long = 0;
         foot_down_ms = now;
         foot_pending = 1u + selected;
-        ctl_pending = board_group ? FOOT_BOARD_GROUP_PENDING : FOOT_BOARD_PENDING;
+        ctl_pending = board_group ? FROST_FOOT_BOARD_GROUP_PENDING : FROST_FOOT_BOARD_PENDING;
         tap_pending = 0;
         tap_mode = 0;
         return;
     }
-    if ((globals.footswitch_ctl == FOOT_BYPASS && !board_mode) ||
+    if ((globals.footswitch_ctl == FROST_FOOT_BYPASS && !board_mode) ||
         (board_mode && view == PRESET_HOME)) {
         foot_held = 0;
         foot_down = 1;
         foot_long = 0;
         foot_down_ms = now;
         foot_pending = 0;
-        ctl_pending = FOOT_BYPASS;
+        ctl_pending = FROST_FOOT_BYPASS;
         tap_pending = 0;
         tap_mode = 0;
         return;
@@ -5161,14 +5199,14 @@ static void foot_hold_tick(uint32_t now)
      * press is a press like any other (HOLD toggles on release) and never opens the tuner or steps
      * back: the tuner mutes the pedal, and a player keeps the switch down in time with the music
      * (2026-12-16). */
-    if (ctl_pending != FOOT_BOARD_PENDING && ctl_pending != FOOT_BOARD_GROUP_PENDING &&
+    if (ctl_pending != FROST_FOOT_BOARD_PENDING && ctl_pending != FROST_FOOT_BOARD_GROUP_PENDING &&
         foot_pending && foot_latch(foot_pending - 1u)) {
         return;
     }
     foot_long = 1;
     foot_pending = 0;
-    if (ctl_pending == FOOT_BYPASS || ctl_pending == FOOT_BOARD_PENDING ||
-        ctl_pending == FOOT_BOARD_GROUP_PENDING || board_mode) {
+    if (ctl_pending == FROST_FOOT_BYPASS || ctl_pending == FROST_FOOT_BOARD_PENDING ||
+        ctl_pending == FROST_FOOT_BOARD_GROUP_PENDING || board_mode) {
         tuner_home = view;
         view = TUNER;
         tuner_client.want = 1;
@@ -5197,20 +5235,20 @@ static void foot_release(void)
     if (foot_down) {
         foot_hold_tick(gp5_ms());
         foot_down = 0;
-        if (ctl_pending == FOOT_BOARD_GROUP_PENDING) {
+        if (ctl_pending == FROST_FOOT_BOARD_GROUP_PENDING) {
             ctl_pending = 0;
             foot_pending = 0;
-            if (!foot_long && view == PEDALBOARD) {
+            if (!foot_long && view == FROST_PEDALBOARD) {
                 board_ctl_toggle();
             }
             foot_long = 0;
             return;
         }
-        if (ctl_pending == FOOT_BOARD_PENDING) {
+        if (ctl_pending == FROST_FOOT_BOARD_PENDING) {
             slot = foot_pending ? foot_pending - 1u : FROST_SLOT_COUNT;
             foot_pending = 0;
             ctl_pending = 0;
-            if (!foot_long && view == PEDALBOARD && slot < FROST_SLOT_COUNT &&
+            if (!foot_long && view == FROST_PEDALBOARD && slot < FROST_SLOT_COUNT &&
                 editor_editable(&editor) &&
                 editor_queue_enable(&editor, slot, !editor.desired_enabled[slot])) {
                 changed = 1;
@@ -5219,10 +5257,10 @@ static void foot_release(void)
             foot_long = 0;
             return;
         }
-        if (ctl_pending == FOOT_BYPASS) {
+        if (ctl_pending == FROST_FOOT_BYPASS) {
             ctl_pending = 0;
             if (!foot_long && is_home_view(view) &&
-                ((!board_mode && globals.footswitch_ctl == FOOT_BYPASS) ||
+                ((!board_mode && globals.footswitch_ctl == FROST_FOOT_BYPASS) ||
                  (board_mode && view == PRESET_HOME))) {
                 global_bypass_request(!midi_bypass, gp5_ms());
             }
@@ -5383,7 +5421,7 @@ static void settings_up(void)
 }
 static void settings_leave(void)
 {
-    board_mode = globals.home == HOME_PEDALBOARD;
+    board_mode = globals.home == FROST_HOME_PEDALBOARD;
     board_group = 0;
     if (settings_dirty || last_preset_dirty) {
         if (current_preset >= FROST_PRESETS || store_preset(current_preset)) {
@@ -5530,12 +5568,12 @@ static void settings_turn(int d)
     case SET_OUT_MODE:
         globals.out_mode = (unsigned)(((int)globals.out_mode + d % 3 + 3) % 3);
         break;
-    case SET_ARTWORK:
+    case FROST_SET_ARTWORK:
         if (d % 2) {
             globals.artwork_off = !globals.artwork_off;
         }
         break;
-    case SET_BYPASS_TYPE:
+    case FROST_SET_BYPASS_TYPE:
         if (d % 2) {
             globals.analog_bypass = !globals.analog_bypass;
             global_client.ana_failed = 0;
@@ -5570,8 +5608,8 @@ static void settings_turn(int d)
         break;
     }
     case SET_HOME: {
-        const unsigned homes[3] = {HOME_CHAIN, HOME_STOMP, HOME_PEDALBOARD};
-        int at = globals.home == HOME_PEDALBOARD ? 2 : globals.home == HOME_STOMP ? 1 : 0;
+        const unsigned homes[3] = {HOME_CHAIN, HOME_STOMP, FROST_HOME_PEDALBOARD};
+        int at = globals.home == FROST_HOME_PEDALBOARD ? 2 : globals.home == HOME_STOMP ? 1 : 0;
         globals.home = homes[(at + d % 3 + 3) % 3];
         break;
     }
@@ -5586,7 +5624,7 @@ static void settings_turn(int d)
         }
         break;
     case SET_HOLD:
-        if (globals.home != HOME_PEDALBOARD && globals.footswitch_ctl != FOOT_BYPASS) {
+        if (globals.home != FROST_HOME_PEDALBOARD && globals.footswitch_ctl != FROST_FOOT_BYPASS) {
             globals.foot_hold =
                 (unsigned)(((int)globals.foot_hold + d % (int)HOLDS + (int)HOLDS) % (int)HOLDS);
         }
@@ -5606,18 +5644,19 @@ static void settings_turn(int d)
         }
         break;
     case SET_FOOTSWITCH:
-        if (globals.home == HOME_PEDALBOARD) {
+        if (globals.home == FROST_HOME_PEDALBOARD) {
             break;
         }
         if (globals.home == HOME_STOMP) {
             if (d % 2) {
                 globals.footswitch_ctl =
-                    globals.footswitch_ctl == FOOT_BYPASS ? FOOT_BLOCK : FOOT_BYPASS;
+                    globals.footswitch_ctl == FROST_FOOT_BYPASS ? FOOT_BLOCK : FROST_FOOT_BYPASS;
             }
         } else {
             globals.footswitch_ctl =
-                (unsigned)(((int)globals.footswitch_ctl + d % (int)FOOT_MODES + (int)FOOT_MODES) %
-                           (int)FOOT_MODES);
+                (unsigned)(((int)globals.footswitch_ctl + d % (int)FROST_FOOT_MODES +
+                            (int)FROST_FOOT_MODES) %
+                           (int)FROST_FOOT_MODES);
         }
         tap_mode = 0;
         break;
@@ -5648,8 +5687,12 @@ static void settings_turn(int d)
  * from it, the blocks of its home. */
 static void home_turn(int detents)
 {
-    if (view == PEDALBOARD || (view == PRESET_HOME && list_base == PEDALBOARD)) {
-        unsigned items[FROST_SLOT_COUNT], count = 0, at = 0, i, mask = chain_shown();
+    if (view == FROST_PEDALBOARD || (view == PRESET_HOME && list_base == FROST_PEDALBOARD)) {
+        unsigned items[FROST_SLOT_COUNT];
+        unsigned count = 0;
+        unsigned at = 0;
+        unsigned i;
+        unsigned mask = chain_shown();
         for (i = 0; i < FROST_SLOT_COUNT; ++i) {
             unsigned sl = editor.order[i];
             if ((mask >> sl) & 1u) {
@@ -5659,14 +5702,15 @@ static void home_turn(int detents)
                 items[count++] = sl;
             }
         }
-        int total = (int)count + 2, pos = view == PRESET_HOME ? 0 : board_group ? 1 : (int)at + 2;
+        int total = (int)count + 2;
+        int pos = view == PRESET_HOME ? 0 : board_group ? 1 : (int)at + 2;
         pos = (pos + detents % total + total) % total;
         if (!pos) {
             view = PRESET_HOME;
-            list_base = PEDALBOARD;
+            list_base = FROST_PEDALBOARD;
             board_group = 0;
         } else {
-            view = PEDALBOARD;
+            view = FROST_PEDALBOARD;
             board_group = pos == 1;
             if (pos > 1 && count) {
                 selected = items[pos - 2];
@@ -5699,7 +5743,9 @@ static void home_turn(int detents)
         }
     } else {
         if (list) {
-            view = list_base == PEDALBOARD ? PEDALBOARD : list_base == STOMP ? STOMP : CHAIN;
+            view = list_base == FROST_PEDALBOARD ? FROST_PEDALBOARD
+                   : list_base == STOMP          ? STOMP
+                                                 : CHAIN;
         }
         selected = editor.order[pos - 1];
     }
@@ -5731,8 +5777,8 @@ void fw_para_release(void)
         presets_from_home = 1;
         view = PRESETS;
         preset_choice = current_preset < FROST_PRESETS ? current_preset : 0u;
-    } else if (view == PEDALBOARD && board_group) {
-        view = BOARD_CTL_LIST;
+    } else if (view == FROST_PEDALBOARD && board_group) {
+        view = FROST_BOARD_CTL_LIST;
         board_ctl_pos = 0;
         ctl_sync();
     } else {
@@ -5895,10 +5941,10 @@ void fw_para_push(void)
         ++generation;
         return;
     }
-    if (view == BOARD_CTL_LIST) {
+    if (view == FROST_BOARD_CTL_LIST) {
         unsigned slot = board_ctl_slot(board_ctl_pos);
         if (slot >= FROST_SLOT_COUNT) {
-            view = PEDALBOARD;
+            view = FROST_PEDALBOARD;
         } else if (editor_editable(&editor)) {
             ctl_sync();
             ctl_mask ^= 1u << slot;
@@ -5937,14 +5983,14 @@ void fw_para_push(void)
                 preset_color_pick = store_rec_color(FROST_FILE_AT(r));
                 preset_color_crc = files_word(r + FROST_PST_BYTES - 4u);
                 preset_color_notice = 0;
-                view = PRESET_COLOR;
+                view = FROST_PRESET_COLOR;
             }
         } else if (preset_action == 3) {
             name_open();
         } else if (fw_flash_save(preset_choice)) {
             view = home_view();
         }
-    } else if (view == PRESET_COLOR) {
+    } else if (view == FROST_PRESET_COLOR) {
         if (!preset_color_save(preset_choice, preset_color_pick, preset_color_crc, now)) {
             preset_color_notice = "NOT SAVED - RETRY";
         } else {
@@ -6160,7 +6206,7 @@ void fw_para_turn(int detents)
         ++generation;
         return;
     }
-    if (view == BOARD_CTL_LIST) {
+    if (view == FROST_BOARD_CTL_LIST) {
         int n = (int)board_ctl_count();
         board_ctl_pos = (unsigned)(((int)board_ctl_pos + detents % n + n) % n);
         ++generation;
@@ -6206,7 +6252,7 @@ void fw_para_turn(int detents)
     } else if (view == PRESET_CONFIRM) {
         int count = preset_color_available() ? 5 : 4;
         preset_action = (unsigned)(((int)preset_action + detents % count + count) % count);
-    } else if (view == PRESET_COLOR) {
+    } else if (view == FROST_PRESET_COLOR) {
         const int count = FROST_PRESET_COLORS;
         preset_color_notice = 0;
         preset_color_pick = (unsigned)(((int)preset_color_pick + detents % count + count) % count);

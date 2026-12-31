@@ -1,6 +1,12 @@
 #include "../effects/common/frost_dsp.c"
+#include "../firmware/protocol/slot_wire.h"
 static unsigned charge;
-#define FROST_GLOBAL_EQ_ADMIT(on) (charge = (unsigned)!!(on), FROST_SLOT_APPLIED)
+static unsigned eq_admit(unsigned on)
+{
+    charge = !!on;
+    return FROST_SLOT_APPLIED;
+}
+#define FROST_GLOBAL_EQ_ADMIT(on) eq_admit(on)
 #include "../firmware/dsp/global_eq.h"
 #ifdef _WIN32
 #define API __declspec(dllexport)
