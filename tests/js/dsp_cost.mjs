@@ -145,14 +145,14 @@ console.log(`${Object.keys(cat.effects).length} effects carry a DSP cost; limit 
 { const h = readFileSync(new URL('../../engine/metadata.h', import.meta.url), 'utf8');
   assert.equal(Number(h.match(/#define FROST_RING_WORDS[\s\\]+(\d+)u/)[1]), RING.words);
   const body = h.slice(h.indexOf('unsigned frost_ring_room('), h.indexOf('unsigned frost_ring_owner_q('));
-  const word = { FROST_SHIMMER: 'SHIMMER', FROST_FREEZE: 'FREEZE', FROST_REVERSE: 'REVERSE', FROST_PITCHDLY: 'PITCHDLY', FROST_LOFI: 'LOFI', FROST_DUCKVERB: 'DUCKVERB', FROST_VERBITY2: 'VERBITY2', FROST_CLEARCOAT: 'CLEARCOAT', FROST_PAD: 114, FROST_HAVOC: 99 };   // 2026-12-24: PAD, HAVOC (not in regular Frost's catalog)
+  const word = { FROST_SHIMMER: 'SHIMMER', FROST_FREEZE: 'FREEZE', FROST_REVERSE: 'REVERSE', FROST_PITCHDLY: 'PITCHDLY', FROST_LOFI: 'LOFI', FROST_DUCKVERB: 'DUCKVERB', FROST_VERBITY2: 'VERBITY2', FROST_CLEARCOAT: 'CLEARCOAT', FROST_PAD: 114, FROST_HAVOC: 99, FROST_PLATE: 123 };   // 2026-12-24: PAD, HAVOC (not in regular Frost's catalog); PLATE
   const words = v => Number(/^FROST/.test(v) ? h.match(new RegExp(`#define ${v}[\\s\\\\]+(\\d+)u`))[1] : v.replace('u', ''));
   let seen = 0;
   for (const m of body.matchAll(/(?:case (FROST_\w+):\s*return\s+|owner\s*==\s*(FROST_\w+)\s*\?\s*)FROST_RING_ROOM\(\s*(\w+),\s*(\w+),\s*(\d)u\)/g).map(m => [m[0], m[1] ?? m[2], m[3], m[4], m[5]])) {   // 2026-12-24: PAD, HAVOC before the switch
     const t = typeof word[m[1]] === 'number' ? word[m[1]] : id(word[m[1]]), q0 = words(m[2]), q1 = words(m[3]), k = Number(m[4]); seen++;
     if (k === 7) { assert.equal(q0, q1); assert.equal(RING.start[t], q0, m[1]); } else assert.deepEqual(t === 75 ? CLEARCOAT_48K : RING.byQuality[t], [k, q0, q1], m[1]);   // regular Frost's CLEARCOAT keeps its own words
   }
-  assert.equal(seen, 10); assert.equal(seen, Object.keys(RING.start).length + Object.keys(RING.byQuality).length);
+  assert.equal(seen, 11); assert.equal(seen, Object.keys(RING.start).length + Object.keys(RING.byQuality).length);
   assert.match(h, /frost_ring_tail_time_p\(unsigned tail\)\s*\{\s*return tail\s*==\s*FROST_DD3\s*\?\s*2u\s*:\s*0u;\s*\}/);
   assert.deepEqual(Object.keys(RING.tails).map(Number).sort((a, b) => a - b), [...tails].sort((a, b) => a - b));
   for (const t of tails) assert.ok(['TIME', 'RATE'].includes(cat.effects[t].params[RING.tails[t]].name) && cat.effects[t].params[RING.tails[t]].unit === 'MS', cat.effects[t].short);
@@ -167,7 +167,7 @@ console.log(`${Object.keys(cat.effects).length} effects carry a DSP cost; limit 
   const ch = (...s) => [...s.map(id), ...Array(9 - s.length).fill(E)], chR = (...s) => { const c = ch(...s); c[8] = id('SPACE'); return c; };
   const ring = Object.entries(c48.effects).filter(([, e]) => e.room === 2 || e.ringTail).map(([t]) => Number(t));
   const tails = new Set(['DIGI', 'TAPE', 'BBD', 'PING'].map(id));
-  const owners = new Set(['SHIMMER', 'FREEZE', 'REVERSE', 'LOFI', 'DUCKVERB', 'PITCHDLY', 'VERBITY2', 'CLEARCOAT', 'PAD', 'HAVOC'].map(id));
+  const owners = new Set(['SHIMMER', 'FREEZE', 'REVERSE', 'LOFI', 'DUCKVERB', 'PITCHDLY', 'VERBITY2', 'CLEARCOAT', 'PAD', 'HAVOC', 'PLATE'].map(id));
   const ends = new Set(['FREEZE', 'PITCHDLY', 'PAD', 'REVERSE', 'LOFI', 'DUCKVERB'].map(id)), A = id('ANTDLY'), H = id('HAVOC'), D = id('DUCKVERB');
   for (const a of ring) for (const b of ring) {
     const ant = [a, b].filter(t => t === A).length, other = [a, b].find(t => t !== A), hav = [a, b].filter(t => t === H).length;

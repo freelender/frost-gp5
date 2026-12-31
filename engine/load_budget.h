@@ -121,10 +121,11 @@ static uint32_t frost_load_verbity2_ram[2] FROST_RAM_TAIL;
 static uint32_t frost_load_lofi_ram[2] FROST_RAM_TAIL;
 static uint32_t frost_load_clearcoat_ram[2] FROST_RAM_TAIL;
 static uint32_t frost_load_dualecho_ram[2] FROST_RAM_TAIL;
-/* The empty chain's cost, with Global EQ's while that is on. It takes the cost table's last place,
- * which no effect has, so no pinned address moves. */
-typedef char FrostLoadBasePlace[(FROST_EFFECTS < FROST_EFFECT_CAPACITY) ? 1 : -1];
-#define frost_load_base_ram frost_load_cost_ram[FROST_EFFECT_CAPACITY - 1u]
+/* The empty chain's cost, with Global EQ's while that is on. 2026-12-31: it lives in two of
+ * FrostOvlPlanCache's spare bytes (firmware/dsp/firmware.h, frost_load_base_home), so the cost
+ * table's last place can hold an effect (PLATE) and no pinned address moves. */
+static inline uint16_t *frost_load_base_home(void);
+#define frost_load_base_ram (*frost_load_base_home())
 #else
 static uint16_t frost_load_base_ram = FROST_LOAD_HUNDREDS(FROST_LOAD_BASE_CYCLES);
 #endif

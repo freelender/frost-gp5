@@ -379,7 +379,8 @@ static inline __attribute__((always_inline)) uint8_t *frost_ovl_at(unsigned offs
     M(grain, FROST_GRAIN, frost_grain_sample)                                                      \
     M(pad, FROST_PAD, frost_pad_sample)                                                            \
     M(harmny, FROST_HARMNY, frost_harmny_sample)                                                   \
-    M(parametric_eq, FROST_PARAMETRIC_EQ, frost_parametric_eq_sample)
+    M(parametric_eq, FROST_PARAMETRIC_EQ, frost_parametric_eq_sample)                              \
+    M(plate, FROST_PLATE, frost_plate_sample)
 /* 2026-12-20 (ring parts, effects/delay/delay.h FROST_RING_PARTS): the tail delays' kernels with
  * the tail path, and CLEARCOAT's, VERBITY2's, SHIMMER's and REVERSE's that leave them room, after
  * every other module. A chain loads one of them instead of the type's own module only while a tail
@@ -457,7 +458,9 @@ typedef struct {
     /* frost_ovl_loaded_inv goes on here: VARS does not grow */
     uint32_t loaded_inv_high[FROST_OVL_MASK_WORDS - 2u];
     uint16_t at[FROST_MODULE_CAPACITY]; /* pool offset of each placed module */
-    uint8_t reserved[6];                /* Preserve the pinned size of the planner cache. */
+    uint16_t load_base;   /* the empty chain's load (engine/load_budget.h frost_load_base_ram),
+                             2026-12-31 */
+    uint8_t reserved[4];  /* Preserve the pinned size of the planner cache. */
     FrostMeterHeld meter; /* the level meters' held peaks (frost_meter_held). Was uint32_t
                            * unused[2], which keeps preset_transfer and all after it,
                            * frost_ovl_pool2 included, in place: 2026-12-16 was 72; the 280 bytes
@@ -468,6 +471,13 @@ typedef struct {
  * object in LARGE. */
 typedef char FrostOvlPlanCacheSize[(sizeof(FrostOvlPlanCache) == 1252u) ? 1 : -1];
 extern FrostOvlPlanCache frost_ovl_plan_cache;
+#if defined(FROST_OVERLAYS) && defined(__arm__) && defined(GP5_FIRMWARE)
+/* see engine/load_budget.h */
+static inline uint16_t *frost_load_base_home(void)
+{
+    return &frost_ovl_plan_cache.load_base;
+}
+#endif
 /* the level meters' held peaks: see FrostMeterHeld */
 #define frost_meter_held (frost_ovl_plan_cache.meter)
 /* The module of type t (1-based, 0: none) in a chain whose ring layout is `layout`
@@ -692,7 +702,8 @@ FROST_GAP_OR() FROST_COLD int frost_ovl_fits(const unsigned *types)
     B(FROST_TREBLE_BOOST, frost_treble_boost_sample, frost_treble_boost_block)                     \
     B(FROST_CRUSHER, frost_crusher_sample, frost_crusher_block)                                    \
     B(FROST_BASS, frost_bass_sample, frost_bass_block)                                             \
-    B(FROST_PINGPONG, frost_pingpong_sample, frost_pingpong_block)
+    B(FROST_PINGPONG, frost_pingpong_sample, frost_pingpong_block)                                 \
+    B(FROST_PLATE, frost_plate_sample, frost_plate_block)
 #define FROST_OVL_RING_BLOCKS(B)                                                                   \
     B(FROST_DM2, frost_dm2_ring_sample, frost_dm2_ring_block)                                      \
     B(FROST_TAPE, frost_tape_ring_sample, frost_tape_ring_block)                                   \

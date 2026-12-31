@@ -77,33 +77,33 @@ static inline const FrostControlEffect *frost_control_find(unsigned type)
 /* Category-then-model picker order. Original generic types stay selectable
  * (listed last in their category) so existing presets/routes keep working. */
 static const unsigned char frost_picker_types[] = {
-    FROST_TS,           FROST_BD2,          FROST_KLON,      FROST_BLUESBREAKER, FROST_OCD,
-    FROST_SD1,          FROST_TIMMY,        FROST_OVERDRIVE, FROST_TREBLE_BOOST, FROST_TAPESAT,
-    FROST_BASSDRV,      FROST_DS1,          FROST_RAT,       FROST_DISTPLUS,     FROST_MT2,
-    FROST_HM2,          FROST_VINTAGE_FUZZ, FROST_MUFF,      FROST_FZ2,          FROST_CRUSHER,
-    FROST_CLIPPER,      FROST_OCTAVIA,      FROST_FRACTURE,  FROST_DD3,          FROST_DM2,
-    FROST_DELAY,        FROST_TAPE,         FROST_PINGPONG,  FROST_DUALECHO,     FROST_PITCHDLY,
-    FROST_ANTDLY,       FROST_GRAIN,        FROST_RV6,       FROST_SPRING,       FROST_REVERB,
-    FROST_SHIMMER,      FROST_FREEZE,       FROST_PAD,       FROST_REVERSE,      FROST_LOFI,
-    FROST_VERBITY2,     FROST_DUCKVERB,     FROST_CLEARCOAT, FROST_PHASE90,      FROST_CE2,
-    FROST_MISTRESS,     FROST_M117,         FROST_UNIVIBE,   FROST_VB2,          FROST_TR2,
-    FROST_HARMTREM,     FROST_ROTARY,       FROST_RINGMOD,   FROST_CHORUS,       FROST_FLANGER,
-    FROST_AUTOWAH,      FROST_BASSWAH,      FROST_WAH,       FROST_FOXX,         FROST_DOUBLER,
-    FROST_SLICER,       FROST_AUTOPAN,      FROST_STUTTER,   FROST_TAPESTOP,     FROST_GLITCH,
-    FROST_RICOCHET,     FROST_FILTRAMP,     FROST_FORMANT,   FROST_STEPS,        FROST_HAVOC,
-    FROST_ENSEMBLE,     FROST_FLUTTER,      FROST_DYNACOMP,  FROST_COMPPLUS,     FROST_NS2,
-    FROST_NS1X,         FROST_MULTIBAND,    FROST_SWELL,     FROST_OPTO,         FROST_DEESS,
-    FROST_EXCITER,      FROST_POINT,        FROST_GATELOPE,  FROST_POWERSAG,     FROST_GAIN,
-    FROST_GATE,         FROST_IR,           FROST_EMPTY,     FROST_ACOUSTIC,     FROST_LINESEL,
-    FROST_RAINSEL,      FROST_SPLIT,        FROST_DELUXE,    FROST_TWIN,         FROST_AC30,
-    FROST_JC120,        FROST_JCM800,       FROST_RECTIFIER, FROST_5150,         FROST_SL100,
-    FROST_BASSAMP,      FROST_NAM,          FROST_DROP,      FROST_POG,          FROST_BASS,
-    FROST_SUBOCT,       FROST_FREQOUT,      FROST_NASTY,     FROST_SYNTH,        FROST_WHAMMY,
-    FROST_HARMNY,       FROST_HLPF,         FROST_LH_SHELF,  FROST_EQ,           FROST_GE5,
-    FROST_GE7,          FROST_BASSEQ,       FROST_GE9,       FROST_PEQ1,         FROST_PEQ2,
-    FROST_PARAMETRIC_EQ};
+    FROST_TS,      FROST_BD2,          FROST_KLON,      FROST_BLUESBREAKER, FROST_OCD,
+    FROST_SD1,     FROST_TIMMY,        FROST_OVERDRIVE, FROST_TREBLE_BOOST, FROST_TAPESAT,
+    FROST_BASSDRV, FROST_DS1,          FROST_RAT,       FROST_DISTPLUS,     FROST_MT2,
+    FROST_HM2,     FROST_VINTAGE_FUZZ, FROST_MUFF,      FROST_FZ2,          FROST_CRUSHER,
+    FROST_CLIPPER, FROST_OCTAVIA,      FROST_FRACTURE,  FROST_DD3,          FROST_DM2,
+    FROST_DELAY,   FROST_TAPE,         FROST_PINGPONG,  FROST_DUALECHO,     FROST_PITCHDLY,
+    FROST_ANTDLY,  FROST_GRAIN,        FROST_PLATE,     FROST_RV6,          FROST_SPRING,
+    FROST_REVERB,  FROST_SHIMMER,      FROST_FREEZE,    FROST_PAD,          FROST_REVERSE,
+    FROST_LOFI,    FROST_VERBITY2,     FROST_DUCKVERB,  FROST_CLEARCOAT,    FROST_PHASE90,
+    FROST_CE2,     FROST_MISTRESS,     FROST_M117,      FROST_UNIVIBE,      FROST_VB2,
+    FROST_TR2,     FROST_HARMTREM,     FROST_ROTARY,    FROST_RINGMOD,      FROST_CHORUS,
+    FROST_FLANGER, FROST_AUTOWAH,      FROST_BASSWAH,   FROST_WAH,          FROST_FOXX,
+    FROST_DOUBLER, FROST_SLICER,       FROST_AUTOPAN,   FROST_STUTTER,      FROST_TAPESTOP,
+    FROST_GLITCH,  FROST_RICOCHET,     FROST_FILTRAMP,  FROST_FORMANT,      FROST_STEPS,
+    FROST_HAVOC,   FROST_ENSEMBLE,     FROST_FLUTTER,   FROST_DYNACOMP,     FROST_COMPPLUS,
+    FROST_NS2,     FROST_NS1X,         FROST_MULTIBAND, FROST_SWELL,        FROST_OPTO,
+    FROST_DEESS,   FROST_EXCITER,      FROST_POINT,     FROST_GATELOPE,     FROST_POWERSAG,
+    FROST_GAIN,    FROST_GATE,         FROST_IR,        FROST_EMPTY,        FROST_ACOUSTIC,
+    FROST_LINESEL, FROST_RAINSEL,      FROST_SPLIT,     FROST_DELUXE,       FROST_TWIN,
+    FROST_AC30,    FROST_JC120,        FROST_JCM800,    FROST_RECTIFIER,    FROST_5150,
+    FROST_SL100,   FROST_BASSAMP,      FROST_NAM,       FROST_DROP,         FROST_POG,
+    FROST_BASS,    FROST_SUBOCT,       FROST_FREQOUT,   FROST_NASTY,        FROST_SYNTH,
+    FROST_WHAMMY,  FROST_HARMNY,       FROST_HLPF,      FROST_LH_SHELF,     FROST_EQ,
+    FROST_GE5,     FROST_GE7,          FROST_BASSEQ,    FROST_GE9,          FROST_PEQ1,
+    FROST_PEQ2,    FROST_PARAMETRIC_EQ};
 static const unsigned char frost_picker_start[FROST_CATEGORIES + 1] = {
-    0, 11, 23, 32, 43, 72, 84, 92, 102, 111, 121};
+    0, 11, 23, 32, 44, 73, 85, 93, 103, 112, 122};
 static const char *const frost_category_names[FROST_CATEGORIES] = {"OVERDRIVE",
                                                                    "DISTORTION",
                                                                    "DELAY",
@@ -1147,6 +1147,14 @@ static inline const char *frost_library_hint(unsigned type, unsigned p)
             return "TAIL RINGS OUT WHEN OFF";
         }
         return "STD: LIGHTER DSP / HQ: FULL RATE";
+    }
+    if (type == FROST_PLATE) {
+        return p == 0   ? "HOW LONG THE PLATE RINGS"
+               : p == 1 ? "HIGHER = BRIGHTER TAIL"
+               : p == 2 ? "TANK MOVEMENT, 25 = ORIGINAL"
+               : p == 3 ? "WET UP; DRY FADES PAST 50"
+               : p == 4 ? "GAP BEFORE THE REVERB"
+                        : "TAIL RINGS OUT WHEN OFF";
     }
     if (type == FROST_DUCKVERB) {
         if (p == 0) {

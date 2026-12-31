@@ -140,7 +140,11 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA = {
     22000,
     8000,
     11000,
-    11500};
+    11500,
+    70000 /* PLATE (123). Pedal 2026-12-31, alone over the empty chain, steady mean: MONO 61,200 to
+           * 66,000, STEREO 66,800 at the defaults and 69,300 at the dearest settings, rounded up.
+           * Single blocks peaked at 72,000. */
+};
 /* NAM with its tone or cuts in use (type 33 in the table: all flat). Pedal 2026-12-23, NAM alone
  * over the empty chain, median: 11,012 flat, 15,394 tone, 15,622 both cuts, 20,015 everything. An
  * earlier image measured 13,272 flat, so the table keeps that reserve: 13,500 and 22,300. */

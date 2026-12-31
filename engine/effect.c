@@ -1146,6 +1146,25 @@ FROST_XCODE float frost_x_grain_sample(FrostEffectState *s, float x, const float
     return frost_grain_sample(&s->grain, x, p);
 }
 #endif
+/* effects/plate: its own overlay module, the same wrapper pattern; the ring is the delay workspace.
+ */
+FROST_XCODE void frost_x_plate_reset(FrostEffectState *s);
+FROST_XCODE void frost_x_plate_reset(FrostEffectState *s)
+{
+    frost_plate_reset(&s->plate);
+}
+FROST_XCODE float frost_x_plate_sample(FrostEffectState *s, float x, const float *p);
+#ifdef FROST_OVERLAYS
+FROST_XCODE float frost_x_plate_sample(FrostEffectState *s, float x, const float *p)
+{
+    return frost_ovl_call(&s->plate, x, p, FROST_PLATE);
+}
+#else
+FROST_XCODE float frost_x_plate_sample(FrostEffectState *s, float x, const float *p)
+{
+    return frost_plate_sample(&s->plate, x, p);
+}
+#endif
 /* effects/pad: its own overlay module, the same wrapper pattern; the ring is the delay workspace.
  */
 FROST_XCODE void frost_x_pad_reset(FrostEffectState *s);
@@ -2134,6 +2153,14 @@ const FrostEffect frost_effects[FROST_EFFECTS] = {
                     lh_shelf,
                     sizeof(FrostParametricEq),
                     0),
+    FROST_LIB_ENTRY(FROST_PLATE,
+                    "PLATE",
+                    0,
+                    FROST_LIB_PLATE,
+                    0,
+                    frost_x_plate,
+                    sizeof(FrostPlate),
+                    sizeof(FrostDelay)),
 };
 #undef FROST_EFFECT_ENTRY
 FROST_CTL_RAM const FrostEffect *frost_effect_find(unsigned type)
@@ -2186,7 +2213,7 @@ FROST_COLD void frost_instance_init_workspace(FrostInstance *s, unsigned type, v
                      type == FROST_REVERSE || type == FROST_LOFI || type == FROST_VERBITY2 ||
                      type == FROST_DUCKVERB || type == FROST_CLEARCOAT || type == FROST_DUALECHO ||
                      type == FROST_TAPESTOP || type == FROST_PITCHDLY || type == FROST_GRAIN ||
-                     type == FROST_PAD)) {
+                     type == FROST_PAD || type == FROST_PLATE)) {
         s->state.tape.ring = (FrostDelay *)workspace;
         d->reset(&s->state);
     } /* SHIMMER, FREEZE: ring at the same offset */
@@ -2194,7 +2221,7 @@ FROST_COLD void frost_instance_init_workspace(FrostInstance *s, unsigned type, v
                    type == FROST_REVERSE || type == FROST_LOFI || type == FROST_VERBITY2 ||
                    type == FROST_DUCKVERB || type == FROST_CLEARCOAT || type == FROST_DUALECHO ||
                    type == FROST_TAPESTOP || type == FROST_HAVOC || type == FROST_GRAIN ||
-                   type == FROST_PAD)) {
+                   type == FROST_PAD || type == FROST_PLATE)) {
         s->state.tape.ring = (FrostDelay *)workspace;
         d->reset(&s->state);
     } /* SHIMMER, FREEZE: ring at the same offset */
@@ -2256,6 +2283,7 @@ const void *frost_instance_workspace(const FrostInstance *s)
     case FROST_HAVOC:
     case FROST_GRAIN:
     case FROST_PAD:
+    case FROST_PLATE:
         return s->state.tape.ring;
     case FROST_PINGPONG:
         return s->state.pingpong.ring;
@@ -3417,6 +3445,7 @@ FROST_AUDIO_RAM static unsigned frost_tail_on(const FrostInstance *s, const Fros
     case FROST_DM2:
     case FROST_PINGPONG:
     case FROST_DUCKVERB:
+    case FROST_PLATE:
         n = d->parameter_count - 1u;
         break;
     default:

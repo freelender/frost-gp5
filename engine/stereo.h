@@ -39,7 +39,7 @@ static inline unsigned frost_type_is_stereo(unsigned type)
            type == FROST_PAD || type == FROST_LOFI || type == FROST_VERBITY2 ||
            type == FROST_DUCKVERB || type == FROST_CLEARCOAT || type == FROST_DOUBLER ||
            type == FROST_DUALECHO || type == FROST_SLICER || type == FROST_AUTOPAN ||
-           type == FROST_RV6;
+           type == FROST_RV6 || type == FROST_PLATE;
 }
 static inline unsigned frost_side_on(void)
 {

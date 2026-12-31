@@ -163,7 +163,7 @@ export function pairOrder(catalog, types, order) {
 }
 export const RING = {
   words: 22088, tails: { 17: 2, 18: 0, 42: 0, 60: 0 },   // DIGI, BBD, TAPE, PING: the TIME parameter
-  start: { 70: 17634, 96: 16384, 72: 8192, 74: 4096, 114: 17006, 99: 4096 },   // FREEZE, PITCHDLY, LOFI, DUCKVERB, PAD, HAVOC
+  start: { 70: 17634, 96: 16384, 72: 8192, 74: 4096, 114: 17006, 99: 4096, 123: 18432 },   // FREEZE, PITCHDLY, LOFI, DUCKVERB, PAD, HAVOC, PLATE
   byQuality: { 68: [6, 15360, 18432], 71: [4, 8192, 16384], 73: [5, 20520, 8736], 75: [3, 9728, 19424] },   // SHIMMER, REVERSE (0 STD, 1 HQ), VERBITY2 (0 HQ, 1 STD), CLEARCOAT (0 STD, 1 HQ)
 };
 const BBD = 18, TAPE = 42, PING = 60;

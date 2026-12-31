@@ -93,6 +93,7 @@ including with TAIL ON.
 
 | Label | Sound / function | Controls | Inspired by |
 |---|---|---|---|
+| PLATE | SG Plate Reverb: the PLATE of the synthesis.guru effects rack (contributed under the MIT license), a figure-of-eight plate tank in the manner of Dattorro's plate with a slowly moving tank, a smooth, dense tail and stereo from seven taps a side (mono compatible). DECAY how long the plate rings, TONE the tail's brightness (1.5–6 kHz damping), MOD the tank's movement (25 = the original, 0 still), MIX brings the reverb up and fades the guitar out past 50 (100 = reverb only), PREDELAY 0–200 ms; runs at 24,000 Hz; uses the delay memory up to ANT DELAY's part, so ANT DELAY's slapback (or a DIGI, TAPE or BBD up to about 150 ms) fits beside it, no other delay | DECAY, TONE, MOD, MIX, PREDELAY, TAIL | — |
 | REVERB | Mono Reverb | DECAY, TONE, MIX, QUALITY (STD: lighter DSP, slightly darker tail / HQ: full rate) | — |
 | SPACE | Space Reverb 4 Modes; stereo spread in STEREO output mode | MIX, TONE, TIME, MODE, TAIL, PREDELAY (0–60 ms) | Boss RV-6 |
 | SPRING | Tube Spring Reverb; DECAY sets how long the springs ring | DWELL, MIX, TONE, TAIL, DECAY | Fender 6G15 reverb unit |
