@@ -30,10 +30,15 @@
  * times LEVEL), LEVEL 0..100 (50 = unity, frost_level). Two floats of state,
  * no workspace, mono (no side). */
 typedef struct {
-    float u;      /* ADAA1: the previous folded argument */
-    float tone;   /* TONE low-pass state */
+    float u;    /* ADAA1: the previous folded argument */
+    float tone; /* TONE low-pass state */
 } FrostFracture;
 void frost_fracture_reset(FrostFracture *s);
-float frost_fracture_sample(FrostFracture *s,float x,const float *p);
-void frost_fracture_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start);   /* settled block entry */
+float frost_fracture_sample(FrostFracture *s, float x, const float *p);
+void frost_fracture_block(void *state,
+                          const float *x,
+                          float *y,
+                          unsigned n,
+                          const float *p,
+                          const float *p_start); /* settled block entry */
 #endif

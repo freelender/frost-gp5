@@ -269,7 +269,7 @@ class OverlayKeepTest(unittest.TestCase):
         # after the own modules); frost_ring_bind pairs exactly two delay-class blocks of which one can be a tail
         ring_of = {kind: len(own_rows(rows)) + i for i, (kind, *_rest) in enumerate(rows[len(own_rows(rows)):])}
         src = (Path(__file__).resolve().parents[1] / "engine/metadata.h").read_text()
-        body = re.sub(r"/\*.*?\*/", "", src[src.index("enum { FROST_GAIN"):src.index("FROST_EFFECTS")], flags=re.S)
+        body = re.sub(r"/\*.*?\*/", "", src[re.search(r"enum\s*\{\s*FROST_GAIN\b", src).start():src.index("FROST_EFFECTS")], flags=re.S)
         names = re.findall(r"FROST_([A-Z0-9_]+)", body)
         deluxe, last_amp = names.index("DELUXE"), names.index("5150")
         chain = sym["frost_chain"]["address"]

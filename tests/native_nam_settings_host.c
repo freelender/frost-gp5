@@ -1,4 +1,5 @@
-/* The native profile's effect settings: values against the stock formulas, screen text, and turning knobs while playing. */
+/* The native profile's effect settings: values against the stock formulas, screen text, and turning
+ * knobs while playing. */
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>
@@ -17,8 +18,9 @@ static uint8_t value[FROST_SETTINGS];
 
 static void defaults(void)
 {
-    for (unsigned i = 0; i < FROST_SETTINGS; ++i)
+    for (unsigned i = 0; i < FROST_SETTINGS; ++i) {
         value[i] = frost_setting[i].initial;
+    }
 }
 
 static void near_at(int line, double got, double wanted)
@@ -38,15 +40,20 @@ static double retuned(double coefficient, double steps)
 /* The settings as they arrive in a return frame. */
 static void send(int damaged)
 {
-    union { frost_tuning_t tuning; uint32_t word[FROST_TUNING_WORDS]; } set;
+    union {
+        frost_tuning_t tuning;
+        uint32_t word[FROST_TUNING_WORDS];
+    } set;
     int32_t frame[1 + FROST_TUNING_WORDS];
     frost_tuning_make(value, &set.tuning);
     frame[0] = (int32_t)frost_tuning_hash(set.word);
     memcpy(frame + 1, set.word, sizeof(set));
-    if (damaged)
+    if (damaged) {
         frame[damaged] ^= 1 << damaged;
-    if ((uint32_t)frame[0] != fx.hash)
+    }
+    if ((uint32_t)frame[0] != fx.hash) {
         frost_effects_tune(&fx, frame);
+    }
 }
 
 static void check_values(void)
@@ -73,14 +80,16 @@ static void check_values(void)
     near(t.delay_feedback, frost_post_delay_voice.feedback);
     near(t.delay_level, frost_post_delay_voice.level);
     assert(t.delay_length == frost_post_delay_voice.length);
-    for (unsigned i = 0; i < 4; ++i)
+    for (unsigned i = 0; i < 4; ++i) {
         near(t.reverb_gain[i], frost_post_reverb_voice.gain[i]);
+    }
     near(t.reverb_damp, frost_post_reverb_voice.damp);
     near(t.reverb_mix, frost_post_reverb_voice.mix);
 
     for (unsigned at = 0; at <= 100; ++at) {
-        for (unsigned i = 0; i < FROST_SETTINGS; ++i)
+        for (unsigned i = 0; i < FROST_SETTINGS; ++i) {
             value[i] = (uint8_t)(at * frost_setting[i].most / 100);
+        }
         frost_tuning_make(value, &t);
         FrostTsCoef c;
         const float scream[5] = {(float)at, (float)at, (float)at, 0, 0};
@@ -91,14 +100,19 @@ static void check_values(void)
         near(t.gate_threshold, pow(10, (value[FROST_SET_THRESHOLD] - 80) / 20.0));
         near(t.wah_base, 180 + 18.0 * at);
         near(t.wah_reach, 0.15 * at);
-        assert(fabs(t.wah_release / retuned(1 / (1 + 44.1 * (10 + 10 * value[FROST_SET_WAH_DECAY])), 1) - 1) < 1e-3);
+        assert(fabs(t.wah_release /
+                        retuned(1 / (1 + 44.1 * (10 + 10 * value[FROST_SET_WAH_DECAY])), 1) -
+                    1) < 1e-3);
         near(t.comp_gain, 1 + 15e-4 * at * at);
         near(t.comp_level, 0.8 * c.lv);
         near(t.eq_low, pow(10, (value[FROST_SET_LOW] - 24) / 40.0));
         near(t.eq_mid, pow(10, (value[FROST_SET_MID] - 24) / 40.0));
         near(t.eq_high, pow(10, (value[FROST_SET_HIGH] - 24) / 40.0));
-        for (unsigned i = 0; i < 4; ++i)
-            near(t.reverb_gain[i], pow(value[FROST_SET_DECAY] / 100.0, frost_post_reverb_voice.line[i] * 44100.0 / (24000 * 1218.5)));
+        for (unsigned i = 0; i < 4; ++i) {
+            near(t.reverb_gain[i],
+                 pow(value[FROST_SET_DECAY] / 100.0,
+                     frost_post_reverb_voice.line[i] * 44100.0 / (24000 * 1218.5)));
+        }
         assert(fabs(t.reverb_damp - retuned(1 - 0.0095 * at, 2)) < 1e-6);
         assert(t.delay_length >= FROST_DELAY_SHORTEST && t.delay_length <= FROST_DELAY_LONGEST);
         assert(t.delay_length == 24u * (15u + 5u * value[FROST_SET_TIME]));
@@ -112,8 +126,9 @@ static void text(unsigned setting, unsigned at, const char *wanted)
     char got[12];
     memset(got, '#', sizeof(got));
     frost_setting_text(setting, at, got);
-    if (strcmp(got, wanted))
+    if (strcmp(got, wanted)) {
         printf("setting %u at %u: \"%.11s\", not \"%s\"\n", setting, at, got, wanted);
+    }
     assert(!strcmp(got, wanted));
 }
 
@@ -136,13 +151,14 @@ static void check_text(void)
     text(FROST_SET_TIME, 157, "800 ms");
     text(FROST_SET_WAH_DECAY, 24, "250 ms");
     text(FROST_SET_WAH_DECAY, 99, "1000 ms");
-    for (unsigned i = 0; i < FROST_SETTINGS; ++i)
+    for (unsigned i = 0; i < FROST_SETTINGS; ++i) {
         for (unsigned at = 0; at <= frost_setting[i].most; ++at) {
             char got[13];
             got[12] = '#';
             frost_setting_text(i, at, got);
             assert(strlen(got) < 12 && got[12] == '#');
         }
+    }
     puts("screen text            signs, decimals and units");
 }
 
@@ -150,8 +166,10 @@ static float run(int32_t *samples, uint32_t mask, unsigned block, double level)
 {
     static float last;
     float most = 0;
-    for (unsigned i = 0; i < FROST_POST_FRAMES; ++i)
-        samples[i] = (int32_t)(level * 2147483647.0 * sin(2 * M_PI * 220 * (block * 64 + i) / 48000));
+    for (unsigned i = 0; i < FROST_POST_FRAMES; ++i) {
+        samples[i] =
+            (int32_t)(level * 2147483647.0 * sin(2 * M_PI * 220 * (block * 64 + i) / 48000));
+    }
     memmove(samples, frost_effects_front(&fx, samples, mask), FROST_POST_FRAMES * 4);
     frost_effects_back(&fx, samples, mask);
     for (unsigned i = 0; i < FROST_POST_FRAMES; ++i) {
@@ -162,24 +180,24 @@ static float run(int32_t *samples, uint32_t mask, unsigned block, double level)
     return most;
 }
 
-/* Each knob swept from end to end and back in fast steps on a steady tone, heard against the steady sound at
- * every eighth of its range. */
+/* Each knob swept from end to end and back in fast steps on a steady tone, heard against the steady
+ * sound at every eighth of its range. */
 static void check_turning(void)
 {
     static const uint32_t stage[FROST_SETTINGS] = {
-        FROST_NATIVE_GATE, FROST_NATIVE_DRIVE, FROST_NATIVE_DRIVE, FROST_NATIVE_DRIVE,
-        FROST_NATIVE_EQ, FROST_NATIVE_EQ, FROST_NATIVE_EQ,
-        FROST_NATIVE_CHORUS, FROST_NATIVE_CHORUS, FROST_NATIVE_CHORUS,
-        FROST_NATIVE_ECHO, FROST_NATIVE_ECHO, FROST_NATIVE_ECHO,
-        FROST_NATIVE_REVERB, FROST_NATIVE_REVERB, FROST_NATIVE_REVERB,
-        FROST_NATIVE_WAH, FROST_NATIVE_WAH, FROST_NATIVE_WAH,
-        FROST_NATIVE_COMP, FROST_NATIVE_COMP,
+        FROST_NATIVE_GATE,   FROST_NATIVE_DRIVE,  FROST_NATIVE_DRIVE,  FROST_NATIVE_DRIVE,
+        FROST_NATIVE_EQ,     FROST_NATIVE_EQ,     FROST_NATIVE_EQ,     FROST_NATIVE_CHORUS,
+        FROST_NATIVE_CHORUS, FROST_NATIVE_CHORUS, FROST_NATIVE_ECHO,   FROST_NATIVE_ECHO,
+        FROST_NATIVE_ECHO,   FROST_NATIVE_REVERB, FROST_NATIVE_REVERB, FROST_NATIVE_REVERB,
+        FROST_NATIVE_WAH,    FROST_NATIVE_WAH,    FROST_NATIVE_WAH,    FROST_NATIVE_COMP,
+        FROST_NATIVE_COMP,
     };
     int32_t samples[FROST_POST_FRAMES];
     float worst = 0;
     unsigned which = 0;
     for (unsigned i = 0; i < FROST_SETTINGS; ++i) {
-        float steady = 0, turning = 0;
+        float steady = 0;
+        float turning = 0;
         unsigned block = 0;
         defaults();
         memset(&fx, 0, sizeof(fx));
@@ -189,12 +207,15 @@ static void check_turning(void)
             send(0);
             for (unsigned n = 0; n < 1600; ++n) {
                 float step = run(samples, stage[i], block++, 0.1);
-                if (n >= 800)
+                if (n >= 800) {
                     steady = fmaxf(steady, step);
+                }
             }
         }
         /* 5 counts every 20 ms */
-        for (int at = frost_setting[i].most, way = -5, turns = 0; turns < 4;) {
+        int at = frost_setting[i].most;
+        int way = -5;
+        for (int turns = 0; turns < 4;) {
             at += way;
             if (at <= 0 || at >= frost_setting[i].most) {
                 at = at <= 0 ? 0 : frost_setting[i].most;
@@ -203,15 +224,18 @@ static void check_turning(void)
             }
             value[i] = (uint8_t)at;
             send(0);
-            for (unsigned n = 0; n < 15; ++n)
+            for (unsigned n = 0; n < 15; ++n) {
                 turning = fmaxf(turning, run(samples, stage[i], block++, 0.1));
+            }
         }
         if (turning / steady > worst) {
             worst = turning / steady;
             which = i;
         }
     }
-    printf("turning a knob         largest step %.2f times the steady sound's (%s)\n", worst, frost_setting[which].name);
+    printf("turning a knob         largest step %.2f times the steady sound's (%s)\n",
+           worst,
+           frost_setting[which].name);
     assert(worst < 1.5f);
 }
 
@@ -222,12 +246,16 @@ static void check_frames(void)
     frost_effects_start(&fx);
     defaults();
     value[FROST_SET_TIME] = 157;
-    for (int word = 1; word <= (int)FROST_TUNING_WORDS; ++word)
+    for (int word = 1; word <= (int)FROST_TUNING_WORDS; ++word) {
         send(word);
+    }
     assert(!fx.hash && !fx.gliding);
     /* Undamaged, but not an order: an effect twice, or more in front than there are. */
     for (unsigned i = 0; i < 2; ++i) {
-        union { frost_tuning_t tuning; uint32_t word[FROST_TUNING_WORDS]; } set;
+        union {
+            frost_tuning_t tuning;
+            uint32_t word[FROST_TUNING_WORDS];
+        } set;
         int32_t frame[1 + FROST_TUNING_WORDS];
         frost_tuning_make(value, &set.tuning);
         assert(set.tuning.order == FROST_ORDER_START);
@@ -239,10 +267,12 @@ static void check_frames(void)
     }
     send(0);
     assert(fx.hash && fx.gliding);
-    for (unsigned block = 0; block < FROST_GLIDE_BLOCKS; ++block)
+    for (unsigned block = 0; block < FROST_GLIDE_BLOCKS; ++block) {
         run(samples, 0, block, 0.1);
+    }
     assert(!fx.gliding && fx.voice.delay.length == FROST_DELAY_LONGEST);
-    printf("return frame           damaged settings are ignored, good ones settle in %d blocks\n", FROST_GLIDE_BLOCKS);
+    printf("return frame           damaged settings are ignored, good ones settle in %d blocks\n",
+           FROST_GLIDE_BLOCKS);
 }
 
 /* Any settings with any input: finite, bounded and silent in the end. */
@@ -254,32 +284,48 @@ static void check_extremes(void)
     memset(&fx, 0, sizeof(fx));
     frost_effects_start(&fx);
     for (unsigned block = 0; block < 60000; ++block) {
-        if (block % 50 == 0 && block < 30000)
+        if (block % 50 == 0 && block < 30000) {
             for (unsigned i = 0; i < FROST_SETTINGS; ++i) {
                 random = random * 1664525u + 1013904223u;
                 unsigned pick = random >> 24;
-                value[i] = pick < 80 ? 0 : pick < 160 ? frost_setting[i].most : (uint8_t)(pick % (frost_setting[i].most + 1u));
+                if (pick < 80) {
+                    value[i] = 0;
+                } else if (pick < 160) {
+                    value[i] = frost_setting[i].most;
+                } else {
+                    value[i] = (uint8_t)(pick % (frost_setting[i].most + 1u));
+                }
             }
-        if (block == 30000)
-            for (unsigned i = 0; i < FROST_SETTINGS; ++i)
+        }
+        if (block == 30000) {
+            for (unsigned i = 0; i < FROST_SETTINGS; ++i) {
                 value[i] = i == FROST_SET_THRESHOLD ? 0 : frost_setting[i].most;
-        if (block == 36000)                  /* F.BACK 100 repeats for minutes, like DIGI */
+            }
+        }
+        if (block == 36000) { /* F.BACK 100 repeats for minutes, like DIGI */
             value[FROST_SET_FEEDBACK] = 30;
+        }
         send(0);
         for (unsigned i = 0; i < FROST_POST_FRAMES; ++i) {
             random = random * 1664525u + 1013904223u;
-            samples[i] = block >= 34000 ? 0 : random >> 31 ? INT32_MAX : INT32_MIN;
+            samples[i] = 0;
+            if (block < 34000) {
+                samples[i] = random >> 31 ? INT32_MAX : INT32_MIN;
+            }
         }
         memmove(samples, frost_effects_front(&fx, samples, FROST_NATIVE_ALL), sizeof(samples));
         frost_effects_back(&fx, samples, FROST_NATIVE_ALL);
         for (unsigned i = 0; i < FROST_POST_FRAMES; ++i) {
             assert(isfinite(fx.post.audio[i]));
             peak = fmaxf(peak, fabsf(fx.post.audio[i]));
-            if (block > 59900)
-                assert(abs(samples[i]) < 2147);          /* -120 dBFS */
+            if (block > 59900) {
+                assert(abs(samples[i]) < 2147); /* -120 dBFS */
+            }
         }
     }
-    printf("extreme settings       finite, peak %.1f before the output limit, silent once F.BACK is turned down\n", peak);
+    printf("extreme settings       finite, peak %.1f before the output limit, silent once F.BACK "
+           "is turned down\n",
+           peak);
     assert(peak < 200);
 }
 

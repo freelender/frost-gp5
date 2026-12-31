@@ -18,6 +18,11 @@
 #include "../drives/drives.h"
 typedef FrostDrive FrostTimmy;
 void frost_timmy_reset(FrostTimmy *s);
-float frost_timmy_sample(FrostTimmy *s,float x,const float *p);
-void frost_timmy_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start);   /* settled block entry */
+float frost_timmy_sample(FrostTimmy *s, float x, const float *p);
+void frost_timmy_block(void *state,
+                       const float *x,
+                       float *y,
+                       unsigned n,
+                       const float *p,
+                       const float *p_start); /* settled block entry */
 #endif

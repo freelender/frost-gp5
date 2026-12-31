@@ -31,7 +31,8 @@
  *    shimmer: the plain reverb stays the body (SHIMMER 100 only takes it to 75 %); the
  *    octave, under 3.2 kHz, is fed back into both tank branches over the whole knob, so it
  *    climbs octave by octave from inside the reverb, and only a halo of it (up to 0.2) is
- *    heard directly: it is heard through the reverb, not raw in front of it. DECAY gives back 3 % at full SHIMMER so the loop stays under unity.
+ *    heard directly: it is heard through the reverb, not raw in front of it. DECAY gives back 3 %
+ * at full SHIMMER so the loop stays under unity.
  *  - DECAY: tank gain 0.45 at 0, 0.92 at 78, 0.96 at 100 (a curve: most of the knob is in
  *    the long, pad-like range).
  *  - Ring words: two 8,192-word circular rings, the tank's (quarter-rate pointer) and the
@@ -46,19 +47,47 @@
  *    the rings again (23 ms without wet).
  * MIX is a full crossfade: 0 dry, 100 all wet.
  * Stereo (OUTPUT MODE STEREO, engine/stereo.h): left is tank branch A, right branch B, and
- * the octave's two grains are spread apart; left + right is the mono output exactly. In MONO nothing more
- * is computed.
- * Parameters (library human units): DECAY, SHIMMER, MIX, TONE, SIZE 0..100, TAIL OFF/ON,
- * QUALITY STD/HQ.
- * No sine, no divide; out-of-line calls per sample only in HQ. */
+ * the octave's two grains are spread apart; left + right is the mono output exactly. In MONO
+ * nothing more is computed. Parameters (library human units): DECAY, SHIMMER, MIX, TONE, SIZE
+ * 0..100, TAIL OFF/ON, QUALITY STD/HQ. No sine, no divide; out-of-line calls per sample only in HQ.
+ */
 #include "../delay/delay.h"
-#define FROST_SHIMMER_WORDS 16384u               /* ring words used (power of two) */
-#define FROST_SHIMMER_GRAIN 4096u                /* half-rate samples (186 ms) */
-typedef char FrostShimmerRingFits[(FROST_SHIMMER_WORDS<=FROST_DELAY_WORDS)?1:-1];
-typedef struct { FrostDelay *ring; float lp[18],lfo,dir,lfo2,dir2,uh,ol,pl,os,sl,sw,sv; unsigned n,n2,ph,clear,hq,jit[3]; } FrostShimmer;
+#define FROST_SHIMMER_WORDS 16384u /* ring words used (power of two) */
+#define FROST_SHIMMER_GRAIN 4096u  /* half-rate samples (186 ms) */
+typedef char FrostShimmerRingFits[(FROST_SHIMMER_WORDS <= FROST_DELAY_WORDS) ? 1 : -1];
+typedef struct {
+    FrostDelay *ring;
+    float lp[18];
+    float lfo;
+    float dir;
+    float lfo2;
+    float dir2;
+    float uh;
+    float ol;
+    float pl;
+    float os;
+    float sl;
+    float sw;
+    float sv;
+    unsigned n;
+    unsigned n2;
+    unsigned ph;
+    unsigned clear;
+    unsigned hq;
+    unsigned jit[3];
+} FrostShimmer;
 void frost_shimmer_reset(FrostShimmer *s);
-float frost_shimmer_sample(FrostShimmer *s,float x,const float *p);
-void frost_shimmer_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start);   /* settled block entry */
-float frost_shimmer_ring_sample(FrostShimmer *s,float x,const float *p);   /* the pedal's kernel beside a tail delay (delay.h FROST_RING_PARTS) */
-void frost_shimmer_ring_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start);
+float frost_shimmer_sample(FrostShimmer *s, float x, const float *p);
+void frost_shimmer_block(void *state,
+                         const float *x,
+                         float *y,
+                         unsigned n,
+                         const float *p,
+                         const float *p_start); /* settled block entry */
+float frost_shimmer_ring_sample(
+    FrostShimmer *s,
+    float x,
+    const float *p); /* the pedal's kernel beside a tail delay (delay.h FROST_RING_PARTS) */
+void frost_shimmer_ring_block(
+    void *state, const float *x, float *y, unsigned n, const float *p, const float *p_start);
 #endif

@@ -15,6 +15,10 @@ jobs:
           node-version: '22'
       - name: Source layout and documentation
         run: python tools/check_repository.py --require-empty-build
+      - name: C formatting (CONTRIBUTING.md, C style)
+        run: |
+          pip install clang-format==18.1.8
+          python tools/check_format.py
       - name: DSP, UI and protocol tests
         env:
           CC: clang

@@ -56,6 +56,64 @@ redistributable. Retain attribution when adapting third-party source.
   build/frost-<version>/ folders and archive transient test output. A new or
   changed effect also updates the [Effects list](docs/Effects%20list.md).
 
+## C style
+
+The C sources and headers follow the root [.clang-format](.clang-format): four
+spaces, 100 columns, Linux braces (function braces on their own line,
+control-statement braces on the same line), `Type *pointer`, braces on every
+`if`, `else` and loop body, and wrapped comments. Use clang-format 18; other
+major versions format differently. After changing C files run
+`python tools/check_format.py --fix <files>`; without `--fix` it checks the
+whole tree, as the [Host checks workflow](.github/workflows/host.yml) does.
+Generated files (`boot_logo.h`, `factory_bank.h`, `fx_icons.h`,
+`startup_logo.h`) and `tests/fixtures/` are excluded. Coding agents get the
+same rules from [AGENTS.md](AGENTS.md) and
+[c.instructions.md](.github/instructions/c.instructions.md); keep the three in
+step.
+
+- Include order is preserved on purpose: overlay headers, conditional includes
+  and platform headers depend on it.
+- A macro used as a statement or list entry without `;` belongs in
+  `StatementMacros`. Use `clang-format off/on` only where the formatter cannot
+  lay out a construct readably, as for the assembly in
+  [nam_kernel.h](firmware/controller/nam_kernel.h).
+
+Write for the next reader:
+
+- One variable per declaration and one assignment per statement: no
+  `a = b = 0;`, no comma operator.
+- Use `if`/`else` or `switch` instead of nested conditional expressions. A flat
+  chain that reads as a table, one condition per line, is fine.
+- Keep side effects such as `++count` or assignments out of conditions.
+- Put a long comment above its line rather than behind it.
+- Use `snake_case` names, `frost_` for public symbols, `FROST_` for macros and
+  constants and `Frost...` for types. Do not rename published symbols,
+  serialized fields or IDs merely for style.
+
+Some older sites in audio, boot and Bluetooth code still use a condensed form
+because rewriting them changed the generated firmware. Change them only with the
+checks below.
+
+### Refactoring safely
+
+- Keep refactoring separate from behaviour changes.
+- Build the release image before and after (see
+  [Build Firmware](docs/Build%20Firmware.md)). A pure readability change should
+  give the same image, byte for byte. If it does not, compare section sizes,
+  memory use and boot layout, and say so.
+- The image covers one build configuration. Run the host tests for the others.
+  Some only run when the pinned platform checkouts are in `.deps/`.
+- Some tests and build tools read values from the C sources, or patch them, by
+  text. Keep those patterns indifferent to white space and line wrapping.
+- Keep floating-point evaluation order, sample/block bit identity, state
+  layouts, attributes and section placement. Never flash without separate
+  authorization.
+
+Not yet done: splitting large modules by responsibility (above all
+[slot_editor.h](firmware/controller/slot_editor.h)) and sharing the repeated
+route validation in [chain.c](engine/chain.c). Both change the generated
+firmware, so they need their own tests and pedal qualification.
+
 ## Reporting problems
 
 Include firmware version, audio setup, complete effect chain, OS/browser when

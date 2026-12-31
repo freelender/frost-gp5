@@ -6,5 +6,16 @@
 #else
 #define API
 #endif
-API void basseq_before(const float *x,float *y,unsigned n,const float *p)
-{static FrostBassEq s;frost_basseq_reset(&s);for(;n>=64u;n-=64u,x+=64,y+=64)frost_basseq_block(&s,x,y,64u,p,0);if(n)frost_basseq_block(&s,x,y,n,p,0);}
+API void basseq_before(const float *x, float *y, unsigned n, const float *p)
+{
+    static FrostBassEq s;
+    frost_basseq_reset(&s);
+    for (; n >= 64u; n -= 64u) {
+        frost_basseq_block(&s, x, y, 64u, p, 0);
+        x += 64;
+        y += 64;
+    }
+    if (n) {
+        frost_basseq_block(&s, x, y, n, p, 0);
+    }
+}

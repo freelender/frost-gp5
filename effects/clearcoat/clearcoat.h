@@ -36,9 +36,10 @@
  * MIX is a full crossfade (0 dry, 100 all wet; the original's 0.5 = both at
  * full level is not kept). TAIL is handled by the engine (engine/effect.c).
  * QUALITY (after TAIL): STD (0, the default) runs the same network at 24,000 Hz (frost_dr_in /
- * frost_dr_out, as REVERB STD; delays halve, (d + 1) >> 1 with a minimum of 2, on one pointer over a
- * 16,384-word window), HQ (1) at 48,000 Hz. SubTight stays at 48,000 Hz after the output resampler.
- * Changing QUALITY fades and clears the ring as a SELECT change does. The tank works in ring units
+ * frost_dr_out, as REVERB STD; delays halve, (d + 1) >> 1 with a minimum of 2, on one pointer over
+ * a 16,384-word window), HQ (1) at 48,000 Hz. SubTight stays at 48,000 Hz after the output
+ * resampler. Changing QUALITY fades and clears the ring as a SELECT change does. The tank works in
+ * ring units
  * (+/- 8192 = +/- 1.0): the input is scaled once, the lines store and load the integers directly,
  * and the sum is scaled back once before the clamp (power-of-two scalings: bit-identical to the
  * unscaled arithmetic).
@@ -73,25 +74,35 @@
 #include "../delay/delay.h"
 #define FROST_CLEARCOAT_SELECTS 17u
 #define FROST_CLEARCOAT_LINES 16u
-/* Ring words (HQ: per-line positions; STD uses the first 16,384): the sum over the sixteen lines of (largest delay over all SELECTs + 1). */
+/* Ring words (HQ: per-line positions; STD uses the first 16,384): the sum over the sixteen lines of
+ * (largest delay over all SELECTs + 1). */
 #define FROST_CLEARCOAT_WORDS 21141u
-typedef char FrostClearcoatRingFits[(FROST_CLEARCOAT_WORDS<=FROST_DELAY_WORDS)?1:-1];
+typedef char FrostClearcoatRingFits[(FROST_CLEARCOAT_WORDS <= FROST_DELAY_WORDS) ? 1 : -1];
 typedef struct {
-    FrostDelay *ring;          /* the delay workspace (first member: engine/effect.c sets it like TAPE's) */
-    float fb[4];               /* feedback into lines A..D (already x 2/3) */
-    unsigned short pos[16];    /* per-line write positions */
-    float pm;                  /* line M's previous read (the original's prevMulch) */
-    float st[4];               /* SubTight one-poles */
-    unsigned clear;            /* samples of the reset clear done (1,024 = ready) */
-    float sh[3];               /* STD: the side's half-rate history (frost_dr_out) */
-    unsigned t;                /* STD: the pointer (core steps, counts up; the lines sit at base - t) */
-    unsigned char hq;          /* QUALITY the network runs (1 = HQ 48,000 Hz, 0 = STD 24,000 Hz) */
-    unsigned char sel;         /* SELECT the network runs */
-    unsigned char fade;        /* SELECT change: wet fade-out samples left (0 = none) */
+    FrostDelay *ring; /* the delay workspace (first member: engine/effect.c sets it like TAPE's) */
+    float fb[4];      /* feedback into lines A..D (already x 2/3) */
+    unsigned short pos[16]; /* per-line write positions */
+    float pm;               /* line M's previous read (the original's prevMulch) */
+    float st[4];            /* SubTight one-poles */
+    unsigned clear;         /* samples of the reset clear done (1,024 = ready) */
+    float sh[3];            /* STD: the side's half-rate history (frost_dr_out) */
+    unsigned t;         /* STD: the pointer (core steps, counts up; the lines sit at base - t) */
+    unsigned char hq;   /* QUALITY the network runs (1 = HQ 48,000 Hz, 0 = STD 24,000 Hz) */
+    unsigned char sel;  /* SELECT the network runs */
+    unsigned char fade; /* SELECT change: wet fade-out samples left (0 = none) */
 } FrostClearcoat;
 void frost_clearcoat_reset(FrostClearcoat *s);
-float frost_clearcoat_sample(FrostClearcoat *s,float x,const float *p);
-void frost_clearcoat_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start);   /* settled block entry */
-float frost_clearcoat_ring_sample(FrostClearcoat *s,float x,const float *p);   /* the pedal's kernel beside a tail delay (delay.h FROST_RING_PARTS) */
-void frost_clearcoat_ring_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start);
+float frost_clearcoat_sample(FrostClearcoat *s, float x, const float *p);
+void frost_clearcoat_block(void *state,
+                           const float *x,
+                           float *y,
+                           unsigned n,
+                           const float *p,
+                           const float *p_start); /* settled block entry */
+float frost_clearcoat_ring_sample(
+    FrostClearcoat *s,
+    float x,
+    const float *p); /* the pedal's kernel beside a tail delay (delay.h FROST_RING_PARTS) */
+void frost_clearcoat_ring_block(
+    void *state, const float *x, float *y, unsigned n, const float *p, const float *p_start);
 #endif

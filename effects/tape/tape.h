@@ -6,15 +6,34 @@
  * mean, linear interpolation and one pole at 5 kHz out, as LOFI) with a one-pole AGE low-pass:
  * a darker, vintage top for about half the DSP. A QUALITY change restarts the tape (empty). */
 typedef struct {
-    FrostDelay *ring;      /* first member: SHIMMER, FREEZE, REVERSE and LOFI find their ring here too */
-    float distance,phase,flutter,lp[2],hp;
-    unsigned q,ph;         /* QUALITY the tape was started for; STD: which half of the pair */
-    float za[2],uh,ol,zi;  /* STD: input anti-alias, first half of the pair, last echo, image pole */
-    FrostRingView v;       /* the ring view as a tail delay beside a ring owner (delay.h, 2026-12-20) */
+    FrostDelay *ring; /* first member: SHIMMER, FREEZE, REVERSE and LOFI find their ring here too */
+    float distance;
+    float phase;
+    float flutter;
+    float lp[2];
+    float hp;
+    /* QUALITY the tape was started for; STD: which half of the pair */
+    unsigned q;
+    unsigned ph;
+    /* STD: input anti-alias, first half of the pair, last echo, image pole */
+    float za[2];
+    float uh;
+    float ol;
+    float zi;
+    FrostRingView v; /* the ring view as a tail delay beside a ring owner (delay.h, 2026-12-20) */
 } FrostTape;
 void frost_tape_reset(FrostTape *s);
-float frost_tape_sample(FrostTape *s,float x,const float *p);
-void frost_tape_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start);   /* settled block entry */
-float frost_tape_ring_sample(FrostTape *s,float x,const float *p);   /* the pedal's kernel with the tail path (delay.h FROST_RING_PARTS) */
-void frost_tape_ring_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start);
+float frost_tape_sample(FrostTape *s, float x, const float *p);
+void frost_tape_block(void *state,
+                      const float *x,
+                      float *y,
+                      unsigned n,
+                      const float *p,
+                      const float *p_start); /* settled block entry */
+float frost_tape_ring_sample(
+    FrostTape *s,
+    float x,
+    const float *p); /* the pedal's kernel with the tail path (delay.h FROST_RING_PARTS) */
+void frost_tape_ring_block(
+    void *state, const float *x, float *y, unsigned n, const float *p, const float *p_start);
 #endif

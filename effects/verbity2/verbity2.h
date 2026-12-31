@@ -71,20 +71,38 @@
 /* Partition maxima at 22,050 Hz (SIZE=100, HQ): the original 44.1 kHz lengths
  * halved, then scaled by 0.61 to primes so all 25 lines fit the ring. */
 #define FROST_VERBITY2_WORDS 20520u
-typedef char FrostVerbity2RingFits[(FROST_VERBITY2_WORDS<=FROST_DELAY_WORDS)?1:-1];
+typedef char FrostVerbity2RingFits[(FROST_VERBITY2_WORDS <= FROST_DELAY_WORDS) ? 1 : -1];
 typedef struct {
-    FrostDelay *ring;          /* the delay workspace (first member: engine/effect.c sets it like TAPE's) */
-    float hp,lp,sl;            /* input high-pass, output low-pass and side low-pass states */
-    float fb[5],pv[5];         /* softened feedbacks and their previous values */
-    float za[2],uh,ol,zi;      /* STD: input anti-alias, first half of the pair, last output, image pole */
-    unsigned short pos[25];    /* per-line write positions (core steps) */
-    unsigned clear;            /* samples of the reset clear done (1,024 = ready) */
-    unsigned hq;               /* QUALITY the ring was cleared for (1 = HQ) */
-    unsigned ph;               /* STD: which half of the pair */
+    FrostDelay *ring; /* the delay workspace (first member: engine/effect.c sets it like TAPE's) */
+    /* input high-pass, output low-pass and side low-pass states */
+    float hp;
+    float lp;
+    float sl;
+    /* softened feedbacks and their previous values */
+    float fb[5];
+    float pv[5];
+    /* STD: input anti-alias, first half of the pair, last output, image pole */
+    float za[2];
+    float uh;
+    float ol;
+    float zi;
+    unsigned short pos[25]; /* per-line write positions (core steps) */
+    unsigned clear;         /* samples of the reset clear done (1,024 = ready) */
+    unsigned hq;            /* QUALITY the ring was cleared for (1 = HQ) */
+    unsigned ph;            /* STD: which half of the pair */
 } FrostVerbity2;
 void frost_verbity2_reset(FrostVerbity2 *s);
-float frost_verbity2_sample(FrostVerbity2 *s,float x,const float *p);
-void frost_verbity2_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start);   /* settled block entry */
-float frost_verbity2_ring_sample(FrostVerbity2 *s,float x,const float *p);   /* the pedal's kernel beside a tail delay (delay.h FROST_RING_PARTS) */
-void frost_verbity2_ring_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start);
+float frost_verbity2_sample(FrostVerbity2 *s, float x, const float *p);
+void frost_verbity2_block(void *state,
+                          const float *x,
+                          float *y,
+                          unsigned n,
+                          const float *p,
+                          const float *p_start); /* settled block entry */
+float frost_verbity2_ring_sample(
+    FrostVerbity2 *s,
+    float x,
+    const float *p); /* the pedal's kernel beside a tail delay (delay.h FROST_RING_PARTS) */
+void frost_verbity2_ring_block(
+    void *state, const float *x, float *y, unsigned n, const float *p, const float *p_start);
 #endif

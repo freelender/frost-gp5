@@ -17,7 +17,7 @@ def align(value, unit):
 
 def define(name, default):
     for file in ("firmware/dsp/firmware.h", "engine/metadata.h"):
-        found = re.search(r"#define %s (\d+)u?\b" % name, (ROOT / file).read_text(encoding="utf-8"))
+        found = re.search(r"#define %s[\s\\]+(\d+)u?\b" % name, (ROOT / file).read_text(encoding="utf-8"))
         if found:
             return int(found.group(1))
     return default
@@ -26,8 +26,8 @@ def define(name, default):
 def ring_parts():
     """2026-12-20: the types with a ring part (firmware.h FROST_OVL_RING_MODULES), as names; their rows follow every
     type's own module. Empty for a source without ring parts."""
-    found = re.search(r"#define FROST_OVL_RING_MODULES\(M\)[^\n]*", SOURCE)
-    return re.findall(r"M\(\w+,FROST_(\w+),", found.group(0)) if found else []
+    found = re.search(r"#define FROST_OVL_RING_MODULES\(M\)(?:[^\n]*\\\n)*[^\n]*", SOURCE)
+    return re.findall(r"M\(\s*\w+,\s*FROST_(\w+),", found.group(0)) if found else []
 
 
 def own_rows(rows):

@@ -4,11 +4,30 @@
 /* PING: stereo ping-pong delay (beta.14). Uses the shared delay workspace
  * (one delay-class block at a time) and the stereo side signal
  * (engine/stereo.h). Parameters: TIME ms, F.BACK, E.LEVEL, WIDTH, TAIL. */
-#define FROST_PINGPONG_MAX_TIME 400.0f      /* two hops must fit the 800 ms ring */
-typedef struct { FrostDelay *ring; float distance,lp[2]; FrostRingView v; } FrostPingPong;   /* v: as a tail delay (delay.h, 2026-12-20) */
+#define FROST_PINGPONG_MAX_TIME 400.0f /* two hops must fit the 800 ms ring */
+typedef struct {
+    FrostDelay *ring;
+    float distance;
+    float lp[2];
+    FrostRingView v;
+} FrostPingPong; /* v: as a tail delay (delay.h, 2026-12-20) */
 void frost_pingpong_reset(FrostPingPong *s);
-float frost_pingpong_sample(FrostPingPong *s,float x,const float *p);
-void frost_pingpong_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start);   /* settled block entry */
-float frost_pingpong_ring_sample(FrostPingPong *s,float x,const float *p);   /* the pedal's kernel with the tail path (delay.h FROST_RING_PARTS) */
-void frost_pingpong_ring_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start);   /* its block entry (firmware.h FROST_OVL_RING_BLOCKS) */
+float frost_pingpong_sample(FrostPingPong *s, float x, const float *p);
+void frost_pingpong_block(void *state,
+                          const float *x,
+                          float *y,
+                          unsigned n,
+                          const float *p,
+                          const float *p_start); /* settled block entry */
+float frost_pingpong_ring_sample(
+    FrostPingPong *s,
+    float x,
+    const float *p); /* the pedal's kernel with the tail path (delay.h FROST_RING_PARTS) */
+void frost_pingpong_ring_block(
+    void *state,
+    const float *x,
+    float *y,
+    unsigned n,
+    const float *p,
+    const float *p_start); /* its block entry (firmware.h FROST_OVL_RING_BLOCKS) */
 #endif
