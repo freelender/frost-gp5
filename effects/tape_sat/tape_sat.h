@@ -20,15 +20,24 @@
  * no delay line (no flutter buffer). Separate from TAPE (ID 42), which keeps
  * its own echo and modulation. */
 typedef struct {
-    float pre;            /* record pre-emphasis low-pass state */
-    float de;             /* playback de-emphasis low-pass state */
-    float tone;           /* gap-loss low-pass state */
-    float lift;           /* ADAA1 treble-droop compensator */
-    float aa;             /* ADAA1 previous clipper input */
-    float bump1,bump2;    /* head-bump TPT SVF integrators */
-    float dcx,dcy;        /* DC blocker */
+    float pre;  /* record pre-emphasis low-pass state */
+    float de;   /* playback de-emphasis low-pass state */
+    float tone; /* gap-loss low-pass state */
+    float lift; /* ADAA1 treble-droop compensator */
+    float aa;   /* ADAA1 previous clipper input */
+    /* head-bump TPT SVF integrators */
+    float bump1;
+    float bump2;
+    /* DC blocker */
+    float dcx;
+    float dcy;
 } FrostTapeSat;
 void frost_tapesat_reset(FrostTapeSat *s);
-float frost_tapesat_sample(FrostTapeSat *s,float x,const float *p);
-void frost_tapesat_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start);   /* settled block entry */
+float frost_tapesat_sample(FrostTapeSat *s, float x, const float *p);
+void frost_tapesat_block(void *state,
+                         const float *x,
+                         float *y,
+                         unsigned n,
+                         const float *p,
+                         const float *p_start); /* settled block entry */
 #endif

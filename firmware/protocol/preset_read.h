@@ -9,6 +9,9 @@
  * Reply: version/token/status/revision/index/count/data[5]. DESCRIBE count=0,
  * data={body_crc,body_words,0,0,0}. READ count<=5 with zero final padding.
  * Errors zero index/count/data. Request may alias reply, neither aliases chain. */
-void frost_preset_read_command(const FrostSlotProtocol *s,const FrostChain *chain,
-    const uint8_t *request,unsigned bytes,uint8_t *reply);
+void frost_preset_read_command(const FrostSlotProtocol *s,
+                               const FrostChain *chain,
+                               const uint8_t *request,
+                               unsigned bytes,
+                               uint8_t *reply);
 #endif

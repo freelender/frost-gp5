@@ -143,17 +143,17 @@ console.log(`${Object.keys(cat.effects).length} effects carry a DSP cost; limit 
   assert.equal(tailCap(cat, chain('SHIMMER', 'DIGI'), {}, 1).ms, 304, 'values not read yet: the defaults'); }
 // The tables follow engine/metadata.h (frost_ring_tail_start, frost_ring_owner_q, frost_ring_tail_time_p, FROST_RING_WORDS).
 { const h = readFileSync(new URL('../../engine/metadata.h', import.meta.url), 'utf8');
-  assert.equal(Number(h.match(/#define FROST_RING_WORDS (\d+)u/)[1]), RING.words);
+  assert.equal(Number(h.match(/#define FROST_RING_WORDS[\s\\]+(\d+)u/)[1]), RING.words);
   const body = h.slice(h.indexOf('unsigned frost_ring_room('), h.indexOf('unsigned frost_ring_owner_q('));
   const word = { FROST_SHIMMER: 'SHIMMER', FROST_FREEZE: 'FREEZE', FROST_REVERSE: 'REVERSE', FROST_PITCHDLY: 'PITCHDLY', FROST_LOFI: 'LOFI', FROST_DUCKVERB: 'DUCKVERB', FROST_VERBITY2: 'VERBITY2', FROST_CLEARCOAT: 'CLEARCOAT', FROST_PAD: 114, FROST_HAVOC: 99, FROST_PLATE: 123 };   // 2026-12-24: PAD, HAVOC (not in regular Frost's catalog); PLATE
-  const words = v => Number(/^FROST/.test(v) ? h.match(new RegExp(`#define ${v} (\\d+)u`))[1] : v.replace('u', ''));
+  const words = v => Number(/^FROST/.test(v) ? h.match(new RegExp(`#define ${v}[\\s\\\\]+(\\d+)u`))[1] : v.replace('u', ''));
   let seen = 0;
-  for (const m of body.matchAll(/(?:case (FROST_\w+):return |owner==(FROST_\w+)\?)FROST_RING_ROOM\((\w+),(\w+),(\d)u\)/g).map(m => [m[0], m[1] ?? m[2], m[3], m[4], m[5]])) {   // 2026-12-24: PAD, HAVOC before the switch
+  for (const m of body.matchAll(/(?:case (FROST_\w+):\s*return\s+|owner\s*==\s*(FROST_\w+)\s*\?\s*)FROST_RING_ROOM\(\s*(\w+),\s*(\w+),\s*(\d)u\)/g).map(m => [m[0], m[1] ?? m[2], m[3], m[4], m[5]])) {   // 2026-12-24: PAD, HAVOC before the switch
     const t = typeof word[m[1]] === 'number' ? word[m[1]] : id(word[m[1]]), q0 = words(m[2]), q1 = words(m[3]), k = Number(m[4]); seen++;
     if (k === 7) { assert.equal(q0, q1); assert.equal(RING.start[t], q0, m[1]); } else assert.deepEqual(t === 75 ? CLEARCOAT_48K : RING.byQuality[t], [k, q0, q1], m[1]);   // regular Frost's CLEARCOAT keeps its own words
   }
   assert.equal(seen, 11); assert.equal(seen, Object.keys(RING.start).length + Object.keys(RING.byQuality).length);
-  assert.match(h, /frost_ring_tail_time_p\(unsigned tail\)\{return tail==FROST_DD3\?2u:0u;\}/);
+  assert.match(h, /frost_ring_tail_time_p\(unsigned tail\)\s*\{\s*return tail\s*==\s*FROST_DD3\s*\?\s*2u\s*:\s*0u;\s*\}/);
   assert.deepEqual(Object.keys(RING.tails).map(Number).sort((a, b) => a - b), [...tails].sort((a, b) => a - b));
   for (const t of tails) assert.ok(['TIME', 'RATE'].includes(cat.effects[t].params[RING.tails[t]].name) && cat.effects[t].params[RING.tails[t]].unit === 'MS', cat.effects[t].short);
   for (const [t, e] of Object.entries(cat.effects)) { assert.equal(!!e.tailDelay, tails.has(Number(t)), e.short); assert.equal(!!e.tailOwner, owners.has(Number(t)), e.short); } }

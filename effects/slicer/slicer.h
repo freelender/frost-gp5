@@ -11,12 +11,19 @@
  * No workspace. */
 #include <stdint.h>
 typedef struct {
-    uint32_t phase;   /* position in the bar, the top four bits are the step */
-    unsigned open;    /* the last step sounded */
-    float env,pan;    /* smoothed gate (0..1) and side (-1 right .. +1 left) */
-    float side;       /* where the side is going */
+    uint32_t phase; /* position in the bar, the top four bits are the step */
+    unsigned open;  /* the last step sounded */
+    /* smoothed gate (0..1) and side (-1 right .. +1 left) */
+    float env;
+    float pan;
+    float side; /* where the side is going */
 } FrostSlicer;
 void frost_slicer_reset(FrostSlicer *s);
-float frost_slicer_sample(FrostSlicer *s,float x,const float *p);
-void frost_slicer_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start);   /* settled block entry */
+float frost_slicer_sample(FrostSlicer *s, float x, const float *p);
+void frost_slicer_block(void *state,
+                        const float *x,
+                        float *y,
+                        unsigned n,
+                        const float *p,
+                        const float *p_start); /* settled block entry */
 #endif

@@ -30,38 +30,59 @@
  * by the controller only), STACK OFF/ON.
  * No libm, no divide in the sample loop except the level follower's one every 64 samples. */
 #include "../delay/delay.h"
-#define FROST_FREEZE_LEN 8192u                   /* samples a ring (power of two) */
-#define FROST_FREEZE_GRAIN 4096u                 /* samples a grain (power of two) */
-#define FROST_FREEZE_SPREAD_BITS 12u             /* grain starts: 0 .. 4,095 = LEN - GRAIN */
-#define FROST_FREEZE_WAIT 4800u                  /* HOLD to capture: 100 ms */
-#define FROST_FREEZE_AP1 487u                    /* 11 ms (prime) */
-#define FROST_FREEZE_AP2_DELAY 751u              /* 17 ms (prime), swept */
-#define FROST_FREEZE_AP2 (FROST_FREEZE_AP2_DELAY+12u)   /* its ring, with room for the sweep */
-#define FROST_FREEZE_WORDS (2u*FROST_FREEZE_LEN+FROST_FREEZE_AP1+FROST_FREEZE_AP2)
-typedef char FrostFreezeRingFits[(FROST_FREEZE_WORDS<=FROST_DELAY_WORDS)?1:-1];
-typedef char FrostFreezeGrainFits[((1u<<FROST_FREEZE_SPREAD_BITS)+FROST_FREEZE_GRAIN<=FROST_FREEZE_LEN)?1:-1];
+#define FROST_FREEZE_LEN 8192u                          /* samples a ring (power of two) */
+#define FROST_FREEZE_GRAIN 4096u                        /* samples a grain (power of two) */
+#define FROST_FREEZE_SPREAD_BITS 12u                    /* grain starts: 0 .. 4,095 = LEN - GRAIN */
+#define FROST_FREEZE_WAIT 4800u                         /* HOLD to capture: 100 ms */
+#define FROST_FREEZE_AP1 487u                           /* 11 ms (prime) */
+#define FROST_FREEZE_AP2_DELAY 751u                     /* 17 ms (prime), swept */
+#define FROST_FREEZE_AP2 (FROST_FREEZE_AP2_DELAY + 12u) /* its ring, with room for the sweep */
+#define FROST_FREEZE_WORDS (2u * FROST_FREEZE_LEN + FROST_FREEZE_AP1 + FROST_FREEZE_AP2)
+typedef char FrostFreezeRingFits[(FROST_FREEZE_WORDS <= FROST_DELAY_WORDS) ? 1 : -1];
+typedef char FrostFreezeGrainFits
+    [((1u << FROST_FREEZE_SPREAD_BITS) + FROST_FREEZE_GRAIN <= FROST_FREEZE_LEN) ? 1 : -1];
 typedef struct {
-    FrostDelay *ring;      /* the delay workspace (first member: engine/effect.c sets it like TAPE's) */
-    unsigned rec;          /* write position in the recording ring */
-    unsigned play;         /* the ring being played (0 / 1); the other one records */
-    unsigned seam,oseam;   /* frozen write position of the pad and of the old pad still fading */
-    unsigned gph;          /* grain phase */
-    unsigned a1,a2;        /* allpass positions */
-    unsigned clear;        /* samples of the reset clear done (1,024 = ready) */
-    unsigned hold;         /* HOLD in the last sample (edge detection) */
-    unsigned pend;         /* samples until the capture, 0 = none waiting */
-    unsigned fill;         /* new samples in the recording ring (up to LEN) */
-    unsigned tail;         /* samples the cloud still rings for */
-    unsigned rng;          /* grain positions */
-    uint16_t start[4];     /* where each grain started */
-    float env,oenv,ostep;  /* pad envelope; the old pad's level and its step down */
-    float tone,hp,side;    /* TONE low-pass, 100 Hz high-pass, side low-pass */
-    float lfo;             /* the sweep's phase, 0 .. 1 */
-    float ref,want;        /* mean square being recorded, and of the capture */
-    float power,gain,aim;  /* mean square of the grains; the level correction and its target */
-    float fb;              /* the pad's last sample, for STACK */
+    FrostDelay *ring; /* the delay workspace (first member: engine/effect.c sets it like TAPE's) */
+    unsigned rec;     /* write position in the recording ring */
+    unsigned play;    /* the ring being played (0 / 1); the other one records */
+    /* frozen write position of the pad and of the old pad still fading */
+    unsigned seam;
+    unsigned oseam;
+    unsigned gph; /* grain phase */
+    /* allpass positions */
+    unsigned a1;
+    unsigned a2;
+    unsigned clear;    /* samples of the reset clear done (1,024 = ready) */
+    unsigned hold;     /* HOLD in the last sample (edge detection) */
+    unsigned pend;     /* samples until the capture, 0 = none waiting */
+    unsigned fill;     /* new samples in the recording ring (up to LEN) */
+    unsigned tail;     /* samples the cloud still rings for */
+    unsigned rng;      /* grain positions */
+    uint16_t start[4]; /* where each grain started */
+    /* pad envelope; the old pad's level and its step down */
+    float env;
+    float oenv;
+    float ostep;
+    /* TONE low-pass, 100 Hz high-pass, side low-pass */
+    float tone;
+    float hp;
+    float side;
+    float lfo; /* the sweep's phase, 0 .. 1 */
+    /* mean square being recorded, and of the capture */
+    float ref;
+    float want;
+    /* mean square of the grains; the level correction and its target */
+    float power;
+    float gain;
+    float aim;
+    float fb; /* the pad's last sample, for STACK */
 } FrostFreeze;
 void frost_freeze_reset(FrostFreeze *s);
-float frost_freeze_sample(FrostFreeze *s,float x,const float *p);
-void frost_freeze_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start);   /* settled block entry */
+float frost_freeze_sample(FrostFreeze *s, float x, const float *p);
+void frost_freeze_block(void *state,
+                        const float *x,
+                        float *y,
+                        unsigned n,
+                        const float *p,
+                        const float *p_start); /* settled block entry */
 #endif

@@ -61,7 +61,7 @@ def main():
     windows={};loads={};states=[];token=700000;error=None;link=None;ir_configuration=None
     import re
     wire=stage/'firmwares/frost/dsp/firmware/protocol/timing_wire.h'
-    m=re.search(r'#define FROST_LOAD_WINDOWS (\d+)u',wire.read_text(encoding='utf-8')) if wire.exists() else None
+    m=re.search(r'#define FROST_LOAD_WINDOWS[\s\\]+(\d+)u',wire.read_text(encoding='utf-8')) if wire.exists() else None
     load_windows=int(m.group(1)) if m else 16
     start=time.monotonic()
     def exchange(payload):

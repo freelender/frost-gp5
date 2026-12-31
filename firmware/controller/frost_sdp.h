@@ -29,25 +29,29 @@
 #include <stdint.h>
 #include "frost_l2cap.h"
 
-#define FROST_SDP_RSP_MAX 128u            /* one response PDU, header included */
+#define FROST_SDP_RSP_MAX 128u /* one response PDU, header included */
 #define FROST_SDP_NAME_MAX 32u
 #define FROST_SDP_SINK_HANDLE 0x00010000u
 
 /* Error codes (Part B 4.4.1) */
 enum {
-    FROST_SDP_ERR_VERSION = 1, FROST_SDP_ERR_HANDLE = 2, FROST_SDP_ERR_SYNTAX = 3, FROST_SDP_ERR_PDU_SIZE = 4,
-    FROST_SDP_ERR_CONTINUATION = 5, FROST_SDP_ERR_RESOURCES = 6
+    FROST_SDP_ERR_VERSION = 1,
+    FROST_SDP_ERR_HANDLE = 2,
+    FROST_SDP_ERR_SYNTAX = 3,
+    FROST_SDP_ERR_PDU_SIZE = 4,
+    FROST_SDP_ERR_CONTINUATION = 5,
+    FROST_SDP_ERR_RESOURCES = 6
 };
 
 typedef struct {
-    const char *name;                 /* ServiceName, UTF-8; NULL = "Frost Audio" */
-    uint16_t features;                /* A2DP Sink SupportedFeatures; 0 = 0x0002 (Speaker) */
+    const char *name;  /* ServiceName, UTF-8; NULL = "Frost Audio" */
+    uint16_t features; /* A2DP Sink SupportedFeatures; 0 = 0x0002 (Speaker) */
 } frost_sdp_config;
 
 typedef struct {
     uint16_t id;
     uint8_t len;
-    const uint8_t *value;             /* one encoded data element */
+    const uint8_t *value; /* one encoded data element */
 } frost_sdp_attr;
 
 typedef struct {
@@ -56,7 +60,8 @@ typedef struct {
     uint8_t features_el[3];
     frost_sdp_attr sink[7];
     uint8_t rsp[FROST_SDP_RSP_MAX];
-    uint16_t requests, errors;
+    uint16_t requests;
+    uint16_t errors;
 } frost_sdp;
 
 /* Registers PSM 0x0001 on l2. Returns 0 when L2CAP has no room for the service. */

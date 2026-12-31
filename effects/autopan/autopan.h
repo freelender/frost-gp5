@@ -35,11 +35,16 @@
  * tremolo), DRIFT 0..100 (100). No workspace. */
 #include <stdint.h>
 typedef struct {
-    uint32_t phase;  /* one cycle = 2^32, wraps by itself (exact tempo, as SLICER) */
-    float speed;     /* this cycle's random speed factor, around 1 */
-    uint32_t rng;    /* xorshift32 */
+    uint32_t phase; /* one cycle = 2^32, wraps by itself (exact tempo, as SLICER) */
+    float speed;    /* this cycle's random speed factor, around 1 */
+    uint32_t rng;   /* xorshift32 */
 } FrostAutopan;
 void frost_autopan_reset(FrostAutopan *s);
-float frost_autopan_sample(FrostAutopan *s,float x,const float *p);
-void frost_autopan_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start);   /* settled block entry */
+float frost_autopan_sample(FrostAutopan *s, float x, const float *p);
+void frost_autopan_block(void *state,
+                         const float *x,
+                         float *y,
+                         unsigned n,
+                         const float *p,
+                         const float *p_start); /* settled block entry */
 #endif

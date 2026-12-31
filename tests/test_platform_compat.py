@@ -2,6 +2,7 @@
 import ctypes as ct
 import importlib.util
 import os
+import re
 from pathlib import Path
 import sys
 import subprocess
@@ -175,13 +176,13 @@ __declspec(dllexport) unsigned old_poll(void){
         order=['        audio_poll();','uint32_t frost_iteration=REG(0xE0001004u)','#include "link_tx.inc"','FROST_SERVICE_TX,frost_svc',
                'frost_service_open(&frost_service,frost_timing.last_end','(REG(0xE000E010u) & 0x10000u)','frost_service_take(&frost_service); send_report();','FROST_SERVICE_REPORT,frost_svc','#include "link_rx.inc"','frost_service_iteration(&frost_service,frost_iteration']
         at=[patched.index(x) for x in order];self.assertEqual(at,sorted(at))
-        rx=(Path(__file__).resolve().parents[1]/'firmware/dsp/link_rx.inc').read_text()
+        rx=re.sub(r'\s+','',(Path(__file__).resolve().parents[1]/'firmware/dsp/link_rx.inc').read_text())   # layout does not matter
         self.assertLess(rx.index('FROST_SERVICE_RX'),rx.index('handle(buf+4'))
         self.assertLess(rx.index('frost_cmd=(uint32_t)buf[4]'),rx.index('handle(buf+4'))
         self.assertLess(rx.index('frost_slot=frost_service_open'),rx.index('frost_rx_next'))
         self.assertLess(rx.index('frost_service_take(&frost_service)'),rx.index('handle(buf+4'))
         self.assertIn('frame=frost_slot?frost_rx_next(',rx)
-        self.assertIn('if(frame && !frost_tx_dispatch_ready(',rx)
+        self.assertIn('if(frame&&!frost_tx_dispatch_ready(',rx)
         self.assertLess(rx.index('handle(buf+4'),rx.index('frost_service_note(&frost_service,frost_cmd'))
     def test_dsp_tx_replacement_is_guarded_and_serviced_after_audio(self):
         from platform_compat import patch_responder

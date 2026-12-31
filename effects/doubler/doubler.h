@@ -19,13 +19,24 @@
 #include "../modulation/modulation.h"
 #define FROST_DOUBLER_WORDS FROST_MOD_PCM
 typedef struct {
-    FrostModulation *ring;    /* first member: engine/effect.c sets it like the modulators' */
-    unsigned w,cnt,rng;       /* write index, samples to the next random target, xorshift state */
-    float dl,rate,tdl;        /* delay now (samples), its glide rate, its target */
-    float g,tg;               /* the double's level now and its target */
-    float hp;                 /* 180 Hz high-pass state on the double (1-pole, by subtraction) */
+    FrostModulation *ring; /* first member: engine/effect.c sets it like the modulators' */
+    unsigned w;            /* write index */
+    unsigned cnt;          /* samples to the next random target */
+    unsigned rng;          /* xorshift state */
+    float dl;              /* delay now (samples) */
+    float rate;            /* its glide rate */
+    float tdl;             /* its target */
+    /* the double's level now and its target */
+    float g;
+    float tg;
+    float hp; /* 180 Hz high-pass state on the double (1-pole, by subtraction) */
 } FrostDoubler;
 void frost_doubler_reset(FrostDoubler *s);
-float frost_doubler_sample(FrostDoubler *s,float x,const float *p);
-void frost_doubler_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start);   /* settled block entry */
+float frost_doubler_sample(FrostDoubler *s, float x, const float *p);
+void frost_doubler_block(void *state,
+                         const float *x,
+                         float *y,
+                         unsigned n,
+                         const float *p,
+                         const float *p_start); /* settled block entry */
 #endif
