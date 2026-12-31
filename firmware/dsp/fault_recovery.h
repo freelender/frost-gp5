@@ -36,7 +36,7 @@ FROST_XCODE_TAIL __attribute__((noinline)) static unsigned frost_fault_recover_s
         return 0;
     }
     if((uint32_t)(now-f->since)<FROST_FAULT_QUIET)return 0;
-    frost_global_eq.z[0]=frost_global_eq.z[1]=0.0f;  /* the only history outside the chain's reset */
+    frost_global_eq_clear_history();
     chain->faults=0;line->flags&=~(uint32_t)FROST_LINE_NUMERIC;f->seen=0;++f->recoveries;
     return 1;
 }

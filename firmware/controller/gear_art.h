@@ -121,6 +121,12 @@ static const GearLook gear_looks[FROST_EFFECTS]={
     LOOK(WIDE,155,175,168), /* 114 PAD */
     LOOK(WIDE,53,103,147), /* 115 HARMNY */
     LOOK(EQ,172,154,96), /* 116 BASSEQ */
+    LOOK(EQ,115,156,174), /* 117 PARAMETRIC EQ */
+    LOOK(EQ,117,131,139), /* 118 GE5 */
+    LOOK(EQ,172,154,96), /* 119 GE7 */
+    LOOK(EQ,115,156,174), /* 120 PEQ1 */
+    LOOK(EQ,115,156,174), /* 121 PEQ2 */
+    LOOK(EQ,115,156,174), /* 122 LH SHELF */
 };
 
 /* Match only unambiguous tokens from the visible stored name; unrecognized

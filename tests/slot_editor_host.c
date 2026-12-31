@@ -70,7 +70,7 @@ void led_set_effect(uint32_t on){(void)on;}
 #define FROST_SLOT_EDITOR 1
 #include "../firmware/controller/firmware.c"
 static unsigned drop_count,drop_mode,wire_calls,mutations,poison,busy_reads;
-static unsigned ana_mock_support=1,ana_mock_applied,ana_mock_pref;
+static unsigned ana_mock_support=1,ana_mock_applied,ana_mock_pref,eq_mock_legacy;
 static unsigned dsp_link_raw(const uint8_t *p,unsigned n,uint8_t *out,unsigned max,unsigned wait,uint8_t *status)
 {
     unsigned i,cmd=(unsigned)p[0]|((unsigned)p[1]<<8),mutation=cmd==FROST_ROUTE_WRITE_COMMAND ||
@@ -96,6 +96,11 @@ static unsigned dsp_link_raw(const uint8_t *p,unsigned n,uint8_t *out,unsigned m
         frost_wire_put32(response+20,ana_mock_applied && ana_mock_pref);
         frost_wire_put32(response+24,0u);frost_wire_put32(response+28,0u);
         response_bytes=FROST_ANALOG_REPLY;
+    }else if(cmd==FROST_GLOBAL_EQ_COMMAND && eq_mock_legacy && frost_wire_get32(p+4)!=1u){
+        editor_header(response,FROST_GLOBAL_EQ_COMMAND,FROST_GLOBAL_REPLY_BYTES,frost_wire_get32(p+8));
+        frost_wire_put32(response+12,FROST_SLOT_BAD_VERSION);
+        for(i=0;i<3u;++i)frost_wire_put32(response+16+4u*i,0u);
+        frost_wire_put32(response+28,0u);response_bytes=FROST_GLOBAL_REPLY_BYTES;
     }else fw_command(cmd,p,n);
     if(poison && !mutation){
         if(poison==1 && cmd==FROST_ROUTE_STATUS_COMMAND){response[39]=response[38];poison=0;}
@@ -124,7 +129,7 @@ API void ge_init(void){unsigned k;++files_epoch;files_host_written=0;files_host_
  for(k=0;k<sizeof host_store_names;++k)((char *)host_store_names)[k]=0;
 #endif
 #endif
- host_rx_resets=host_flash_ops=host_flash_cut=host_flash_cut_bytes=0;now=1000;ana_mock_support=1;ana_mock_applied=ana_mock_pref=0;bad_blit=drop_count=drop_mode=wire_calls=mutations=poison=0;fx_next=fx_startup_acked=0;dsp_init();fw_init();fw_dsp_ready();}
+ host_rx_resets=host_flash_ops=host_flash_cut=host_flash_cut_bytes=0;now=1000;ana_mock_support=1;ana_mock_applied=ana_mock_pref=eq_mock_legacy=0;bad_blit=drop_count=drop_mode=wire_calls=mutations=poison=0;fx_next=fx_startup_acked=0;dsp_init();fw_init();fw_dsp_ready();}
 API void ge_tick(void){unsigned dsp_ctl_step=DSP_CTL_DONE;
 #include "../firmware/controller/slot_transport.inc"
 }
@@ -239,7 +244,10 @@ API float ge_dsp_meta(unsigned type,unsigned p,unsigned field)
 {const FrostParameter *d=&frost_control_find(type)->dsp[p];return field==0?d->minimum:field==1?d->maximum:d->initial;}
 API const char *ge_human_hint(unsigned type,unsigned p){return frost_control_hint(type,p);}
 API const char *ge_human_text(unsigned slot,unsigned p)
-{static char out[32];const FrostControlEffect *d=frost_control_find(editor.types[slot]);formatted(out,&d->p[p],editor_integer(&editor,slot,p));return out;}
+{static char out[32];const FrostControlEffect *d=frost_control_find(editor.types[slot]);
+ if(frost_type_category(editor.types[slot])==FROST_CATEGORY_EQ)eq_formatted(out,&d->p[p],editor_integer(&editor,slot,p));
+ else formatted(out,&d->p[p],editor_integer(&editor,slot,p));
+ return out;}
 API int ge_type_change(unsigned slot,unsigned type){uint8_t types[FROST_SLOT_COUNT],order[FROST_SLOT_COUNT];unsigned i;
     for(i=0;i<FROST_SLOT_COUNT;++i){types[i]=editor.types[i];order[i]=editor.order[i];}types[slot]=(uint8_t)type;
     return editor_queue_route(&editor,types,order,editor.pre);}
@@ -367,8 +375,8 @@ API int ge_set_global(unsigned field,unsigned value){int ok;if(field==0)globals.
 API const char *ge_song_name(void){static char out[17];uint32_t s=setlist_song(set_order);setlist_name(s?s+2u:0,out);return out;}
 API const char *ge_part_name(void){static char out[17];setlist_name(setlist_part(set_order,set_part),out);return out;}
 
-API int ge_global_eq(unsigned band){return band<3?globals.eq_db[band]:0;}
-API int ge_dsp_eq(unsigned band){return band<3?frost_global_eq.db[band]:0;}
+API int ge_global_eq(unsigned band){return band<3?globals.eq[band].gain_ddb/10:0;}
+API int ge_dsp_eq(unsigned band){return band<3?frost_global_eq.target[band].gain_ddb/10:0;}
 API unsigned ge_settings_back_row(void){return SET_BACK;}
 API unsigned ge_settings_menu(void){return settings_menu;}
 API unsigned ge_settings_pos(void){return settings_pos;}
@@ -469,6 +477,24 @@ API unsigned ge_bypass_color(unsigned digital){return digital?COLOR(95,230,120):
 
 API const char *ge_footswitch_label(void){static char text[24];settings_value(SET_FOOTSWITCH,text);return text;}
 API const char *ge_hold_label(void){static char text[24];settings_value(SET_HOLD,text);return text;}
+/* Seed an exact historical settings record, with a valid CRC. Test storage only. */
+API int ge_glb_seed(const uint8_t *record)
+{
+    char name[8];unsigned i;
+    const uint32_t old=globals_record();
+    if(old)return 0; /* each fixture starts from fresh simulated flash */
+    for(i=0;i<60u;++i)store_buf[i]=record[i];
+    frost_wire_put32(store_buf+60,store_crc_ram(store_buf,60));
+    store_group_name(name,'g','l','b',0);
+    if(!store_write_group(FROST_GLB_FIRM,name,FROST_GLB_BYTES))return 0;
+    host_write_now();return 1;
+}
+API unsigned ge_glb_eq_word(unsigned i){return i<3u?frost_global_eq_pack(globals.eq[i]):0u;}
+API int ge_glb_eq_gain(unsigned i){return i<3u?globals.eq[i].gain_ddb:0;}
+API unsigned ge_glb_eq_enabled(void){return globals.eq_enabled;}
+API void ge_glb_save(void){globals_save(now);host_write_now();}
+API unsigned ge_glb_eq_version(void){return global_client.eq_version;}
+API void ge_glb_legacy_dsp(void){eq_mock_legacy=1;global_client_init(&global_client,now);}
 API unsigned ge_bypass_glb_byte(unsigned offset){uint32_t d=globals_record();return d && offset<64u?FROST_FILE_AT(d)[offset]:256u;}
 
 API unsigned ge_board_mode(void){return board_mode;}

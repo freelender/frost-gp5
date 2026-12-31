@@ -19,7 +19,7 @@ class GearArtTests(unittest.TestCase):
         return tuple(self.c.ge_pixel(i) for i in range(12800))
     def test_every_catalog_model_fits_and_indicates_state(self):
         c=self.c
-        catalog=json.loads((ROOT/'web/effects.json').read_text())['effects']
+        catalog=json.loads((ROOT/'web/effects-48k.json').read_text())['effects']
         for k,e in catalog.items():
             t=int(k)
             with self.subTest(model=e['short']):
@@ -60,14 +60,14 @@ class GearArtTests(unittest.TestCase):
                 c.ge_select(0);settle();art=self.pixels();before=state()
                 c.ge_long_press();N.set_value(c,N.ARTWORK,1);N.leave(c);settle()
                 c.ge_select(0);settle()
-                self.assertEqual(c.ge_artwork_on(),0);self.assertEqual(c.ge_bypass_glb_byte(37),1)
+                self.assertEqual(c.ge_artwork_on(),0);self.assertEqual(c.ge_bypass_glb_byte(51)&8,8)
                 self.assertEqual(state(),before);plain=self.pixels();self.assertNotEqual(art,plain)
                 c.ge_reboot();settle();self.assertEqual(c.ge_artwork_on(),0);self.assertEqual(c.ge_view(),view)
                 c.ge_select(0);settle();self.assertEqual(self.pixels(),plain)
                 before=state()
                 c.ge_long_press();N.set_value(c,N.ARTWORK,1);N.leave(c);settle()
                 c.ge_select(0);settle();self.assertEqual(c.ge_artwork_on(),1)
-                self.assertEqual(c.ge_bypass_glb_byte(37),0);self.assertEqual(state(),before)
+                self.assertEqual(c.ge_bypass_glb_byte(51)&8,0);self.assertEqual(state(),before)
                 self.assertEqual(self.pixels(),art)
                 c.ge_reboot();settle();self.assertEqual(c.ge_artwork_on(),1)
 

@@ -672,15 +672,12 @@ For example, DELAY **2 MIX** is the third control, so use the **Param 2** row.
 | ENSEMBLE | **0 SPEED** (0–100); **1 DEPTH** (0–100); **2 MIX** (0–100); **3 INSTR** (GTR / BASS) |
 | FLUTTER | **0 FLUTTER** (0–100); **1 SPEED** (0–100); **2 MIX** (0–100); **3 INSTR** (GTR / BASS) |
 
-### Dynamics / Eq
+### Dynamics
 
 | Effect label | Controls in order (pedal range or choices) |
 |---|---|
 | SQUASH | **0 OUTPUT** (0–100); **1 SENS** (0–100); **2 INSTR** (GTR / BASS) |
 | BLEND | **0 SUSTAIN** (0–100); **1 LEVEL** (0–100); **2 BLEND** (0–100); **3 TONE** (0–100); **4 PICKUP** (SINGLE / HUMBKR / BASS) |
-| EQ-9 | **0 62.5** (-15–15 dB); **1 125** (-15–15 dB); **2 250** (-15–15 dB); **3 500** (-15–15 dB); **4 1K** (-15–15 dB); **5 2K** (-15–15 dB); **6 4K** (-15–15 dB); **7 8K** (-15–15 dB); **8 16K** (-15–15 dB); **9 LEVEL** (-15–15 dB) |
-| BASSEQ | **0 50** (-15–15 dB); **1 120** (-15–15 dB); **2 400** (-15–15 dB); **3 500** (-15–15 dB); **4 800** (-15–15 dB); **5 4.5K** (-15–15 dB); **6 10K** (-15–15 dB); **7 LEVEL** (-15–15 dB) |
-| CALIEQ | **0 80** (-12–12 dB); **1 240** (-12–12 dB); **2 750** (-12–12 dB); **3 2.2K** (-12–12 dB); **4 6.6K** (-12–12 dB); **5 LEVEL** (-12–12 dB); **6 INSTR** (GTR / BASS) |
 | NOISE | **0 THRESH** (0–100); **1 DECAY** (0–100); **2 MODE** (REDUCE / MUTE) |
 | NOISEX | **0 THRESH** (0–100); **1 DECAY** (0–100); **2 DAMP** (0–100); **3 MODE** (REDUCE / GATE / MUTE) |
 | MB-CMP | **0 LOW THR** (-60–0 dB); **1 MID THR** (-60–0 dB); **2 HI THR** (-60–0 dB); **3 RATIO** (1–10); **4 ATTACK** (1–100 ms); **5 RELEASE** (20–1000 ms); **6 MIX** (0–100); **7 LEVEL** (0–100) |
@@ -698,10 +695,7 @@ For example, DELAY **2 MIX** is the third control, so use the **Param 2** row.
 |---|---|
 | GAIN | **0 GAIN** (-24–24 dB); **1 BRIGHT** (OFF / ON) |
 | GATE | **0 THRESH** (0–100) |
-| EQ | **0 BASS** (0–100); **1 MID** (0–100); **2 TREBLE** (0–100) |
 | IR | **0 VOL** (0–100); **1 LOW CUT** (0–400 hz); **2 HIGH CUT** (1000–20000 hz) |
-| HLPF | **0 HP FREQ** (20–18000 hz); **1 HP Q** (0.5–2); **2 LP FREQ** (20–18000 hz); **3 LP Q** (0.5–2); **4 HP SLOPE** (12 DB / 24 DB); **5 LP SLOPE** (12 DB / 24 DB) |
-| LPF | **0 FREQ** (20–18000 hz); **1 Q** (0.5–2); **2 SLOPE** (12 DB / 24 DB) |
 | ACOUST | **0 BODY** (0–100); **1 TOP** (0–100); **2 MODE** (STANDARD / JUMBO / PIEZO / ENHANCE); **3 MIX** (0–100); **4 LEVEL** (0–100) |
 | LINESEL | **0 FX LEVEL** (0–150); **1 OUT LEVEL** (0–150) |
 | RAINSEL | **0 DRY** (0–150); **1 WET** (0–150) |
@@ -738,6 +732,28 @@ build whose NAM still has a cab of its own. Otherwise use the IR block's control
 | SYNTH | **0 WAVE** (SQR / SAW / PULSE / SINE / TRI); **1 OCTAVE** (-2 / -1 / 0 / +1); **2 CUTOFF** (0–100); **3 RESO** (0–100); **4 ENV** (0–100); **5 DECAY** (0–100); **6 GLIDE** (0–100); **7 MIX** (0–100); **8 LEVEL** (0–100) |
 | WHAMMY | **0 INTERVAL** (OCT DN / 5TH DN / 4TH UP / 5TH UP / OCT UP / 2OCT UP / DIVE); **1 PEDAL** (0–100); **2 EXP** (OFF / ON); **3 MODE** (WHAMMY / DETUNE); **4 MIX** (0–100); **5 LEVEL** (0–100) |
 | HARMNY | **0 KEY** (C / C# / D / D# / E / F / F# / G / G# / A / A# / B); **1 SCALE** (MAJ / MIN / DORIAN / MIXO / PENTA); **2 VOICE** (3RD UP / 5TH UP / 6TH UP / OCT UP / 3RD DN / OCT DN); **3 TRACK** (0–100); **4 MIX** (0–100); **5 LEVEL** (0–100) |
+
+### EQ
+
+Up to Frost 0.5.1, **EQ** (now EQ-3) had parameters 0–2 for BASS, MID and TREBLE, and **EQ-9** and **BASSEQ** had their bands
+first and **LEVEL** last. **CALIEQ** is now EQ-5. If a MIDI controller sets parameters of these effects, change its numbers
+to the ones below. Presets need no change.
+
+| Effect label | Controls in order (pedal range or choices) |
+|---|---|
+| HLPF | **0 HP FREQ** (20–18000 hz); **1 HP Q** (0.5–2); **2 LP FREQ** (20–18000 hz); **3 LP Q** (0.5–2); **4 HP SLOPE** (12 DB / 24 DB / OFF / 6 DB / 18 DB); **5 LP SLOPE** (12 DB / 24 DB / OFF / 6 DB / 18 DB) |
+| LHSHELF | **0 LS FREQ** (20–18000 hz); **1 LS SLOPE** (0–1); **2 LS GAIN** (-18–18 db); **3 HS FREQ** (20–18000 hz); **4 HS SLOPE** (0–1); **5 HS GAIN** (-18–18 db) |
+| EQ-3 | **0 INSTR** (GTR / BASS); **1 LEVEL** (-15–15 db); **2 125** (-15–15 db); **3 1K** (-15–15 db); **4 8K** (-15–15 db) |
+| EQ-5 | **0 INSTR** (GTR / BASS); **1 LEVEL** (-15–15 db); **2 80** (-15–15 db); **3 240** (-15–15 db); **4 750** (-15–15 db); **5 2.2K** (-15–15 db); **6 6.6K** (-15–15 db) |
+| EQ-7 | **0 INSTR** (GTR / BASS); **1 LEVEL** (-15–15 dB); **2 80** (-15–15 dB); **3 170** (-15–15 dB); **4 350** (-15–15 dB); **5 750** (-15–15 dB); **6 1.5K** (-15–15 dB); **7 3.2K** (-15–15 dB); **8 6.6K** (-15–15 dB) |
+| EQ-9 | **0 LEVEL** (-15–15 dB); **1 62.5** (-15–15 dB); **2 125** (-15–15 dB); **3 250** (-15–15 dB); **4 500** (-15–15 dB); **5 1K** (-15–15 dB); **6 2K** (-15–15 dB); **7 4K** (-15–15 dB); **8 8K** (-15–15 dB); **9 16K** (-15–15 dB) |
+| BASSEQ | **0 LEVEL** (-15–15 dB); **1 50** (-15–15 dB); **2 120** (-15–15 dB); **3 400** (-15–15 dB); **4 500** (-15–15 dB); **5 800** (-15–15 dB); **6 4.5K** (-15–15 dB); **7 10K** (-15–15 dB) |
+| PEQ-1 | **0 SHELF** (OFF / ON); **1 B1 Q/SHAPE** (0–1000); **2 B1 FREQ** (20–18000 hz); **3 B1 GAIN** (-18–18 db) |
+| PEQ-2 | **0 SHELVES** (0 / 1 / 2); **1 B1 Q/SHAPE** (0–1000); **2 B1 FREQ** (20–18000 hz); **3 B1 GAIN** (-18–18 db); **4 B2 Q/SHAPE** (0–1000); **5 B2 FREQ** (20–18000 hz); **6 B2 GAIN** (-18–18 db) |
+| PEQ-3 | **0 SHELVES** (0 / 1 / 2 / 3); **1 B1 Q/SHAPE** (0–1000); **2 B1 FREQ** (20–18000 hz); **3 B1 GAIN** (-18–18 db); **4 B2 Q/SHAPE** (0–1000); **5 B2 FREQ** (20–18000 hz); **6 B2 GAIN** (-18–18 db); **7 B3 Q/SHAPE** (0–1000); **8 B3 FREQ** (20–18000 hz); **9 B3 GAIN** (-18–18 db) |
+| LPF | **0 FREQ** (20–18000 hz); **1 Q** (0.5–2); **2 SLOPE** (12 DB / 24 DB) |
+
+The PEQ Q/SHAPE control is a Q value in hundredths for a bell, or 0 (LOW) / 1 (HIGH) for a shelf.
 
 ## Raw MIDI examples (advanced)
 
@@ -779,6 +795,13 @@ not raw MIDI bytes to send directly. `web/pedal.js` builds the outer frame;
 | `7E 20 index [name]` | `7E 20 accepted`; saves the live sound as preset index 0–59, with an optional name of 1–16 ASCII characters |
 | `7E 20` | `7E 20 01 busy error current reason retries`; save status: poll until busy is zero; error non-zero means the save failed. Reason: 2 busy, 3 revision, 4 checksum (the sound changed while it was read back), 5 storage, 1 other; the read-back restarts up to 4 times before failing |
 | `7E 22 i [w]` | Read-only. `7E 22 01 total(4) clock(4) kept first n w sysex(4) copied_at(4)`, then `n` entries of `ms(4) packet(4)`: the MIDI log (see below) |
+
+Global EQ uses **7E 24** to read and **7E 24 index lo hi** to edit. The edit
+value is a signed little-endian 16-bit integer. Index 0 is power, 1 is SHELVES,
+and indices 2 + 4 × band + field address gain in tenths of a dB, frequency in
+Hz, Q in hundredths, or shelf type (1 low, 2 high). An accepted reply contains
+**7E 24 01 enabled**, then three bands with 2-byte frequency, 2-byte Q, signed
+1-byte gain and 1-byte shape. **7E 24 00** indicates a refusal.
 
 The MIDI log is for the website's diagnostic report: the last 64 MIDI messages
 that reached Frost before any filtering (USB from a computer or from a

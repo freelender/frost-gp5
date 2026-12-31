@@ -8,8 +8,8 @@
 // Legacy single amp-NN files (Frost 31s/31t3) are migrated into the groups.
 //   storage 5, the experimental 48 kHz firmware with native NAM: the files of storage 4, presets saved there as record
 //   version 4, and NAM captures in a store of their own (native/files.js). It has no use for the amp-* files.
-import { FILES, crc32, fileHeader, parseHeader, recordLabel, checkRecord } from './pedal.js?v=1.21.22';
-import { CaptureFiles, CAPTURES, KINDS, cleanName } from './native/files.js?v=1.21.22';
+import { FILES, crc32, fileHeader, parseHeader, recordLabel, checkRecord } from './pedal.js?v=1.21.24';
+import { CaptureFiles, CAPTURES, KINDS, cleanName } from './native/files.js?v=1.21.24';
 
 export const GROUPS = {
   amp: { firm: 0x4d434646, prefix: 'amp-', files: 7, slots: 10, size: 400 },
@@ -64,6 +64,14 @@ export function presetEffectPositions(rec) {
   const n = recordSlots(rec), stride = recordStride(rec), order = [...rec.subarray(21, 21 + n)];
   if (new Set(order).size !== n || order.some(s => s >= n)) throw new Error('Invalid preset block order.');
   return order.map((slot, position) => ({ position, slot, type: rec[32 + stride * slot] }));
+}
+/** The Editor identifies a physical block by its stable slot, not its
+ * displayed index (which hides empty blocks). Verify the saved source before
+ * showing the direct-copy dialog; never substitute a neighboring effect. */
+export function editorCopySource(rec, slot, type) {
+  const from=presetEffectPositions(rec).find(b=>b.slot===slot && b.type===type);
+  if(!from || [3,33,255].includes(type)) throw new Error('Save the current preset before copying this effect.');
+  return {...from,ctl:!!(recordCtl(rec)&(1<<slot))};
 }
 /** Reserve all exact positions first, then allocate empty blocks, then occupied
  * ones. The list contains only eligible destination positions. */

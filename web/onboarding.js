@@ -1,5 +1,21 @@
 // Read-only identity check. Never prompts for permission or starts an editor session.
-import { buildSysex, parseSysex } from './pedal.js?v=1.21.22';
+import { buildSysex, parseSysex } from './pedal.js?v=1.21.24';
+
+const EQ_NEWS = 'frost.news.eq-order';
+let eqNews = null;
+/** Once in each browser, after the first connection to a pedal with the new equalizers: their knobs are in another order.
+ * show(title, lines, ok, options) -> a promise settled when it is closed. Later calls wait for the one on screen. */
+export function showEqNews(storage, show) {
+  try { if (storage?.getItem(EQ_NEWS)) return Promise.resolve(false); } catch { /* storage blocked: once per visit */ }
+  return eqNews ||= Promise.resolve(show('EQ knob order has changed', [
+    'EQ-3, EQ-9 and BASSEQ now start with LEVEL (INSTR and LEVEL on EQ-3), then the bands from low to high.',
+    'Your presets keep their settings.',
+    'If a MIDI controller sets the knobs of these effects, change its numbers: they are in the MIDI guide.',
+  ], 'Got it', { notice: true, link: ['Open the MIDI guide', 'https://github.com/freelender/frost-gp5/blob/main/docs/MIDI%20Command.md'] })).then(() => {
+    try { storage?.setItem(EQ_NEWS, '1'); } catch { /* not remembered */ }
+    return true;
+  });
+}
 
 export async function detectFrost(nav = navigator, idle = () => true, timeout = 1500) {
   if (!nav.requestMIDIAccess || !nav.permissions?.query || !idle()) return false;

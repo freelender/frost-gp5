@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"tools"))
 from host import build
-from build_analog_experiment import patch_dsp, patch_drop_margin, thumb_bl
+from build_analog_experiment import patch_dsp, patch_drop_margin, thumb_bl, require_legacy_eq_header
 
 class AnalogRouteTests(unittest.TestCase):
     @classmethod
@@ -47,3 +47,8 @@ class AnalogRouteTests(unittest.TestCase):
         self.assertEqual(thumb_bl(0x9598,0x51a60).hex(),"48f062fa")
         with self.assertRaises(ValueError):thumb_bl(0,0x10000000)
         with self.assertRaises(ValueError):thumb_bl(0,5)
+
+    def test_pinned_experiment_refuses_current_eq_protocol(self):
+        with self.assertRaisesRegex(ValueError,"newer EQ controller"):
+            require_legacy_eq_header((ROOT/'firmware/protocol/global_wire.h').read_bytes())
+        require_legacy_eq_header(b"#define FROST_GLOBAL_EQ_COMMAND 0x7f50u")

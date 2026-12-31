@@ -16,8 +16,9 @@ def bits(value):return struct.unpack('<I',struct.pack('<f',value))[0]
 def snapshot_words(preset):
     from preset_io import TYPES
     d=preset.data;slots=d['slots']
+    # EQ-3 stores five controls, including when loaded from version-1 JSON.
     version=6 if any(TYPES[s['type']] not in (255,) and TYPES[s['type']]>=9 for s in slots) or any(
-        (s['type']=='reverb' and s['parameters'].get('QUALITY',0.)!=0.) or (s['type']=='chorus' and s['parameters'].get('INSTR',0.)!=0.)
+        s['type']=='eq' or (s['type']=='reverb' and s['parameters'].get('QUALITY',0.)!=0.) or (s['type']=='chorus' and s['parameters'].get('INSTR',0.)!=0.)
         for s in slots) else 1
     values=[version,44100,d['pre_count']]
     extra=L.N-len(slots)   # a six-slot preset in a nine-slot firmware: EMPTY slots, in place

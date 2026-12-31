@@ -35,7 +35,7 @@ int main(int c,char **v)
  /* every one loads, whole and within the processor limit */
  for(i=0;i<20u;++i){char name[17];unsigned s,wrong=0;now+=9000;settle();store_preset_name(i,name);k=(unsigned)fw_flash_load(i);settle();
   for(s=0;s<FROST_SLOT_COUNT;++s){const uint8_t *q=want[i]+32+44*s;wrong+=ge_actual_type(s)!=q[0] || (q[0]!=FROST_EMPTY && ge_actual_enabled(s)!=q[1]);
-   for(unsigned p=0;p<q[3];++p)wrong+=ge_raw(s,p)!=frost_wire_get32(q+4+4*p);wrong+=ir_cabs[s]!=0;}
+   for(unsigned p=0;p<q[3];++p)wrong+=ge_raw(s,p)!=frost_wire_get32(q+4+4*frost_graphic_stored(q[0],p));wrong+=ir_cabs[s]!=0;}
   printf("   %02u %-16s %u cycles\n",i+1u,name,ge_load_chain());
   if(!k || preset_client.error || wrong || old_left_out || old_was_fcm || ge_load_chain()>211000u){printf("   REFUSED or changed: %u %u %u\n",k,preset_client.error,wrong);bad=1;}}
  check("all 20 load as they are, within the limit",!bad);

@@ -86,11 +86,11 @@ class RamPresetTests(unittest.TestCase):
             self.settle();self.assertTrue(c.ge_capture_error());self.assertEqual(c.ge_ram_word(0,L.at(27)),bits(1.25))
             self.assertEqual(c.ge_actual_value(0,0),2.)
     def test_corrupt_chunk_or_final_crc_never_publishes_partial_capture(self):
-        c=self.lib;self.save();original=tuple(c.ge_ram_word(0,i) for i in range(L.PRESET_WORDS))
+        c=self.lib;self.save();original=tuple(c.ge_ram_word(0,i) for i in range(L.PRESET_MAX_WORDS))
         c.ge_queue_raw(0,0,1250);self.settle();c.ge_ram_save(0);self.until(3);c.ge_prepare();token=c.ge_prepared_word(2)
-        reply=struct.pack('<HH11I',0x7f44,48,1,token,0,c.ge_actual_revision(),0,0,123,L.PRESET_WORDS,0,0,0)
+        reply=struct.pack('<HH11I',0x7f44,48,1,token,0,c.ge_actual_revision(),0,0,123,L.PRESET_MAX_WORDS,0,0,0)
         a=(ct.c_uint8*48)(*reply);c.ge_reply(a,48);self.settle()
-        self.assertTrue(c.ge_capture_error());self.assertEqual(tuple(c.ge_ram_word(0,i) for i in range(L.PRESET_WORDS)),original)
+        self.assertTrue(c.ge_capture_error());self.assertEqual(tuple(c.ge_ram_word(0,i) for i in range(L.PRESET_MAX_WORDS)),original)
         self.assertEqual(c.ge_actual_value(0,0),1.25)
     def test_malformed_count_index_padding_and_header_do_not_advance_capture(self):
         c=self.lib

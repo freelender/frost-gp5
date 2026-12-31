@@ -6,7 +6,7 @@
 typedef struct { float env,lp,sc,sm; } FrostDynaComp;   /* sc, sm: INSTR BASS detector high-pass and smoothing */
 typedef struct { float env,tone,gain,shelf;unsigned n;float sc; } FrostCompPlus;   /* sc: PICKUP BASS detector high-pass */
 #include "../common/frost_dsp.h"
-typedef struct { float s[FROST_GE9_BANDS][2],k[FROST_GE9_BANDS],db[FROST_GE9_BANDS]; } FrostGE9;
+typedef struct { float s[FROST_GE9_BANDS][2],amplitude[FROST_GE9_BANDS],gain[FROST_GE9_BANDS]; unsigned tick; } FrostGE9;
 typedef struct { float hp,env,gain;unsigned open; FrostKnobCache kc; float thr,close,rel; } FrostNS2;   /* kc..rel: 9-slot knob cache */
 void frost_dynacomp_reset(FrostDynaComp *s);
 void frost_compplus_reset(FrostCompPlus *s);

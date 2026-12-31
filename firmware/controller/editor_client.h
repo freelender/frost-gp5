@@ -31,6 +31,7 @@
 #endif
 #endif
 #include "engine/control_catalog.h"
+#include "engine/peq_controls.h"
 #include "firmware/protocol/sync_wire.h"
 /* One outstanding request/mutation and one staged coherent snapshot. No IO or
  * allocation here. Requests/replies run on the controller's serialized loop. */
@@ -118,6 +119,15 @@ static int editor_queue_parameter(FrostEditor *e,unsigned slot,unsigned p,int va
     const FrostControlEffect *d;
     if(!editor_editable(e) || slot>=FROST_SLOT_COUNT || !(d=frost_control_find(e->types[slot])) || p>=d->count ||
        value<d->p[p].minimum || value>d->p[p].maximum)return 0;
+    /* A newly enabled last shelf defaults to HIGH if its control still holds Q.
+     * Preset recall and previously chosen LOW/HIGH values keep their raw values. */
+    if(!p && value>=2){
+        const unsigned bands=frost_peq_count(e->types[slot]);
+        if(bands>1u && editor_integer(e,slot,0u)<2){
+            const unsigned shape=3u*bands-2u;
+            if(editor_integer(e,slot,shape)>1)(void)editor_queue_raw(e,slot,shape,editor_bits(1.0f));
+        }
+    }
     return editor_queue_raw(e,slot,p,editor_bits(frost_control_to_dsp(e->types[slot],p,value)));
 }
 static int editor_queue_enable(FrostEditor *e,unsigned slot,unsigned value)

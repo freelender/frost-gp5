@@ -142,15 +142,12 @@ including with TAIL ON.
 | ENSEMBLE | Chorus Ensemble: adapted from Airwindows ChorusEnsemble; four chorus voices at one to four times a base delay, swept a radian apart, for a thick string-machine chorus. SPEED 0.9 Hz at 50, 7 Hz at 100; DEPTH spreads the voices (base delay up to 400 samples, 9 ms); MIX 0 dry, 100 voices only. Uses a modulation memory | SPEED, DEPTH, MIX, INSTR (GTR / BASS) | Airwindows ChorusEnsemble |
 | FLUTTER | Tape Flutter: adapted from Airwindows Flutter2; the wobble of a worn tape transport on its own, without echo or reverb. FLUTTER is the depth (up to 4 ms), SPEED the fastest rate, and each cycle picks a new random rate below it; MIX 0 dry, 100 wobble only. Uses a modulation memory | FLUTTER, SPEED, MIX, INSTR (GTR / BASS) | Airwindows Flutter2 |
 
-## Dynamics / EQ
+## Dynamics
 
 | Label | Sound / function | Controls | Inspired by |
 |---|---|---|---|
 | SQUASH | Squash Comp | OUTPUT, SENS, INSTR (GTR / BASS) | MXR M102 Dyna Comp |
 | BLEND | Blend Comp; PICKUP BASS gives a slower attack, a longer release and a detector that ignores the lows under 100 Hz, for bass (no pumping on low notes) | SUSTAIN, LEVEL, BLEND, TONE, PICKUP (SINGLE / HUMBKR / BASS) | Keeley Compressor Plus |
-| EQ-9 | 9-Band Graphic EQ; ±15 dB per band and output level | 62.5, 125, 250, 500, 1K, 2K, 4K, 8K, 16K, LEVEL | MXR-style octave band layout |
-| BASSEQ | Bass Graphic EQ: seven bands for bass at the GEB-7's centres, ±15 dB each, and output level; the three close mids (400, 500, 800) are two thirds of an octave wide, the others one octave | 50, 120, 400, 500, 800, 4.5K, 10K, LEVEL | Boss GEB-7 |
-| CALIEQ | Cali 5-Band EQ: broad bands for the classic "V" (80 and 6.6K up, 750 down); best after an amp | 80, 240, 750, 2.2K, 6.6K, LEVEL, INSTR (GTR / BASS) | Mesa/Boogie Mark IIC+ graphic EQ |
 | NOISE | Noise Suppressor | THRESH, DECAY, MODE | Boss NS-2 |
 | NOISEX | Adaptive Suppressor | THRESH, DECAY, DAMP, MODE | Boss NS-1X |
 | MB-CMP | Three Band Compressor | LOW THR, MID THR, HI THR, RATIO, ATTACK, RELEASE, MIX, LEVEL | — |
@@ -167,9 +164,7 @@ including with TAIL ON.
 | Label | Sound / function | Controls | Inspired by |
 |---|---|---|---|
 | GATE | Noise Gate | THRESH | — |
-| EQ | Three Band Eq | BASS, MID, TREBLE | — |
 | IR | Cabinet Ir | VOL, LOW CUT, HIGH CUT | — |
-| HLPF | High/Low Pass: HP FREQ (20 Hz = OFF) and LP FREQ (18 kHz = OFF), each with Q and 6/12 dB slope; merges the old HPF and LPF | HP FREQ, HP Q, LP FREQ, LP Q, HP SLOPE, LP SLOPE | — |
 | ACOUST | Acoustic Simulator | BODY, TOP, MODE, MIX, LEVEL | Boss AC-3 |
 | LINESEL | Line Selector: a switch for everything after it. ON the signal goes on to the next blocks; OFF it goes straight to the output and the blocks after it get silence, so delays and reverbs there ring out. FX LEVEL the level into the next blocks, OUT LEVEL the level straight to the output (100 = unity) | FX LEVEL, OUT LEVEL | Zoom MS-50G LineSel |
 | RAINSEL | Rain Selector: a switch and a blend for everything before it. ON mixes the clean guitar (DRY) with what the blocks before it made (WET); OFF plays only the clean guitar. 100 = unity. The first one after a SPLIT is its join (pedal list RAIN / JOIN, chain tag A+B): DRY is path A, WET path B, both 100 when chosen there | DRY, WET | RainSel, the community's variation of the Zoom LineSel |
@@ -214,6 +209,36 @@ SL-100 preserves very quiet signals through its clipping stages.
 | SYNTH | Mono Synth: a guitar synth. The note you play drives an oscillator (SQR follows the string exactly; SAW and PULSE have smoothed edges; SINE and TRI are soft and round) through a resonant low-pass that your picking opens; OCTAVE −2 to +1, GLIDE between notes; single notes | WAVE (SQR / SAW / PULSE / SINE / TRI), OCTAVE (-2 / -1 / 0 / +1), CUTOFF, RESO, ENV, DECAY, GLIDE, MIX, LEVEL | Electro-Harmonix Micro Synthesizer, Boss SY-1 |
 | WHAMMY | Pedal Pitch: pitch shift set by a pedal; from the heel (no shift) to the toe it reaches INTERVAL, up to two octaves up or down (DIVE). With EXP ON an expression pedal (MIDI CC 101, as WAH) moves it; DETUNE raises by up to 25 cents for doubling; uses a modulation memory | INTERVAL (OCT DN / 5TH DN / 4TH UP / 5TH UP / OCT UP / 2OCT UP / DIVE), PEDAL, EXP, MODE (WHAMMY / DETUNE), MIX, LEVEL | DigiTech Whammy |
 | HARMNY | Harmonizer: follows the single notes you play (SYNTH's two-detector tracker) and adds a second voice that stays in KEY and SCALE: a third, fifth or sixth above, an octave up, a third below or an octave down; a note outside the scale takes the interval of the scale note below it; uses a modulation memory | KEY (C .. B), SCALE (MAJ / MIN / DORIAN / MIXO / PENTA), VOICE (3RD UP / 5TH UP / 6TH UP / OCT UP / 3RD DN / OCT DN), TRACK, MIX, LEVEL | Boss HR-2, DigiTech Harmony Man |
+
+## EQ
+
+| Pedal label | Description | Controls | Inspiration |
+|---|---|---|---|
+| HLPF | High/Low Pass: HP FREQ (20 Hz = OFF) and LP FREQ (18 kHz = OFF), each with Q and an OFF position and 6, 12, 18 or 24 dB/octave slopes; merges the old HPF and LPF | HP FREQ, HP Q, LP FREQ, LP Q, HP SLOPE, LP SLOPE | — |
+| LHSHELF | Independent low and high shelves with adjustable slopes | LS FREQ, LS SLOPE, LS GAIN, HS FREQ, HS SLOPE, HS GAIN | — |
+| EQ-3 | 3-Band Graphic EQ with three broad bells and an output level | INSTR, LEVEL, 125, 1K, 8K | — |
+| EQ-5 | Five fixed bells and output level; presets with the earlier CALIEQ load as this effect | INSTR, LEVEL, 80, 240, 750, 2.2K, 6.6K | Mesa/Boogie Five-Band Graphic EQ |
+| EQ-7 | Seven fixed bells spanning the same guitar range as EQ-5 | INSTR, LEVEL, 80, 170, 350, 750, 1.5K, 3.2K, 6.6K | Boss GE-7 |
+| EQ-9 | 9-Band Graphic EQ; eight octave-spaced bells, a 16 kHz high shelf and output level, all ±15 dB | LEVEL, 62.5, 125, 250, 500, 1K, 2K, 4K, 8K, 16K | MXR-style octave band layout |
+| BASSEQ | Bass Graphic EQ: seven bands for bass at the GEB-7's centres, ±15 dB each, and output level; the three close mids (400, 500, 800) are two thirds of an octave wide, the others one octave | LEVEL, 50, 120, 400, 500, 800, 4.5K, 10K | Boss GEB-7 |
+| PEQ-1 | One adjustable bell or shelf | SHELF, B1 Q/SHAPE, B1 FREQ, B1 GAIN | — |
+| PEQ-2 | Two adjustable bells or shelves | SHELVES, B1 Q/SHAPE, B1 FREQ, B1 GAIN, B2 Q/SHAPE, B2 FREQ, B2 GAIN | — |
+| PEQ-3 | Three adjustable bells or shelves | SHELVES, B1 Q/SHAPE, B1 FREQ, B1 GAIN, B2 Q/SHAPE, B2 FREQ, B2 GAIN, B3 Q/SHAPE, B3 FREQ, B3 GAIN | — |
+
+Every graphic EQ starts with **INSTR** when it has one, then **LEVEL**, then the bands from low to high. Up to Frost 0.5.1 EQ-9 and BASSEQ had **LEVEL** last and EQ-3 was an EQ with three knobs. Presets keep their sound; [MIDI parameter numbers](MIDI%20Command.md#effect-control-lookup) changed. The graphic EQs with **INSTR** have these centres in Bass mode.
+
+| Effect | Bass centres (Hz) |
+|---|---|
+| EQ-3 | 62.5, 500, 4000 |
+| EQ-5 | 50, 125, 400, 1000, 4000 |
+| EQ-7 | 50, 100, 200, 400, 800, 1600, 3200 |
+
+With **PEQ-3**, SHELVES 0 uses three bells, 1 changes the first band to a shelf,
+2 changes the first and last bands, and 3 uses three shelves. Q becomes a
+LOW/HIGH shape selector for a shelf. In PEQ-2 and PEQ-3, activating the last
+shelf defaults to HIGH when the control still holds a bell's Q. An explicit
+LOW or HIGH choice is reused. For **LHSHELF**, slope 0 bypasses that shelf.
+The frequency plots show the combined response.
 
 ## Common controls
 

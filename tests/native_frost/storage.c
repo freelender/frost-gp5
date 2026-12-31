@@ -46,6 +46,38 @@ int main(int c,char **v)
  static uint8_t image[sizeof host_files],before[sizeof host_files];unsigned i,k;FILE *h=fopen(v[1],"rb");
  ts_capn=(unsigned)fread(ts_cap,1,sizeof ts_cap,h);fclose(h);dir=v[3];
  ge_init();host_load_budget=211000u;settle();settle();
+ {uint8_t rec[FROST_PST_BYTES],converted[FROST_PST_BYTES];
+  const float cali[]={1,2,3,4,5,-6,1},bass[]={7,6,5,4,3,2,1,-8};
+  const float eq3[]={0.5f,1,2},eq9[]={1,2,3,4,5,6,7,8,9,-3};
+  old_record(rec,"LEGACY EQ");floats(rec+120,FROST_EQ,1,3,eq3);floats(rec+164,FROST_GE9,1,10,eq9);floats(rec+32,FROST_CALI_EQ,1,7,cali);floats(rec+76,FROST_BASSEQ,1,8,bass);
+  rec[34]=1;
+  check("a legacy CALIEQ loads as EQ-5, BASSEQ stays",store_convert_record(rec,converted) &&
+      converted[32]==FROST_GE5 && converted[76]==FROST_BASSEQ && converted[35]==7 && converted[79]==8 && converted[34]==1);
+  const float eq5[]={1,-6,1,2,3,4,5},bands[]={7,6,5,4,3,2,1,-8,0};
+  int same=1;for(i=0;i<9u;++i){
+      union {float f;uint32_t u;} a,b;a.f=i<7u?eq5[i]:0.0f;b.f=bands[i];
+      if((i<7u && frost_wire_get32(converted+36+4*i)!=a.u) || frost_wire_get32(converted+80+4*i)!=b.u)same=0;
+  }
+  check("legacy EQs retain all gains and level with Bass enabled",same);
+  same=converted[120]==FROST_EQ && converted[123]==5 && converted[164]==FROST_GE9 && converted[167]==10;
+  for(i=0;i<10u;++i){
+      union {float f;uint32_t u;} a,b;a.f=i<3u?eq3[i]:0.0f;b.f=eq9[i];
+      if((i<5u && frost_wire_get32(converted+124+4*i)!=a.u) || frost_wire_get32(converted+168+4*i)!=b.u)same=0;
+  }
+  check("EQ and EQ-9 of 0.5.1 keep every band and LEVEL, with INSTR on GTR",same);
+  /* What plays: INSTR and LEVEL first. Slots 0..3 hold CALIEQ, BASSEQ, EQ and EQ-9. */
+  static uint32_t w[FROST_PRESET_COMPACT_WORDS];
+  static const float plays[4][10]={{1,-6,1,2,3,4,5},{-8,7,6,5,4,3,2,1},{0,0,0.5f,1,2},{-3,1,2,3,4,5,6,7,8,9}};
+  for(unsigned pass=0;pass<2u;++pass){   /* the old record, then the one saved from it */
+      same=store_record_to_words(pass?converted:rec,w);
+      for(i=0;i<4u;++i)for(k=0;k<10u;++k){
+          union {float f;uint32_t u;} a;a.f=plays[i][k];
+          if((k<3u?w[FROST_PW_PARAMS+3u*i+k]:w[FROST_PW_IR+(FROST_PARAMETERS-3u)*i+k-3u])!=a.u)same=0;
+      }
+      check(pass?"  and so does the preset saved again":"graphic EQs of 0.5.1 play INSTR, LEVEL, then their bands",same);
+  }
+  check("EQ-9 and BASSEQ are saved exactly as 0.5.1 saves them",!memcmp(rec+76,converted+76,36) && !memcmp(rec+164,converted+164,44));
+ }
  /* a save with everything a NAM preset has */
  check("starts with NAM and IR, nothing stored",ge_type(0)==FROST_NAM && ge_type(1)==FROST_IR && !store_preset(3) && !fp_pieces);
  value(0,0,1);value(0,1,33);value(0,2,77);ir_cabs[1]=42;value(1,1,90);run(4);type(4,FROST_DELAY);value(4,0,300);ge_enable(4,1);settle();

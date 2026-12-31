@@ -62,7 +62,8 @@ class QuickPresetTests(unittest.TestCase):
             for slot in range(9):
                 o=32+44*slot;t=record[o];self.assertEqual(c.ge_actual_type(slot),t)
                 self.assertEqual(c.ge_actual_enabled(slot),record[o+1])
-                for p in range(record[o+3]):self.assertEqual(c.ge_raw(slot,p),struct.unpack_from('<I',record,o+4+4*p)[0])
+                n=record[o+3];first={2:2,31:1,116:1}.get(t,0)   # graphic EQs: presets keep INSTR and LEVEL after the bands
+                for p in range(n):self.assertEqual(c.ge_raw(slot,p),struct.unpack_from('<I',record,o+4+4*(n-1-p if p<first else p-first))[0])
             n=len(self.packet());rows.append(dict(preset=i+1,request_bytes=n,simulated_ticks=ticks,nominal_pacing_idle_max_ms=((n+4+7)//8-1)*3))
         folder=ROOT/'build/quick-presets';folder.mkdir(exist_ok=True)
         (folder/'factory-framing.json').write_text(json.dumps(dict(scope='native simulation and UART pacing arithmetic; NOT physical latency',presets=rows),indent=2)+'\n',encoding='utf-8')

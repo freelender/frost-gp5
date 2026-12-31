@@ -7,7 +7,7 @@
 // AudioContext time; the timer never times the sound itself. The pitches are the looper's (looper_engine.js
 // clickTick): beat 1 higher than the rest, when the accent is on.
 export const BPM_MIN = 40, BPM_MAX = 240, BEATS_MIN = 1, BEATS_MAX = 12;
-export const DEFAULT_BPM = 100, DEFAULT_BEATS = 4, DEFAULT_VOLUME = 0.5;
+export const DEFAULT_BPM = 100, DEFAULT_BEATS = 4, DEFAULT_VOLUME = 0.5, DEFAULT_LOOP_VOLUME = 0.8;
 export const ACCENT_FREQ = 1760, BEAT_FREQ = 1175;            // the looper's clicks (looper_engine.js)
 export const CLICK_SECONDS = 0.05;
 export const LOOK_AHEAD_SECONDS = 0.12, SCHEDULE_INTERVAL_MS = 25;
@@ -246,7 +246,7 @@ export class MetronomeScheduler {
     this.output.gain.value = this.settings.volume;
     this.output.connect(ctx.destination);
     this.loopGain = ctx.createGain();          // the loop's own volume, straight to the (possibly chosen) output
-    this.loopGain.gain.value = this.loop ? this.loop.volume : 0.8;
+    this.loopGain.gain.value = this.loop ? this.loop.volume : DEFAULT_LOOP_VOLUME;
     this.loopGain.connect(ctx.destination);
     return ctx;
   }
@@ -271,7 +271,7 @@ export class MetronomeScheduler {
     this.loop = {
       buffer: loop.buffer, bpm: clampLoopBpm(loop.bpm),
       mode: loop.mode === LOOP_MODE_FOLLOW_BPM ? LOOP_MODE_FOLLOW_BPM : LOOP_MODE_FOLLOW_LOOP,
-      volume: loop.volume === undefined ? 0.8 : clampVolume(loop.volume),
+      volume: loop.volume === undefined ? DEFAULT_LOOP_VOLUME : clampVolume(loop.volume),
       clickOn: loop.clickOn === undefined ? this.clickOn : !!loop.clickOn,
     };
     this.clickOn = this.loop.clickOn;
@@ -287,7 +287,8 @@ export class MetronomeScheduler {
    *  next repeat onto the new tempo's beat 1; volume and the click toggle take hold at once. */
   updateLoop(partial = {}) {
     if (!this.loop) return partial.buffer ? this.setLoop(partial) : null;
-    const prev = { bpm: this.loop.bpm, mode: this.loop.mode };
+    const prev = { bpm: this.loop.bpm, mode: this.loop.mode, buffer: this.loop.buffer };
+    if (partial.buffer?.duration > 0) this.loop.buffer = partial.buffer;
     if (partial.bpm !== undefined) this.loop.bpm = clampLoopBpm(partial.bpm);
     if (partial.mode !== undefined) this.loop.mode = partial.mode === LOOP_MODE_FOLLOW_BPM ? LOOP_MODE_FOLLOW_BPM : LOOP_MODE_FOLLOW_LOOP;
     if (partial.volume !== undefined) {
@@ -295,8 +296,8 @@ export class MetronomeScheduler {
       try { if (this.loopGain) this.loopGain.gain.value = this.loop.volume; } catch { /* a closed context */ }
     }
     if (partial.clickOn !== undefined) this.setClickOn(partial.clickOn);
-    if (this.loop.mode === LOOP_MODE_FOLLOW_LOOP && this.loop.bpm !== prev.bpm) this.setSettings({ bpm: this.loop.bpm });
-    const timingChanged = this.loop.bpm !== prev.bpm || this.loop.mode !== prev.mode;
+    if (this.loop.mode === LOOP_MODE_FOLLOW_LOOP && (this.loop.bpm !== prev.bpm || this.loop.mode !== prev.mode)) this.setSettings({ bpm: this.loop.bpm });
+    const timingChanged = this.loop.bpm !== prev.bpm || this.loop.mode !== prev.mode || this.loop.buffer !== prev.buffer;
     if (timingChanged && this.running) this._realignLoopBar();
     return this.loop;
   }

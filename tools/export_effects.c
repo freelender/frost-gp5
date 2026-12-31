@@ -16,6 +16,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include "../engine/control_catalog.h"
+#include "../engine/graphic_eq.h"
 #include "../engine/chain.h"
 #include "../engine/load_budget.h"
 #define BLOCK_CYCLES 255808u   /* 64 samples at 48 kHz */
@@ -25,6 +26,21 @@
 #define API
 #endif
 static void str(FILE *f,const char *s){fputc('"',f);for(;s && *s;++s){if(*s=='"'||*s=='\\')fputc('\\',f);fputc(*s,f);}fputc('"',f);}
+static void graphic(FILE *f,unsigned count,unsigned level,unsigned instr,unsigned range,const float (*guitar)[2],const float (*bass)[2])
+{
+    fprintf(f,", \"eq_range\": %u, \"eq_level\": %u",range,level);
+    if(bass)fprintf(f,", \"eq_instr\": %u",instr);
+    for(unsigned mode=0;mode<(bass?2u:1u);++mode){
+        const float (*bands)[2]=mode?bass:guitar;
+        fprintf(f,", \"%s\": [",mode?"eq_bass_bands":"eq_bands");
+        for(unsigned i=0;i<count;++i)fprintf(f,"%s[%g, %.9g, 0]",i?", ":"",bands[i][0],1.0f/bands[i][1]);
+        fputc(']',f);
+    }
+}
+#define FROST_GRAPHIC_EXPORT_BAND(hz,g,k,label) {hz,k},
+#define FROST_GRAPHIC_EXPORT(n,level,instr,range) graphic(f,n,level,instr,range, \
+    (const float[][2]){FROST_GE##n##_GTR(FROST_GRAPHIC_EXPORT_BAND)}, \
+    (const float[][2]){FROST_GE##n##_BASS(FROST_GRAPHIC_EXPORT_BAND)})
 API int export_effects(const char *path)
 {
     FILE *f=fopen(path,"w");unsigned t,p,k,c;
@@ -67,6 +83,20 @@ API int export_effects(const char *path)
         /* NAM: `shaped` cycles once a control in `flat` leaves its [parameter, low, high] (load_budget.h frost_load_nam_mode);
          * `offDsp`: the model and the cab play on the controller, which the DSP's percent does not count. */
         if(t==FROST_NAM)fprintf(f,", \"shaped\": %lu, \"flat\": [[3, 0, 0], [4, 0, 0], [5, 0, 0], [7, 0, 19], [8, 19999, 20000]], \"offDsp\": true",100ul*(unsigned long)frost_load_mode_cost(t,1u));
+        const unsigned peq=frost_peq_count(t);
+        if(peq)fprintf(f,", \"peq_bands\": %u",peq);
+        if(frost_graphic_alias(t)!=t)fprintf(f,", \"alias\": %u",frost_graphic_alias(t));
+        if(t==FROST_CALI_EQ)FROST_GRAPHIC_EXPORT(5,5,6,FROST_GE5_RESPONSE_RANGE);
+        if(t==FROST_BASSEQ){   /* shape 3: a bell whose poles stay the same at every gain */
+            const float (*b)[2]=(const float[][2]){FROST_GE7_BASSEQ(FROST_GRAPHIC_EXPORT_BAND)};
+            fputs(", \"eq_range\": 60, \"eq_level\": 0, \"eq_bands\": [",f);
+            for(k=0;k<7u;++k)fprintf(f,"%s[%g, %.9g, 3]",k?", ":"",b[k][0],1.0f/b[k][1]);
+            fputc(']',f);
+        }
+        if(t==FROST_EQ)FROST_GRAPHIC_EXPORT(3,1,0,36);
+        if(t==FROST_GE9)fputs(", \"eq_range\": 48, \"eq_level\": 0, \"eq_bands\": [[62.5, 1.030634417, 0], [125, 1.030597445, 0], [250, 1.030449563, 0], [500, 1.029858141, 0], [1000, 1.027494163, 0], [2000, 1.01806552, 0], [4000, 0.980783506, 0], [8000, 0.838334074, 0], [16000, 0.707106781, 2]]",f);
+        if(t==FROST_GE5)FROST_GRAPHIC_EXPORT(5,1,0,FROST_GE5_RESPONSE_RANGE);
+        if(t==FROST_GE7)FROST_GRAPHIC_EXPORT(7,1,0,FROST_GE7_RESPONSE_RANGE);
         fprintf(f,", \"params\": [");
         for(p=0;p<e->count;++p){
             const FrostControlParameter *q=&e->p[p];

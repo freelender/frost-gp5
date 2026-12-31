@@ -49,6 +49,8 @@ def package(stage, out, channel, beta_number=1, notes=None):
     """Validate provenance and browser installation before making a release bundle."""
     version = build_version(ROOT, channel, beta_number)
     info = json.loads((stage / 'frost-input.json').read_text(encoding='utf-8'))
+    if info.get('analog_source_experimental'):
+        raise ValueError('Experimental analog DSP stages cannot be packaged as releases')
     if info['release_version'] != version or info.get('channel') != channel:
         raise ValueError('Stage version/channel does not match the requested build')
     if not info.get('media') or info.get('hard_muted') or not info.get('ir_link'):

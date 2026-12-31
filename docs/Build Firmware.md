@@ -628,9 +628,9 @@ or authorize deployment.
 
 ## Experimental GP-5 analog bypass
 
-This is an opt-in review experiment for **exactly** Frost 0.5.1, not a
-regular firmware release or an automatically published beta. The ordinary
-DSP build is unchanged. The audio-processor GPIO route, bounded mute/drain
+The analog route is an opt-in review experiment, not a regular firmware
+release or automatically published beta. The ordinary DSP build has no
+analog routing changes. The audio-processor GPIO route, bounded mute/drain
 state machine, versioned 0x7F54 preference/status command and fail-closed
 lease are in `firmware/dsp/analog_experiment/`. A controller built from
 this tree can still use ordinary digital bypass with an older DSP. It
@@ -648,9 +648,12 @@ and broader hardware qualification are review work before normal
 release/merge. GPIO writes are based on observed GP-5 routing transactions;
 there is no independent electrical sensor for the analog route.
 
-After building a fresh external stage from this checkout using section 6,
-supply the official Frost GP-5 0.5.1 image you already have and the pinned
-Arm toolchain. The following command checks the precise official input
+The old verified binary-patch experiment applies only to the original
+pre-parametric-EQ controller and the exact official Frost 0.5.1 image.
+Do not combine it with the newer EQ-enabled controller. The helper rejects
+that mixed profile. To reproduce the historical experiment, use the
+reviewed pre-EQ experimental source revision and its matching build stage,
+not the current checkout. Supply the official image and the pinned Arm toolchain. The following command checks the precise official input
 hash, stage controller/protocol source and platform pins, extension machine
 code, original call instructions, erased tail, and the exact already-tried
 DSP and DSP-data section hashes. The hardware-confirmed DROP correction is
@@ -679,6 +682,26 @@ extension against controlled original audio/transport stubs:
 ```sh
 python -B tools/verify_analog_experiment.py --elf "$FROST_WORK/analog-audit/extension.elf"
 ```
+
+For the current EQ-enabled source, the review-only
+`--analog-source-experimental` option of `tools/build_native_frost.py`
+uses source symbols and the real receive buffer rather than old binary
+addresses. It requires `--analog-layout-baseline` pointing to the stage
+of an exact matching normal build. It runs the ordinary layout and RAM checks
+and refuses to copy out an experimental firmware image unless the strict
+boot-region comparison passes. The initial source-port trial compiled with
+the same pinned workspace addresses but changed the boot-sensitive function
+layout; **do not flash its intermediate build**. It remains review-only
+pending a layout-preserving integration and hardware validation. No release
+process enables this option.
+
+The EQ-enabled controller migrates the pre-EQ experiment's settings from
+bytes 34–37 to a tagged extension at bytes 50–51, preserving upstream EQ
+bands at bytes 34–49 and old whole-dB gains. A validated legacy EQ protocol
+reply selects a fixed-band projection without overwriting saved precision
+EQ settings. This does not make mixed controller/DSP flash images supported.
+Restore the matching earlier backup before rolling back to the pre-EQ
+experiment, whose old settings reader uses those overlapping bytes.
 
 Host and stubbed-DSP tests are not electrical measurements. The initial
 0.5.1-ANA7 private test build was reported working on one GP-5, including

@@ -72,7 +72,7 @@ class RoutingTests(unittest.TestCase):
         self.assertEqual(self.lib.fx_type(0,0),2)
         self.assertEqual(self.lib.fx_phase(0),2)
         self.assertEqual(self.lib.fx_enabled(0,0),0)
-        self.assertEqual(self.lib.fx_target(0,0,0),1.)
+        self.assertEqual(self.lib.fx_target(0,0,0),0.) # EQ-3 defaults to Guitar mode
         self.assertEqual(self.route(0,[0]*6),0)
         y+=self.process(0,[.1]*127);self.assertEqual(self.lib.fx_phase(0),2)
         y+=self.process(0,[.1]);self.assertEqual(self.lib.fx_phase(0),0)

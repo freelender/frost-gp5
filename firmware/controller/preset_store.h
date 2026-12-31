@@ -223,6 +223,7 @@ static void store_write_cabs(const uint32_t *w,unsigned nam_cab,unsigned ir_cab,
     if(ir)refs[nam]=ir_cab?(uint16_t)(ir_cab-1u):0xffffu;
     if(nam)refs[0]=(uint16_t)nam_cab;
 }
+#include "engine/graphic_eq.h"
 static int store_type_here(unsigned type)
 {unsigned i;for(i=0;i<sizeof(frost_picker_types);++i)if(frost_picker_types[i]==type)return 1;return 0;}
 /* What the last converted record of regular Frost lost: effects this build does not have, and an FCM turned into a NAM. */
@@ -244,7 +245,13 @@ static int store_record_to_words(const uint8_t *rec,uint32_t *w)
             unsigned oc=s[3]<(store_rec_stride(rec)-4u)/4u?s[3]:(store_rec_stride(rec)-4u)/4u;
             float o0,o1,o2;   /* the stored words are float32 bits */
             v.u=oc>0?frost_wire_get32(s+4):0;o0=v.f;v.u=oc>1?frost_wire_get32(s+8):0;o1=v.f;v.u=oc>2?frost_wire_get32(s+12):0;o2=v.f;
-            if(type==FROST_LOWPASS){type=FROST_HLPF;mn=6;mp[0]=20.0f;mp[1]=0.71f;mp[2]=oc>0?o0:8000.0f;mp[3]=oc>1?o1:0.71f;mp[4]=0.0f;mp[5]=oc>2?o2:0.0f;}
+            if(frost_graphic_alias(type)!=type){
+                float old[7];
+                for(j=0;j<oc && j<7u;++j){v.u=frost_wire_get32(s+4+4*j);old[j]=v.f;}
+                mn=frost_graphic_alias_values(mp,old,oc);
+                type=frost_graphic_alias(type);
+            }
+            else if(type==FROST_LOWPASS){type=FROST_HLPF;mn=6;mp[0]=20.0f;mp[1]=0.71f;mp[2]=oc>0?o0:8000.0f;mp[3]=oc>1?o1:0.71f;mp[4]=0.0f;mp[5]=oc>2?o2:0.0f;}
             else if(type==FROST_HLPF && oc<=3u){mn=6;mp[0]=oc>0?o0:80.0f;mp[1]=oc>1?o1:0.71f;mp[2]=18000.0f;mp[3]=0.71f;mp[4]=oc>2?o2:0.0f;mp[5]=mp[4];}
             else if(type==FROST_GAIN && oc<2u){float lin=oc>0?o0:1.0f,db=lin>0.0001f?store_db(lin):-24.0f;if(db<-24.0f)db=-24.0f;else if(db>24.0f)db=24.0f;mn=2;mp[0]=db;mp[1]=0.0f;}
             else if(type==FROST_BOOST){type=FROST_GAIN;mn=2;mp[0]=oc>0?o0:0.0f;mp[1]=oc>1?o1:0.0f;}
@@ -260,8 +267,8 @@ static int store_record_to_words(const uint8_t *rec,uint32_t *w)
         if(type==FROST_NAM && rec[2]<4u)w[FROST_PW_ENABLED+i]=0;
         for(j=0;d && j<d->count && j<FROST_PARAMETERS;++j){
             if(mn){v.f=j<mn?mp[j]:d->dsp[j].initial;if(v.f!=v.f)v.f=d->dsp[j].initial;}
-            else{v.u=j<s[3] && j<(store_rec_stride(rec)-4u)/4u?frost_wire_get32(s+4+4*j):0;
-            if(j>=s[3] || j>=(store_rec_stride(rec)-4u)/4u || v.f!=v.f)v.f=d->dsp[j].initial;}
+            else{const unsigned at=frost_graphic_stored(type,j);v.u=at<s[3] && at<(store_rec_stride(rec)-4u)/4u?frost_wire_get32(s+4+4*at):0;
+            if(at>=s[3] || at>=(store_rec_stride(rec)-4u)/4u || v.f!=v.f)v.f=d->dsp[j].initial;}
             if(v.f<d->dsp[j].minimum)v.f=d->dsp[j].minimum;else if(v.f>d->dsp[j].maximum)v.f=type==FROST_RV6 && j==3u?1.0f:d->dsp[j].maximum;
             if(j<3)w[FROST_PW_PARAMS+3*i+j]=v.u;else w[FROST_PW_IR+(FROST_PARAMETERS-3u)*i+(j-3)]=v.u;
         }
@@ -284,7 +291,7 @@ static void store_words_to_record(const uint32_t *w,const char *name,const uint1
     for(i=0;i<FROST_SLOT_COUNT;++i){
         uint8_t *s=rec+32+store_rec_stride(rec)*i;unsigned type=w[FROST_PW_TYPES+i];const FrostControlEffect *d=type==FROST_EMPTY?0:frost_control_find(type);
         s[0]=(uint8_t)type;s[1]=(uint8_t)w[FROST_PW_ENABLED+i];s[2]=(uint8_t)w[FROST_PW_BYPASS+i];s[3]=(uint8_t)(d?(d->count<(store_rec_stride(rec)-4u)/4u?d->count:(store_rec_stride(rec)-4u)/4u):0);
-        for(j=0;d && j<d->count && j<(store_rec_stride(rec)-4u)/4u;++j)frost_wire_put32(s+4+4*j,j<3?w[FROST_PW_PARAMS+3*i+j]:w[FROST_PW_IR+(FROST_PARAMETERS-3u)*i+(j-3)]);
+        for(j=0;d && j<d->count && j<(store_rec_stride(rec)-4u)/4u;++j)frost_wire_put32(s+4+4*frost_graphic_stored(type,j),j<3?w[FROST_PW_PARAMS+3*i+j]:w[FROST_PW_IR+(FROST_PARAMETERS-3u)*i+(j-3)]);
     }
     for(i=0;i<2u;++i){rec[store_rec_refs(rec)+2*i]=(uint8_t)ir_refs[i];rec[store_rec_refs(rec)+1+2*i]=(uint8_t)(ir_refs[i]>>8);}
     frost_wire_put32(rec+FROST_PST_BYTES-4u,store_crc_ram(rec,FROST_PST_BYTES-4u));

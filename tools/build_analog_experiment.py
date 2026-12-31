@@ -50,6 +50,11 @@ def require(ok, message):
         raise ValueError(message)
 
 
+def require_legacy_eq_header(header):
+    require(b"FROST_GLOBAL_EQ_VERSION" not in header,
+            "The pinned 0.5.1 analog DSP cannot be paired with the newer EQ controller; use the original reviewed experiment revision")
+
+
 def sha(data):
     return hashlib.sha256(data).hexdigest()
 
@@ -160,6 +165,9 @@ def main():
                 staged.read_bytes() == source.read_bytes() and
                 info["inputs"].get(name) == expected,
                 f"Stage or source DROP implementation differs from tested correction: {name}")
+    # This pinned binary understands only global EQ v1 and the earlier effect
+    # catalog. A new EQ controller is not a compatible companion image.
+    require_legacy_eq_header((stage / "firmwares/frost/nds32/firmware/protocol/global_wire.h").read_bytes())
     protocol = ROOT / "firmware/protocol/analog_wire.h"
     require(protocol.read_bytes() == (stage / "firmwares/frost/nds32/firmware/protocol/analog_wire.h").read_bytes()
             and info["inputs"].get("firmware/protocol/analog_wire.h") == sha(protocol.read_bytes()),

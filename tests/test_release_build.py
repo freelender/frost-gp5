@@ -81,6 +81,17 @@ class ReleaseBuildTests(unittest.TestCase):
         with patch.object(release, 'ROOT', self.root), self.assertRaisesRegex(ValueError, 'Bluetooth audio'):
             release.package(stage, self.root / 'build/frost-7.8.9', 'release')
 
+    def test_package_rejects_source_analog_before_output(self):
+        stage = self.work / 'experiment'
+        stage.mkdir()
+        (stage / 'frost-input.json').write_text(json.dumps(
+            {'analog_source_experimental': True}))
+        out = self.root / 'build/frost-7.8.9'
+        with patch.object(release, 'ROOT', self.root):
+            with self.assertRaisesRegex(ValueError, 'cannot be packaged'):
+                release.package(stage, out, 'release')
+        self.assertFalse(out.exists())
+
     def test_cleanup_preserves_bundles_and_can_explicitly_archive_them(self):
         bundle = self.root / 'build/frost-7.8.9'
         bundle.mkdir(parents=True)

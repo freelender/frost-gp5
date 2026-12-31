@@ -1,0 +1,7 @@
+{
+  "id": "parametric_eq",
+  "name": "3-Band Parametric EQ",
+  "status": "implemented",
+  "source": "parametric_eq.c",
+  "hardware_qualified": false
+}

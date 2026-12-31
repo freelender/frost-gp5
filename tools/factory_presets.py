@@ -33,6 +33,8 @@ def build_bank(output, header=None):
             values.update(block['params'])
             if type_id in (19,20) and values['MIX']>(40 if type_id==20 else 25):raise ValueError('reverb level is too high')   # SPRING: 40 is about as loud as 12 was until 2026-12-28
             record[offset:offset+4]=bytes([type_id,1,0,len(params)])
+            if type_id in (2,31,116):   # presets keep the bands first (engine/graphic_eq.h frost_graphic_stored)
+                first=2 if type_id==2 else 1;params=params[first:]+params[first-1::-1]
             for i,p in enumerate(params):
                 value=values[p['name']]
                 if not isinstance(value,int) or not p['min']<=value<=p['max']:raise ValueError('invalid knob '+p['name'])

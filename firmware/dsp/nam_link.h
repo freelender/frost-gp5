@@ -63,9 +63,15 @@ void frost_nam_spi_init(void)
     REG(FROST_IRL_SPI1+0x04u)=0x000CC110u;REG(FROST_IRL_SPI1+0x10u)=0x000003EAu;
     REG(FROST_IRL_SPI1+0x08u)=FROST_NAM_BYTES;REG(FROST_IRL_SPI1+0x04u)=0x000CC110u;
 }
+#ifdef FROST_ANALOG_SOURCE_EXPERIMENT
+static void frost_ana_inhibit(void);
+#endif
 void frost_nam_spi_quiet(void);
 void frost_nam_spi_quiet(void)
 {
+#ifdef FROST_ANALOG_SOURCE_EXPERIMENT
+    frost_ana_inhibit(); /* also catches link resync and terminal quiet */
+#endif
     REG(FROST_IRL_DMA0+0x100u)&=~1u;REG(FROST_IRL_DMA0+0x120u)&=~1u;
     REG(FROST_IRL_DMA0+0x28u)=0xFFu;REG(FROST_IRL_SPI1+0x04u)=0x00021000u;
 }
@@ -132,6 +138,9 @@ void frost_irl_init(void);
 void frost_irl_init(void)
 {
     FrostIrlState *s=FROST_IRL;unsigned i;
+#ifdef FROST_ANALOG_SOURCE_EXPERIMENT
+    for(i=0;i<6u;++i)frost_nam_free[i]=0u;
+#endif
     for(i=0;i<sizeof *s/4u;++i)((volatile uint32_t *)s)[i]=0;
     s->hold=FROST_NAM_HOLD;for(i=0;i<128u;++i)s->hold[i]=0.0f;
     for(i=0;i<64u;++i)FROST_MEDIA_RECORD[i]=FROST_MEDIA_PLAY[i]=0;

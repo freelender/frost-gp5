@@ -69,7 +69,7 @@ class PedalboardTests(unittest.TestCase):
   c.ge_ana_mock(1,1);self.settle();self.assertEqual(c.ge_bypass_status(),3)
   self.assertEqual(sum(self.states()),0)
  def test_home_mode_persists_and_old_home_field_is_compatible(self):
-  c=self.c;self.all_off();self.mode();self.assertEqual(c.ge_bypass_glb_byte(36),1);self.assertEqual(c.ge_bypass_glb_byte(9),0)
+  c=self.c;self.all_off();self.mode();self.assertEqual(c.ge_bypass_glb_byte(51)&4,4);self.assertEqual(c.ge_bypass_glb_byte(9),0)
   c.ge_reboot();self.settle();self.assertEqual(c.ge_view(),BOARD);self.assertEqual(c.ge_board_mode(),1);self.assertEqual(c.ge_home_label(),b'PEDALBOARD')
   # no volatile manual bypass restored; boot preset may contain effects
   self.assertEqual(c.ge_midi_bypass(),0);self.assertEqual(c.ge_board_auto(),not any(self.states()))

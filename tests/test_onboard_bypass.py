@@ -66,7 +66,7 @@ class OnboardBypassTests(unittest.TestCase):
   c.ge_foot();self.settle();self.assert_digital()
   c.ge_midi(11,176,0,0);self.settle();self.assert_off()
  def test_mode_saves_and_bypass_never_starts_engaged(self):
-  c=self.c;self.mode(analog=True);self.assertEqual(c.ge_bypass_glb_byte(35),1)
+  c=self.c;self.mode(analog=True);self.assertEqual(c.ge_bypass_glb_byte(51)&2,2)
   self.assertEqual(c.ge_bypass_glb_byte(21),0);self.assertEqual(c.ge_bypass_glb_byte(29),0)
   c.ge_foot();self.settle();c.ge_reboot();self.settle()
   self.assertEqual(c.ge_ctl_mode(),3);self.assertEqual(c.ge_ana_pref(),1);self.assert_off()

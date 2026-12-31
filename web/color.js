@@ -3,11 +3,11 @@
 // enclosure in the category's colour, always the same knob, white labels, a small red LED, a pictogram in the middle
 // (color_icons.js) and the name at the bottom left. live.js lays the working controls over them (colorKit, cabKit).
 // Units are millimetres: an enclosure is 48, 66 or 99 mm wide and 117.5 mm tall.
-import { ICONS } from './color_icons.js?v=1.21.22';
+import { ICONS } from './color_icons.js?v=1.21.24';
 
 const dark = () => typeof document !== 'undefined' && document.documentElement?.dataset?.palette === 'dark';   // Skin · Color Dark
 // Keep the pictures on the same version as the editor; Pages staging fingerprints this literal along with module and CSS URLs.
-const IMGV = '?v=1.21.22', pic = n => `gear/color/${n}.webp${IMGV}`, boxPic = n => `gear/color/${dark() ? 'dark/' : ''}${n}.webp${IMGV}`;
+const IMGV = '?v=1.21.24', pic = n => `gear/color/${n}.webp${IMGV}`, boxPic = n => `gear/color/${dark() ? 'dark/' : ''}${n}.webp${IMGV}`;
 /** The pedals of the Color skins (data-gear="color"). */
 export const isColor = () => typeof document !== 'undefined' && document.documentElement?.dataset?.gear === 'color';
 // widths: S one knob, N most effects, W many controls, XS a free place
@@ -33,9 +33,17 @@ export const stepped = p => !!p?.labels && p.labels.length > 2 && (p.labels.ever
 const onOff = p => /^off$/i.test(p.labels[0]) && /^on$/i.test(p.labels[1]);
 /** A long list of named choices (CLEARCOAT's 17 rooms): picked on a screen at the top of the pedal, like the cabinet's IR. */
 const screenPick = eff => (eff?.params || []).findIndex(p => p.labels?.length > 8 && !p.labels.every(l => String(l).length <= 2));
+export function graphicLayout(params) {
+  const sliders = [], toggles = [];
+  params.forEach((p, i) => {
+    if (p.labels) toggles.push(i);
+    else sliders.push(i);
+  });
+  return { knobs: [], toggles, rest: [], sliders };
+}
 export function colorLayout(eff, graphicEq) {
   const params = eff?.params || [];
-  if (graphicEq) return { knobs: [], toggles: [], rest: [], sliders: params.map((p, i) => i), size: 'W', display: -1 };
+  if (graphicEq) return { ...graphicLayout(params), size: 'W', display: -1 };
   if (eff?.short === 'IR') return { knobs: [0, 1, 2], toggles: [], rest: [], sliders: [], size: 'N', display: -1 };
   const knobs = [], toggles = [], rest = [], selectors = [], display = displayParam(eff), pick = display < 0 && eff?.short !== 'NAM' ? screenPick(eff) : -1;
   // a pedal with a screen has room for three switches in a row (the delay: HOLD, TAIL, FOOT)
@@ -163,11 +171,11 @@ export const colorKnobHtml = () => `<img class="knob-cast" src="${pic('knob-shad
 // The paint of each category ("Nordic Studio": OVERDRIVE ochre, DISTORTION muted orange, DELAY eucalyptus, REVERB slate violet,
 // MODULATION bright coral, DYNAMICS steel blue, UTILITY titanium, AMP obsidian, PITCH moss; tools/make_color_pedals.py PAINT)
 // and the ink printed on it: dark charcoal on the light ochre, white on the others.
-export const PAINT_LIGHT = ['#D9A74A', '#C47445', '#4E8076', '#6B6E9C', '#E76B55', '#4A6B82', '#8C969E', '#2C3034', '#8A9A5B'];
+export const PAINT_LIGHT = ['#D9A74A', '#C47445', '#4E8076', '#6B6E9C', '#E76B55', '#4A6B82', '#8C969E', '#2C3034', '#8A9A5B', '#4E7F9C'];
 // "Dark Mode Pedalboard" (Skin · Color Dark, tools/make_color_pedals.py PAINT_DARK): the same hue as PAINT_LIGHT for every
 // category, a pedal keeps its identity between the skins, only value and saturation change (the amp stays obsidian, a shade
 // deeper; the utility titanium stays light enough to stand off the floor). Ink as in the light skin.
-export const PAINT_DARK = ['#D29A35', '#A8463D', '#2F8778', '#6063AA', '#C9644F', '#3F6F96', '#7C8893', '#1B1D21', '#86983A'];
+export const PAINT_DARK = ['#D29A35', '#A8463D', '#2F8778', '#6063AA', '#C9644F', '#3F6F96', '#7C8893', '#1B1D21', '#86983A', '#437EB1'];
 export const paint = () => (dark() ? PAINT_DARK : PAINT_LIGHT);
 export const PAINT = PAINT_LIGHT;
 export const inkOf = () => '#fff';   // white ink on every paint (the ochre had dark charcoal until 2026-12-05: cat 0 -> dark() ? '#181A1F' : '#1E2224')
@@ -240,7 +248,7 @@ function tallDisplay(D) {
   return [0, 1, 2].flatMap(j => [0, 1, 2].map(i => [(x[i + 1] - x[i] + (i < 2 ? o : 0)).toFixed(2), (y[j + 1] - y[j] + (j < 2 ? o : 0)).toFixed(2), i, j])).map(([w, h, i, j]) => `<svg x="${x[i].toFixed(2)}" y="${y[j].toFixed(2)}" width="${w}" height="${h}" viewBox="${X[i]} ${Y[j]} ${X[i + 1] - X[i]} ${Y[j + 1] - Y[j]}" preserveAspectRatio="none" style="overflow:hidden;width:${w}px;height:${h}px;max-width:none;filter:none"><image href="${src}" width="${PW}" height="${PH}"/></svg>`).join('');
 }
 export function colorPedal(eff, color, on, bare, lay) {
-  const F = colorFace(lay), W = F.W, cat = Math.max(0, Math.min(8, eff.category | 0)); INK = inkOf(cat); const wide = lay.size === 'W', T = CTOP;
+  const F = colorFace(lay), W = F.W, cat = Math.max(0, Math.min(8, (eff.category === 9 ? 5 : eff.category) | 0)); INK = inkOf(cat); const wide = lay.size === 'W', T = CTOP;
   const S = lay.size === 'S', box = wide ? ['boxw', 115.22] : S ? ['boxs', 64.22] : ['box', 82.27];   // the pictures: 9.53 px per mm, the body 8.08 mm in
   // the enclosure without its side jacks: the picture is clipped to the body (0..W mm), the jacks stick out past it
   const by = T - 0.94;
@@ -369,5 +377,5 @@ export const effectColor = (catalog, cat) => (isColor() && paint()[cat] ? paint(
 /** The tiles of the GP-5's own screen, one per category (sampled from its chain view: OVERDRIVE gold, DISTORTION orange,
  *  DELAY cyan, REVERB violet, MODULATION pink, DYNAMICS blue, UTILITY / CAB steel, AMP / NAM red, PITCH lime): the Poster
  *  skins' chain squares in the preset list. */
-export const SCREEN_COLORS = ['#FFAE1F', '#FF6A2B', '#1FD6C2', '#9C7BFF', '#F25CCB', '#3D8EFF', '#A9B6CC', '#FF4545', '#B8DC2E'];   // firmware slot_editor.h frost_screen_rgb
+export const SCREEN_COLORS = ['#FFAE1F', '#FF6A2B', '#1FD6C2', '#9C7BFF', '#F25CCB', '#3D8EFF', '#A9B6CC', '#FF4545', '#B8DC2E', '#52A9EC'];   // firmware slot_editor.h frost_screen_rgb
 export const chainColor = (catalog, cat) => (isPoster() && SCREEN_COLORS[cat] ? SCREEN_COLORS[cat] : effectColor(catalog, cat));

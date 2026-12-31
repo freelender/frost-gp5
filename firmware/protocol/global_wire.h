@@ -15,11 +15,46 @@
  * mode is stored and reported; every effect is mono today, so mono and stereo
  * output the same signal on both outputs. */
 /* Independent global output EQ: same 28/32-byte frame sizes. Request v1,
- * token, GET/SET, signed whole-dB BASS/MIDDLE/TREBLE (-12..12). Reply v1,
- * token,status,actual bands,0. Independent of presets and processing bypass. */
+ * token, GET/SET, signed whole-dB BASS/MIDDLE/TREBLE (-12..12).
+ * Version 2 replaces each gain word with a packed band, keeping frame
+ * sizes unchanged. Version 3 adds three signed tenths-of-a-dB gains in
+ * request bytes 13–15 and reply bytes 28–30. The low operation byte and
+ * the v2 band words retain their layout. */
 #define FROST_GLOBAL_EQ_COMMAND 0x7f50u
 #define FROST_GLOBAL_EQ_MIN (-12)
 #define FROST_GLOBAL_EQ_MAX 12
+#define FROST_GLOBAL_EQ_GAIN_MIN (-120)
+#define FROST_GLOBAL_EQ_GAIN_MAX 120
+#define FROST_GLOBAL_EQ_VERSION 3u
+enum { FROST_GLOBAL_EQ_BELL, FROST_GLOBAL_EQ_LOW, FROST_GLOBAL_EQ_HIGH };
+typedef struct {uint16_t hz,q;int8_t gain_ddb;uint8_t shape;} FrostGlobalEqBand;
+
+static inline FrostGlobalEqBand frost_global_eq_default(unsigned i)
+{
+    static const uint16_t hz[]={250,791,2500};
+    static const uint8_t shape[]={FROST_GLOBAL_EQ_LOW,FROST_GLOBAL_EQ_BELL,FROST_GLOBAL_EQ_HIGH};
+    FrostGlobalEqBand band={hz[i],71,0,shape[i]};
+    return band;
+}
+
+/* Bits 0–14 Hz, 15–24 Q × 100, 25–29 gain + 12, 30–31 shape. */
+static inline uint32_t frost_global_eq_pack(FrostGlobalEqBand band)
+{
+    return (uint32_t)band.hz | ((uint32_t)band.q<<15) |
+           ((uint32_t)(band.gain_ddb/10-FROST_GLOBAL_EQ_MIN)<<25) | ((uint32_t)band.shape<<30);
+}
+static inline int frost_global_eq_unpack(uint32_t word,FrostGlobalEqBand *out)
+{
+    const int db=(int)((word>>25)&31u)+FROST_GLOBAL_EQ_MIN;
+    if(db>FROST_GLOBAL_EQ_MAX)return 0;
+    FrostGlobalEqBand band={(uint16_t)(word&32767u),(uint16_t)((word>>15)&1023u),
+                            (int8_t)(db*10),(uint8_t)(word>>30)};
+    if(band.hz<20u || band.hz>18000u || band.q<25u || band.q>1000u ||
+       band.shape>FROST_GLOBAL_EQ_HIGH)return 0;
+    *out=band;return 1;
+}
+static inline int frost_global_eq_gain_valid(int gain)
+{return gain>=FROST_GLOBAL_EQ_GAIN_MIN && gain<=FROST_GLOBAL_EQ_GAIN_MAX;}
 #define FROST_GLOBAL_COMMAND 0x7f4au
 #define FROST_GLOBAL_REQUEST_BYTES 28u
 #define FROST_GLOBAL_REPLY_BYTES 32u

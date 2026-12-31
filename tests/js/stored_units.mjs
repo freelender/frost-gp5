@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import { storedToHuman, storedValuesToHuman, STORED_TABLE, GATE_KNOB } from '../../web/stored_units.js?v=1.21.22';
-import { buildPresetRecord, readPresetRecord } from '../../web/demo_store.js?v=1.21.22';
+import { storedToHuman, storedValuesToHuman, STORED_TABLE, GATE_KNOB } from '../../web/stored_units.js?v=1.21.24';
+import { buildPresetRecord, readPresetRecord } from '../../web/demo_store.js?v=1.21.24';
 const cat = JSON.parse(await fs.readFile(new URL('../../web/effects.json', import.meta.url), 'utf8'));
 const f = Math.fround;
 
 // Every effect type 0..83 is covered and agrees with the catalog exported from the firmware.
-assert.equal(STORED_TABLE.length, 117);
+assert.equal(STORED_TABLE.length, 123);
 assert.equal(Object.keys(cat.effects).length, 117);
 for (let t = 0; t < 117; t++) {
   const ps = cat.effects[t].params;
@@ -56,3 +56,11 @@ const raw = buildPresetRecord('T', { types, enabled: types.map(() => 1), values:
 assert.equal(readPresetRecord(raw).values[4][0], 0);
 assert.ok(Math.abs(readPresetRecord(raw, { floats: true }).values[4][0] - 0.42) < 1e-6);
 console.log('stored units ok');
+
+assert.equal(storedToHuman(2, 2, 10 ** (6 / 20), true), 60);
+assert.equal(storedToHuman(2, 1, -6, true), -60);
+assert.equal(storedToHuman(2, 0, 1, true), 1);
+assert.equal(storedToHuman(118, 0, 1, true), 1);
+assert.equal(storedToHuman(119, 1, -6, true), -60);
+// ROTARY's TURBO (48 kHz firmware) keeps its own position.
+assert.deepEqual([0, 1, 2].map(v => storedToHuman(52, 0, v)), [0, 1, 2]);
