@@ -28,7 +28,8 @@ class AudioPathTests(unittest.TestCase):
 #include "tests/slot_protocol_host.c"
 #define GP5_FIRMWARE 1
 #define ADMA 0x40030000u
-static uint32_t ST[32],clock_value,pending;
+#define LEVEL_GLIDE 4096
+static uint32_t ST[32],clock_value,pending,dsp_quiet;
 static unsigned ir_calls,reset_calls;
 __attribute__((no_instrument_function)) void __cyg_profile_func_enter(void *function,void *caller)
 {(void)caller;/* 31a: FFT replay steps return precomputed outputs; not kernel evaluations. */

@@ -26,11 +26,25 @@ uint32_t gp5_ms(void)
 }
 uint32_t ct_rec[64];
 static uint32_t ct_play;
+/* As the driver with record_from "control": a block the firmware does not hand over is silent. */
+static unsigned ct_given;
+void gp5_usb_audio_record(const int32_t *left, const int32_t *right)
+{
+    unsigned i;
+    for (i = 0; i < 64; ++i) {
+        ct_rec[i] = (uint32_t)left[i] >> 16 | ((uint32_t)right[i] & 0xffff0000u);
+    }
+    ct_given = 1;
+}
 void usb_audio_link_block(const int32_t *in, int32_t *out, uint32_t t)
 {
     unsigned i;
+    (void)in;
     (void)t;
-    memcpy(ct_rec, in, 256);
+    if (!ct_given) {
+        memset(ct_rec, 0, sizeof ct_rec);
+    }
+    ct_given = 0;
     for (i = 0; i < 64; ++i) {
         out[200 + i] = (int32_t)(ct_play + i);
     }

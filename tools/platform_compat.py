@@ -25,6 +25,12 @@ def patch_audio_link(text):
     if text.count(old)!=1:raise ValueError('Pinned audio-link IRQ definition mismatch')
     return text.replace(old,'void gp5_platform_link_irq(void)\n{')
 
+def patch_tuner(text):
+    # The platform's stack check knows functions by name only: with the tuner's 512-byte text() it
+    # would count that much for Frost's own text() too.
+    if text.count('static void text(')!=1 or text.count(' text(')!=5:raise ValueError('Pinned tuner text mismatch')
+    return text.replace(' text(',' tuner_text(')
+
 def patch_main(text,controller):
     if controller not in ('generic','diagnostic'):raise ValueError('Unknown controller profile')
     # Keep Frost's confirmed RGB565 packing, logo and panel setup together.
@@ -70,20 +76,20 @@ def patch_main(text,controller):
         raise ValueError('Pinned controller transport mismatch')
     transport='#include "'+('slot_transport.inc' if controller=='generic' else 'transport.inc')+'"\n'
     if controller=='generic':
-        transport+='''if (!audio_on && fw_editor_ready()) {
+        transport+='''if (!audio_on && dsp_ctl_step == DSP_CTL_DONE && fw_editor_ready()) {
             audio_on = 1;
             if (gp5_link_running()) gp5_log("sound on (audio link: %u exchanges, %u lost)", (unsigned)gp5_link_blocks, (unsigned)gp5_link_lost);
             else gp5_log("sound on");
         }
 '''
     else:
-        transport+='''if (!audio_on && (fx_startup_acked & fx_all) == fx_all) {
+        transport+='''if (!audio_on && dsp_ctl_step == DSP_CTL_DONE && (fx_startup_acked & fx_all) == fx_all) {
             audio_on = 1;
             if (gp5_link_running()) gp5_log("sound on (audio link: %u exchanges, %u lost)", (unsigned)gp5_link_blocks, (unsigned)gp5_link_lost);
             else gp5_log("sound on");
         }
 '''
-    transport+='''if (!audio_on && (int32_t)(gp5_ms() - audio_wait) >= 0) {
+    transport+='''if (!audio_on && dsp_ctl_step == DSP_CTL_DONE && (int32_t)(gp5_ms() - audio_wait) >= 0) {
             audio_on = 1;
             gp5_log("sound on after %u ms: the firmware still had settings to send", (unsigned)AUDIO_WAIT_MS);
         }

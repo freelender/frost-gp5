@@ -71,6 +71,9 @@ class PlatformCompatTests(unittest.TestCase):
             self.assertEqual(s.count('#include "bank_host.inc"'),int(profile=='generic'))
             self.assertIn('else fw_foot_up();',s)
             self.assertIn('fw_para_up();',s)
+            # Muted until the DSP is up: before that audio_wait is 0 and would be over at once.
+            for line in s.splitlines():
+                if 'if (!audio_on &&' in line:self.assertIn('dsp_ctl_step == DSP_CTL_DONE',line)
     def test_frost_link_keeps_platform_spi_driver_off(self):
         from platform_compat import patch_audio
         patched=patch_audio((self.platform/'platform/dsp/audio.h').read_text())

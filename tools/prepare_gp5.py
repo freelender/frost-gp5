@@ -63,7 +63,7 @@ def stage(platform,destination,controller='generic',bank=None,audio_input='synth
         captures=decode_bank(payload);bank_header=header(captures)
         bank_info=dict(sha256=hashlib.sha256(payload).hexdigest(),entries=len(captures),
             generated_header_sha256=hashlib.sha256(bank_header).hexdigest())
-    from platform_compat import patch_main,patch_responder,patch_dsp_link,validate_stack_layout,patch_audio,patch_flash,patch_ir_link,patch_slot_editor,patch_audio_link
+    from platform_compat import patch_main,patch_responder,patch_dsp_link,validate_stack_layout,patch_audio,patch_flash,patch_ir_link,patch_slot_editor,patch_audio_link,patch_tuner
     flash_driver=patch_flash((platform/'platform/nds32/hal/flash.c').read_text()) if controller=='generic' else None
     controller_main=patch_main((platform/'platform/nds32/main.c').read_text(),controller)
     if ir_link:controller_main=patch_ir_link(controller_main,(platform/'platform/nds32/start/irq.c').read_text(),(platform/'platform/nds32/start/app.ld').read_text())
@@ -77,6 +77,8 @@ def stage(platform,destination,controller='generic',bank=None,audio_input='synth
     if ir_link:
         audio_link=destination/'platform/nds32/audio_link.c'
         audio_link.write_text(patch_audio_link(audio_link.read_text()))
+    tuner=destination/'platform/nds32/gp5_tuner.c'
+    tuner.write_text(patch_tuner(tuner.read_text()))
     for p in destination.rglob('*.sh'):p.write_bytes(p.read_bytes().replace(b'\r\n',b'\n'))
     fw=destination/'firmwares/frost';dsp=fw/'dsp';dsp.mkdir(parents=True)
     for name in ('firmware.h','overlay_plan.h','global_eq.h','recall_gate.h','fault_recovery.h','output.h','input.h','link_rx.h','link_rx.inc','link_crc.h','control_service.inc','stack_watch.h','stack_boot.inc','timing_watch.h','link_tx.h','link_tx.inc','link_tx_platform.inc','line_output.h','fault_report.inc','flash_probe.h','ir_files.h','media_audio.h'):

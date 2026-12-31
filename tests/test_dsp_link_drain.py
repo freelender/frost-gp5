@@ -31,6 +31,7 @@ static uint32_t ms;
 static int gie=1;static uint8_t pre_bytes[64];static unsigned pre_n;
 static void run_preempt(void);
 uint32_t gp5_ms(void){return ms;}
+void gp5_log_dsp(const uint8_t *text,unsigned len){(void)text;(void)len;}
 void gp5_gpio_uart0_pins(void){}
 int gp5_uart0_init(uint32_t b,uint32_t c){(void)b;(void)c;return 1;}
 void gp5_uart0_rx_fifo_clear(void){fifo_n=0;}

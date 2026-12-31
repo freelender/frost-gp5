@@ -210,12 +210,13 @@ static void eq_view_draw(const FrostEqViewBand *bands,
     /* Equal x steps multiply frequency by a constant ratio. */
     const float ratio = eq_view_gain(frost_controller_log2(last_hz / first_hz) * 0.69314718f /
                                      (float)(EQ_VIEW_RIGHT - EQ_VIEW_LEFT));
-    float gain_grid[2u * EQ_VIEW_HALF_HEIGHT];
+    /* Off the controller's 4 KB stack; only the main loop draws. */
+    static float gain_grid[2u * EQ_VIEW_HALF_HEIGHT];
+    static uint8_t combined[EQ_VIEW_RIGHT - EQ_VIEW_LEFT + 1];
     eq_view_gain_grid(gain_grid, range);
     const int baseline = eq_view_power_y(level, gain_grid);
     int centres[9];
     int label_end = 0;
-    uint8_t combined[EQ_VIEW_RIGHT - EQ_VIEW_LEFT + 1];
     for (unsigned i = 0; i < count; ++i) {
         centres[i] = eq_view_x(bands[i].hz, first_hz, last_hz);
     }

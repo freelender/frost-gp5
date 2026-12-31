@@ -26,7 +26,8 @@ SWAPPED = {"process_frame": ("irl_work", "irl_find"),
            "mix_block": ("irl_spis_start", "irl_spis_done")}
 HOT = tuple(name for old in HOT_CODE for name in SWAPPED.get(old, (old,)))
 # The names that must end up there: the rest are the other native image's, or go into their callers.
-HOT_PRESENT = ("gp5_link_irq", "irl_work", "frost_native_unpack20*", "nam_conv*", "cabq_run*", "usb_audio_link_block")
+HOT_PRESENT = ("gp5_link_irq", "irl_work", "frost_native_unpack20*", "nam_conv*", "cabq_run*",
+               "gp5_usb_audio_record", "usb_audio_link_block")
 FILES = 0x13F000, 0x160000               # firmware/controller/flash_files.h
 STORE = 0x060000, 0x13C000               # captures, firmware/native_nam/nds32/storage.h
 CHECK_MEMORY_MB = 700
