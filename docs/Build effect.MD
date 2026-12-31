@@ -27,7 +27,9 @@ perform the source changes below and build a new image.
 
 ## 2. Write the DSP function
 
-Create `effects/trim/` with these two files.
+Create `effects/trim/` with these two files. They follow the project's C style
+(see [CONTRIBUTING.md](../CONTRIBUTING.md#c-style)); format your own C files
+with `python tools/check_format.py --fix <files>`.
 
 ### effects/trim/trim.h
 
@@ -49,8 +51,12 @@ float frost_trim_sample(float input, float level);
 
 FROST_HOT float frost_trim_sample(float input, float level)
 {
-    if (level < 0.0f) level = 0.0f;
-    if (level > 100.0f) level = 100.0f;
+    if (level < 0.0f) {
+        level = 0.0f;
+    }
+    if (level > 100.0f) {
+        level = 100.0f;
+    }
     return input * (level * 0.01f);
 }
 ```
@@ -132,8 +138,8 @@ Append TRIM to the end of `FROST_LIBRARY_MODELS(M)`. Add a continuation
 backslash to the former final row, so the last two rows are:
 
 ```c
-    M(FROST_5150,"5150","EVH 5150 HEAD",FROST_LIB_5150,FROST_CATEGORY_AMP) \
-    M(FROST_TRIM,"TRIM","LEVEL TRIM",FROST_LIB_TRIM,FROST_CATEGORY_UTILITY)
+    M(FROST_5150, "5150", "EVH 5150 HEAD", FROST_LIB_5150, FROST_CATEGORY_AMP)                     \
+    M(FROST_TRIM, "TRIM", "LEVEL TRIM", FROST_LIB_TRIM, FROST_CATEGORY_UTILITY)
 ```
 
 This shared table supplies parameter metadata, controller controls and
@@ -157,8 +163,8 @@ void frost_trim_state_reset(FrostEffectState *state)
     (void)state;
 }
 
-FROST_HOT float frost_trim_state_sample(FrostEffectState *state,
-                                      float input, const float *parameters)
+FROST_HOT float
+frost_trim_state_sample(FrostEffectState *state, float input, const float *parameters)
 {
     (void)state;
     return frost_trim_sample(input, parameters[0]);
@@ -199,16 +205,16 @@ In `engine/control_catalog.h`, insert `FROST_TRIM` in the Utility/Cab section
 of `frost_picker_types`, for example before `FROST_EMPTY`:
 
 ```c
-FROST_GAIN,FROST_GATE,FROST_EQ,FROST_IR,FROST_TRIM,FROST_EMPTY,
-FROST_HLPF,FROST_LOWPASS,FROST_ACOUSTIC,
+FROST_GAIN, FROST_GATE, FROST_EQ, FROST_IR, FROST_TRIM, FROST_EMPTY,
+FROST_HLPF, FROST_LOWPASS, FROST_ACOUSTIC,
 ```
 
 Category boundaries are cumulative offsets. With the current picker, adding
-one Utility entry changes `{0,7,11,15,18,29,35,43,51,53}` to:
+one Utility entry changes `{0, 7, 11, 15, 18, 29, 35, 43, 51, 53}` to:
 
 ```c
-static const unsigned char frost_picker_start[FROST_CATEGORIES+1] =
-    {0,7,11,15,18,29,35,44,52,54};
+static const unsigned char frost_picker_start[FROST_CATEGORIES + 1] = {
+    0, 7, 11, 15, 18, 29, 35, 44, 52, 54};
 ```
 
 Recalculate if the table has changed since this tutorial. Keep every effect

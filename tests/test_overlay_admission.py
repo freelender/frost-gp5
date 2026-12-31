@@ -13,12 +13,12 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from overlay_layout import Layout, define   # noqa: E402
+from overlay_layout import EQ_ALIASES, EQ_MODULE, Layout, define   # noqa: E402
 SOURCE = (Path(__file__).resolve().parents[1] / "firmware/dsp/firmware.h").read_text(encoding="utf-8")
 BASS = 66   # effects/bass: its module also holds BASSAMP, SUBOCT and BASSWAH (85..87)
 VOICE = 89   # effects/voice: DEESS's module also holds EXCITER (90)
 FILTRAMP, FORMANT = 98, 108   # 2026-12-16: FORMANT has its own module (row 81), no longer FILTRAMP's
-POOL, POOL2 = (int(re.search(r"#define %s (\d+)u" % name, SOURCE).group(1)) for name in ("FROST_OVL_POOL", "FROST_OVL_POOL2"))
+POOL, POOL2 = (int(re.search(r"#define %s[\s\\]+(\d+)u" % name, SOURCE).group(1)) for name in ("FROST_OVL_POOL", "FROST_OVL_POOL2"))
 
 
 def _type_ids():
@@ -41,8 +41,8 @@ def _type_ids():
 _METADATA = (Path(__file__).resolve().parents[1] / "engine/metadata.h").read_text(encoding="utf-8")
 _IDS = _type_ids()
 ANTDLY = _IDS["FROST_ANTDLY"]
-DELAYS = {_IDS[n] for n in re.findall(r"FROST_\w+", re.search(r"case (FROST_DELAY:[^;]*)return FROST_WORKSPACE_DELAY;", _METADATA).group(1))}
-PARTNERS = {_IDS[n] for n in re.findall(r"type==(FROST_\w+)", re.search(r"frost_antdly_partner_ok\(unsigned type\)\s*\{([^}]*)\}", _METADATA).group(1))}
+DELAYS = {_IDS[n] for n in re.findall(r"FROST_\w+", re.search(r"case\s+(FROST_DELAY:[^;]*)return\s+FROST_WORKSPACE_DELAY;", _METADATA).group(1))}
+PARTNERS = {_IDS[n] for n in re.findall(r"type\s*==\s*(FROST_\w+)", re.search(r"frost_antdly_partner_ok\(unsigned type\)\s*\{([^}]*)\}", _METADATA).group(1))}
 
 
 def antdly_ok(route):
@@ -56,12 +56,12 @@ def antdly_ok(route):
     return state < 3
 
 
-TAILS = {_IDS[n] for n in re.findall(r"type==(FROST_\w+)", re.search(r"frost_ring_tail_ok\(unsigned type\)\s*\{([^}]*)\}", _METADATA).group(1))}
-OWNERS = PARTNERS | {_IDS[n] for n in re.findall(r"type==(FROST_\w+)", re.search(r"frost_ring_owner_ok\(unsigned type\)\s*\{([^}]*)\}", _METADATA).group(1))}
+TAILS = {_IDS[n] for n in re.findall(r"type\s*==\s*(FROST_\w+)", re.search(r"frost_ring_tail_ok\(unsigned type\)\s*\{([^}]*)\}", _METADATA).group(1))}
+OWNERS = PARTNERS | {_IDS[n] for n in re.findall(r"type\s*==\s*(FROST_\w+)", re.search(r"frost_ring_owner_ok\(unsigned type\)\s*\{([^}]*)\}", _METADATA).group(1))}
 
 
 DUCKVERB = _IDS["FROST_DUCKVERB"]
-REVERBS = {_IDS[n] for n in re.findall(r"FROST_\w+", re.search(r"case (FROST_REVERB:[^;]*)return FROST_WORKSPACE_REVERB;", _METADATA).group(1))}
+REVERBS = {_IDS[n] for n in re.findall(r"FROST_\w+", re.search(r"case\s+(FROST_REVERB:[^;]*)return\s+FROST_WORKSPACE_REVERB;", _METADATA).group(1))}
 
 
 def ring_state(route):
@@ -101,7 +101,7 @@ def ring_ok(route):
 
 # 2026-12-20 (ring parts): the rows after every type's own module, one per type that has one (firmware.h
 # FROST_OVL_RING_MODULES). A chain loads them instead of the own modules only for a tail delay beside an owner.
-RING_PARTS = {_IDS[n] for n in re.findall(r"M\(\w+,(FROST_\w+),", (re.search(r"#define FROST_OVL_RING_MODULES\(M\)[^\n]*", SOURCE) or re.search("$", SOURCE)).group(0))}
+RING_PARTS = {_IDS[n] for n in re.findall(r"M\(\s*\w+,\s*(FROST_\w+),", (re.search(r"#define FROST_OVL_RING_MODULES\(M\)(?:[^\n]*\\\n)*[^\n]*", SOURCE) or re.search("$", SOURCE)).group(0))}
 
 
 def ring_pair(route):
@@ -156,6 +156,8 @@ class OverlayAdmissionTest(unittest.TestCase):
             for kind in members:
                 if not expected_sizes[kind]:
                     expected_sizes[kind] = expected_sizes[owner]
+        if EQ_MODULE < len(expected_sizes) and expected_sizes[EQ_MODULE]:
+            for kind in EQ_ALIASES:expected_sizes[kind]=expected_sizes[EQ_MODULE]
         self.assertEqual(list(sizes), expected_sizes)
         self.assertLessEqual(len(rows), define("FROST_MODULE_CAPACITY", 0))   # the RAM rows (FrostOvlPlanCache.modules)
         if any(kind == FORMANT for kind, *_row in rows):
@@ -164,6 +166,8 @@ class OverlayAdmissionTest(unittest.TestCase):
         own = {kind for kind, *_row in rows}
 
         def canonical(kind):   # the module a type plays from (BASSAMP..BASSWAH and EXCITER have their own since 2026-12-17)
+            if EQ_MODULE in own and kind in EQ_ALIASES:
+                return EQ_MODULE
             if kind in own:
                 return kind
             return (49 if 49 in own and kind >= 49 else 45) if 45 <= kind <= 51 else BASS if 85 <= kind <= 87 else VOICE if kind == 90 else kind
@@ -309,7 +313,7 @@ class OverlayAdmissionTest(unittest.TestCase):
         for emulator in costs:
             emulator.uc.mem_write(scratch, struct.pack("<9I", *[255] * 9))
             base[emulator] = emulator.call("frost_load_estimate_modes", scratch, 0)["r0"] // unit[emulator]
-        self.assertEqual(base[target], (int(re.search(r"#define FROST_LOAD_BASE_CYCLES (\d+)u", (Path(__file__).resolve().parents[1] / "engine/load_budget.h").read_text(encoding="utf-8")).group(1)) + 99) // 100)
+        self.assertEqual(base[target], (int(re.search(r"#define FROST_LOAD_BASE_CYCLES[\s\\]+(\d+)u", (Path(__file__).resolve().parents[1] / "engine/load_costs.h").read_text(encoding="utf-8")).group(1)) + 99) // 100)
         for route, modes in cases:
             for emulator in [target] + ([baseline] if baseline else []):
                 known = len(sizes) if emulator is target else baseline_types   # types the build knows

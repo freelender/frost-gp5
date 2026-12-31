@@ -17,7 +17,7 @@ def align(value, unit):
 
 def define(name, default):
     for file in ("firmware/dsp/firmware.h", "engine/metadata.h"):
-        found = re.search(r"#define %s (\d+)u?\b" % name, (ROOT / file).read_text(encoding="utf-8"))
+        found = re.search(r"#define %s[\s\\]+(\d+)u?\b" % name, (ROOT / file).read_text(encoding="utf-8"))
         if found:
             return int(found.group(1))
     return default
@@ -26,14 +26,18 @@ def define(name, default):
 def ring_parts():
     """2026-12-20: the types with a ring part (firmware.h FROST_OVL_RING_MODULES), as names; their rows follow every
     type's own module. Empty for a source without ring parts."""
-    found = re.search(r"#define FROST_OVL_RING_MODULES\(M\)[^\n]*", SOURCE)
-    return re.findall(r"M\(\w+,FROST_(\w+),", found.group(0)) if found else []
+    found = re.search(r"#define FROST_OVL_RING_MODULES\(M\)(?:[^\n]*\\\n)*[^\n]*", SOURCE)
+    return re.findall(r"M\(\s*\w+,\s*FROST_(\w+),", found.group(0)) if found else []
 
 
 def own_rows(rows):
     """The rows of every type's own module: all but the ring parts at the end (a build without them: all)."""
     count = len(ring_parts())
     return rows[:len(rows) - count] if count and len(rows) > count else rows
+
+
+EQ_MODULE = 117
+EQ_ALIASES = {2: "ge3", 59: "cali_eq_alias", 116: "basseq_alias", 118: "ge5", 119: "ge7", 120: "peq1", 121: "peq2", 122: "lh_shelf"}
 
 
 class Layout:

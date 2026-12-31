@@ -13,7 +13,9 @@ if not lib.export_effects(str(out).encode()):raise SystemExit('could not write '
 import json,re
 sizes=json.loads((ROOT/'tools/overlay_bytes_48k.json').read_text(encoding='utf-8'))
 def code(m):
-    t=int(m.group(2));module=45 if 45<=t<=48 else 49 if 49<=t<=51 else t;n=sizes['bytes'].get(str(module))
+    t=int(m.group(2))
+    module=45 if 45<=t<=48 else 49 if 49<=t<=51 else 117 if t in (2,59,116) or 117<=t<=122 else t
+    n=sizes['bytes'].get(str(module))
     r=sizes.get('ring',{}).get(str(t))   # 2026-12-20: a tail delay's code while it shares the ring with an owner (firmware.h FROST_OVL_RING_MODULES)
     return m.group(1)+(f', "code": [{module}, {n}]' if n else '')+(f', "ringCode": ["{t}r", {r}]' if r else '')+m.group(3)
 pool2=f'\n "codePool2": {sizes["pool2"]},' if 'pool2' in sizes else ''   # a firmware with the second effect memory

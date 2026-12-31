@@ -32,11 +32,18 @@ class CatalogSizesTest(unittest.TestCase):
         source = (ROOT / 'firmware/dsp/firmware.h').read_text(encoding='utf-8')
         block = re.search(r'#define FROST_OVL_MODULES\(M\)(?:[^\n]*\\\n)+[^\n]*', source).group(0)
         ids = enum_ids()
-        self.modules = [ids[n] for n in re.findall(r'M\(\w+,(FROST_\w+),', block)]
+        self.modules = [ids[n] for n in re.findall(r'M\(\s*\w+,\s*(FROST_\w+),', block)]
+        self.native_modules = self.modules
+        # The frozen 44.1 kHz catalog still has the original standalone graphics.
+        self.modules = [m for m in self.modules if str(m) in self.catalog] + [ids["FROST_CALI_EQ"], ids["FROST_BASSEQ"]]
+        self.eq_aliases = {ids["FROST_EQ"], *(ids["FROST_"+t] for t in ("GE5","GE7","PEQ1","PEQ2","LH_SHELF"))}
+        self.eq_module = ids["FROST_PARAMETRIC_EQ"]
         self.amp_heads = range(ids['FROST_DELUXE'], ids['FROST_5150'] + 1)   # frost_ovl_type: clean ones DELUXE's module,
         self.lead = ids['FROST_JCM800']   # the lead ones (JCM800 on) JCM800's (ampleads, 2026-12-17)
 
     def module_of(self, kind):
+        if self.eq_module in self.modules and kind in self.eq_aliases:
+            return self.eq_module
         if kind in self.amp_heads:
             return self.lead if kind >= self.lead and self.lead in self.modules else self.amp_heads[0]
         return kind
@@ -47,7 +54,8 @@ class CatalogSizesTest(unittest.TestCase):
         of the types that can share the ring (a tail delay, or CLEARCOAT, VERBITY2, SHIMMER or REVERSE, the owners with two
         parts), or DUCKVERB, which may play from the reverb workspace (option 2)."""
         source = (ROOT / 'firmware/dsp/firmware.h').read_text(encoding='utf-8')
-        rows = re.findall(r'M\((\w+),(FROST_\w+),', re.search(r'#define FROST_OVL_RING_MODULES\(M\)[^\n]*', source).group(0))
+        ring_block = re.search(r'#define FROST_OVL_RING_MODULES\(M\)(?:[^\n]*\\\n)*[^\n]*', source).group(0)
+        rows = re.findall(r'M\(\s*(\w+),\s*(FROST_\w+),', ring_block)
         ids = enum_ids()
         ring = {ids[n] for _, n in rows}
         self.assertEqual(ring, {ids[n] for n in ('FROST_DM2', 'FROST_TAPE', 'FROST_PINGPONG', 'FROST_CLEARCOAT', 'FROST_VERBITY2',
@@ -88,9 +96,11 @@ class NativeCatalogSizesTest(CatalogSizesTest):
         self.assertEqual(catalog['rate'], 48000)   # web/live.js tells the two catalogs apart by it
         self.regular, self.catalog = self.catalog, catalog['effects']
         self.sizes = json.loads((ROOT / 'tools/overlay_bytes_48k.json').read_text(encoding='utf-8'))
+        self.modules = self.native_modules
+        self.eq_aliases.update(int(t) for t, effect in self.catalog.items() if "alias" in effect or effect['short'] == 'BASSEQ')
 
-    def test_both_builds_have_the_same_effects(self):
-        self.assertEqual(set(self.catalog), set(self.regular), 'run tools/export_effects.py')
+    def test_native_catalog_keeps_the_legacy_ids(self):
+        self.assertEqual(set(self.catalog) - set(self.regular), {str(t) for t in range(117,124)})
 
 
 if __name__ == '__main__':

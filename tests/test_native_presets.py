@@ -48,7 +48,8 @@ class NativePresetTests(unittest.TestCase):
         self.assertEqual(c.pn_current(0,1,0),0.);self.assertEqual(p.enabled[1],1)   # GAIN current default is now 0 dB
         self.assertEqual(list(p.ir_taps),[3,0]);self.assertEqual(list(p.ir_coefficients[0]),coeff+[0.]*(L.IR_SAMPLES-3))
         self.assertEqual(list(p.ir_coefficients[1]),[0.]*L.IR_SAMPLES)
-        self.assertEqual((p.version,p.sample_rate,p.pre_count),(1,44100,4))
+        self.assertEqual((p.version,p.sample_rate,p.pre_count),(6,44100,4))
+        self.assertEqual(list(p.parameters[3][:5]),[0.,0.,1.,1.,1.]) # EQ-3's complete default controls
     def test_recall_commits_targets_policy_enables_only_at_silence_and_copies_input(self):
         c=self.lib;self.configure(0,[0]);c.fx_set(0,0,0,2.);c.fx_enable(0,0,1);self.process(0,[.1]*5000)
         p=self.snapshot();p.parameters[0][0]=.5;p.bypass[0]=1

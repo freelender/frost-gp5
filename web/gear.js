@@ -3,13 +3,13 @@
 // engine/control_catalog.h). The skin's CSS variables (rig.css, [data-skin]) only restyle what carries no category
 // (knobs, the empty slot, cables). Pure functions: they return SVG text.
 
-import { isColor, isPoster, colorLayout, colorPedal, colorEmpty, colorShape } from './color.js?v=1.21.22';
+import { isColor, isPoster, colorLayout, graphicLayout, colorPedal, colorEmpty, colorShape } from './color.js?v=1.21.24';
 const CAB = 3, NAM = 33, AMP_CATEGORY = 7;
 /** What a block looks like: 'pedal', 'amp', 'capture', 'cab' or 'empty'. */
 export const gearKind = (type, eff) => !eff ? 'empty' : type === CAB ? 'cab' : type === NAM ? 'capture' : eff.category === AMP_CATEGORY ? 'amp' : 'pedal';
 /** [width / height, height relative to a pedal] of a block: a pedal is 100 x 175, and so are the amp, the capture and the cabinet. */
 const PEDAL_SHAPE = [100 / 175, 1];
-const CHIPS = ['OD', 'DS', 'DLY', 'REV', 'MOD', 'DYN', 'UTL', 'AMP', 'PIT'];
+const CHIPS = ['OD', 'DS', 'DLY', 'REV', 'MOD', 'DYN', 'UTL', 'AMP', 'PIT', 'EQ'];
 /** The short tag above a block: its category and its number among the blocks of that category. */
 export const gearChip = (type, eff, nth) => !eff ? '—' : type === CAB ? 'CAB' : type === NAM ? 'NAM' : `${CHIPS[eff.category] || 'FX'} ${nth}`;
 
@@ -43,7 +43,7 @@ export const PANEL = { x: 8, y: 11, w: 84, h: 71 }, SWITCH_Y = 87;
 const MAX_KNOBS = 6, MAX_SWITCHES = 2;
 /** Which parameters sit on the pedal: range knobs (up to 6), two-way switches (up to 2); the rest are "more controls". */
 /** A graphic EQ (bands named by frequency, like the 9-BAND GRAPHIC EQ): drawn with vertical sliders, not knobs. */
-export const isGraphicEq = eff => !!eff && /GRAPHIC EQ/i.test(eff.name || '') && (eff.params || []).length <= 10 && (eff.params || []).every(p => !p.labels);
+export const isGraphicEq = eff => !!eff && /GRAPHIC EQ/i.test(eff.name || '') && (eff.params || []).length <= 10 && (eff.params || []).every(p => !p.labels || p.name === "INSTR");
 /** Where `n` EQ sliders go on the panel (centres, pedal units); the track runs from SLIDER.top for SLIDER.h. */
 export const SLIDER = { top: PANEL.y + 6, h: 50 };
 export const sliderGeom = () => SLIDER;
@@ -66,7 +66,7 @@ export function namCells(eff) {
 export const sliderCells = n => Array.from({ length: n }, (_, j) => PANEL.x + PANEL.w * (j + 0.5) / n);
 export function pedalLayout(eff) {
   if (isColor()) return colorLayout(eff, isGraphicEq(eff));
-  if (isGraphicEq(eff)) return { knobs: [], toggles: [], rest: [], sliders: eff.params.map((p, i) => i) };
+  if (isGraphicEq(eff)) return graphicLayout(eff.params);
   const knobs = [], toggles = [], rest = [];
   (eff?.params || []).forEach((p, i) => {
     if (eff.short === 'NAM' && i === 0) return;   // the capture's model: live.js modelField, in the "more" popover or the strip

@@ -87,7 +87,7 @@ export async function collect(hooks, note = '') {
   const report = {
     format: 'frost-diagnostic', version: 1, at: new Date().toISOString(), note: String(note).slice(0, 2000),
     site: { version: new URL(import.meta.url).searchParams.get('v'), origin: location.origin, page: location.hash, lang: document.documentElement.lang,
-      skin: document.documentElement.dataset.skin || null, browser: navigator.userAgent, midi: !!navigator.requestMIDIAccess },
+      skin: document.documentElement.dataset.appearance || document.documentElement.dataset.skin || null, browser: navigator.userAgent, midi: !!navigator.requestMIDIAccess },
     connection: hooks.mode?.() || 'off',
   };
   const pedal = hooks.pedal?.();

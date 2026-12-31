@@ -92,15 +92,14 @@ def adapt_controller(stage, platform, hot=HOT):
     edit(stage / "firmwares/frost/dsp/nam_link.h", (
         "frost_nam_free[1591]", f"frost_nam_free[{1591 - prepare_words}]"))
     edit(stage / "firmwares/frost/dsp/firmware.h",
-        ("    int32_t input[GP5_BLOCK]={0},left[GP5_BLOCK],right[GP5_BLOCK];uint32_t faults;\n",
+        ("    int32_t input[GP5_BLOCK] = {0};\n    int32_t left[GP5_BLOCK];\n    int32_t right[GP5_BLOCK];\n",
          "    /* Boot-only rehearsal buffers stay off the 4 KB DSP stack. */\n"
          "    static int32_t input[GP5_BLOCK] FROST_NAM_RAM;\n"
          "    static int32_t left[GP5_BLOCK] FROST_NAM_RAM;\n"
-         "    static int32_t right[GP5_BLOCK] FROST_NAM_RAM;\n"
-         "    uint32_t faults;\n"),
-        ("{uint32_t scratch_left[GP5_BLOCK],scratch_right[GP5_BLOCK];",
-         "{static uint32_t scratch_left[GP5_BLOCK] FROST_NAM_RAM;\n"
-         "     static uint32_t scratch_right[GP5_BLOCK] FROST_NAM_RAM;"))
+         "    static int32_t right[GP5_BLOCK] FROST_NAM_RAM;\n"),
+        ("        uint32_t scratch_left[GP5_BLOCK];\n        uint32_t scratch_right[GP5_BLOCK];\n",
+         "        static uint32_t scratch_left[GP5_BLOCK] FROST_NAM_RAM;\n"
+         "        static uint32_t scratch_right[GP5_BLOCK] FROST_NAM_RAM;\n"))
 
     layout = (platform / "platform/nds32/start/app.ld").read_text()
     low = layout[layout.index("    .lowram (NOLOAD)"):layout.index("    .noinit (NOLOAD)")]

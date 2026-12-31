@@ -25,6 +25,28 @@ CONTRIBUTING.md and the relevant guide in docs/ before changes.
 
 `firmware/version.h` is the canonical release identity.
 
+## C code style (new and changed C)
+
+Write C this way from the start; examples are in
+[.github/instructions/c.instructions.md](.github/instructions/c.instructions.md).
+Do not copy the few condensed lines left in older audio, boot, Bluetooth and
+screen code.
+
+- [.clang-format](.clang-format) decides the layout. After editing C run
+  `python tools/check_format.py --fix <files>`.
+- One variable per declaration, one assignment per statement: no
+  `a = b = 0;`, no comma operator (not in `for` either).
+- Braces on every `if`, `else` and loop body.
+- No nested conditional expressions: use `if`/`else` or `switch`. A flat chain
+  that reads as a table, one condition per line, is fine.
+- No side effects (`++count`, assignment) inside conditions or call arguments.
+- Long comments go above their line, not behind it.
+- Names: `snake_case`, `frost_` for public symbols, `FROST_` for macros and
+  constants, `Frost...` for types.
+
+The formatter enforces only layout and braces; check the other rules yourself.
+Details: [CONTRIBUTING.md](CONTRIBUTING.md#c-style).
+
 ## Repository hygiene
 
 - docs/ contains exactly the maintained guides that `tools/check_repository.py`
@@ -114,9 +136,12 @@ old count) and the guides (User Guide, Effects list, MIDI Command).
 
 ## Running checks
 
+- C layout: `python tools/check_format.py` (clang-format 18; CI runs it).
 - Host tests: `python -m unittest discover -s tests` from the repository root,
   or one file with `python -m unittest tests.test_<name>`. Set `CC` to a Clang
   path if automatic discovery fails. Some tests need Node.js 22 or newer.
+- The same tests side by side, much faster: `python tools/run_tests.py`, or
+  `python tools/run_tests.py test_<name> ...` for some files.
 - Browser tests: `node tests/js/<name>.mjs`.
 - DSP cost on the ARM emulator: the `tools/*_arm_bench.py` scripts (see their
   `--help`). Costs taken this way are estimates: mark them "NOT pedal-measured"

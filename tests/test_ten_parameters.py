@@ -75,7 +75,7 @@ class TenParameterTests(unittest.TestCase):
         rec = (ct.c_uint8*512)()
         self.assertEqual(self.c.ge_preset_record(59, rec), 436)
         self.assertEqual(rec[2], 4)
-        self.assertEqual(struct.unpack_from('<2f', bytes(rec), 32+4+8*4), (-15., 15.))
+        self.assertEqual(struct.unpack_from('<2f', bytes(rec), 32+4+7*4), (-15., 15.))   # 8K and 16K: a preset keeps LEVEL after them
         self.c.ge_reboot(); self.settle()
         self.c.ge_midi(12, 0xc0, 101, 0); self.settle()  # Next stored preset.
         self.c.ge_midi(12, 0xc0, 59, 0); self.settle()

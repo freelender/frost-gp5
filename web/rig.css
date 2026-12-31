@@ -602,6 +602,21 @@
 .mtsettings .mtvol output { min-width: 42px; font: 700 12px var(--head); }
 .mtbpmrange { flex: 1 1 180px; }
 .mtbpmrange input { width: 100%; }
+/* Individual reset actions are outside their labels so they never toggle or focus the adjacent control. */
+.mtsettings .mtsettingrow { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; min-width: 0; }
+.mtsettings .mtsettingrow[hidden] { display: none; }
+.mtsettings .mtsettingrow > label:not(.mtvol):not(.lpcheck) { display: grid; flex: 1 1 auto; gap: 4px; min-width: 0; font-size: 11px; font-weight: 700; }
+.mtsettings .mtsettingrow > label.lpcheck { flex: 1 1 auto; min-width: 0; }
+.mtsettings .mtsettingrow .mtvol { flex: 1 1 auto; margin: 0; min-width: 0; }
+.mtsettings .mtsettingrow .mtvol input { min-width: 0; }
+.mtsettings .mtsettingrow .mtreset { flex: 0 0 auto; min-height: 32px; padding-inline: 9px; white-space: nowrap; }
+.mtsettings .mttempo { align-items: end; }
+.mtsettings .mttempo > label:first-child { flex: 0 0 70px; }
+.mtsettings .mttempo input { min-width: 0; width: 100%; }
+.mtsettings .mtloopcontrols .mtsettingrow { width: 100%; margin: 0; }
+.mtsettings .mtloopmodes { flex: 1 1 auto; min-width: 0; }
+.mtsettings select { min-width: 0; max-width: 100%; }
+@media (pointer: coarse), (max-width: 700px) { .mtsettings .mtsettingrow .mtreset { min-height: 44px; } }
 /* Drum loops on the Metronome page (metronome_view.js): the picker row, the mode switch, and one row per loop */
 .mtloopactions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 6px; }
 .mtloopcontrols { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; margin: 8px 0; }
@@ -644,7 +659,7 @@
 @media (min-width: 901px) and (min-height: 501px), (min-width: 1001px) {
   #view-metronome .mt { height: calc(100dvh - 284px); grid-template-columns: minmax(320px, 34%) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .mtstage { grid-column: 1; grid-row: 1; }
-  .mtsettings { grid-column: 1; grid-row: 2; align-self: start; }
+  .mtsettings { grid-column: 1; grid-row: 2; align-self: stretch; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
   .mtlibrary { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-direction: column; min-height: 0; }
   .mtlibgroups { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 22px; flex: 1; min-height: 0; }
   .mtlibgroupwrap { display: flex; flex-direction: column; min-height: 0; }
@@ -1176,8 +1191,61 @@ html[data-palette="poster"] .lp .frostonly, html:not([data-palette="poster"]) .l
 
 /* the drum pattern settings sit at the end of the Metronome panel (the patterns column keeps only the lists) */
 .mtsettings .mtloopcontrols { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--stroke, #0003); gap: 6px 18px; }
-.mtsettings .mtloopcontrols .mtloopvol { flex: 1 1 100%; margin: 0; }
+.mtsettings .mtloopcontrols .mtloopvol { flex: 1 1 auto; margin: 0; min-width: 0; }
 .mtsettings .mtloopcontrols ~ .ctlnote:empty { display: none; }
 
 #view-live .rig .knobrow > .cabbreak { flex: 0 0 100%; height: 0; margin-top: -22px; }   /* 22px: the row's gap (studio.css) */
 #view-live .rig .knobrow > :is(.cabknob, .cabbreak)[hidden] { display: none; }   /* a NAM without a cab (live.js showCabKnobs) */
+
+.eq-visualizer { --band-color: #4ad7f5; margin: 14px 0; padding: 16px; border: 1px solid var(--stroke); border-radius: 12px; background: var(--surface, #10212b); color: var(--txt); min-width: 0; }
+.eq-graph-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 8px; font-size: 13px; }
+.eq-graph-heading span { color: var(--muted); font-size: 11px; }
+.eq-with-band-curves { --eq-total-color: color-mix(in srgb, var(--txt) 84%, var(--blue, #4ad7f5)); }
+.eq-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-inline-start: auto; }
+.eq-legend span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.eq-legend span::before { content: ''; width: 14px; height: 8px; border-radius: 2px; background: var(--band-color); }
+.eq-legend .eq-legend-combined::before { height: 3px; background: var(--eq-total-color); }
+.eq-visualizer > svg { display: block; width: 100%; height: 300px; overflow: hidden; touch-action: none; user-select: none; }
+.eq-grid line { stroke: var(--stroke, #294755); stroke-width: 1; }
+.eq-grid .eq-zero { stroke: var(--stroke2, #496b7a); stroke-width: 1.5; }
+.eq-grid text { fill: var(--muted); font: 11px var(--head, sans-serif); }
+.eq-fill { fill: var(--blue, #4ad7f5); opacity: .09; pointer-events: none; }
+.eq-curve { fill: none; stroke: var(--blue, #4ad7f5); stroke-width: 2.5; pointer-events: none; }
+.eq-with-band-curves .eq-curve { stroke: var(--eq-total-color); }
+.eq-band-curve { pointer-events: none; }
+.eq-band-curve stop { stop-color: var(--band-color); }
+.eq-band-fill { stroke: none; opacity: .24; }
+.eq-band-curve[data-selected="true"] .eq-band-fill { opacity: .36; }
+.eq-visualizer[data-bypassed="true"] .eq-curve { stroke-dasharray: 6 5; opacity: .5; }
+.eq-visualizer[data-bypassed="true"] .eq-band-curve { opacity: .5; }
+.eq-point { cursor: grab; outline: none; }
+.eq-band-2 { --band-color: #f0c76a; }
+.eq-hit { fill: transparent; stroke: transparent; pointer-events: all; }
+.eq-dot { fill: var(--surface, #10212b); stroke: var(--band-color); stroke-width: 2; }
+.eq-number { fill: var(--txt); font: 700 11px var(--head, sans-serif); pointer-events: none; }
+.eq-point-label { fill: var(--band-color); font: 11px var(--head, sans-serif); pointer-events: none; paint-order: stroke; stroke: var(--surface, #10212b); stroke-width: 4px; stroke-linejoin: round; }
+.eq-point:focus-visible .eq-dot { stroke-width: 4; }
+.eq-point:focus-visible .eq-hit { stroke: var(--band-color); stroke-width: 1.5; stroke-dasharray: 3 3; }
+.eq-point[data-off="true"] .eq-dot { stroke-dasharray: 3 3; opacity: .6; }
+.eq-point[data-selected="true"] .eq-dot { stroke-width: 3; opacity: 1; }
+.eq-point[data-selected="true"] .eq-hit { fill: color-mix(in srgb, var(--band-color) 18%, transparent); stroke: var(--band-color); stroke-width: 1.5; }
+.eq-point[aria-disabled="true"] { cursor: default; opacity: .5; }
+.eq-graph-help { margin: 8px 0 0; color: var(--muted); font-size: 12px; line-height: 1.7; }
+@media (max-width: 600px) { .eq-visualizer { padding: 10px; } .eq-visualizer > svg { height: 250px; } }
+
+.eq-band-3 { --band-color: #a78bfa; }
+.peq-adaptive-field { display: contents; }
+#view-live .rig .pedalkit > .peq-adaptive-field { display: block; }
+#view-live .rig .pedalkit > .peq-adaptive-field > .field { margin: 0; }
+
+/* Fixed-band EQs reveal the readout on hover, focus, or selection. */
+.eq-fixed-bands .eq-point-label { opacity: 0; }
+.eq-fixed-bands .eq-point:hover .eq-point-label,
+.eq-fixed-bands .eq-point:focus .eq-point-label,
+.eq-fixed-bands .eq-point[data-selected="true"] .eq-point-label { opacity: 1; }
+.eq-band-4 { --band-color: #6ee7b7; }
+.eq-band-5 { --band-color: #fca5a5; }
+.eq-band-6 { --band-color: #93c5fd; }
+.eq-band-7 { --band-color: #f9a8d4; }
+.eq-band-8 { --band-color: #bef264; }
+.eq-band-9 { --band-color: #fdba74; }

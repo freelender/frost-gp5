@@ -214,8 +214,10 @@ static void rx_service(void) """)
 
 void gp5_bt_irq(void) """)
     driver.write_text(source)
-    switch.write_text(replace_once(switch.read_text(), "core_setup();adv_setup();cn.rxi=0;",
-                                   "core_setup();adv_setup();cn.rxi=0;frost_ble_later=0;"))
+    text, count = re.subn(r"core_setup\(\);\s*adv_setup\(\);\s*cn\.rxi\s*=\s*0;", r"\g<0> frost_ble_later = 0;",
+                          switch.read_text())
+    require(count == 1, "Unexpected media_bluetooth.inc: radio set-up")
+    switch.write_text(text)
     header = controller / "bt/ble.h"
     header.write_text(replace_once(header.read_text(), "extern struct ble_state ble;\n", "extern struct ble_state ble;\n"
         "/* requests whose payload never came; the longest radio interrupt; the last real request's wait (us) */\n"

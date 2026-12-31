@@ -7,10 +7,10 @@
 // The tables below were generated from the firmware headers by a throwaway script (not written by hand):
 //   PARAMS[type][param] = [min, max, scale] (the human range and scale: FrostControlParameter, as exported to
 //     web/effects.json by tools/export_effects.py), and for the nine original types 0..8 also [.., dspLo, dspHi]
-//     (FrostParameter, FROST_PARAM_* in engine/metadata.h). 117 types, ids as in enum FROST_GAIN..FROST_BASSEQ.
+//     (FrostParameter, FROST_PARAM_* in engine/metadata.h). Entries 0–116 retain the 44.1 kHz editor ranges. The EQ additions and PLATE belong to the 48 kHz catalog.
 //   GATE[knob] = frost_gate_knob[0..100] (human_controls.h): threshold = 10^(-5 + 4 * knob / 100).
 // If an effect is added or a range changes in the firmware, regenerate and update these tables.
-const GATE_TYPE = 1, IR = 3, REVERB = 8, LEGACY_EFFECTS = 9;
+const GATE_TYPE = 1, IR = 3, REVERB = 8, LEGACY_EFFECTS = 9, ROTARY = 52;
 const PARAMS = [
   /* 0 */ [[-240,240,10,-24.0,24.0],[0,1,1,0.0,1.0]],
   /* 1 */ [[0,100,1,1e-05,0.1]],
@@ -129,6 +129,13 @@ const PARAMS = [
   /* 114 */ [[0,1,1],[0,100,1],[0,100,1],[0,100,1],[0,100,1],[0,2,1],[0,1,1],[0,1,1],[0,100,1],[0,100,1]],
   /* 115 */ [[0,11,1],[0,4,1],[0,5,1],[0,100,1],[0,100,1],[0,100,1]],
   /* 116 */ [[-150,150,10],[-150,150,10],[-150,150,10],[-150,150,10],[-150,150,10],[-150,150,10],[-150,150,10],[-150,150,10]],
+  /* 117 PEQ-3 */ [[0,3,1],[0,1000,1],[20,18000,1],[-180,180,10],[0,1000,1],[20,18000,1],[-180,180,10],[0,1000,1],[20,18000,1],[-180,180,10]],
+  /* 118 EQ-5 */ [[0,1,1], ...Array.from({length: 6}, () => [-150,150,10])],
+  /* 119 EQ-7 */ [[0,1,1], ...Array.from({length: 8}, () => [-150,150,10])],
+  /* 120 PEQ-1 */ [[0,1,1],[0,1000,1],[20,18000,1],[-180,180,10]],
+  /* 121 PEQ-2 */ [[0,2,1],[0,1000,1],[20,18000,1],[-180,180,10],[0,1000,1],[20,18000,1],[-180,180,10]],
+  /* 122 LHSHELF */ [[20,18000,1],[0,10,10],[-180,180,10],[20,18000,1],[0,10,10],[-180,180,10]],
+  /* 123 PLATE */ [[0,100,1],[0,100,1],[0,100,1],[0,100,1],[0,200,1],[0,1,1]],
 ];
 const GATE = [
   1.000000000e-05,1.096478196e-05,1.202264435e-05,1.318256739e-05,1.445439771e-05,
@@ -170,7 +177,15 @@ export function storedParamCount(type) { return PARAMS[type]?.length || 0; }
  * The knob integer (as effects.json params show it) for the stored float32 `value` of parameter `paramIndex` of an
  * effect `type` (0..73). Unknown types or parameter numbers (not in the firmware catalog) return the value rounded.
  */
-export function storedToHuman(type, paramIndex, value) {
+export function storedToHuman(type, paramIndex, value, eqControls = false) {
+  if (eqControls && type === 2) {
+    if (paramIndex === 0) return value > 0.5 ? 1 : 0;
+    return Math.max(-150, Math.min(150, roundHalfAway(paramIndex === 1 ? value * 10 : 200 * Math.log10(Math.max(value, 0.177827941)))));
+  }
+  if (eqControls && type === 37 && paramIndex >= 4)
+    return Math.max(0, Math.min(4, roundHalfAway(value)));
+  // ROTARY's third SPEED (TURBO) exists only on the 48 kHz firmware; the table keeps the 44.1 kHz range.
+  if (type === ROTARY && paramIndex === 0) return Math.max(0, Math.min(2, roundHalfAway(value) || 0));
   const c = PARAMS[type]?.[paramIndex];
   if (!c) return Math.round(value) || 0;
   const [min, max, scale, dlo, dhi] = c;
@@ -191,7 +206,7 @@ export function storedToHuman(type, paramIndex, value) {
   return roundHalfAway(x);
 }
 /** Human values of a block: stored float32 values -> knob integers. */
-export function storedValuesToHuman(type, values) { return values.map((v, k) => storedToHuman(type, k, v)); }
+export function storedValuesToHuman(type, values, eqControls = false) { return values.map((v, k) => storedToHuman(type, k, v, eqControls)); }
 
 /** The generated table (see above), for tests: [min, max, scale, dspLo, dspHi] per parameter, indexed by type. */
 export const STORED_TABLE = PARAMS;

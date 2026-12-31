@@ -2,7 +2,7 @@
 import hashlib
 
 def patch_slot_editor(text):
-    old='int fw_draw(unsigned knob,int force)\n{\n    (void)knob;'
+    old='int fw_draw(unsigned knob, int force)\n{\n    (void)knob;'
     if text.count(old)!=1:raise ValueError('Frost editor draw callback mismatch')
     return text.replace(old,'''void fw_para_push(void);
 void fw_para_release(void);

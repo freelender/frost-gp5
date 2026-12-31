@@ -66,6 +66,8 @@
 #include "../effects/pad/pad.c"
 #include "../effects/harmny/harmny.c"
 #include "../effects/basseq/basseq.c"
+#include "../effects/parametric_eq/parametric_eq.c"
+#include "../effects/plate/plate.c"
 #include "../effects/lofi/lofi.c"
 #include "../effects/verbity2/verbity2.c"
 #include "../effects/duckverb/duckverb.c"

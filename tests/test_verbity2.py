@@ -39,7 +39,7 @@ class Verbity2Tests(unittest.TestCase):
         loops index them (2026-12-11: the bases had been summed column by column)."""
         import re
         src=(ROOT/'effects/verbity2/verbity2.c').read_text()
-        arr=lambda n:[int(v) for v in re.search(n+r'\[25\]=\{([^}]*)\}',src).group(1).replace('\n','').split(',')]
+        arr=lambda n:[int(v) for v in re.search(n+r'\[25\]\s*=\s*\{([^}]*)\}',src).group(1).replace('\n','').split(',')]
         ln,base=arr('vb_len'),arr('vb_base')
         words=int(re.search(r'FROST_VERBITY2_WORDS (\d+)u',(ROOT/'effects/verbity2/verbity2.h').read_text()).group(1))
         self.assertEqual(base[0],0)

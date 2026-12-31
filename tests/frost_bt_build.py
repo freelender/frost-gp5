@@ -7,7 +7,7 @@ import subprocess
 import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'tools'))
-from host import compiler
+from host import compile_cached, compiler
 
 SANITIZE = ['-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-fno-omit-frame-pointer']
 STRICT = ['-std=c99', '-O1', '-g', '-Wall', '-Wextra', '-Werror', '-Wpedantic', '-Wshadow', '-Wconversion', '-Wno-sign-conversion']
@@ -25,8 +25,8 @@ def build_program(name, source):
     errors = []
     for sanitize in (True, False):
         for cc in candidates():
-            cmd = [cc, *STRICT, *(SANITIZE if sanitize else []), '-I'+str(ROOT), str(ROOT/'tests'/source), '-o', str(out)]
-            try: r = subprocess.run(cmd, capture_output=True, text=True)
+            cmd = [cc, *STRICT, *(SANITIZE if sanitize else []), '-I'+str(ROOT), str(ROOT/'tests'/source)]
+            try: r = compile_cached(cmd, out)
             except OSError as e: errors.append(str(e)); continue
             if r.returncode == 0: return out, sanitize
             errors.append(r.stderr[-2000:])

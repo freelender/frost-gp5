@@ -304,6 +304,6 @@ class RingTailTests(unittest.TestCase):
         self.assertEqual(c.chain_ring_count(0,0,9728),9728)            # empty, then silence
         self.assertEqual(c.chain_faults(),0)
         meta=(ROOT/'engine/metadata.h').read_text(encoding='utf-8');fw=(ROOT/'firmware/dsp/firmware.h').read_text(encoding='utf-8')
-        owners=set(re.findall(r'type==FROST_(\w+)',re.search(r'frost_ring_owner_parts\(unsigned type\)\{return ([^;]*);',meta).group(1)))
-        parts=set(re.findall(r'M\(\w+_ring,FROST_(\w+),',re.search(r'#define FROST_OVL_RING_MODULES\(M\)[^\n]*',fw).group(0)))
+        owners=set(re.findall(r'type\s*==\s*FROST_(\w+)',re.search(r'frost_ring_owner_parts\(unsigned type\)\s*\{\s*return\s+([^;]*);',meta).group(1)))
+        parts=set(re.findall(r'M\(\s*\w+_ring,\s*FROST_(\w+),',re.search(r'#define FROST_OVL_RING_MODULES\(M\)(?:[^\n]*\\\n)*[^\n]*',fw).group(0)))
         self.assertEqual(owners,parts-{'DD3','DM2','TAPE','PINGPONG','DUCKVERB'})   # ring parts beyond the tail delays (and DUCKVERB's, which moves) reset when they switch

@@ -7,7 +7,7 @@
 // them up: no affiliation, and Frost's models are its own DSP (see NOTE). When unsure, an effect has none.
 // tests/js/effect_info.mjs checks that every effect in effects.json has an entry.
 
-import { controlNotes, tipFor } from './effect_controls.js?v=1.21.22';
+import { controlNotes, tipFor } from './effect_controls.js?v=1.21.24';
 
 export const NOTE = 'References are for comparison only. Product and company names are trademarks of their owners; Frost is not affiliated with or endorsed by them, and its models are its own DSP, not exact copies.';
 export const LIKE = 'Similar to / inspired by';
@@ -109,6 +109,7 @@ export const INFO = {
   58: ['A volume swell: each note fades in after a pause, for violin-like, bowed sounds.', ['Boss SG-1 Slow Gear']],
   59: ['A five-band graphic EQ voiced like a classic California lead amp, made for the "V" curve after an amp.', ['Mesa/Boogie Mark IIC+ graphic EQ']],
   116: ['A seven-band graphic EQ for bass with the GEB-7\'s bands, 50 Hz to 10 kHz, ±15 dB each, plus output level.', ['Boss GEB-7']],
+  123: ['A smooth, dense plate reverb from the synthesis.guru effects rack, with a slowly moving tank and wide stereo.', []],
   83: ['A smooth optical studio compressor, a gentle leveller with a soft attack and a two-stage release.', ['Teletronix LA-2A']],
   89: ['A de-esser: it tames harsh picked or sung "S" sounds in the 4 to 10 kHz range.', ['FabFilter Pro-DS']],
   90: ['An exciter that adds harmonics above TUNE for more air and presence.', ['Aphex Aural Exciter']],
@@ -142,8 +143,11 @@ export const INFO = {
   105: ['A gritty pitch shifter that sounds like an old sampler, -12 to +12 semitones; BEND on an expression pedal works like a whammy.', ['Airwindows PitchNasty', 'DigiTech Whammy']],
 };
 
-// The 48 kHz firmware's NAM block runs the capture itself.
-const NATIVE = { 33: ['Runs a NAM A2 Lite capture on the pedal\'s second processor; the DSP percent counts only its link and tone controls. Add an IR block for the cabinet: it stays right after the NAM. Load captures under NAMs & IRs; without one the guitar passes through unchanged.', ['Neural Amp Modeler (NAM)']] };
+// Effects whose descriptions differ in the 48 kHz firmware.
+const NATIVE = {
+  2: ['Three broad bands at 125 Hz, 1 kHz and 8 kHz, with up to 15 dB of boost or cut per band and an output level control.', []],
+  33: ['Runs a NAM A2 Lite capture on the pedal\'s second processor; the DSP percent counts only its link and tone controls. Add an IR block for the cabinet: it stays right after the NAM. Load captures under NAMs & IRs; without one the guitar passes through unchanged.', ['Neural Amp Modeler (NAM)']],
+};
 let native = false;
 /** Describe the effects of the 48 kHz firmware, or of the regular one (live.js useCatalog). */
 export const useNativeInfo = on => { native = !!on; };

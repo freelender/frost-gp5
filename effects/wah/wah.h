@@ -16,12 +16,19 @@
  * and keeps a quarter of the clean lows under 150 Hz. */
 #include <stdint.h>
 #define FROST_WAH_STATE 9u
-typedef struct { float z[FROST_WAH_STATE]; } FrostWah;
+typedef struct {
+    float z[FROST_WAH_STATE];
+} FrostWah;
 /* Latest expression pedal position from the controller: 0 = none received
  * since start-up, else 1 + the MIDI value (0..127). Written by the DSP's
  * command handler between audio blocks, read by the WAH blocks. */
 extern uint32_t frost_expression_q;
 void frost_wah_reset(FrostWah *s);
-float frost_wah_sample(FrostWah *s,float x,const float *p);
-void frost_wah_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start);   /* settled block entry */
+float frost_wah_sample(FrostWah *s, float x, const float *p);
+void frost_wah_block(void *state,
+                     const float *x,
+                     float *y,
+                     unsigned n,
+                     const float *p,
+                     const float *p_start); /* settled block entry */
 #endif

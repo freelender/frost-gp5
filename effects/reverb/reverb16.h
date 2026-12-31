@@ -13,36 +13,48 @@
  * Filter arithmetic, sample rate, lengths and parameters remain float/full-rate. */
 typedef struct {
     int16_t samples[FROST_REVERB_SAMPLES];
-    unsigned position[FROST_REVERB_LINES],valid[FROST_REVERB_LINES];
+    unsigned position[FROST_REVERB_LINES];
+    unsigned valid[FROST_REVERB_LINES];
     float damped[FROST_REVERB_COMBS];
     FrostReverbModelState model;
     float error[12];
     float spring_allpass[120];
 } FrostReverb16;
-float frost_reverb16_load(int16_t value,float inverse_scale);
-int16_t frost_reverb16_store(float value,float scale);
-int16_t frost_reverb16_quantize(float value,float scale,float *error);
+float frost_reverb16_load(int16_t value, float inverse_scale);
+int16_t frost_reverb16_store(float value, float scale);
+int16_t frost_reverb16_quantize(float value, float scale, float *error);
 /* 31k: common finite path, inlined into the LARGE loops. Keep the original
  * out-of-line quantizer above as the exact slow path (including NaN, clipping
  * and the asymmetric negative endpoint). IEEE bit tests replace repeated
  * FPU compare/status transfers; adding signed 0.5 still rounds ties away.
  * External GNU inline linkage avoids emitting a new boot-region static. */
 #if defined(__GNUC__)
-extern inline __attribute__((gnu_inline,always_inline))
-int16_t frost_reverb16_quantize_fast(float value,float scale,float *error)
+extern inline __attribute__((gnu_inline, always_inline)) int16_t
+frost_reverb16_quantize_fast(float value, float scale, float *error)
 {
-    union {float f;uint32_t u;} q,half;
+    union {
+        float f;
+        uint32_t u;
+    } q;
+    union {
+        float f;
+        uint32_t u;
+    } half;
     int n;
-    q.f=value*scale;
-    if((q.u&0x7fffffffu)<0x3f800000u){*error=0.0f;return 0;}
-    q.f+=*error;
-    if((q.u&0x7fffffffu)>0x46fffe00u)
-        return frost_reverb16_quantize(value,scale,error);
-    half.u=(q.u&0x80000000u)|0x3f000000u;
+    q.f = value * scale;
+    if ((q.u & 0x7fffffffu) < 0x3f800000u) {
+        *error = 0.0f;
+        return 0;
+    }
+    q.f += *error;
+    if ((q.u & 0x7fffffffu) > 0x46fffe00u) {
+        return frost_reverb16_quantize(value, scale, error);
+    }
+    half.u = (q.u & 0x80000000u) | 0x3f000000u;
     /* The guard bounds n to int16 range already. Keep it as int until the
      * store so ARM need not sign-extend a halfword before converting to float. */
-    n=(int)(q.f+half.f);
-    *error=q.f-(float)n;
+    n = (int)(q.f + half.f);
+    *error = q.f - (float)n;
     return (int16_t)n;
 }
 #else
@@ -58,46 +70,100 @@ int16_t frost_reverb16_quantize_fast(float value,float scale,float *error)
  * still reads as silence. The Cortex-M4 DSP uses VCVTB (FPSCR.FZ does not
  * apply to half precision); hosts use the bit-exact C model below. */
 #define FROST_RV16F_SCALE 2048.0f
-#define FROST_RV16F_INVERSE (1.0f/2048.0f)
+#define FROST_RV16F_INVERSE (1.0f / 2048.0f)
 #if defined(__arm__) && defined(GP5_FIRMWARE)
 static inline __attribute__((always_inline)) float frost_rv16f_half_to_float(uint32_t h)
-{float r;__asm__("vmov %0, %1" : "=t"(r) : "r"(h));__asm__("vcvtb.f32.f16 %0, %0" : "+t"(r));return r;}
+{
+    float r;
+    __asm__("vmov %0, %1" : "=t"(r) : "r"(h));
+    __asm__("vcvtb.f32.f16 %0, %0" : "+t"(r));
+    return r;
+}
 static inline __attribute__((always_inline)) uint32_t frost_rv16f_float_to_half(float x)
-{float h;uint32_t r;__asm__("vcvtb.f16.f32 %0, %1" : "=t"(h) : "t"(x));__asm__("vmov %0, %1" : "=r"(r) : "t"(h));return r&0xffffu;}
+{
+    float h;
+    uint32_t r;
+    __asm__("vcvtb.f16.f32 %0, %1" : "=t"(h) : "t"(x));
+    __asm__("vmov %0, %1" : "=r"(r) : "t"(h));
+    return r & 0xffffu;
+}
 #else
 static inline uint32_t frost_rv16f_float_to_half(float x)
 {
-    union {float f;uint32_t u;} v;uint32_t s,a,m,sh,h,rem,half;
-    v.f=x;s=(v.u>>16)&0x8000u;a=v.u&0x7fffffffu;
-    if(a>0x7f800000u)return s|0x7e00u;                                /* NaN */
-    if(a>=0x477ff000u)return s|0x7c00u;                               /* rounds past 65504 */
-    if(a>=0x38800000u){a-=0x38000000u;return s|((a+0x0fffu+((a>>13)&1u))>>13);}
-    if(a<0x33000000u)return s;                                        /* below half the least subnormal */
-    m=(a&0x007fffffu)|0x00800000u;sh=126u-(a>>23);                     /* 14..24 */
-    h=m>>sh;rem=m&((1u<<sh)-1u);half=1u<<(sh-1u);
-    if(rem>half || (rem==half && (h&1u)))++h;
-    return s|h;
+    union {
+        float f;
+        uint32_t u;
+    } v;
+    uint32_t s;
+    uint32_t a;
+    uint32_t m;
+    uint32_t sh;
+    uint32_t h;
+    uint32_t rem;
+    uint32_t half;
+    v.f = x;
+    s = (v.u >> 16) & 0x8000u;
+    a = v.u & 0x7fffffffu;
+    if (a > 0x7f800000u) {
+        return s | 0x7e00u; /* NaN */
+    }
+    if (a >= 0x477ff000u) {
+        return s | 0x7c00u; /* rounds past 65504 */
+    }
+    if (a >= 0x38800000u) {
+        a -= 0x38000000u;
+        return s | ((a + 0x0fffu + ((a >> 13) & 1u)) >> 13);
+    }
+    if (a < 0x33000000u) {
+        return s; /* below half the least subnormal */
+    }
+    m = (a & 0x007fffffu) | 0x00800000u;
+    sh = 126u - (a >> 23); /* 14..24 */
+    h = m >> sh;
+    rem = m & ((1u << sh) - 1u);
+    half = 1u << (sh - 1u);
+    if (rem > half || (rem == half && (h & 1u))) {
+        ++h;
+    }
+    return s | h;
 }
 static inline float frost_rv16f_half_to_float(uint32_t h)
 {
-    union {float f;uint32_t u;} v;uint32_t s=(h&0x8000u)<<16,e=(h>>10)&31u,m=h&0x3ffu;
-    if(e==31u){v.u=s|0x7f800000u|(m<<13);return v.f;}
-    if(e){v.u=s|((e+112u)<<23)|(m<<13);return v.f;}
-    v.f=(float)m*5.9604644775390625e-8f;return s?-v.f:v.f;            /* subnormal: m*2^-24 */
+    union {
+        float f;
+        uint32_t u;
+    } v;
+    uint32_t s = (h & 0x8000u) << 16;
+    uint32_t e = (h >> 10) & 31u;
+    uint32_t m = h & 0x3ffu;
+    if (e == 31u) {
+        v.u = s | 0x7f800000u | (m << 13);
+        return v.f;
+    }
+    if (e) {
+        v.u = s | ((e + 112u) << 23) | (m << 13);
+        return v.f;
+    }
+    v.f = (float)m * 5.9604644775390625e-8f;
+    return s ? -v.f : v.f; /* subnormal: m*2^-24 */
 }
 #endif
 static inline __attribute__((always_inline)) float frost_rv16f_get(int16_t code)
-{return frost_rv16f_half_to_float((uint16_t)code)*FROST_RV16F_INVERSE;}
-static inline __attribute__((always_inline)) int16_t frost_rv16f_put(float value,float *error)
+{
+    return frost_rv16f_half_to_float((uint16_t)code) * FROST_RV16F_INVERSE;
+}
+static inline __attribute__((always_inline)) int16_t frost_rv16f_put(float value, float *error)
 {
     /* 9-slot work (2026-11-30): plain round-to-nearest-even, no error feedback.
      * The feedback was needed for linear Q11/Q12; half floats keep 11 bits
      * relative to the signal, so the host error against the float network
      * stays -94..-111 dBFS (was -100..-112) with unchanged tail energy, and
      * every line write costs about 8 fewer instructions. error is unused. */
-    (void)error;return (int16_t)frost_rv16f_float_to_half(value*FROST_RV16F_SCALE);
+    (void)error;
+    return (int16_t)frost_rv16f_float_to_half(value * FROST_RV16F_SCALE);
 }
 void frost_reverb16_reset(FrostReverb16 *s);
-float frost_reverb16_sample(FrostReverb16 *s,float input,const float *p);
-void frost_reverb16_block(FrostReverb16 *s,const float *in,float *out,unsigned n,const float (*p)[4]);
+float frost_reverb16_sample(FrostReverb16 *s, float input, const float *p);
+void frost_reverb16_block(
+    FrostReverb16 *s, const float *in, float *out, unsigned n, const float (*p)[4]);
 #endif

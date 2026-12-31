@@ -121,9 +121,9 @@ class SlotEditorTests(unittest.TestCase):
         c.ge_foot_edge(0,60);self.settle();self.assertEqual(c.ge_actual_enabled(1),start)
     def pick(self,category,model,drop=None):
         """Category-then-model picker gesture from an EMPTY slot (UTILITY/CAB,
-        EMPTY is entry 4 there): the title bar (an empty block opens on it), category list, model list."""
+        EMPTY is entry 3 there): the title bar (an empty block opens on it), category list, model list."""
         c=self.lib;c.ge_press();c.ge_press();c.ge_turn(category-6);c.ge_press()
-        c.ge_turn(model-(4 if category==6 else 0))
+        c.ge_turn(model-(3 if category==6 else 0))
         if drop:c.ge_drop(*drop)
         c.ge_press()
     def test_empty_slot_type_picker_and_new_type_defaults(self):
@@ -143,7 +143,7 @@ class SlotEditorTests(unittest.TestCase):
         c=self.lib
         for types,join in (((0,SPLIT,2,3,255,255),1),((0,1,2,3,255,255),0),((0,SPLIT,2,RAINSEL,255,255),0)):
             c.ge_init();self.settle();self.remote_route(types=types);c.ge_pump(40);self.settle()
-            self.select(4);self.pick(6,8);self.settle()      # UTILITY / CAB: RAINSEL
+            self.select(4);self.pick(6,6);self.settle()      # UTILITY / CAB: RAINSEL
             for _ in range(4):c.ge_pump(10);self.settle()
             self.assertEqual((c.ge_type(4),c.ge_actual_type(4)),(RAINSEL,RAINSEL),types)
             want=100. if join else 50.
@@ -329,7 +329,7 @@ class SlotEditorTests(unittest.TestCase):
         self.remote_route(types=(2,1,2,3,255,255),token=8001);c.ge_deliver()
         c.ge_pump(40);self.settle()
         self.assertEqual(c.ge_type(0),2)
-        self.assertEqual(c.ge_actual_value(0,0),1.) # no old GAIN edit applied as EQ LOW
+        self.assertEqual(c.ge_actual_value(0,0),0.) # EQ-3 stays in Guitar mode
     def test_route_conflict_is_not_blindly_rebased_and_capacity_is_bounded(self):
         c=self.lib;self.settle();c.ge_queue_raw(0,0,1500);c.ge_type_change(4,0)
         self.assertEqual(c.ge_prepare(),36) # flush prior parameter before route
@@ -424,7 +424,7 @@ class SlotEditorTests(unittest.TestCase):
         self.assertEqual([c.ge_type(i) for i in range(6)],[0,1,2,3,6,7])
     def test_reverb_picker_parameters_retry_and_selected_bypass(self):
         c=self.lib;self.settle();self.select(4)
-        self.pick(3,2,drop=(1,1));self.settle() # REVERB category, generic REVERB last
+        self.pick(3,3,drop=(1,1));self.settle() # REVERB category: PLATE, SPACE, SPRING, then generic REVERB
         self.assertEqual(c.ge_type(4),8);self.assertEqual(c.ge_enabled(4),1)
         self.assertEqual([c.ge_value(4,p) for p in range(3)],[79,50,25])
         self.home_bypass(reopen=True)

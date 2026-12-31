@@ -3,5 +3,5 @@
 #include <stdint.h>
 void gp5_usb_audio_set_direct(int on);
 int gp5_usb_audio_direct(void);
-void usb_audio_link_block(const int32_t *,int32_t *,uint32_t);
+void usb_audio_link_block(const int32_t *, int32_t *, uint32_t);
 #endif

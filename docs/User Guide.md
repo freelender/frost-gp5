@@ -322,7 +322,7 @@ springs are quieter now: turn MIX up to about three times its old value.
 
 ### A delay beside a reverb that uses the delay memory
 
-SHIMMER, FREEZE, REVERSE, LOFI, VERBITY2, DUCKVERB, CLEARCOAT, PAD and PITCHDLY use the
+SHIMMER, FREEZE, REVERSE, LOFI, VERBITY2, DUCKVERB, CLEARCOAT, PAD, PLATE and PITCHDLY use the
 delay memory, which holds one effect. One **DIGI, TAPE, BBD or PING** can still share
 the chain with one of them: the delay plays in the part of the memory the other
 effect leaves free, so its longest TIME depends on that effect:
@@ -336,7 +336,7 @@ effect leaves free, so its longest TIME depends on that effect:
 | REVERSE in QUALITY HQ, PITCHDLY | about 235 ms |
 | FREEZE | about 185 ms |
 | PAD | about 210 ms |
-| SHIMMER in QUALITY HQ | about 150 ms |
+| SHIMMER in QUALITY HQ, PLATE | about 150 ms |
 | CLEARCOAT / VERBITY2 in QUALITY HQ | about 39 / 65 ms |
 
 PING's longest TIME is half of these (its memory holds two hops), BBD
@@ -587,6 +587,21 @@ summed. It uses the delay memory, so it cannot share a chain with a delay,
 SHIMMER, FREEZE, REVERSE or LOFI. It starts about 23 ms after you switch it
 on (it clears its memory first).
 
+### Plate reverb
+
+**PLATE** (REVERB) is a smooth, dense plate reverb, the PLATE of the
+synthesis.guru effects rack brought to the pedal. A slowly moving tank keeps the
+tail from ringing metallic, and in STEREO output it spreads left and right while
+staying mono compatible. **DECAY** is how long the plate rings, **TONE** how
+bright the tail stays, **MOD** how much the tank moves (25 is the original's
+setting, 0 holds it still), **MIX** brings the reverb up and, past 50, fades the
+guitar out (100 = reverb only), **PREDELAY** puts 0 to 200 ms between the note and
+the reverb (from about 100 ms it is a clear gap). With **TAIL** on, the reverb rings out when you switch the block off.
+PLATE uses the delay memory up to the part ANT DELAY plays in, so an ANT DELAY
+slapback (or a DIGI, TAPE or BBD up to about 150 ms) can share the chain with it;
+no other delay can. It takes about 27% of the DSP, more than any other reverb.
+It starts about 21 ms after you switch it on (it clears its memory first).
+
 ### Ducking reverb
 
 **DUCKVERB** (REVERB) is a hall reverb that gets out of the way while you play
@@ -771,7 +786,7 @@ memory, so it takes the chain's one delay place.
 
 **ANTDLY** (ANT DELAY, DELAY) is a short slapback echo, the single quick
 repeat of a 1950s tape machine, light enough to share the delay memory with a
-reverb: it lives in the free end that SHIMMER, FREEZE, REVERSE, LOFI, DUCKVERB
+reverb: it lives in the free end that SHIMMER, FREEZE, REVERSE, LOFI, DUCKVERB, PLATE
 and PITCHDLY leave unused, so SHIMMER then ANT DELAY works in one chain.
 **TIME** runs from 40 to 150 ms (110 by default), **LEVEL** is the echo's level
 (the guitar always passes at full level), **REPEAT** 0 is one slap and higher
@@ -946,7 +961,7 @@ resonant low-pass that opens with your attack. **SENS** is how far it opens,
 self-oscillates), **DECAY** how long it takes to close again and **BLEND**
 mixes the dry bass with the filter (100 = filter only).
 
-**BASSEQ** (DYNAMICS / EQ, BASS GRAPHIC EQ) is a seven-band graphic EQ for
+**BASSEQ** (EQ, BASS GRAPHIC EQ) is a seven-band graphic EQ for
 bass with the bands of the Boss GEB-7: **50** and **120** Hz for the low end,
 **400**, **500** and **800** Hz for the mids, **4.5K** for the attack of
 fingers and pick and **10K** for the top. Each band is ±15 dB (0 = flat) and
@@ -978,8 +993,9 @@ tune, and only the mids and highs are driven, filtered or modulated.
 - **Wahs and filters** (WAH, ENVWAH, FILTRAMP): the sweep starts an octave or
   more lower (from about 80 to 100 Hz) and a quarter of the clean lows stays
   under the filter, so the note's fundamental is never lost.
-- **CALIEQ**: the five sliders move to a bass amp's bands, 50, 125, 400,
-  1000 and 4000 Hz (the sliders keep their printed names).
+- **Graphic EQs** (EQ-3, EQ-5, EQ-7) move their bands and update the
+  frequency labels. EQ-7 uses octave-spaced bands from 50 Hz to 3.2 kHz
+  in Bass mode.
 
 If you mostly play bass, set **GLOBAL SETTINGS → AUDIO → INSTRUMENT** to
 **BASS**: every model above that you add to a block from then on starts with
@@ -1369,7 +1385,7 @@ and exits.
 | AUDIO | **OUTPUT** (output level) | 0–100%, default 100% | Scale overall output |
 | AUDIO | **MODE** (output mode) | MONO (default), STEREO, BALANCED | MONO sends the same signal to both outputs. STEREO lets stereo effects (PING) spread across the left and right outputs; everything else stays mono. BALANCED is a mono balanced line: the left output carries the signal and the right output the same signal inverted, for a TRS cable into a balanced input (tip minus ring then gives twice the signal) — not for a stereo amp setup |
 | AUDIO | **CAB OVR** (cab override) | OFF (default), ON | ON bypasses IR blocks globally without changing presets |
-| AUDIO → GLOBAL EQ | **BASS**, **MIDDLE**, **TREBLE** | -12 to +12 dB, default +0 dB | Three-band output EQ; 0 dB is flat |
+| AUDIO → GLOBAL EQ | **POWER**, **SHELVES**, per-band shape/Q, frequency and gain | 20 Hz to 18 kHz, -12 to +12 dB | Three-band parametric output EQ, shared by all presets. It takes DSP load only while it is on and a band has gain; when the chain leaves no room for it, the pedal shows DSP LIMIT and switches it off. |
 | AUDIO | **MONITOR** (direct monitoring) | ON (default), OFF | ON (default) mixes the chain with USB playback; OFF hears USB playback alone. Recording is unchanged; without USB playback, direct sound remains audible |
 | AUDIO | **REC** (USB recording) | STEREO (default), WET+DRY | What the computer records. STEREO: the pedal's output (in BALANCED, the mono signal on both channels). WET+DRY: left the effects in mono, right the dry guitar before INPUT and the effects |
 | AUDIO | **INSTR** (instrument) | GTR (default), BASS | The INSTR a newly added guitar model starts with; effects already in the chain or in presets keep theirs (section "Guitar pedals on bass") |
