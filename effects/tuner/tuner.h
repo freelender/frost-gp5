@@ -26,6 +26,13 @@
 #define FROST_TUNER_FINE 4 /* +-4 lags around 4x the coarse period */
 #define FROST_TUNER_COARSE_PER_BLOCK 20u
 #define FROST_TUNER_FINE_PER_BLOCK 5u
+/* Input levels, mean square: */
+#define FROST_TUNER_LOUD 1e-6f   /* -60 dBFS: any pitch counts */
+#define FROST_TUNER_QUIET 1e-7f  /* -70 dBFS: a new note counts if it is clear */
+#define FROST_TUNER_SILENT 1e-9f /* -90 dBFS: nothing; down to here a note rings out */
+/* Clarity a pitch below LOUD needs; hum and noise pull a less clear one off: */
+#define FROST_TUNER_CLEAR 0.9f /* a new note */
+#define FROST_TUNER_SAME 0.85f /* the note it had (a real string often reads 0.8 to 0.9) */
 #define FROST_TUNER_BYTES                                                                          \
     ((2u * FROST_TUNER_N + FROST_TUNER_CN + FROST_TUNER_CTAU_MAX + 2u + 2u * FROST_TUNER_FINE +    \
       1u) *                                                                                        \
@@ -47,7 +54,7 @@ typedef struct {
     float lp;
     float pair;
     float level;
-    float coarse;
+    float held;    /* the last pitch that counted, Hz (0 = none) */
     float freq;    /* last estimate, Hz (0 = none) */
     float clarity; /* 1 - normalized difference at the coarse lag (0..1) */
     uint32_t seq;  /* increments with every finished analysis */

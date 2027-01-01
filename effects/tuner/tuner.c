@@ -1,9 +1,15 @@
 #include "tuner.h"
-/* The DSP build places the snapshot outside its resident flash and calls it
+/* The DSP build places two functions outside its resident flash and calls them
  * there (firmware/dsp/firmware.h). */
 #ifndef FROST_TUNER_PLACE
 #define FROST_TUNER_PLACE
 #define FROST_TUNER_FAR(f) f
+#endif
+/* Keeps the function it stands in at its size on the pedal: later DSP flash code must not move. */
+#if defined(__arm__) && defined(GP5_FIRMWARE)
+#define FROST_TUNER_PAD(n) __asm__ volatile(".rept " #n "\n\tnop\n\t.endr")
+#else
+#define FROST_TUNER_PAD(n) (void)0
 #endif
 /* Cold/flash code: runs only while the tuner is active (the chain is skipped
  * and the output muted then). Bounded work per block, see tuner.h. */
@@ -26,7 +32,7 @@ int frost_tuner_start(FrostTuner *t, void *mem, unsigned bytes)
     t->cap = 0;
     t->fill = 0;
     t->phase = TUNER_IDLE;
-    t->coarse = 0.0f;
+    t->held = 0.0f;
     t->level = 0.0f;
     t->pair = 0.0f;
     t->lp = 0.0f;
@@ -59,6 +65,7 @@ void frost_tuner_coarse_pick(FrostTuner *t)
     float best = 1e30f;
     float den;
     float off;
+    float coarse;
     unsigned tau;
     unsigned pick = 0;
     int f0;
@@ -91,9 +98,9 @@ void frost_tuner_coarse_pick(FrostTuner *t)
     if (off < -0.5f) {
         off = -0.5f;
     }
-    t->coarse = 4.0f * ((float)pick + off);
+    coarse = 4.0f * ((float)pick + off);
     t->clarity = 1.0f - n[pick];
-    f0 = (int)(t->coarse + 0.5f) - FROST_TUNER_FINE;
+    f0 = (int)(coarse + 0.5f) - FROST_TUNER_FINE;
     if (f0 < 1) {
         f0 = 1;
     }
@@ -103,6 +110,34 @@ void frost_tuner_coarse_pick(FrostTuner *t)
     t->fine0 = (unsigned)f0;
     t->step = 0;
     t->phase = TUNER_FINE;
+    FROST_TUNER_PAD(6);
+}
+/* A pitch was found. A loud string always counts. A quiet one (a passive pickup, or a note
+ * ringing out) counts while it stays on the note it had; a new quiet note must be clearer.
+ * The mains hum of an idle pickup does not count. */
+void frost_tuner_publish(FrostTuner *t, float f);
+FROST_TUNER_PLACE void frost_tuner_publish(FrostTuner *t, float f)
+{
+    float d = f - t->held;
+    unsigned same = d < 0.03f * t->held && d > -0.03f * t->held;
+    unsigned hum = (f > 48.5f && f < 51.5f) || (f > 58.5f && f < 61.5f);
+    unsigned ok = t->level > FROST_TUNER_LOUD;
+    if (!ok && !hum) {
+        if (same) {
+            ok = t->clarity >= FROST_TUNER_SAME;
+        } else {
+            ok = t->level > FROST_TUNER_QUIET && t->clarity >= FROST_TUNER_CLEAR;
+        }
+    }
+    if (ok) {
+        t->held = f;
+        t->freq = f;
+    } else {
+        t->freq = 0.0f;
+        t->clarity = 0.0f;
+    }
+    t->phase = TUNER_IDLE;
+    ++t->seq;
 }
 /* Fine pass done: minimum of the raw difference, parabola. */
 void frost_tuner_fine_pick(FrostTuner *t);
@@ -126,9 +161,8 @@ void frost_tuner_fine_pick(FrostTuner *t)
     if (off < -0.5f) {
         off = -0.5f;
     }
-    t->freq = FROST_TUNER_RATE / ((float)(t->fine0 + m) + off);
-    t->phase = TUNER_IDLE;
-    ++t->seq;
+    FROST_TUNER_FAR(frost_tuner_publish)(t, FROST_TUNER_RATE / ((float)(t->fine0 + m) + off));
+    FROST_TUNER_PAD(4);
 }
 /* A reading is due: copy the newest N samples, oldest first (the ring keeps
  * filling meanwhile), and start the coarse pass. */
@@ -151,7 +185,8 @@ FROST_TUNER_PLACE void frost_tuner_snapshot(FrostTuner *t)
     }
     t->level = e / (float)FROST_TUNER_W;
     t->fill = FROST_TUNER_N - FROST_TUNER_HOP;
-    if (t->level <= 1e-6f) { /* silence */
+    if (t->level <= FROST_TUNER_SILENT) {
+        t->held = 0.0f;
         t->freq = 0.0f;
         t->clarity = 0.0f;
         ++t->seq;
@@ -190,10 +225,7 @@ void frost_tuner_block(FrostTuner *t, const float *x, unsigned n)
     }
     if (t->fill == FROST_TUNER_N && t->phase == TUNER_IDLE) {
         FROST_TUNER_FAR(frost_tuner_snapshot)(t);
-#if defined(__arm__) && defined(GP5_FIRMWARE)
-        /* Keeps this function at its 516 bytes: later DSP flash code must not move. */
-        __asm__ volatile(".rept 58\n\tnop\n\t.endr");
-#endif
+        FROST_TUNER_PAD(58);
         return; /* analysis starts next block */
     }
     if (t->phase == TUNER_COARSE) {

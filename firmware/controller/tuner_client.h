@@ -8,8 +8,8 @@
 #include "editor_client.h"
 #include "firmware/protocol/tuner_wire.h"
 #define TUNER_POLL_MS 20u
-/* readings without a pitch (about 0.1 s) before the note goes */
-#define TUNER_MISSES 3u
+/* readings without a pitch (about 0.25 s) before the note goes: a fading string has gaps */
+#define TUNER_MISSES 8u
 typedef struct {
     unsigned want;
     unsigned awaiting;

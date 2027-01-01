@@ -61,4 +61,24 @@ class TunerTests(unittest.TestCase):
         self.assertGreaterEqual(len(est),28)
         self.assertTrue(all(e==0 for e in self.run_([0.0]*24000)))
         self.assertLessEqual(self.c.tu_bytes(),70000)                  # fits the borrowed delay line
+    def ring(self,f,start,fall,hum=-85.0,noise=-85.0,seconds=3.2):
+        """(time, reading) of a string that starts at `start` dBFS RMS and falls `fall` dB a second, over mains hum and noise."""
+        r=random.Random(7);c=self.c;c.tu_start();last=0;out=[];w=2*math.pi/48000
+        h=10**(hum/20)*1.35;z=10**(noise/20)
+        for b in range(int(seconds*750)):
+            a=10**((start-fall*b/750)/20)*1.15 if f else 0.0;x=[]
+            for i in range(b*64,b*64+64):
+                s=a*(math.sin(w*f*i)+0.6*math.sin(2*w*f*i)+0.3*math.sin(3*w*f*i))
+                x.append(s+h*(0.6*math.sin(50*w*i)+0.7*math.sin(150*w*i)+0.5*math.sin(250*w*i))+z*r.gauss(0,1))
+            c.tu_block((ct.c_float*64)(*x),64)
+            if c.tu_seq()!=last:last=c.tu_seq();out.append((b/750,c.tu_freq()))
+        return out
+    def test_a_quiet_string_is_read_while_it_rings_out(self):
+        for name in ('E2','A2','D3','G3','B3','E4'):                   # like a passive pickup: below -60 dBFS after 0.5 s, -75 after 3 s
+            got=[e for t,e in self.ring(NOTES[name],-57.0,6.0) if 0.2<t<3.0];heard=[e for e in got if e]
+            self.assertGreater(len(heard),0.9*len(got),name)
+            self.assertLess(max(abs(self.cents(e,NOTES[name])) for e in heard),50.0,name)
+    def test_hum_and_noise_of_an_idle_pickup_read_nothing(self):
+        for hum,noise in ((-85.0,-85.0),(-72.0,-80.0),(-63.0,-75.0)):
+            self.assertEqual([e for t,e in self.ring(0,0.0,0.0,hum,noise,2.0) if e],[],hum)
 if __name__=='__main__':unittest.main()
