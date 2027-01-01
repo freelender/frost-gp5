@@ -39,14 +39,26 @@ class TunerTests(unittest.TestCase):
     def test_plucked_strings_read_the_right_note(self):
         for name,f in NOTES.items():
             if name=='E5':continue
-            x=pluck(f,seed=sum(map(ord,name)));est=[e for e in self.run_(x) if e][2:9]   # the first ones, on the pick attack, can be an octave low
+            x=pluck(f,seed=sum(map(ord,name)));est=[e for e in self.run_(x) if e][6:27]   # the first ones (0.2 s), on the pick attack, can be an octave low
             self.assertGreater(len(est),4,name)
             ref=sorted(est)[len(est)//2]
             self.assertLess(abs(self.cents(ref,f)),50.0,(name,ref))                    # the right note: no octave errors
             self.assertLess(max(abs(self.cents(e,ref)) for e in est),1.0,(name,est))  # steady within 1 cent
-    def test_readings_come_about_ten_times_a_second_and_silence_reads_nothing(self):
+    def test_a_turn_of_the_peg_is_followed_within_a_tenth_of_a_second(self):
+        for name in ('E2','A2','D3','G3','B3','E4'):
+            f=NOTES[name];phase=0.0;x=[]
+            for i in range(48000):
+                phase+=2*math.pi*(f*2**(-20/1200) if i<24000 else f)/48000;x.append(0.3*math.sin(phase))
+            c=self.c;c.tu_start();last=0;late=0.0
+            for i in range(0,len(x)-63,64):
+                c.tu_block((ct.c_float*64)(*x[i:i+64]),64)
+                if i>=24000 and (c.tu_seq()==last or abs(self.cents(c.tu_freq(),f))>2) and not late:continue
+                if i>=24000 and not late:late=(i-24000)/48
+                last=c.tu_seq()
+            self.assertGreater(late,0,name);self.assertLess(late,100,(name,late))
+    def test_readings_come_about_thirty_times_a_second_and_silence_reads_nothing(self):
         x=[0.3*math.sin(2*math.pi*110*i/48000) for i in range(48000)];est=self.run_(x)
-        self.assertGreaterEqual(len(est),10)
+        self.assertGreaterEqual(len(est),28)
         self.assertTrue(all(e==0 for e in self.run_([0.0]*24000)))
         self.assertLessEqual(self.c.tu_bytes(),70000)                  # fits the borrowed delay line
 if __name__=='__main__':unittest.main()

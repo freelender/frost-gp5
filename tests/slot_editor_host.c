@@ -1296,8 +1296,10 @@ API int ge_tuner(unsigned field)
                (int)frost_tuner.active,
                (int)globals.tuner_ref,
                (int)(tuner_client.freq * 100.0f),
-               (int)tuner_client.dsp_active};
-    return field < 7 ? v[field] : 0;
+               (int)tuner_client.dsp_active,
+               (int)generation,
+               (int)tuner_client.seq};
+    return field < 9 ? v[field] : 0;
 }
 /* Tuner exit (test_tuner_exit.py): nonzero words left in the delay ring the tuner borrows, and
  * whether a block without a workspace (its whole state in the slot) is exactly as its reset leaves
