@@ -2078,6 +2078,11 @@ static int preset_color_save(unsigned preset, unsigned color, uint32_t expected,
         return 0;
     }
     if (old != color) {
+        /* A new metadata write replaces the previous save result. The background
+         * writer will latch a fresh error if this attempt fails. */
+        capture_client.error = 0;
+        capture_client.reason = CAPTURE_REASON_NONE;
+        capture_client.retries = 0;
         save_writing = preset;
         ++generation;
     }

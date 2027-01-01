@@ -7,15 +7,31 @@ import settings_nav as N
 import test_flash_presets
 import pedal_files as PF
 import frost_store as FS
+from pathlib import Path
+from host import build
 
 PRESETS, CONFIRM, CARD, PALETTE = 3, 4, 12, 21
 
 
 class PresetColorTests(unittest.TestCase):
+    usb = False
+
     @classmethod
     def setUpClass(cls):
-        test_flash_presets.FlashPresetTests.setUpClass.__func__(cls)
+        if cls.usb:
+            root = Path(__file__).resolve().parents[1]
+            cls.lib = ct.CDLL(str(build(root/'build/preset_color_usb.so',
+                                        root/'tests/slot_editor_host.c',
+                                        includes=[root/'tests/stubs'],
+                                        flags=['-DFROST_TEST_USB_MONITOR=1'])))
+            cls.lib.ge_host.argtypes = [ct.POINTER(ct.c_uint8), ct.c_uint,
+                                        ct.POINTER(ct.c_uint8)]
+            cls.lib.ge_actual_value.restype = ct.c_float
+            cls.lib.ge_preset_record.argtypes = [ct.c_uint, ct.POINTER(ct.c_uint8)]
+        else:
+            test_flash_presets.FlashPresetTests.setUpClass.__func__(cls)
         cls.lib.ge_home_label.restype = ct.c_char_p
+        cls.lib.ge_message.restype = ct.c_char_p
     def settle(self,n=300):
         c=self.lib
         c.ge_paint()
@@ -176,6 +192,57 @@ class PresetColorTests(unittest.TestCase):
         c.ge_paint()
         self.assertLess([c.ge_pixel(i) for i in range(12800)].count(yellow),100)
 
+    def test_color_failure_retry_through_menu(self):
+        c = self.lib
+        original = self.save(0)
+        self.palette()
+        c.ge_turn(8)
+        c.ge_flash_cut(1, 0)
+        c.ge_press()
+        self.settle()
+        self.assertEqual(c.ge_view(), PRESETS)
+        self.assertEqual(self.record(0), original)
+        self.assertEqual(self.read(0), (0, 0, original[-4:]))
+        self.assertEqual(c.ge_capture_error(), 1)
+        self.assertEqual(c.ge_message(), b'SAVE FAILED')
+        c.ge_flash_cut(0, 0)
+        # Rejected and no-op metadata requests cannot clear a real failure.
+        self.assertEqual(self.write(0, 8, b'\0'*4), 0)
+        self.assertEqual(self.write(0, 0, original[-4:]), 1)
+        self.assertEqual(c.ge_capture_error(), 1)
+        # Reopen the actual COLOR menu without reloading the preset.
+        c.ge_press()
+        self.assertEqual(c.ge_view(), CONFIRM)
+        c.ge_turn(-1)
+        self.assertEqual(c.ge_preset_action(), 4)
+        c.ge_press()
+        self.assertEqual(c.ge_view(), PALETTE)
+        c.ge_turn(8)
+        c.ge_press()
+        self.settle()
+        expected = self.expect_record(original, 8)
+        self.assertEqual(self.record(0), expected)
+        self.assertEqual(self.read(0), (8, 0, expected[-4:]))
+        self.assertEqual(c.ge_capture_error(), 0)
+        self.assertEqual(c.ge_message(), b'')
+        c.ge_foot()
+        self.settle()
+        self.card()
+        self.assertEqual(c.ge_message(), b'')
+        # A later genuinely failed write must still raise the error.
+        c.ge_flash_cut(1, 0)
+        self.assertEqual(self.write(0, 5, expected[-4:]), 1)
+        self.settle()
+        self.assertEqual(self.record(0), expected)
+        self.assertEqual(c.ge_capture_error(), 1)
+        self.assertEqual(c.ge_message(), b'SAVE FAILED')
+        c.ge_flash_cut(0, 0)
+        self.assertEqual(self.write(0, 5, expected[-4:]), 1)
+        self.settle()
+        self.assertEqual(self.record(0), self.expect_record(expected, 5))
+        self.assertEqual(c.ge_capture_error(), 0)
+        self.assertEqual(c.ge_message(), b'')
+
     def test_no_empty_or_recent_host_writes(self):
         c=self.lib
         a=self.save(0)
@@ -260,6 +327,10 @@ class PresetColorTests(unittest.TestCase):
                 self.assertIn(r,(a,b))
                 seen.add(r)
         self.assertEqual(seen,{a,b})
+
+
+class PresetColorUSBTests(PresetColorTests):
+    usb = True
 
 
 if __name__=='__main__':
