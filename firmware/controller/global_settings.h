@@ -733,13 +733,17 @@ static unsigned global_client_next(FrostGlobalClient *c, FrostEditor *e, uint8_t
         if (!token) {
             return 0;
         }
-        if (global_client_base_wanted(c)) {
+        /* A route-mode change or initial sync must precede an analog poll.
+         * Gain/cabinet-only writes may wait for an urgent lease renewal. */
+        unsigned urgent = global_ana_urgent(c, now);
+        if (global_client_base_wanted(c) &&
+            (!urgent || !c->known || c->dsp_mode != global_output_flags())) {
             editor_header(c->saved, FROST_GLOBAL_COMMAND, FROST_GLOBAL_REQUEST_BYTES, token);
             frost_wire_put32(c->saved + 12, FROST_GLOBAL_SET);
             frost_wire_put32(c->saved + 16, (uint32_t)(globals.in_gain_db * 10));
             frost_wire_put32(c->saved + 20, globals.cab_override);
             frost_wire_put32(c->saved + 24, global_output_flags());
-        } else if (global_client_wanted(c) && !global_ana_urgent(c, now)) {
+        } else if (global_client_wanted(c) && !urgent) {
             editor_header(c->saved, FROST_GLOBAL_EQ_COMMAND, FROST_GLOBAL_REQUEST_BYTES, token);
             frost_wire_put32(c->saved + 4, c->eq_version);
             frost_wire_put32(

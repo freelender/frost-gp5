@@ -821,9 +821,10 @@ static void midi_service(void)
             changed = 0; /* last_preset_service saves it */
             midi_tempo_pending = midi_clock_enabled && midi_tempo;
             if (view == SETLIST_HOME) {
-                view = CHAIN;
+                view = board_mode() ? FROST_PEDALBOARD : CHAIN;
             } else if (view == TUNER && tuner_home == SETLIST_HOME) {
-                tuner_home = CHAIN; /* the tuner stays open; closing it shows this preset */
+                /* The tuner stays open; closing it shows this preset. */
+                tuner_home = board_mode() ? FROST_PEDALBOARD : CHAIN;
             }
             ++generation;
         }

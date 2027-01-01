@@ -113,6 +113,49 @@ class BypassDisplayTests(unittest.TestCase):
   self.cc(0);c.ge_pump(15)
   self.assertEqual(c.ge_bypass_status(),0)
 
+ def test_scalar_gain_stream_renews_true_route_lease(self):
+  c=self.c;self.select();c.ge_ana_mock(1,1);self.cc(127);c.ge_pump(30)
+  self.assertEqual(c.ge_bypass_status(),3)
+  c.ge_long_press();N.go_row(c,N.IN_GAIN);c.ge_press()
+  # Simulate actual 20 ms gain edits against the compiled controller; use
+  # the real mock-MMIO analog lease to check that its route is never lost.
+  route=ct.CDLL(str(build(ROOT/'build/analog_route_gain_stream.so',ROOT/'tests/analog_source_host.c')))
+  route.ana_source_reset()
+  route.ana_source_run(0,0,1,0,1)
+  route.ana_source_pref(1,1,1,0)
+  route.ana_source_run(2,0,1,0,20)
+  self.assertEqual(route.ana_source_phase(),2)
+  polls=[];writes=0
+  for i in range(140):
+   c.ge_turn(1 if i%4!=3 else -3)
+   c.ge_advance(20)
+   n=c.ge_prepare()
+   if n:
+    cmd=c.ge_prepared_word(0)&65535
+    if cmd==0x7f54:
+     polls.append(i);route.ana_source_pref(1,i+2,1,0)
+    elif cmd==0x7f4a:writes+=1
+    c.ge_deliver()
+   route.ana_source_run(2,0,1,0,15)
+  self.assertGreater(len(polls),10)
+  self.assertGreater(writes,100)
+  self.assertLessEqual(max(b-a for a,b in zip(polls,polls[1:])),7)
+  self.assertEqual(route.ana_source_phase(),2)
+  self.assertTrue(c.ge_ana_indicator())
+  # A final scalar adjustment converges, even after a missed write.
+  c.ge_turn(5);c.ge_pump(15)
+  self.assertEqual(c.ge_dsp_global(3),10*c.ge_global(0))
+  # Bypass/monitor/output flag changes still beat overdue route renewals.
+  c.ge_advance(150);c.ge_bypass_output(1,0)
+  self.assertEqual(c.ge_prepare(),28)
+  self.assertEqual(c.ge_prepared_word(0)&65535,0x7f4a)
+  self.assertEqual(c.ge_prepared_word(6)&3,3);c.ge_deliver()
+  c.ge_advance(150);self.cc(0)
+  self.assertEqual(c.ge_prepare(),28)
+  self.assertEqual(c.ge_prepared_word(0)&65535,0x7f4a)
+  self.assertFalse(c.ge_prepared_word(6)&2);c.ge_deliver()
+  c.ge_pump(15);self.assertFalse(c.ge_dsp_global_flags()&2)
+
  def test_recover_lost_confirmation_after_true_was_applied(self):
   c=self.c;self.select();self.cc(127);c.ge_ana_mock(1,1);c.ge_pump(30)
   self.assertEqual(c.ge_bypass_status(),3)
