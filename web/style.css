@@ -1741,11 +1741,11 @@ button.presetnavname:disabled { cursor:default; opacity:.6; }
 .audio-monitor-volume span { min-width: 3ch; text-align: end; }
 .audio-monitor select { width: auto; max-width: min(240px, 100%); min-width: 0; padding: 5px 8px; font-size: 12px; text-overflow: ellipsis; }
 .audio-monitor button[aria-pressed="true"] { border-color: #73d8ff; color: #73d8ff; }
-.audio-monitor-status { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.audio-monitor-status { font-size: 12px; color: var(--muted); max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 @media (max-width: 760px) {
   .audio-monitor { flex-basis: 100%; }
   .audio-monitor button { min-height: 36px; }
-  .audio-monitor-status { order: 0; flex: 1 1 80px; }
+  .audio-monitor-status { order: 2; flex: 1 1 100%; }
   .audio-monitor-controls { order: 1; flex: 1 1 100%; }
   .audio-monitor select { flex: 1 1 100%; max-width: 100%; }
 }

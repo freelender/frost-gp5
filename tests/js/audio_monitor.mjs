@@ -1,4 +1,13 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+// This is an actionable status, not the optional help copy that Flat skins
+// visually hide on narrow screens.
+const html = readFileSync(new URL('../../web/index.html', import.meta.url), 'utf8');
+const statusTag = html.match(/<span[^>]*\bdata-monitor-status\b[^>]*>/)?.[0];
+assert.ok(statusTag, 'monitor status exists');
+assert.equal(statusTag.match(/class="([^"]+)"/)?.[1], 'audio-monitor-status');
+assert.match(statusTag, /role="status"/);
 import { AudioMonitor, monitorOutput, computerOutputs } from '../../web/audio_monitor.js';
 const inDev = { kind: 'audioinput', deviceId: 'gp5', label: 'GP-5 Open FW' };
 const mic = { kind: 'audioinput', deviceId: 'mic', label: 'Internal microphone' };

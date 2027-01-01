@@ -1057,10 +1057,13 @@ html[data-palette="poster"] :is(.knobvalue, .libtable, .presetnum, .mtlibnum, .m
 html[data-palette="poster"] .rigbar .audio-monitor :is(button, select) {
   background: #14212b; color: #fff; border: 1px solid #92a8b6; border-radius: 16px; box-shadow: none;
 }
-html[data-palette="poster"] .rigbar .audio-monitor button[aria-pressed="true"] {
+html[data-palette="poster"] .rigbar .audio-monitor button:hover:not(:disabled) { background: #263c4c; color: #fff; }
+html[data-palette="poster"] .rigbar .audio-monitor button[aria-pressed="true"],
+html[data-palette="poster"] .rigbar .audio-monitor button[aria-pressed="true"]:hover:not(:disabled) {
   border-color: #73d8ff; background: #14212b; color: #73d8ff;
 }
 html[data-palette="poster"] .rigbar .audio-monitor :is(label, [data-monitor-label], [data-monitor-status]) {
   color: #edf7ff; opacity: 1;
 }
+html[data-palette="poster"] .rigbar .audio-monitor [data-monitor-status] { font-size: 12px; line-height: 1.4; text-transform: none !important; letter-spacing: normal; }
 html[data-palette="poster"] .rigbar .audio-monitor select option { color: #0e0e0e; background: #fff; }
