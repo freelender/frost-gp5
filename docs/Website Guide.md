@@ -48,8 +48,8 @@ and read the pedal again. Hard reload with Ctrl+Shift+R after a website update.
 **Try the demo** opens a simulated live editor without writing a real pedal.
 It is useful for exploring the interface, not for judging the sound or testing
 real hardware compatibility. Use the connection control to disconnect when
-finished. Listen through the GP-5's normal audio output; only the [Looper](#looper)
-records the pedal's USB audio in the browser. The release firmware includes USB audio, Bluetooth audio and BLE MIDI,
+finished. Listen through the GP-5's normal audio output, or use Monitor Audio
+in the live editor. The [Looper](#looper) records the pedal's USB audio in the browser. The release firmware includes USB audio, Bluetooth audio and BLE MIDI,
 as described in the [build guide](Build%20Firmware.md);
 other recording and playback use a computer audio application. For music
 from a phone see the [User Guide](User%20Guide.md#play-music-from-a-phone).
@@ -209,6 +209,17 @@ guitar or microphone down, because a lower INPUT GAIN cannot repair it. Click **
 or the chain's INPUT end to see this and the saved gain. The meters read the pedal's own measurements a few
 times a second and pause while a transfer runs. Firmware without them shows
 **n/a**.
+
+**Monitor Audio** beside the meters plays the processed GP-5 USB audio through
+the computer speakers or headphones in Chrome or Edge. Connect the editor over
+USB, click the button and allow audio input access. Set the monitor volume
+independently of the pedal's volume and select a computer output when the browser
+supports it. Select STEREO in GLOBAL SETTINGS → AUDIO → REC for the normal stereo
+tone; WET+DRY sends a dry signal on the right. Use an active preset (rather than
+hardware true bypass). The monitor doesn't change any pedal settings, record
+files or send audio to a server. Stop the Looper audio first; monitoring stops
+when you leave the Editor, disconnect or reload. The computer's audio path adds
+latency; the pedal's own headphone/line output is best when timing is critical.
 
 In the default Frost skin the chain is free: it shows only the loaded effects,
 closed up in signal order, followed by one **Add effect** card while a block is

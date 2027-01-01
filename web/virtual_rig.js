@@ -1,6 +1,6 @@
 // Optional Virtual Rig artwork. This is a presentation layer only: the Frost
 // workbench owns every live control, value, state and editing operation.
-import { graphicBandIndex, graphicBandLabel } from './eq_models.js?v=1.21.24';
+import { graphicBandIndex, graphicBandLabel } from './eq_models.js?v=1.21.25';
 export const virtualRig = () => typeof document !== 'undefined' && document.documentElement?.dataset?.appearance === 'virtual-rig';
 const familyPaint = ['#b76828','#a93637','#466c45','#e4e4df','#326b6a','#953d35','#4a5057','#363a40','#5f8041'];
 // Reference silhouettes and finishes follow the manufacturer's product pages

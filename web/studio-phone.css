@@ -136,7 +136,7 @@
   /* The chain is an overview. Edit bypass, CTL and position in the selected block's panel. */
   :root[data-skin="frost"] .rigbar { min-height: 0; padding: 4px 10px; }
   :root[data-skin="frost"] .rigbar :is(.boardtitle, #live-state) { display: none; }
-  :root[data-skin="frost"] .rigbar:not(:has(.levels:not([hidden]))) { display: none; }
+  :root[data-skin="frost"] .rigbar:not(:has(.levels:not([hidden]), .audio-monitor:not([hidden]))) { display: none; }
   :root[data-skin="frost"] .rig .signal { min-height: 0; padding: 8px; }
   :root[data-skin="frost"] .rig .chainstrip { align-items: center; gap: 8px; }
   :root[data-skin="frost"] #view-live .rig .chainstrip .block:not(.tunerpedal) {

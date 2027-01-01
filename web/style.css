@@ -1731,3 +1731,21 @@ button.presetnavname:disabled { cursor:default; opacity:.6; }
 .library.nativequeue .info b { overflow-wrap: anywhere; }
 .library.nativequeue .inputrow { margin: 0 0 6px; }
 .library.nativequeue .info small { display: block; overflow-wrap: anywhere; }
+
+/* The USB monitor is independent of the pedal's own level meters. */
+.audio-monitor { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; max-width: 100%; }
+.audio-monitor[hidden], .audio-monitor [hidden] { display: none; }
+.audio-monitor-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; max-width: 100%; }
+.audio-monitor-volume { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 12px; white-space: nowrap; }
+.audio-monitor-volume input { width: 74px; min-width: 0; margin: 0; }
+.audio-monitor-volume span { min-width: 3ch; text-align: end; }
+.audio-monitor select { width: auto; max-width: min(240px, 100%); min-width: 0; padding: 5px 8px; font-size: 12px; text-overflow: ellipsis; }
+.audio-monitor button[aria-pressed="true"] { border-color: #73d8ff; color: #73d8ff; }
+.audio-monitor-status { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .audio-monitor { flex-basis: 100%; }
+  .audio-monitor button { min-height: 36px; }
+  .audio-monitor-status { order: 0; flex: 1 1 80px; }
+  .audio-monitor-controls { order: 1; flex: 1 1 100%; }
+  .audio-monitor select { flex: 1 1 100%; max-width: 100%; }
+}
