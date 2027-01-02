@@ -189,6 +189,12 @@ const chainReply = [0x7e, 0x18, 1, 34, 13, 255, 255, 255, 255, 255, 255, 255, 0,
   p.ask([0x7e, 0x15, 0, 0, 1, 0]); await sleep(60); assert.equal(dev.asked.length, QUERY_TRIES + 1);
   p.close();
 }
+{ // a question older firmware does not know: silent, and the next one's answer ends the wait
+  const dev = questionDevice((q, n, say) => { if (q[1] === 0x1c) say([0x7e, 0x1c, 1]); }), p = await BlePedal.attach(dev); p.readTimeout = 2000;
+  const t = Date.now(), first = p.probe([0x7e, 0x25]), after = p.ask([0x7e, 0x1c]);
+  assert.equal(await first, null); assert.ok(await after); assert.ok(Date.now() - t < 1500);
+  p.close();
+}
 { // block 0 answers late, after it was asked again: its second answer is not taken for block 1
   const slot = s => [0x7e, 0x14, 1, s, 10 + s, 1, s, 0, ...new Array(16).fill(0)];
   const dev = questionDevice((q, n, say) => setTimeout(() => say(slot(q[2])), n === 1 ? 30 : 15)), p = await BlePedal.attach(dev); p.readTimeout = 25;

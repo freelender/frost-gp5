@@ -156,10 +156,12 @@ export function startPoster() {
       name.style.fontSize = '';
       if (document.documentElement.dataset.palette !== 'poster') return;   // the other skins keep their own title
       const room = name.clientWidth, need = name.scrollWidth;
-      if (room && need > room) name.style.fontSize = `${Math.max(0.6, room / need).toFixed(3)}em`;
+      if (room && need > room) name.style.fontSize = `${Math.max(0.6, (room - 2) / need).toFixed(3)}em`;
     };
     new MutationObserver(fit).observe(name, { childList: true, characterData: true, subtree: true });
-    if (typeof ResizeObserver === 'function') new ResizeObserver(() => requestAnimationFrame(fit)).observe(title);   // next frame: no resize loop
+    if (typeof ResizeObserver === 'function') {   // next frame: no resize loop. The name too: the color square beside it comes and goes
+      const sized = new ResizeObserver(() => requestAnimationFrame(fit)); sized.observe(title); sized.observe(name);
+    }
     fit();
   }
 }

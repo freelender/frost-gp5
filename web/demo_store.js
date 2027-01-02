@@ -2,9 +2,9 @@
 // preset list, Save and Compare can be tried without a pedal. Presets are real nine-slot (version 3) records
 // (the layout store.js describes), kept in this page's memory only: nothing here reaches a pedal
 // or any storage, and a reload starts again from the seed below.
-import { crc32 } from './pedal.js?v=1.21.25';
-import { storedValues } from './gain_filters.js?v=1.21.25';
-import { PRESETS, checkPreset, isNativePreset, nativeNam, presetName, renamePreset, recordSlots, recordStride, samePresetRecord } from './store.js?v=1.21.25';
+import { crc32 } from './pedal.js?v=1.21.27';
+import { storedValues } from './gain_filters.js?v=1.21.27';
+import { PRESETS, checkPreset, isNativePreset, nativeNam, presetName, renamePreset, recordSlots, recordStride, samePresetRecord, presetBoardColor, withPresetBoardColor, boardColorRecord } from './store.js?v=1.21.27';
 
 const EMPTY = 255, IR = 3, SLOTS = 9;   // the demo is a nine-slot pedal (sim.js): blocks 7 to 9 start empty
 const b64enc = b => { let s = ''; for (const x of b) s += String.fromCharCode(x); return btoa(s); };
@@ -83,7 +83,7 @@ const SEED = [
 export class DemoStore {
   /** catalog: effects.json (live.js loadCatalog), for the parameters' starting values. */
   constructor(catalog) {
-    this.demo = true; this.slots = SLOTS; this.irSlots = 42;
+    this.demo = true; this.boardColors = true; this.slots = SLOTS; this.irSlots = 42;
     this.records = new Map();
     SEED.forEach(([name, blocks, cabAt = {}], i) => {
       const full = [...blocks, ...Array(SLOTS - blocks.length).fill([EMPTY, 0, {}])];
@@ -97,7 +97,13 @@ export class DemoStore {
   record(i) { const r = this.records.get(i); return r ? Uint8Array.from(r) : null; }
   put(i, rec) { if (rec) { checkPreset(rec); if (!(i >= 0 && i < PRESETS)) throw new Error('preset must be 1..60'); this.records.set(i, Uint8Array.from(rec)); } else this.records.delete(i); }
   // The Store methods app.js uses.
-  async presets() { const out = {}; for (const [i, r] of this.records) out[i] = { name: presetName(r) }; return out; }
+  async presets() { const out = {}, records = {}; for (const [i, r] of this.records) {
+    out[i] = { name: presetName(r), boardColor: presetBoardColor(r, true), boardColorEligible: boardColorRecord(r, true) }; records[i] = Uint8Array.from(r);
+  } Object.defineProperty(out, 'records', { value: records }); return out; }
+  async presetSetBoardColor(i, expected, color) {
+    if (!samePresetRecord(expected, this.record(i))) throw new Error('The preset changed. Refresh and try again.');
+    this.put(i, withPresetBoardColor(expected, color, true));
+  }
   async presetGet(i) { return this.record(i); }
   async presetPut(i, rec) { this.put(i, rec); }
   async presetReplaceChecked(i, expected, rec) {
@@ -118,7 +124,8 @@ export class DemoStore {
     this.put(a, rb); this.put(b, ra);
   }
   async presetFile(i) {
-    const rec = this.record(i); if (!rec) throw new Error('the preset could not be read');
+    let rec = this.record(i); if (!rec) throw new Error('the preset could not be read');
+    if (rec[2] === 3 && boardColorRecord(rec, true) && presetBoardColor(rec, true)) rec = withPresetBoardColor(rec, 0, true);
     return { format: 'frost-preset', version: 1, number: i + 1, name: presetName(rec), record: b64enc(rec), models: [], cabs: [] };
   }
   async presetImport(i, file) { this.put(i, file.record); }

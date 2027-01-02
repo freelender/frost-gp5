@@ -77,6 +77,7 @@
 #include "../effects/harmny/harmny.h"
 #include "../effects/basseq/basseq.h"
 #include "../effects/parametric_eq/parametric_eq.h"
+#include "../effects/plate/plate.h"
 #include "../effects/antdly/antdly.h"
 #include "../effects/hlpf/hlpf.h"
 #include "../effects/gain/gain.h"
@@ -91,16 +92,27 @@
 #define FROST_BYPASS_FADE 128u
 enum { FROST_BYPASS_KEEP_HISTORY, FROST_BYPASS_CUT_AND_SUSPEND };
 typedef union {
-    struct { float envelope, gain; uint32_t open; } gate;
-    struct { float low, high_low; } eq;
+    struct {
+        float envelope;
+        float gain;
+        uint32_t open;
+    } gate;
+    struct {
+        float low;
+        float high_low;
+    } eq;
     FrostOverdrive overdrive;
     FrostIR *ir; /* caller-owned workspace, unique per IR instance */
     /* 32c: the IR block's LOW/HIGH CUT filter state follows the same
      * pointer (first member). Fits the union; no size or layout change. */
-    struct { FrostIR *ir; float cut[FROST_IR_CUT_STATE]; } ir_cut;
+    struct {
+        FrostIR *ir;
+        float cut[FROST_IR_CUT_STATE];
+    } ir_cut;
     FrostDelay *delay; /* separate caller-owned large workspace */
     FrostModulation *modulation;
-    FrostChorusState chorus;  /* CHORUS: the same ring pointer first, then INSTR BASS's split (effects/chorus) */
+    /* CHORUS: the same ring pointer first, then INSTR BASS's split (effects/chorus) */
+    FrostChorusState chorus;
     FrostReverbWorkspace *reverb;
     /* Appended pedal-inspired models. Large histories stay in the exclusive
      * class workspaces; only filters/LFOs/envelopes live per slot. */
@@ -121,8 +133,8 @@ typedef union {
     FrostNam nam;
     FrostNS1X ns1x;
     FrostMultiband multiband;
-    FrostHlpf hlpf;              /* merged HPF+LPF (type 37) */
-    FrostGainBoost gainboost;    /* merged GAIN+BOOST (type 0) */
+    FrostHlpf hlpf;           /* merged HPF+LPF (type 37) */
+    FrostGainBoost gainboost; /* merged GAIN+BOOST (type 0) */
     FrostAutowah autowah;
     FrostTrebleBoost treble_boost;
     FrostFoxx foxx;
@@ -137,13 +149,13 @@ typedef union {
     FrostHarmTrem harmtrem;
     FrostMuff muff;
     FrostSwell swell;
-    FrostCaliEq cali_eq;   /* beta.14 */
+    FrostCaliEq cali_eq;      /* beta.14 */
     FrostPingPong pingpong;   /* beta.14 */
-    FrostSl100 sl100;   /* beta.14 */
-    FrostDrive2 drive2;   /* effects/drives2 (SD-1, MT-2, HM-2, FZ-2 styles) */
-    FrostBass bass;       /* effects/bass */
-    FrostWah wah;         /* effects/wah */
-    FrostShimmer shimmer; /* effects/shimmer (ring in the delay workspace) */
+    FrostSl100 sl100;         /* beta.14 */
+    FrostDrive2 drive2;       /* effects/drives2 (SD-1, MT-2, HM-2, FZ-2 styles) */
+    FrostBass bass;           /* effects/bass */
+    FrostWah wah;             /* effects/wah */
+    FrostShimmer shimmer;     /* effects/shimmer (ring in the delay workspace) */
     FrostTapeSat tapesat;     /* effects/tape_sat */
     FrostFreeze freeze;       /* effects/freeze (rings in the delay workspace) */
     FrostReverse reverse;     /* effects/reverse (ring in the delay workspace) */
@@ -172,32 +184,34 @@ typedef union {
     FrostRicochet ricochet;
     FrostFiltramp filtramp;
     FrostHavoc havoc;
-    FrostBassdrv bassdrv;     /* effects/bassdrv */
-    FrostFreqout freqout;     /* effects/freqout */
-    FrostPoint point;         /* effects/point */
-    FrostGatelope gatelope;   /* effects/gatelope */
-    FrostPowersag powersag;   /* effects/powersag */
-    FrostNasty nasty;      /* effects/nasty (buf first: the modulation ring) */
-    FrostEnsemble ensemble;   /* effects/ensemble (buf first: the modulation ring) */
-    FrostFlutter flutter;    /* effects/flutter (buf first: the modulation ring) */
-    FrostFormant formant;     /* effects/formant */
-    FrostAntDelay antdly;     /* effects/antdly (ring first: the delay ring, its tail only) */
-    FrostSteps steps;         /* effects/steps */
-    FrostSynth synth;         /* effects/synth */
-    FrostWhammy whammy;       /* effects/whammy (ring first: the modulation ring) */
-    FrostGrain grain;         /* effects/grain (ring first: the delay ring, as TAPE) */
-    FrostPad pad;             /* effects/pad (ring first: the delay ring, as TAPE) */
-    FrostHarmny harmny;       /* effects/harmny (ring first: the modulation ring) */
-    FrostBassEq basseq;       /* effects/basseq */
+    FrostBassdrv bassdrv;   /* effects/bassdrv */
+    FrostFreqout freqout;   /* effects/freqout */
+    FrostPoint point;       /* effects/point */
+    FrostGatelope gatelope; /* effects/gatelope */
+    FrostPowersag powersag; /* effects/powersag */
+    FrostNasty nasty;       /* effects/nasty (buf first: the modulation ring) */
+    FrostEnsemble ensemble; /* effects/ensemble (buf first: the modulation ring) */
+    FrostFlutter flutter;   /* effects/flutter (buf first: the modulation ring) */
+    FrostFormant formant;   /* effects/formant */
+    FrostAntDelay antdly;   /* effects/antdly (ring first: the delay ring, its tail only) */
+    FrostSteps steps;       /* effects/steps */
+    FrostSynth synth;       /* effects/synth */
+    FrostWhammy whammy;     /* effects/whammy (ring first: the modulation ring) */
+    FrostGrain grain;       /* effects/grain (ring first: the delay ring, as TAPE) */
+    FrostPad pad;           /* effects/pad (ring first: the delay ring, as TAPE) */
+    FrostHarmny harmny;     /* effects/harmny (ring first: the modulation ring) */
+    FrostBassEq basseq;     /* effects/basseq */
     FrostParametricEq parametric_eq;
     FrostGraphicEq graphic_eq;
+    FrostPlate plate; /* effects/plate (ring first: the delay workspace) */
 
 } FrostEffectState;
 #if defined(__arm__)
-/* Pinned at 152 bytes (2026-12-16, SHIMMER's state is the largest). Every slot holds one: growing the union by D bytes
- * grows frost_chain by 9 x D in LARGE, which has no room left and moves pinned addresses. An effect's large buffers
- * go in the delay, modulation or reverb workspaces (frost_type_workspace), never in its slot state. */
-typedef char FrostEffectStateSize[(sizeof(FrostEffectState)==152u)?1:-1];
+/* Pinned at 152 bytes (2026-12-16, SHIMMER's state is the largest). Every slot holds one: growing
+ * the union by D bytes grows frost_chain by 9 x D in LARGE, which has no room left and moves pinned
+ * addresses. An effect's large buffers go in the delay, modulation or reverb workspaces
+ * (frost_type_workspace), never in its slot state. */
+typedef char FrostEffectStateSize[(sizeof(FrostEffectState) == 152u) ? 1 : -1];
 #endif
 typedef struct {
 #if !(defined(__arm__) && defined(GP5_FIRMWARE))
@@ -206,7 +220,8 @@ typedef struct {
     unsigned parameter_count;
     const FrostParameter *parameters; /* exactly parameter_count entries (<= FROST_PARAMETERS) */
 #if !(defined(__arm__) && defined(GP5_FIRMWARE))
-    unsigned state_bytes, workspace_bytes;
+    unsigned state_bytes;
+    unsigned workspace_bytes;
 #endif
     void (*reset)(FrostEffectState *state);
     float (*sample)(FrostEffectState *state, float input, const float *parameters);
@@ -216,34 +231,42 @@ typedef struct {
  * It is never a stored/preset parameter. */
 typedef struct {
     unsigned type;
-    float target[FROST_PARAMETERS], current[FROST_PARAMETERS+1];
-    float wet, wet_target;
+    float target[FROST_PARAMETERS];
+    float current[FROST_PARAMETERS + 1];
+    float wet;
+    float wet_target;
     FrostEffectState state;
-    unsigned bypass_policy, suspended;
+    unsigned bypass_policy;
+    unsigned suspended;
 } FrostInstance;
 #include <stddef.h>
-/* 2026-12-20: tail delays read their owner's type, QUALITY and ring through this layout (effects/delay/delay.h). */
-typedef char FrostRingOwnerLayout[(offsetof(FrostInstance,target)==4u*FROST_RING_OWNER_TARGET &&
-                                   offsetof(FrostInstance,state)==4u*FROST_RING_OWNER_STATE && FROST_PARAMETERS==10u)?1:-1];
+/* 2026-12-20: tail delays read their owner's type, QUALITY and ring through this layout
+ * (effects/delay/delay.h). */
+typedef char
+    FrostRingOwnerLayout[(offsetof(FrostInstance, target) == 4u * FROST_RING_OWNER_TARGET &&
+                          offsetof(FrostInstance, state) == 4u * FROST_RING_OWNER_STATE &&
+                          FROST_PARAMETERS == 10u)
+                             ? 1
+                             : -1];
 extern FrostSplit frost_split;
 extern const FrostEffect frost_effects[FROST_EFFECTS];
 #ifdef FROST_OVERLAYS
 /* 31i: loaded overlay kernel per type (NULL = not loaded); see firmware frost_ovl_load. */
-typedef float (*FrostOvlKernel)(void *state,float input,const float *parameters);
+typedef float (*FrostOvlKernel)(void *state, float input, const float *parameters);
 extern FrostOvlKernel frost_ovl_kernel[FROST_EFFECT_CAPACITY];
 /* 9-slot work: loaded block entry per type (NULL = none), filled with the
  * kernels by frost_ovl_load; a settled slot runs it once per block. */
 extern FrostBlockFn frost_ovl_block[FROST_EFFECT_CAPACITY];
 /* Per-sample entry for a loaded overlay kernel; input passes if not loaded.
  * Defined late in the unit (firmware) so table wrappers stay tiny tail calls. */
-float frost_ovl_call(void *state,float x,const float *p,unsigned type);
+float frost_ovl_call(void *state, float x, const float *p, unsigned type);
 #endif
 const FrostEffect *frost_effect_find(unsigned type);
 /* Stage 2b Cabinet Override (see frost_chain_request_ir_bypass). */
 extern unsigned frost_ir_bypass;
 void frost_instance_init(FrostInstance *s, unsigned type, FrostIR *ir_workspace);
 /* Workspace type must match effect; IR compatibility initializer above stays. */
-void frost_instance_init_workspace(FrostInstance *s,unsigned type,void *workspace);
+void frost_instance_init_workspace(FrostInstance *s, unsigned type, void *workspace);
 void frost_instance_reset_history(FrostInstance *s);
 /* The exclusive class workspace an instance uses, or NULL. */
 const void *frost_instance_workspace(const FrostInstance *s);
@@ -251,8 +274,15 @@ float frost_instance_sample(FrostInstance *s, float input);
 /* Signal admitted between stages: finite and within +/-FROST_SIGNAL_LIMIT. */
 #define FROST_SIGNAL_LIMIT 16.0f
 static inline int frost_signal_valid(float x)
-{union {float f;uint32_t u;} v;v.f=x;
- return (v.u&0x7f800000u)!=0x7f800000u && x<=FROST_SIGNAL_LIMIT && x>=-FROST_SIGNAL_LIMIT;}
+{
+    union {
+        float f;
+        uint32_t u;
+    } v;
+    v.f = x;
+    return (v.u & 0x7f800000u) != 0x7f800000u && x <= FROST_SIGNAL_LIMIT &&
+           x >= -FROST_SIGNAL_LIMIT;
+}
 /* Block form of frost_instance_sample: identical per-sample arithmetic and
  * state sequence, applied in place to x[0..count). Stops after the first
  * sample whose output is not frost_signal_valid and returns its index;

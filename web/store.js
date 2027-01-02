@@ -8,8 +8,8 @@
 // Legacy single amp-NN files (Frost 31s/31t3) are migrated into the groups.
 //   storage 5, the experimental 48 kHz firmware with native NAM: the files of storage 4, presets saved there as record
 //   version 4, and NAM captures in a store of their own (native/files.js). It has no use for the amp-* files.
-import { FILES, crc32, fileHeader, parseHeader, recordLabel, checkRecord } from './pedal.js?v=1.21.25';
-import { CaptureFiles, CAPTURES, KINDS, cleanName } from './native/files.js?v=1.21.25';
+import { FILES, crc32, fileHeader, parseHeader, recordLabel, checkRecord } from './pedal.js?v=1.21.27';
+import { CaptureFiles, CAPTURES, KINDS, cleanName } from './native/files.js?v=1.21.27';
 
 export const GROUPS = {
   amp: { firm: 0x4d434646, prefix: 'amp-', files: 7, slots: 10, size: 400 },
@@ -109,6 +109,29 @@ export function copyPresetEffects(source, destination, mappings) {
   const ctlAt = destination[2] >= 2 ? 30 : 27;
   out[ctlAt] = ctl & 255; if (destination[2] >= 2) out[ctlAt + 1] = ctl >>> 8;
   return { record: sealPreset(out), changes };
+}
+// The controller's 16 RGB565 colors, in the same order as slot_editor.h.
+export const BOARD_COLORS = [
+  ['Default',236,230,214,0], ['Black',14,14,14,255], ['Navy',22,44,86,255], ['Blue',25,85,193,255],
+  ['Sky',116,201,249,0], ['Teal',15,100,98,255], ['Mint',105,230,175,0], ['Green',25,105,52,255],
+  ['Yellow',245,215,67,0], ['Gold',220,163,56,0], ['Orange',245,135,51,0], ['Red',174,30,40,255],
+  ['Pink',245,147,190,0], ['Purple',96,48,155,255], ['Lavender',188,159,240,0], ['White',255,255,255,0],
+].map(([name,r,g,b,ink])=>({name, background:`rgb(${Math.round((r>>3)*255/31)}, ${Math.round((g>>2)*255/63)}, ${Math.round((b>>3)*255/31)})`, ink:ink?'#fff':'#000'}));
+export const boardColorRecord = (r, demo = false) => !!r && r[3] === 9 && (r[2] === 4 || (demo && r[2] === 3));
+export function presetBoardColor(r, demo = false) {
+  if (!boardColorRecord(r, demo)) return 0;
+  const code = r[31] >> 1;
+  return code >= 64 && code < 64 + BOARD_COLORS.length ? code - 64 : 0;
+}
+/** What a preset's list entry says about its color, on a pedal that has them. */
+export const boardColorInfo = r => ({ boardColor: presetBoardColor(r), boardColorEligible: boardColorRecord(r) });
+export function withPresetBoardColor(rec, color, demo = false) {
+  checkPreset(rec);
+  if (!boardColorRecord(rec, demo) || !Number.isInteger(color) || color < 0 || color >= BOARD_COLORS.length)
+    throw new Error('This preset does not support the selected display color.');
+  const r = Uint8Array.from(rec);
+  r[31] = (r[31] & 1) | (color ? (64 + color) << 1 : 0);
+  return sealPreset(r);
 }
 export function renamePreset(rec, name) {
   checkPreset(rec);
@@ -422,7 +445,7 @@ export class Store {
     for (let g = 0; g < G.files; g++) {
       const d = await this.listGroup('pst', g, files); if (!d) continue;
       step?.(Math.min(1, ++done / stored));
-      for (let s = 0; s < G.slots && g * G.slots + s < PRESETS; s++) { const r = d.subarray(s * G.size, (s + 1) * G.size); if (this.plays(r)) { out[g * G.slots + s] = { name: presetName(r) }; records[g * G.slots + s] = Uint8Array.from(r); } }
+      for (let s = 0; s < G.slots && g * G.slots + s < PRESETS; s++) { const r = d.subarray(s * G.size, (s + 1) * G.size); if (this.plays(r)) { out[g * G.slots + s] = { name: presetName(r), ...(this.boardColors ? boardColorInfo(r) : {}) }; records[g * G.slots + s] = Uint8Array.from(r); } }
     }
     // the whole records came in this same read: the preset list draws every chain from them, with no read per preset
     // (not enumerable: the list's keys stay the slots)
@@ -431,6 +454,43 @@ export class Store {
   }
   /** Whether this pedal's firmware reads the record: regular Frost shows presets of the 48 kHz firmware as empty. */
   plays(r) { return isPreset(r) && (this.native || !isNativePreset(r)); }
+  async detectBoardColors(ask = p => this.f.ask(p)) {
+    this.boardColors = false;
+    if (!this.native) return false;
+    // One read-only probe, not a version guess: older 0.5.1 controllers have no color protocol.
+    const r = await ask([0x7e, 0x25]);
+    return this.boardColors = !!r && r.length === 6 && r[0] === 0x7e && r[1] === 0x25 && r[2] === 1 &&
+      r[3] === 0x43 && r[4] === 0x4c && r[5] === BOARD_COLORS.length;
+  }
+  async presetSetBoardColor(i, expected, color) {
+    if (!this.boardColors || !Number.isInteger(i) || i < 0 || i >= PRESETS) throw new Error('Display color is unavailable.');
+    const desired = withPresetBoardColor(expected, color), crc = recordCrc(expected), target = recordCrc(desired);
+    const status = async () => {
+      const r = await this.f.ask([0x7e,0x25,i]);
+      if (!r) return null;   // the reply got lost
+      if (r.length !== 10 || r[0] !== 0x7e || r[1] !== 0x25 || r[2] !== 1 || r[3] !== i || r[4] >= BOARD_COLORS.length || r[5] > 1) throw new Error('Could not read preset color. Reconnect and refresh.');
+      return {color:r[4], busy:!!r[5], crc:u32(r,6)};
+    };
+    const before = await status() || await status();
+    if (!before) throw new Error('Could not read preset color. Reconnect and refresh.');
+    if (before.busy || before.crc !== crc) throw new Error('The preset changed or is busy. Refresh and try again.');
+    if (before.color === color) return;
+    // Even if an acknowledgement was lost, a repeated write cannot overwrite a changed preset.
+    const reply = await this.f.ask([0x7e,0x25,i,color,crc&255,(crc>>>8)&255,(crc>>>16)&255,crc>>>24]);
+    for (let tries = 0, lost = 0; tries < 30; tries++) {
+      const s = await status();
+      if (!s) { if (++lost >= 3) break; continue; }   // the color may well be saved: ask again
+      lost = 0;
+      if (!s.busy && s.crc === target && s.color === color) {
+        if (!samePresetRecord(desired, await this.presetGet(i))) throw new Error('Could not verify the saved color record. Refresh before retrying.');
+        return;
+      }
+      if (!s.busy) throw new Error(s.crc === crc ? 'The pedal refused the color save. Wait and try again.' : 'The preset changed during the save. Refresh before retrying.');
+      if (!reply && tries === 29) break;
+      await new Promise(resolve=>setTimeout(resolve,150));
+    }
+    throw new Error('The color save could not be confirmed. Refresh before retrying.');
+  }
   presetGet(i) { return this.slot('pst', i); }
   async presetPut(i, rec) { if (!(i >= 0 && i < PRESETS)) throw new Error('preset must be 1..60'); await this.putSlot('pst', i, rec ? convertPreset(rec, this.slots, this.layout.storage >= 4 ? 10 : 8, this.native) : null); }
   /** Compare the preview against the same group that will be written, then

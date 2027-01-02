@@ -7,25 +7,25 @@
 <meta name="description" content="Install the Frost firmware on a Valeton GP-5, edit effects live, and load AMP models and cabinet IRs from your browser.">
 <meta name="theme-color" content="#080d16">
 <meta name="frost-build" content="">
-<link rel="manifest" href="manifest.webmanifest?v=1.21.25">
+<link rel="manifest" href="manifest.webmanifest?v=1.21.27">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="frost_mark.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=1.21.25">
-<link rel="stylesheet" href="rig.css?v=1.21.25">
-<link rel="stylesheet" href="color-shell.css?v=1.21.25">
-<link rel="stylesheet" href="color-kit.css?v=1.21.25">
-<link rel="stylesheet" href="color.css?v=1.21.25">
-<link rel="stylesheet" href="color-ui.css?v=1.21.25">
-<link rel="stylesheet" href="color-dark.css?v=1.21.25">
-<link rel="stylesheet" href="color-poster.css?v=1.21.25">
-<link rel="stylesheet" href="studio.css?v=1.21.25">
-<link rel="stylesheet" href="usage.css?v=1.21.25">
-<link rel="stylesheet" href="mobile.css?v=1.21.25">
-<link rel="stylesheet" href="studio-phone.css?v=1.21.25">
-<link rel="stylesheet" href="virtual-rig.css?v=1.21.25">
+<link rel="stylesheet" href="style.css?v=1.21.27">
+<link rel="stylesheet" href="rig.css?v=1.21.27">
+<link rel="stylesheet" href="color-shell.css?v=1.21.27">
+<link rel="stylesheet" href="color-kit.css?v=1.21.27">
+<link rel="stylesheet" href="color.css?v=1.21.27">
+<link rel="stylesheet" href="color-ui.css?v=1.21.27">
+<link rel="stylesheet" href="color-dark.css?v=1.21.27">
+<link rel="stylesheet" href="color-poster.css?v=1.21.27">
+<link rel="stylesheet" href="studio.css?v=1.21.27">
+<link rel="stylesheet" href="usage.css?v=1.21.27">
+<link rel="stylesheet" href="mobile.css?v=1.21.27">
+<link rel="stylesheet" href="studio-phone.css?v=1.21.27">
+<link rel="stylesheet" href="virtual-rig.css?v=1.21.27">
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
@@ -84,7 +84,7 @@
     <section id="view-live" class="view" aria-labelledby="h-live">
       <div class="heading editor-heading">
         <h1 id="h-live" class="sr">Editor</h1>
-        <div class="studiotitle" id="studio-preset-title" aria-hidden="true"><span class="stnum" id="studio-title-num"></span><span class="stname" id="studio-title-name"></span></div>
+        <div class="studiotitle" id="studio-preset-title"><span class="stnum" id="studio-title-num" aria-hidden="true"></span><span class="stname" id="studio-title-name" aria-hidden="true"></span></div>
         <div class="eyebrow">Live editor</div>
         <div class="headingbuttons">
           <div class="presetnav" id="preset-nav" role="group" aria-label="Preset on the pedal" hidden>
@@ -99,6 +99,7 @@
               <div class="presetpickfoot" id="preset-pick-count" role="status"></div>
             </div>
             </div>
+            <button class="preset-color-swatch" id="editor-preset-color" type="button" aria-haspopup="dialog" aria-controls="editor-color-palette" aria-label="Preset display color" hidden><span aria-hidden="true"></span></button>
             <button class="btn small ghost" id="preset-next" type="button" aria-label="Load the next preset" title="Next preset"><span class="navglyph">▶</span><svg class="preset-step" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button>
           </div>
           <div class="presetmeta">
@@ -460,6 +461,11 @@
 </div>
 </div>
 
+<dialog id="editor-color-palette" aria-labelledby="editor-color-title">
+  <div class="editor-color-head"><h2 id="editor-color-title">Preset display color</h2><button class="btn ghost" id="editor-color-close" type="button" aria-label="Close color choices">×</button></div>
+  <p>Choose a color for this preset’s Pedalboard display.</p>
+  <div id="editor-color-options" class="editor-color-options" role="group" aria-label="Preset colors"></div>
+</dialog>
 <dialog id="confirm" aria-labelledby="confirm-title">
   <form method="dialog">
     <h2 id="confirm-title"></h2>
@@ -478,6 +484,6 @@
   <div class="limithint">REMOVE AN EFFECT</div>
   <button class="btn small ghost" id="limit-close" type="button">OK</button>
 </div>
-<script type="module" src="app.js?v=1.21.25"></script>
+<script type="module" src="app.js?v=1.21.27"></script>
 </body>
 </html>

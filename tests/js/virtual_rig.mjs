@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import { virtualRigArt, rigGraphic, virtualRig, paintRigValue, paintRigBands, paintRigOn, rigStyle, ampProfile, cabProfile, virtualCabArt, patchCable, rigType, fitRigLabel, captureProfile, AMP_VISUAL_CATALOG, virtualNamArt } from '../../web/virtual_rig.js';
+import { virtualRigArt, rigGraphic, virtualRig, paintRigValue, paintRigBands, paintRigOn, rigStyle, ampProfile, cabProfile, virtualCabArt, patchCable, rigType, fitRigLabel, captureProfile, AMP_VISUAL_CATALOG, virtualNamArt, rigPanelProfile, rigFinish } from '../../web/virtual_rig.js';
 const catalog = async file => (JSON.parse(await fs.readFile(new URL('../../web/'+file, import.meta.url),'utf8'))).effects;
 for (const file of ['effects.json','effects-48k.json']) {
   const effects=Object.values(await catalog(file)), get=short=>effects.find(e=>e.short===short);
@@ -10,6 +10,13 @@ for (const file of ['effects.json','effects-48k.json']) {
     assert.ok(art.includes('virtual-gear-off'));
     assert.ok(!art.includes('NaN') && !art.includes('undefined'),eff.short);
     assert.ok(!art.includes('<script'));
+    const panel=rigPanelProfile(eff);
+    assert.ok(panel.family && panel.title && panel.lettering.length===3,eff.short);
+    const lum=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)/255).reduce((v,x,i)=>v+(x<=.04045?x/12.92:((x+.055)/1.055)**2.4)*[.2126,.7152,.0722][i],0);
+    const contrast=(a,b)=>(Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05);
+    assert.ok(contrast(panel.ink,panel.finish)>=4.5,`Panel contrast: ${eff.short}`);
+    assert.ok(contrast(panel.bodyInk,rigFinish(eff))>=4.5,`Body contrast: ${eff.short}`);
+
   }
   for(const [short,n] of [['SQUASH',2],['HORSE',3],['UK-800',7],['TREM',3],['SPACE',4],['TAPE',3]]) {
     const art=virtualRigArt(get(short));assert.equal([...art.matchAll(/data-rig-pointer=/g)].length,n,short);
@@ -130,3 +137,10 @@ for(const eq of eqs){
   paintRigBands({querySelectorAll:()=>texts},eq,at(1));
   assert.deepEqual(texts.map(t=>t.textContent),names(1).map(x=>x[1]),eq.short);
 }
+
+const inspectorCatalog=Object.values(await catalog('effects.json'));
+const panelFor=short=>rigPanelProfile(inspectorCatalog.find(e=>e.short===short));
+for(const [model,family] of [['ORANGE','hinged'],['HORSE','centaur'],['CHIME','combo'],['UK-800','head'],['IR','cab'],['WAH','wah'],['EQ-9','eq']]) assert.equal(panelFor(model).family,family,model);
+assert.equal(rigPanelProfile(inspectorCatalog.find(e=>e.short==='NAM'),'AC30 TB').family,'combo');
+assert.equal(rigPanelProfile(inspectorCatalog.find(e=>e.short==='NAM'),'JCM 800 2203').look,'gold-head');
+console.log('Model-matched full-size enclosures and catalog label contrasts passed');

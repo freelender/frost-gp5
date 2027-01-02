@@ -9,7 +9,7 @@ import subprocess
 
 ROOT=Path(__file__).resolve().parents[1]
 # The overlay modules, in dsp-data order; firmware/dsp/firmware.h FROST_OVL_MODULES has the same ones.
-OVERLAYS=['ts', 'bd2', 'klon', 'bb', 'ocd', 'rat', 'distplus', 'dynacomp', 'compplus', 'ge9', 'ns2', 'phase90', 'univibe', 'tr2', 'mistress', 'm117', 'vb2', 'dd3', 'dm2', 'pog', 'nam', 'drop', 'ns1x', 'multiband', 'hlpf', 'autowah', 'treble_boost', 'foxx', 'tape', 'vintage_fuzz', 'acoustic', 'ampheads', 'rotary', 'ringmod', 'crusher', 'harmtrem', 'muff', 'swell', 'pingpong', 'sl100', 'sd1', 'mt2', 'hm2', 'fz2', 'bass', 'wah', 'shimmer', 'tapesat', 'freeze', 'reverse', 'lofi', 'verbity2', 'duckverb', 'clearcoat', 'clipper', 'doubler', 'dualecho', 'octavia', 'slicer', 'opto', 'timmy', 'deess', 'stutter', 'tapestop', 'glitch', 'fracture', 'autopan', 'pitchdly', 'ricochet', 'filtramp', 'havoc', 'bassdrv', 'freqout', 'point', 'gatelope', 'powersag', 'nasty', 'ensemble', 'flutter', 'formant', 'antdly', 'bassamp', 'suboct', 'basswah', 'exciter', 'ampleads', 'steps', 'synth', 'whammy', 'grain', 'pad', 'harmny', 'parametric_eq', 'dm2_ring', 'tape_ring', 'pingpong_ring', 'clearcoat_ring', 'verbity2_ring', 'duckverb_ring', 'shimmer_ring', 'reverse_ring']
+OVERLAYS=['ts', 'bd2', 'klon', 'bb', 'ocd', 'rat', 'distplus', 'dynacomp', 'compplus', 'ge9', 'ns2', 'phase90', 'univibe', 'tr2', 'mistress', 'm117', 'vb2', 'dd3', 'dm2', 'pog', 'nam', 'drop', 'ns1x', 'multiband', 'hlpf', 'autowah', 'treble_boost', 'foxx', 'tape', 'vintage_fuzz', 'acoustic', 'ampheads', 'rotary', 'ringmod', 'crusher', 'harmtrem', 'muff', 'swell', 'pingpong', 'sl100', 'sd1', 'mt2', 'hm2', 'fz2', 'bass', 'wah', 'shimmer', 'tapesat', 'freeze', 'reverse', 'lofi', 'verbity2', 'duckverb', 'clearcoat', 'clipper', 'doubler', 'dualecho', 'octavia', 'slicer', 'opto', 'timmy', 'deess', 'stutter', 'tapestop', 'glitch', 'fracture', 'autopan', 'pitchdly', 'ricochet', 'filtramp', 'havoc', 'bassdrv', 'freqout', 'point', 'gatelope', 'powersag', 'nasty', 'ensemble', 'flutter', 'formant', 'antdly', 'bassamp', 'suboct', 'basswah', 'exciter', 'ampleads', 'steps', 'synth', 'whammy', 'grain', 'pad', 'harmny', 'parametric_eq', 'plate', 'dm2_ring', 'tape_ring', 'pingpong_ring', 'clearcoat_ring', 'verbity2_ring', 'duckverb_ring', 'shimmer_ring', 'reverse_ring']
 def stage(platform,destination,controller='generic',bank=None,audio_input='synthetic',audio_output='muted',cab_ir=None,hot_ram=False,service_window_cycles=None,control_scheduler=False,cab_ir_taps=128,large_code=False,dsp_64k=False,flash_hash=False,xflash=False,overlays=False,reverb_int16=False,dsp_usage=False,ir_link=False,media_platform=None,channel='release',beta_number=1,bt_own=False,ble_beside=False):
     from version import build_version,staged_header
     release_version=build_version(ROOT,channel,beta_number)
@@ -63,11 +63,10 @@ def stage(platform,destination,controller='generic',bank=None,audio_input='synth
         captures=decode_bank(payload);bank_header=header(captures)
         bank_info=dict(sha256=hashlib.sha256(payload).hexdigest(),entries=len(captures),
             generated_header_sha256=hashlib.sha256(bank_header).hexdigest())
-    from platform_compat import patch_main,patch_responder,patch_dsp_link,validate_stack_layout,patch_audio,patch_flash,patch_ir_link
+    from platform_compat import patch_main,patch_responder,patch_dsp_link,validate_stack_layout,patch_audio,patch_flash,patch_ir_link,patch_slot_editor,patch_audio_link,patch_tuner
     flash_driver=patch_flash((platform/'platform/nds32/hal/flash.c').read_text()) if controller=='generic' else None
     controller_main=patch_main((platform/'platform/nds32/main.c').read_text(),controller)
-    irq_table=app_ld=None
-    if ir_link:controller_main,irq_table,app_ld=patch_ir_link(controller_main,(platform/'platform/nds32/start/irq.c').read_text(),(platform/'platform/nds32/start/app.ld').read_text())
+    if ir_link:controller_main=patch_ir_link(controller_main,(platform/'platform/nds32/start/irq.c').read_text(),(platform/'platform/nds32/start/app.ld').read_text())
     validate_stack_layout((platform/'platform/dsp/link.ld').read_text())
     responder=patch_responder((platform/'platform/dsp/responder.c').read_text())
     audio=patch_audio((platform/'platform/dsp/audio.h').read_text())
@@ -75,6 +74,11 @@ def stage(platform,destination,controller='generic',bank=None,audio_input='synth
     # Avoid recursively copying the checkout into itself.
     if destination==platform or platform in destination.parents:raise ValueError('Stage must be outside the platform checkout')
     shutil.copytree(platform,destination,ignore=shutil.ignore_patterns('.git','fw-build','build','out','__pycache__'))
+    if ir_link:
+        audio_link=destination/'platform/nds32/audio_link.c'
+        audio_link.write_text(patch_audio_link(audio_link.read_text()))
+    tuner=destination/'platform/nds32/gp5_tuner.c'
+    tuner.write_text(patch_tuner(tuner.read_text()))
     for p in destination.rglob('*.sh'):p.write_bytes(p.read_bytes().replace(b'\r\n',b'\n'))
     fw=destination/'firmwares/frost';dsp=fw/'dsp';dsp.mkdir(parents=True)
     for name in ('firmware.h','overlay_plan.h','global_eq.h','recall_gate.h','fault_recovery.h','output.h','input.h','link_rx.h','link_rx.inc','link_crc.h','control_service.inc','stack_watch.h','stack_boot.inc','timing_watch.h','link_tx.h','link_tx.inc','link_tx_platform.inc','line_output.h','fault_report.inc','flash_probe.h','ir_files.h','media_audio.h'):
@@ -88,6 +92,9 @@ def stage(platform,destination,controller='generic',bank=None,audio_input='synth
     shutil.copytree(ROOT/'tests/fixtures',dsp/'tests/fixtures')
     if cab_header is not None:(dsp/'tests/fixtures/diagnostic_ir.h').write_text(cab_header)
     shutil.copytree(ROOT/'firmware/controller',fw/'nds32')
+    if controller=='generic':
+        slot_editor=fw/'nds32/slot_editor.h'
+        slot_editor.write_text(patch_slot_editor(slot_editor.read_text()))
     if bank_header is not None:(fw/'nds32/user_bank.h').write_bytes(bank_header)
     # Both processors consume the same source headers. The controller gets metadata only.
     (fw/'nds32/engine').mkdir()
@@ -103,7 +110,6 @@ def stage(platform,destination,controller='generic',bank=None,audio_input='synth
         ('#define FROST_USER_BANK 1\n' if bank_header is not None else '')+'#define FROST_CHAIN_BENCH 1\n'+ui.read_text())
     shutil.copy2(ROOT/'assets/branding/startup_logo.h',destination/'platform/nds32/boot_logo.h')
     (destination/'platform/nds32/main.c').write_text(controller_main)
-    if ir_link:(destination/'platform/nds32/start/irq.c').write_text(irq_table);(destination/'platform/nds32/start/app.ld').write_text(app_ld)
     if flash_driver is not None:(destination/'platform/nds32/hal/flash.c').write_text(flash_driver)
     (destination/'platform/dsp/responder.c').write_text(
         ('#define FROST_CONTROL_SCHEDULER 1\n' if control_scheduler else '')+
@@ -140,7 +146,8 @@ def stage(platform,destination,controller='generic',bank=None,audio_input='synth
     # New cold callbacks must not enter the boot-sensitive .text* function order.
     link=destination/'platform/dsp/link.ld';quick_link=link.read_text()
     if quick_link.count('*(.rodata*)')!=1:raise ValueError('Pinned DSP cold-tail linker anchor mismatch')
-    link.write_text(quick_link.replace('*(.rodata*)','*(.frost_quick_cold) *(.rodata*)',1))
+    link.write_text(quick_link.replace('*(.rodata*)','*(.frost_quick_cold) *(.rodata*)',1)+
+                    '\nASSERT(SIZEOF(.code_ram) == 0, "Frost leaves out the start-up copy of .code_ram (platform_compat.py)")\n')
     if large_code:
         # .lcode ends at 0x10007ED0 at least (2026-12-15): when its code shrinks (block entries took
         # ring_read/ring_write out) the gap stays, so frost_ovl_pool and all LARGE after it keep their
@@ -166,9 +173,11 @@ def stage(platform,destination,controller='generic',bank=None,audio_input='synth
             # 0x14000 (proven by 31f), padded with 0xFF to stock's exact length 0x55028; c_start
             # copies it from there. Section 0x63 holds only .text/.data.
             link=destination/'platform/dsp/link.ld';ltext=link.read_text()
-            n1='  LARGE (rw)  :';n2='> LARGE AT > FLASH'
-            if ltext.count(n1)!=1 or ltext.count(n2)!=1:raise ValueError('Pinned DSP linker XFLASH anchors mismatch')
-            link.write_text(ltext.replace(n1,'  XFLASH (rx) : ORIGIN = 0x14000,    LENGTH = 0x55028\n'+n1).replace(n2,'> LARGE AT > XFLASH'))
+            n1='  LARGE (rw)  :'
+            lcode='  .lcode : { __lcode_start = .; *(.lcode*) . = ALIGN(4); . = MAX(., __lcode_start + 0x7ED0); __lcode_end = .; } > LARGE AT > FLASH\n  __lcode_load = LOADADDR(.lcode);\n'
+            if ltext.count(n1)!=1 or ltext.count(lcode)!=1:raise ValueError('Pinned DSP linker XFLASH anchors mismatch')
+            link.write_text(ltext.replace(n1,'  XFLASH (rx) : ORIGIN = 0x14000,    LENGTH = 0x55028\n'+n1)
+                            .replace(lcode,lcode.replace('> LARGE AT > FLASH','> LARGE AT > XFLASH')))
             n3='        binf = d / "hello.bin"'
             if text.count(n3)!=1:raise ValueError('Pinned DSP image step mismatch')
             text=text.replace(n3,'        xbin = Path(str(out) + ".dsp-data")\n'
@@ -201,9 +210,11 @@ def stage(platform,destination,controller='generic',bank=None,audio_input='synth
         link.write_text(ltext.replace(needle,ovl+xcode+needle))
         # New zeroed DSP state goes after every existing .large object (FROST_RAM_TAIL):
         # no existing LARGE or VARS address moves.
-        ltext=link.read_text();n6='*(.large*) . = ALIGN(4); __large_end = .;'
-        if ltext.count(n6)!=1:raise ValueError('Pinned DSP linker .large body mismatch')
-        link.write_text(ltext.replace(n6,'*(.large*) *(.frost_ram_tail) *(.frost_ram_tail.*) . = ALIGN(8); __frost_ram_last_start = .; *(.frost_ram_last) *(.frost_ram_last.*) . = ALIGN(4); __large_end = .;'))
+        ltext=link.read_text()
+        n6_old='*(.large) *(.large.*) *(.large_last*) . = ALIGN(4); __large_end = .;'
+        n6_new='*(.large) *(.large.*) *(.large_last*) *(.frost_ram_tail) *(.frost_ram_tail.*) . = ALIGN(8); __frost_ram_last_start = .; *(.frost_ram_last) *(.frost_ram_last.*) . = ALIGN(4); __large_end = .;'
+        if ltext.count(n6_old)!=1:raise ValueError('Pinned DSP linker .large body mismatch')
+        link.write_text(ltext.replace(n6_old,n6_new))
         if ir_link and media_platform is not None:
             # Keep the workspace bases and overlay dispatch addresses stable.
             # The gap after the compact chain is available without moving them.
@@ -228,7 +239,7 @@ def stage(platform,destination,controller='generic',bank=None,audio_input='synth
                 '__builtin_memcpy(__gap_code_start,__gap_code_load,(uint32_t)__gap_code_end-(uint32_t)__gap_code_start);} /* FROST_GAP_CODE */\n'))
         # The planner's RAM rows (FrostOvlRow, firmware/dsp/firmware.h) keep start / 8, size and entry in 16 bits each:
         # stop the link if a module does not fit them. The second pool must not move either (release profile).
-        rows=re.findall(r'\bM\((\w+),FROST_\w+,(\w+)\)',(ROOT/'firmware/dsp/firmware.h').read_text(encoding='utf-8'))
+        rows=re.findall(r'\bM\(\s*(\w+),\s*FROST_\w+,\s*(\w+)\s*\)',(ROOT/'firmware/dsp/firmware.h').read_text(encoding='utf-8'))
         if sorted(i for i,_ in rows)!=sorted(OVERLAYS):raise ValueError('The overlay sections here and FROST_OVL_MODULES differ')
         checks=''.join('ASSERT(__ovl_%s_start %% 8 == 0 && __ovl_%s_start / 8 < 65536, "overlay %s: start")\n'
                        'ASSERT(__ovl_%s_end - __ovl_%s_start + 7 < 65536, "overlay %s: size")\n'
@@ -248,10 +259,10 @@ def stage(platform,destination,controller='generic',bank=None,audio_input='synth
         dsp_link=dsp_link.replace('void dsp_link_poll(void)\n{','extern void frost_bts_wait(void);\nvoid dsp_link_poll(void)\n{',1)
         assert 'extern void frost_bts_wait' in dsp_link
         # ... and longer frames go out in bursts with 3 ms of silence between them (paced_uart.inc)
-        pace='while((uint32_t)(gp5_ms()-since)<3u){}'
+        pace=r'while\s*\(\(uint32_t\)\(gp5_ms\(\)\s*-\s*since\)\s*<\s*3u\)\s*\{\s*\}'
         paced=(ROOT/'firmware/controller/paced_uart.inc').read_text(encoding='utf-8')
-        assert paced.count(pace)==1 and dsp_link.count('#include "paced_uart.inc"')==1
-        dsp_link=dsp_link.replace('#include "paced_uart.inc"',paced.replace(pace,'frost_bts_wait();'+pace))
+        assert len(re.findall(pace,paced))==1 and dsp_link.count('#include "paced_uart.inc"')==1
+        dsp_link=dsp_link.replace('#include "paced_uart.inc"',re.sub(pace,lambda m:'frost_bts_wait();'+m[0],paced))
     (destination/'platform/nds32/dsp_link.c').write_text(dsp_link)
     builder=destination/'platform/dsp/build.py';text=builder.read_text();needle='        binf = d / "hello.bin"'
     if text.count(needle)!=1:raise ValueError('DSP ELF retention patch mismatch')
@@ -292,16 +303,28 @@ def stage(platform,destination,controller='generic',bank=None,audio_input='synth
         if text.count(needle)!=1:raise ValueError('DSP overlay call check patch mismatch')
         builder.write_text(text.replace(needle,'        subprocess.run([sys.executable, str(HERE / "check_overlay_calls.py"), str(elf)], check=True)\n'+needle))
     text=builder.read_text()
-    sections='(".data", ".bss", ".large")'
-    large="used.get('.large', 0)"
+    # Frost's deepest DSP chain (reverb inside fw_process) needs 3784 bytes; OpenGP5 1.1 reserves 512 of the 4096 for
+    # start-up and the tick interrupt. Frost keeps 256; the check itself stays on.
+    reserve='STACK_MAX, STACK_SIZE, STACK_SPARE = 1024, 4096, 512'
+    if text.count(reserve)!=1:raise ValueError('Pinned DSP stack limit mismatch')
+    text=text.replace(reserve,'STACK_MAX, STACK_SIZE, STACK_SPARE = 1024, 4096, 256')
+    sections='(".data", ".bss", ".large", ".code_ram")'
+    large="used.get('.large', 0) + used.get('.code_ram', 0)"
     if text.count(sections)!=1 or text.count(large)!=1:raise ValueError('DSP RAM report patch mismatch')
-    builder.write_text(text.replace(sections,'(".data", ".bss", ".lcode", ".large_workspaces", ".frost_gap_code", ".large")')
-        .replace(large,"sum(used.get(s, 0) for s in ('.lcode', '.large_workspaces', '.frost_gap_code', '.large'))")
+    names="('.lcode', '.large_workspaces', '.frost_gap_code', '.large', '.code_ram')"
+    builder.write_text(text.replace(sections,'(".data", ".bss", ".lcode", ".large_workspaces", ".frost_gap_code", ".large", ".code_ram")')
+        .replace(large,f"sum(used.get(s, 0) for s in {names})")
         .replace('of 124928 bytes','of 124928 bytes (code and data)'))
     media=None
     if media_platform is not None:
         from media_compat import apply
         media=apply(destination,media_platform,bt_own=bt_own,ble_beside=ble_beside)
+    profile=dict(id='frost',name='Frost GP-5',version=release_version,
+        description='Frost audio-capable line-test firmware' if line_test else 'Frost muted effects-only diagnostic',
+        platform='1.0',audio=dict(sample_rate=44100,link=True,link_words=166),
+        control=dict(mhz=288),usb_audio={'record_from':'dsp'} if media_platform is not None else False,
+        bluetooth=media_platform is not None)
+    (fw/'firmware.json').write_text(json.dumps(profile,indent=2)+'\n')
     inputs={str(p.relative_to(ROOT)).replace('\\','/'):hashlib.sha256(p.read_bytes()).hexdigest()
             for name in ('engine','effects','firmware','assets/branding','tests/fixtures')
             for p in (ROOT/name).rglob('*') if p.is_file()}

@@ -7,6 +7,12 @@ import { createHash, webcrypto } from 'node:crypto';
 const root = new URL('../../web/', import.meta.url);
 const app = await fs.readFile(new URL('app.js', root), 'utf8');
 const version = app.match(/export const VERSION = '([^']+)'/)[1];
+// Flat phones intentionally clip redundant page headings; keep the library's
+// interactive Browse action visible rather than clipping its containing row.
+const mobileCss = await fs.readFile(new URL('mobile.css', root), 'utf8');
+assert.match(mobileCss, /#view-models > \.heading:has\(\.t3k-entry\)\s*\{[^}]*clip-path:\s*none\s*!important/);
+assert.match(mobileCss, /#view-models #model-tone3000\s*\{[^}]*min-height:\s*44px/);
+
 const T = await import(new URL(`tone3000.js?v=${version}`, root));
 
 // PKCE: a 64-character url-safe verifier; the challenge is base64url(SHA-256(verifier)), no padding.

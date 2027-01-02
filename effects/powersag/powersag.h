@@ -23,10 +23,15 @@
  * (100: full sag; 0: dry; -100: only what the sag took away), LEVEL 0..100
  * (50 = unity). No workspace. */
 typedef struct {
-    float avg;        /* one-pole average of |x|, 0..1 */
-    unsigned count;   /* samples processed: the flush */
+    float avg;      /* one-pole average of |x|, 0..1 */
+    unsigned count; /* samples processed: the flush */
 } FrostPowersag;
 void frost_powersag_reset(FrostPowersag *s);
-float frost_powersag_sample(FrostPowersag *s,float x,const float *p);
-void frost_powersag_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start);   /* settled block entry */
+float frost_powersag_sample(FrostPowersag *s, float x, const float *p);
+void frost_powersag_block(void *state,
+                          const float *x,
+                          float *y,
+                          unsigned n,
+                          const float *p,
+                          const float *p_start); /* settled block entry */
 #endif

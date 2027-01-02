@@ -32,7 +32,7 @@ class CatalogSizesTest(unittest.TestCase):
         source = (ROOT / 'firmware/dsp/firmware.h').read_text(encoding='utf-8')
         block = re.search(r'#define FROST_OVL_MODULES\(M\)(?:[^\n]*\\\n)+[^\n]*', source).group(0)
         ids = enum_ids()
-        self.modules = [ids[n] for n in re.findall(r'M\(\w+,(FROST_\w+),', block)]
+        self.modules = [ids[n] for n in re.findall(r'M\(\s*\w+,\s*(FROST_\w+),', block)]
         self.native_modules = self.modules
         # The frozen 44.1 kHz catalog still has the original standalone graphics.
         self.modules = [m for m in self.modules if str(m) in self.catalog] + [ids["FROST_CALI_EQ"], ids["FROST_BASSEQ"]]
@@ -54,7 +54,8 @@ class CatalogSizesTest(unittest.TestCase):
         of the types that can share the ring (a tail delay, or CLEARCOAT, VERBITY2, SHIMMER or REVERSE, the owners with two
         parts), or DUCKVERB, which may play from the reverb workspace (option 2)."""
         source = (ROOT / 'firmware/dsp/firmware.h').read_text(encoding='utf-8')
-        rows = re.findall(r'M\((\w+),(FROST_\w+),', re.search(r'#define FROST_OVL_RING_MODULES\(M\)[^\n]*', source).group(0))
+        ring_block = re.search(r'#define FROST_OVL_RING_MODULES\(M\)(?:[^\n]*\\\n)*[^\n]*', source).group(0)
+        rows = re.findall(r'M\(\s*(\w+),\s*(FROST_\w+),', ring_block)
         ids = enum_ids()
         ring = {ids[n] for _, n in rows}
         self.assertEqual(ring, {ids[n] for n in ('FROST_DM2', 'FROST_TAPE', 'FROST_PINGPONG', 'FROST_CLEARCOAT', 'FROST_VERBITY2',
@@ -99,7 +100,7 @@ class NativeCatalogSizesTest(CatalogSizesTest):
         self.eq_aliases.update(int(t) for t, effect in self.catalog.items() if "alias" in effect or effect['short'] == 'BASSEQ')
 
     def test_native_catalog_keeps_the_legacy_ids(self):
-        self.assertEqual(set(self.catalog) - set(self.regular), {str(t) for t in range(117,123)})
+        self.assertEqual(set(self.catalog) - set(self.regular), {str(t) for t in range(117,124)})
 
 
 if __name__ == '__main__':

@@ -12,8 +12,8 @@ const { INFO, NOTE, LIKE, effectInfo, likeText, infoButton, likeBlock } = await 
 const { COMMON, CONTROLS, TIPS, controlNotes } = await import(new URL(`effect_controls.js?v=${version}`, root));
 const { LANGUAGES } = await import(new URL(`lang/index.js?v=${version}`, root));
 
-// The same IDs as effects.json, no more and no fewer.
-const ids = Object.keys(catalog.effects).map(Number).sort((a, b) => a - b);
+// The IDs of effects.json, plus the types appended after it that have a description (PLATE), no more and no fewer.
+const ids = [...new Set([...Object.keys(catalog.effects), ...Object.keys(INFO).filter(id => native.effects[id])].map(Number))].sort((a, b) => a - b);
 assert.deepEqual(Object.keys(INFO).map(Number).sort((a, b) => a - b), ids);
 for (const id of ids) {
   const i = effectInfo(id);
@@ -27,7 +27,7 @@ assert.equal(effectInfo(9999), null);
 // What the controls do: only real controls of that effect, a tip for every effect, whole sentences.
 assert.deepEqual(Object.keys(TIPS).map(Number).sort((a, b) => a - b), ids, 'every effect has a tip');
 for (const [id, notes] of Object.entries(CONTROLS)) {
-  const names = catalog.effects[id] && [catalog, native].flatMap(c => c.effects[id].params.map(p => p.name));
+  const names = native.effects[id] && [catalog, native].flatMap(c => c.effects[id]?.params.map(p => p.name) ?? []);
   assert.ok(names, `controls for unknown effect ${id}`);
   for (const [n, t] of Object.entries(notes)) {
     assert.ok(names.includes(n), `effect ${id}: ${n} is not one of its controls`);

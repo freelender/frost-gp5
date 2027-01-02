@@ -275,6 +275,12 @@ html[data-palette="poster"]:not([data-tone="dark"]) .blehelp .blehelp-copy butto
   :where(html[data-palette="poster"]) .view .panel,:where(html[data-palette="poster"])  .view .panel.pad { margin: 0 !important; }
   /* the button at the foot names the page: its headline stays for screen readers */
   :where(html[data-palette="poster"]) .view > .heading:not(.editor-heading) { position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; clip-path: inset(50%) !important; }
+  /* A real library action must not be clipped with the redundant page title. */
+  html[data-palette="poster"] #view-models > .heading:has(.t3k-entry) { position: relative !important; width: auto !important; height: auto !important; overflow: visible !important; clip-path: none !important; margin: 0 !important; padding: 0 !important; align-self: stretch !important; justify-self: stretch !important; }
+  html[data-palette="poster"] #view-models > .heading:has(.t3k-entry) > div:first-child { display: block !important; position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; clip-path: inset(50%) !important; }
+  html[data-palette="poster"] #view-models .t3k-entry { display: flex !important; width: 100% !important; }
+  html[data-palette="poster"] #view-models #model-tone3000 { flex: 1 1 auto !important; min-height: 44px !important; }
+
   :where(html[data-palette="poster"]) .container > .banner { flex: none !important; max-height: 40dvh !important; margin: 8px var(--m-gap) 0 !important; overflow-y: auto !important; }
   /* the legal line belongs to About */
   :where(html[data-palette="poster"]) .container:not(:has(> #view-about:not([hidden]))) > .footer { display: none !important; }

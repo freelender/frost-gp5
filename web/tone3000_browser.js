@@ -1,6 +1,6 @@
 // TONE3000 personal library + the provider's official Select flow.
 // A user-authorized session stays in memory for this tab, never in storage.
-import * as T from './tone3000.js?v=1.21.25';
+import * as T from './tone3000.js?v=1.21.27';
 
 function el(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);

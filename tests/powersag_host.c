@@ -8,8 +8,25 @@
 #define API __attribute__((visibility("default")))
 #endif
 static FrostPowersag ps_state;
-API void ps_reset(void){frost_powersag_reset(&ps_state);}
-API void ps_block(const float *x,float *y,unsigned n,const float *p,unsigned chunk)
-{unsigned i;if(!chunk)return;for(i=0;i<n;i+=chunk){unsigned m=n-i<chunk?n-i:chunk;frost_powersag_block(&ps_state,x+i,y+i,m,p,0);}}
-API void ps_sample(const float *x,float *y,unsigned n,const float *p)
-{unsigned i;for(i=0;i<n;++i)y[i]=frost_powersag_sample(&ps_state,x[i],p);}
+API void ps_reset(void)
+{
+    frost_powersag_reset(&ps_state);
+}
+API void ps_block(const float *x, float *y, unsigned n, const float *p, unsigned chunk)
+{
+    unsigned i;
+    if (!chunk) {
+        return;
+    }
+    for (i = 0; i < n; i += chunk) {
+        unsigned m = n - i < chunk ? n - i : chunk;
+        frost_powersag_block(&ps_state, x + i, y + i, m, p, 0);
+    }
+}
+API void ps_sample(const float *x, float *y, unsigned n, const float *p)
+{
+    unsigned i;
+    for (i = 0; i < n; ++i) {
+        y[i] = frost_powersag_sample(&ps_state, x[i], p);
+    }
+}

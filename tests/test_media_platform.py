@@ -33,7 +33,12 @@ class MediaPlatformTests(unittest.TestCase):
         self.assertIn('hal/usb.c',m['media']['source_sha256'])
         app=self.stage/'platform/nds32'
         script=(app/'build.sh').read_text()
-        self.assertNotIn('audio_link.c',script)
+        # The platform's own link driver is built but never owns the interrupt: Frost's ir_link.h does.
+        driver=(app/'audio_link.c').read_text()
+        self.assertNotIn('void gp5_link_irq(void)',driver)
+        self.assertIn('void gp5_platform_link_irq(void)',driver)
+        main=(app/'main.c').read_text()
+        self.assertNotIn('gp5_link_start(',main);self.assertNotIn(' gp5_link_check();',main)
         self.assertIn('FROST_USB_AUDIO=1',script)
         self.assertEqual((app/'start/irq.c').read_text().count('[13] = H(gp5_link_irq)'),1)
         self.assertIn('"GP-5 Open FW", "F144"',(app/'usb_midi.c').read_text())

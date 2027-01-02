@@ -829,6 +829,13 @@
       "folder": "effects/parametric_eq",
       "status": "implemented",
       "physical": "not qualified"
+    },
+    {
+      "id": "plate",
+      "type_id": 123,
+      "folder": "effects/plate",
+      "status": "implemented",
+      "physical": "not qualified"
     }
   ]
 }

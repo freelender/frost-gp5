@@ -7,7 +7,7 @@
 // The tables below were generated from the firmware headers by a throwaway script (not written by hand):
 //   PARAMS[type][param] = [min, max, scale] (the human range and scale: FrostControlParameter, as exported to
 //     web/effects.json by tools/export_effects.py), and for the nine original types 0..8 also [.., dspLo, dspHi]
-//     (FrostParameter, FROST_PARAM_* in engine/metadata.h). Entries 0–116 retain the 44.1 kHz editor ranges. The EQ additions belong to the 48 kHz catalog.
+//     (FrostParameter, FROST_PARAM_* in engine/metadata.h). Entries 0–116 retain the 44.1 kHz editor ranges. The EQ additions and PLATE belong to the 48 kHz catalog.
 //   GATE[knob] = frost_gate_knob[0..100] (human_controls.h): threshold = 10^(-5 + 4 * knob / 100).
 // If an effect is added or a range changes in the firmware, regenerate and update these tables.
 const GATE_TYPE = 1, IR = 3, REVERB = 8, LEGACY_EFFECTS = 9, ROTARY = 52;
@@ -135,6 +135,7 @@ const PARAMS = [
   /* 120 PEQ-1 */ [[0,1,1],[0,1000,1],[20,18000,1],[-180,180,10]],
   /* 121 PEQ-2 */ [[0,2,1],[0,1000,1],[20,18000,1],[-180,180,10],[0,1000,1],[20,18000,1],[-180,180,10]],
   /* 122 LHSHELF */ [[20,18000,1],[0,10,10],[-180,180,10],[20,18000,1],[0,10,10],[-180,180,10]],
+  /* 123 PLATE */ [[0,100,1],[0,100,1],[0,100,1],[0,100,1],[0,200,1],[0,1,1]],
 ];
 const GATE = [
   1.000000000e-05,1.096478196e-05,1.202264435e-05,1.318256739e-05,1.445439771e-05,

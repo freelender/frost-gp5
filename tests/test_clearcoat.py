@@ -13,7 +13,7 @@ CLEAR=16*64            # the ring is cleared over the first 16 blocks (no wet me
 SRC=(ROOT/'effects/clearcoat/clearcoat.c').read_text()
 def tables():
     ln=[[int(v) for v in row.split(',')] for row in re.findall(r'^\s*\{([\d, ]+)\}[,}]',SRC.split('cc_len[')[1].split('cc_base')[0],re.M)]
-    base=[int(v) for v in re.search(r'cc_base\[[^\]]*\][^=]*=\{([\d,\s]+)\}',SRC).group(1).split(',')]
+    base=[int(v) for v in re.search(r'cc_base\[[^\]]*\][^=]*=\s*\{([\d,\s]+)\}',SRC).group(1).split(',')]
     return ln,base
 def rms(x):return math.sqrt(sum(v*v for v in x)/max(1,len(x)))
 def chord(n,amp=.9):   # a loud chord burst
@@ -59,7 +59,7 @@ class ClearcoatTests(unittest.TestCase):
         self.assertEqual([c.lib_bound(CLEARCOAT,p,1) for p in range(4)],[16.,100.,1.,1.])
         self.assertEqual(c.lib_workspace(CLEARCOAT),c.lib_workspace(TAPE))      # the delay ring, one delay per chain
         self.assertEqual(c.lib_category(CLEARCOAT),c.lib_category(RV6))         # REVERB
-        self.assertEqual(c.lib_effect_count(),123)
+        self.assertEqual(c.lib_effect_count(),124)
     def test_catalog(self):
         d=json.loads((ROOT/'web/effects-48k.json').read_text());e=d['effects'][str(CLEARCOAT)]
         self.assertEqual(e['short'],'CLEARCOAT');self.assertEqual(e['name'],'CLEARCOAT ROOM')
@@ -74,7 +74,7 @@ class ClearcoatTests(unittest.TestCase):
         self.assertLessEqual(base[16],22088)                                     # FROST_DELAY_WORDS
         self.assertEqual([max(r[j] for r in ln)+1 for j in range(16)],[base[j+1]-base[j] for j in range(16)])   # no slack, no overlap
     def test_std_partition_fits_every_select(self):
-        ln,_=tables();bs=[int(v) for v in re.search(r'cc_bstd\[[^\]]*\][^=]*=\{([\d,\s]+)\}',SRC).group(1).split(',')]
+        ln,_=tables();bs=[int(v) for v in re.search(r'cc_bstd\[[^\]]*\][^=]*=\s*\{([\d,\s]+)\}',SRC).group(1).split(',')]
         self.assertEqual(len(bs),17);self.assertLessEqual(bs[16],16384)           # one 0x3FFF-masked window, inside the ring
         for s,row in enumerate(ln):
             for j in range(16):
