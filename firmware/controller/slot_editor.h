@@ -2124,8 +2124,7 @@ static void render_stage2b(const char *message)
             char o[2] = {0, 0};
             char cs[8];
             unsigned n = 0;
-            float half = tuner_client.cents >= 0.0f ? 0.5f : -0.5f; /* rounds to whole cents */
-            cents = (int)(tuner_client.cents + half);
+            cents = tuner_cents(&tuner_client);
             in_tune = cents >= -2 && cents <= 2;
             text_big(66, 13, names[idx], in_tune ? good : INK, 5);
             if (sharp[idx]) {
@@ -3776,6 +3775,7 @@ unsigned fw_editor_request(uint8_t *p)
     unsigned old = preset_client.state;
     unsigned saving = capture_client.state;
     unsigned n;
+    int tuner_turn = 0;
     fw_recall_finish();
     if (!saving && !old && !global_client.state && !tuner_client.awaiting) {
         n = ir_file_next(&editor, p, gp5_ms());
@@ -3820,8 +3820,10 @@ unsigned fw_editor_request(uint8_t *p)
     }
     /* The tuner first (while open, or until the DSP has stopped it). */
     if (!saving && !old && !global_client.state &&
-        (view == TUNER || tuner_client.dsp_active || !tuner_client.known) &&
-        tuner_client_due(&tuner_client, gp5_ms())) {
+        (view == TUNER || tuner_client.dsp_active || !tuner_client.known)) {
+        tuner_turn = tuner_client_turn(&tuner_client, gp5_ms());
+    }
+    if (tuner_turn) {
         tuner_client.want = view == TUNER;
         n = tuner_client_next(&tuner_client, &editor, p, gp5_ms());
         if (n) {
@@ -4261,7 +4263,7 @@ int fw_editor_reply(const uint8_t *p, unsigned n)
     }
     if (tuner_client.awaiting) {
         result = tuner_client_reply(&tuner_client, p, n, globals.tuner_ref);
-        if (result || view == TUNER) {
+        if (result) {
             ++generation;
         }
         return result;

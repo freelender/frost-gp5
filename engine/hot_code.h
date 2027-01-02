@@ -305,6 +305,9 @@
 #define FROST_XCODE_TAIL_APPEND __attribute__((section(".frost_xcode_tail.append")))
 /* Cold code appended after existing flash tables to preserve their addresses. */
 #define FROST_XCODE_AFTER_RODATA __attribute__((section(".frost_xcode_after_rodata")))
+/* After the code above: the preset and route functions there must keep their addresses, or heavy
+ * presets miss a block when the tuner closes during their load (2027-01-02, pedal). */
+#define FROST_XCODE_AFTER_RODATA_APPEND __attribute__((section(".frost_xcode_after_rodata.append")))
 /* Zeroed state linked after every existing .large object (LARGE is zeroed at
  * start-up): new state moves no existing RAM address. */
 #define FROST_RAM_TAIL __attribute__((section(".frost_ram_tail")))
@@ -321,6 +324,7 @@
 #define FROST_XCODE_TAIL FROST_LARGE_ONLY
 #define FROST_XCODE_TAIL_APPEND FROST_LARGE_ONLY
 #define FROST_XCODE_AFTER_RODATA FROST_LARGE_ONLY
+#define FROST_XCODE_AFTER_RODATA_APPEND FROST_LARGE_ONLY
 #define FROST_RAM_TAIL
 #define FROST_RAM_TAIL_APPEND
 #endif

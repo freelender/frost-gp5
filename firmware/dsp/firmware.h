@@ -82,6 +82,8 @@ static unsigned frost_global_eq_admit(unsigned on);
 #define FROST_GLOBAL_EQ_ADMIT(on) frost_global_eq_admit(on)
 #endif
 #include "global_eq.h"
+#define FROST_TUNER_PLACE FROST_XCODE_AFTER_RODATA_APPEND FROST_NOINLINE
+#define FROST_TUNER_FAR(f) FROST_FAR(f)
 #include "effects/tuner/tuner.c"
 /* Stage 2c tuner: active = output muted, chain skipped, delay line borrowed. */
 static FrostTuner frost_tuner;

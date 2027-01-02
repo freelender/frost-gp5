@@ -40,6 +40,11 @@ class TunerUiTests(unittest.TestCase):
         self.assertEqual(c.ge_tuner(3),0);self.assertEqual(c.ge_tuner(6),0)            # chain back (fades in)
         self.assertEqual(c.ge_selected(),sel)
         c.ge_reboot();self.settle();self.assertEqual(c.ge_tuner(4),450)                # reference remembered
+    def test_a_steady_note_does_not_restart_the_drawing(self):
+        """A redraw starts at the top of the screen: if every reading caused one, the needle at the bottom could starve."""
+        c=self.lib;c.ge_foot_hold();self.run_for(300);self.assertEqual(c.ge_tuner(0),1)
+        drawn,readings=c.ge_tuner(7),c.ge_tuner(8);self.run_for(400)
+        self.assertGreater(c.ge_tuner(8)-readings,5);self.assertLessEqual(c.ge_tuner(7)-drawn,400*20//100)   # only this build's 100 ms chain poll (60 s on the pedal)
     def test_reference_relocks_on_reentry_and_clamps_at_both_limits(self):
         c=self.lib;c.ge_foot_hold();c.ge_press();c.ge_turn(-30)
         self.assertEqual(c.ge_tuner(4),425);c.ge_foot();self.run_for(20)   # beta.14: 425..450 Hz

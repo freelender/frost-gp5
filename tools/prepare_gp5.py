@@ -206,7 +206,7 @@ def stage(platform,destination,controller='generic',bank=None,audio_input='synth
         # .ovl_gap.<id>: flash-only padding after a module's end (not part of it, not copied into the pool).
         ovl=''.join('  .ovl_%s : ALIGN(8) { __ovl_%s_start = .; KEEP(*(.ovl.%s)) . = ALIGN(4); __ovl_%s_end = .; KEEP(*(.ovl_gap.%s)) } > XFLASH\n'%(i,i,i,i,i) for i in OVERLAYS)
         xcode=('  .frost_global_eq : ALIGN(4) { *(.frost_global_eq) *(.frost_xcode) *(.frost_xdata) KEEP(*(.frost_legacy_reverb_code)) *(.frost_xcode_tail) *(.frost_xcode_tail.*) *(.frost_xrodata) } > XFLASH\n'
-               '  .frost_cab_setup : ALIGN(4) { *(.frost_xcode_after_rodata) } > XFLASH\n')
+               '  .frost_cab_setup : ALIGN(4) { *(.frost_xcode_after_rodata) *(.frost_xcode_after_rodata.append) } > XFLASH\n')
         link.write_text(ltext.replace(needle,ovl+xcode+needle))
         # New zeroed DSP state goes after every existing .large object (FROST_RAM_TAIL):
         # no existing LARGE or VARS address moves.
