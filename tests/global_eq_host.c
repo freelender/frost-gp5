@@ -1,4 +1,12 @@
 #include "../effects/common/frost_dsp.c"
+#include "../firmware/protocol/slot_wire.h"
+static unsigned charge;
+static unsigned eq_admit(unsigned on)
+{
+    charge = !!on;
+    return FROST_SLOT_APPLIED;
+}
+#define FROST_GLOBAL_EQ_ADMIT(on) eq_admit(on)
 #include "../firmware/dsp/global_eq.h"
 #ifdef _WIN32
 #define API __declspec(dllexport)
@@ -31,4 +39,24 @@ API unsigned eq_active(void)
 API unsigned eq_state_bytes(void)
 {
     return sizeof(FrostGlobalEq);
+}
+API unsigned eq_charge(void)
+{
+    return charge;
+}
+API float eq_hz(unsigned i)
+{
+    return frost_global_eq.current_hz[i];
+}
+API float eq_q(unsigned i)
+{
+    return frost_global_eq.current_q[i];
+}
+API unsigned eq_shape(unsigned i)
+{
+    return frost_global_eq.shape[i];
+}
+API void eq_side(float *x, unsigned n)
+{
+    frost_global_eq_side(x, n);
 }

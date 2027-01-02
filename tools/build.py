@@ -49,6 +49,8 @@ def package(stage, out, channel, beta_number=1, notes=None):
     """Validate provenance and browser installation before making a release bundle."""
     version = build_version(ROOT, channel, beta_number)
     info = json.loads((stage / 'frost-input.json').read_text(encoding='utf-8'))
+    if info.get('analog_source_experimental'):
+        raise ValueError('Experimental analog DSP stages cannot be packaged as releases')
     if info['release_version'] != version or info.get('channel') != channel:
         raise ValueError('Stage version/channel does not match the requested build')
     if not info.get('media') or info.get('hard_muted') or not info.get('ir_link'):
@@ -63,6 +65,11 @@ def package(stage, out, channel, beta_number=1, notes=None):
                 raise ValueError('Stage/source mismatch: ' + name)
     if out.exists():
         raise FileExistsError('Output exists; use a new version or beta number: ' + str(out))
+    # The detached EQ experiment is kept outside the normal stage; also reject
+    # its exact reviewed image if accidentally copied over a normal artifact.
+    from build_analog_eq_experiment import EXPERIMENTAL_IMAGE_SHA
+    if sha(stage / 'build/GP5_Frost_line_test.bin') == EXPERIMENTAL_IMAGE_SHA:
+        raise ValueError('Experimental analog DSP images cannot be packaged as releases')
     # Work externally. A failed image/manifest check leaves no release folder.
     packaging = Path(tempfile.mkdtemp(prefix='package-', dir=stage.parent))
     bundle = packaging / 'bundle'

@@ -206,6 +206,10 @@ static unsigned wire_calls;
 static unsigned mutations;
 static unsigned poison;
 static unsigned busy_reads;
+static unsigned ana_mock_support = 1;
+static unsigned ana_mock_applied;
+static unsigned ana_mock_pref;
+static unsigned eq_mock_legacy;
 static unsigned dsp_link_raw(
     const uint8_t *p, unsigned n, uint8_t *out, unsigned max, unsigned wait, uint8_t *status)
 {
@@ -236,7 +240,31 @@ static unsigned dsp_link_raw(
         return 0;
     }
     response_bytes = 0;
-    fw_command(cmd, p, n);
+    if (cmd == FROST_ANALOG_COMMAND && ana_mock_support != 1u) {
+        *status = ana_mock_support == 0u ? 0x14u : 0u;
+        return 0; /* legacy ACK versus lost reply */
+    }
+    if (cmd == FROST_ANALOG_COMMAND && ana_mock_support == 1u) {
+        ana_mock_pref = frost_wire_get32(p + 16);
+        editor_header(response, FROST_ANALOG_COMMAND, FROST_ANALOG_REPLY, frost_wire_get32(p + 8));
+        frost_wire_put32(response + 12, FROST_SLOT_APPLIED);
+        frost_wire_put32(response + 16, ana_mock_pref);
+        frost_wire_put32(response + 20, ana_mock_applied && ana_mock_pref);
+        frost_wire_put32(response + 24, 0u);
+        frost_wire_put32(response + 28, 0u);
+        response_bytes = FROST_ANALOG_REPLY;
+    } else if (cmd == FROST_GLOBAL_EQ_COMMAND && eq_mock_legacy && frost_wire_get32(p + 4) != 1u) {
+        editor_header(
+            response, FROST_GLOBAL_EQ_COMMAND, FROST_GLOBAL_REPLY_BYTES, frost_wire_get32(p + 8));
+        frost_wire_put32(response + 12, FROST_SLOT_BAD_VERSION);
+        for (i = 0; i < 3u; ++i) {
+            frost_wire_put32(response + 16 + 4u * i, 0u);
+        }
+        frost_wire_put32(response + 28, 0u);
+        response_bytes = FROST_GLOBAL_REPLY_BYTES;
+    } else {
+        fw_command(cmd, p, n);
+    }
     if (poison && !mutation) {
         if (poison == 1 && cmd == FROST_ROUTE_STATUS_COMMAND) {
             response[39] = response[38];
@@ -302,6 +330,8 @@ API void ge_init(void)
     host_flash_ops = 0;
     host_rx_resets = 0;
     now = 1000;
+    /* The simulated clock restarts; a real cold boot clears the retry timer. */
+    globals_next = 0;
     poison = 0;
     mutations = 0;
     wire_calls = 0;
@@ -310,6 +340,10 @@ API void ge_init(void)
     bad_blit = 0;
     fx_startup_acked = 0;
     fx_next = 0;
+    ana_mock_support = 1;
+    ana_mock_applied = 0;
+    ana_mock_pref = 0;
+    eq_mock_legacy = 0;
     dsp_init();
     fw_init();
     fw_dsp_ready();
@@ -1201,6 +1235,14 @@ API unsigned ge_preset_record(unsigned i, uint8_t *out)
     }
     return FROST_PST_BYTES;
 }
+API unsigned ge_color_palette_bg(unsigned color)
+{
+    return color < FROST_PRESET_COLORS ? preset_colors[color].bg : 0;
+}
+API unsigned ge_color_palette_ink(unsigned color)
+{
+    return color < FROST_PRESET_COLORS ? preset_colors[color].ink : 0;
+}
 API unsigned ge_preset_choice(void)
 {
     return preset_choice;
@@ -1419,6 +1461,42 @@ API int ge_dsp_eq(unsigned band)
 {
     return band < 3 ? frost_global_eq.target[band].gain_ddb / 10 : 0;
 }
+/* Exercise the actual DSP route and preset admission, without controller polls
+ * sending unrelated settings while the EQ's output gain glides. */
+API unsigned ge_eq_active(void)
+{
+    return frost_global_eq.active;
+}
+API unsigned ge_eq_reserve(void)
+{
+    return frost_load_base_ram * 100u - FROST_LOAD_BASE_CYCLES;
+}
+API unsigned ge_eq_route(const unsigned *types)
+{
+    unsigned order[FROST_SLOT_COUNT];
+    for (unsigned i = 0; i < FROST_SLOT_COUNT; ++i) {
+        order[i] = i;
+    }
+    return frost_slots_request_route(
+        &slot_protocol, &frost_chain, types, order, 0, slot_protocol.revision);
+}
+static FrostPreset host_eq_preset;
+API int ge_eq_capture(void)
+{
+    return frost_chain_capture_preset(&frost_chain, &host_eq_preset);
+}
+API unsigned ge_eq_recall(void)
+{
+    return frost_slots_request_preset(
+        &slot_protocol, &frost_chain, &host_eq_preset, slot_protocol.revision);
+}
+API int ge_eq_bad_mid(void)
+{
+    float x[64] = {0};
+    x[0] = editor_float(0x7fc00000u);
+    return frost_global_eq_block(x, 64);
+}
+
 API unsigned ge_settings_back_row(void)
 {
     return SET_BACK;
@@ -1691,4 +1769,173 @@ API const char *ge_chain_tag(unsigned slot)
     v.dsp = 0;
     v.only = 0;
     return chain_slot_tag(&v, slot);
+}
+
+API unsigned ge_ana_pref(void)
+{
+    return globals.analog_bypass;
+}
+API unsigned ge_ana_ack(void)
+{
+    return global_client.ana_pref;
+}
+API const char *ge_ana_label(void)
+{
+    static char buf[24];
+    settings_value(FROST_SET_BYPASS_TYPE, buf);
+    return buf;
+}
+API void ge_ana_mock(unsigned support, unsigned applied)
+{
+    ana_mock_support = support;
+    ana_mock_applied = applied;
+}
+API unsigned ge_ana_indicator(void)
+{
+    return global_ana_led(&global_client, now);
+}
+API unsigned ge_ana_failed(void)
+{
+    return global_client.ana_failed;
+}
+
+/* Real render and LED path, with DSP reply vs. bypass request separated. */
+API unsigned ge_bypass_status(void)
+{
+    return bypass_status(now);
+}
+API void ge_bypass_output(unsigned mode, unsigned rec)
+{
+    globals.out_mode = mode;
+    globals.usb_rec = rec;
+    global_client.next_check = now;
+}
+API void ge_bypass_home(unsigned v)
+{
+    view = v;
+    ++generation;
+}
+API unsigned ge_bypass_color(unsigned digital)
+{
+    return digital ? COLOR(95, 230, 120) : INK;
+}
+
+API const char *ge_footswitch_label(void)
+{
+    static char text[24];
+    settings_value(SET_FOOTSWITCH, text);
+    return text;
+}
+API const char *ge_hold_label(void)
+{
+    static char text[24];
+    settings_value(SET_HOLD, text);
+    return text;
+}
+/* Seed an exact historical settings record, with a valid CRC. Test storage only. */
+API int ge_glb_seed(const uint8_t *record)
+{
+    char name[8];
+    unsigned i;
+    const uint32_t old = globals_record();
+    if (old) {
+        return 0; /* each fixture starts from fresh simulated flash */
+    }
+    for (i = 0; i < 60u; ++i) {
+        store_buf[i] = record[i];
+    }
+    frost_wire_put32(store_buf + 60, store_crc_ram(store_buf, 60));
+    store_group_name(name, 'g', 'l', 'b', 0);
+    if (!store_write_group(FROST_GLB_FIRM, name, FROST_GLB_BYTES)) {
+        return 0;
+    }
+    host_write_now();
+    return 1;
+}
+API unsigned ge_glb_eq_word(unsigned i)
+{
+    return i < 3u ? frost_global_eq_pack(globals.eq[i]) : 0u;
+}
+API int ge_glb_eq_gain(unsigned i)
+{
+    return i < 3u ? globals.eq[i].gain_ddb : 0;
+}
+API unsigned ge_glb_eq_enabled(void)
+{
+    return globals.eq_enabled;
+}
+API void ge_glb_save(void)
+{
+    globals_save(now);
+    host_write_now();
+}
+API unsigned ge_glb_eq_version(void)
+{
+    return global_client.eq_version;
+}
+API void ge_glb_legacy_dsp(void)
+{
+    eq_mock_legacy = 1;
+    global_client_init(&global_client, now);
+}
+API unsigned ge_bypass_glb_byte(unsigned offset)
+{
+    uint32_t d = globals_record();
+    return d && offset < 64u ? FROST_FILE_AT(d)[offset] : 256u;
+}
+
+API unsigned ge_board_mode(void)
+{
+    return board_mode();
+}
+API unsigned ge_board_auto(void)
+{
+    return board_auto_bypass;
+}
+API unsigned ge_board_effective(void)
+{
+    return bypass_requested();
+}
+API const char *ge_home_label(void)
+{
+    static char s[24];
+    settings_value(SET_HOME, s);
+    return s;
+}
+API unsigned ge_board_group(void)
+{
+    return board_group;
+}
+API unsigned ge_board_ctl_pos(void)
+{
+    return board_ctl_pos;
+}
+API unsigned ge_gear_shape(unsigned type)
+{
+    return type < FROST_EFFECTS ? gear_looks[type].shape : 255u;
+}
+API unsigned ge_gear_capture_shape(const char *name)
+{
+    return gear_capture(name).shape;
+}
+API unsigned ge_gear_cab_shape(const char *name)
+{
+    return gear_cab(name).shape;
+}
+API unsigned ge_gear_color(unsigned type)
+{
+    return type < FROST_EFFECTS ? gear_looks[type].paint : 0u;
+}
+API void ge_gear_art(unsigned type, unsigned on, unsigned scale)
+{
+    rect(0, 0, 160, 80, BG);
+    if (type < FROST_EFFECTS && (scale == 1 || scale == 2)) {
+        gear_draw(4, 8, (int)scale, gear_looks[type], on);
+    }
+    memcpy(pixels, framebuffer, sizeof pixels);
+}
+
+API unsigned ge_artwork_on(void)
+{
+    return !globals.artwork_off;
 }

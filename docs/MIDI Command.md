@@ -804,6 +804,19 @@ Hz, Q in hundredths, or shelf type (1 low, 2 high). An accepted reply contains
 **7E 24 01 enabled**, then three bands with 2-byte frequency, 2-byte Q, signed
 1-byte gain and 1-byte shape. **7E 24 00** indicates a refusal.
 
+Native v4 nine-slot preset display colors use **7E 25**. Probe `7E 25`
+before showing the control; the exact capability reply is
+`7E 25 01 43 4C 10` (16 choices). A status request `7E 25 index` returns
+`7E 25 01 index color busy crc(4)` for an eligible saved preset, where index
+is 0–59 and color is 0–15. The edit `7E 25 index color crc(4)` carries the
+expected stored record CRC in little-endian order, not a flash address. The
+reply `7E 25 accepted` confirms admission only; poll status for completion and
+check the resulting CRC and record. An acceptance value of zero, a stale CRC,
+an absent or unsupported record, or busy storage requires refresh before
+retrying. Only the tagged display metadata and record CRC are written; the
+live sound and lower nine CTL bits are left intact. This is a website payload,
+not a standard MIDI control change.
+
 The MIDI log is for the website's diagnostic report: the last 64 MIDI messages
 that reached Frost before any filtering (USB from a computer or from a
 controller on the USB HOST port, BLE), kept in RAM until the pedal is switched
@@ -831,3 +844,18 @@ first request may already have loaded the sound. The website does not retry it.
 If a command has no effect, check channel 1, controller custom mode, USB host
 routing, preset existence, block order and whether the pedal is busy. Stop
 other routed MIDI sources before investigating unexpected changes.
+
+### Pedalboard CTL and bypass
+
+The existing channel-16 gesture kind 5 (CTL) uses the current preset's
+CTL assignment mask. In the BOARD home it shares the onboard CTL GROUP
+action: turn every assigned effect on unless all are already enabled,
+in which case turn them all off. Other home modes keep the original
+per-effect inversion, including mixed groups. Unassigned effects stay
+unchanged.
+
+CC 0 remains an absolute whole-pedal bypass override (0 processed/auto,
+127 bypass). In BOARD, releasing the override returns to automatic
+bypass when no blocks are enabled. External controllers sending alternating
+absolute values can be out of phase with a local stomp; a repeated value
+is intentionally idempotent. Frost does not reinterpret the CC as a toggle.

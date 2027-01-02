@@ -38,11 +38,13 @@ FROST_GLOBAL_EQ_CODE void frost_global_eq_clear_history(void)
     }
 }
 
-FROST_GLOBAL_EQ_CODE void frost_global_eq_init(void)
+/* Completely flat: no filter/coefficients need to run. Synchronize the
+ * inactive settings so the next enable starts at the selected frequency, Q
+ * and shape. The charge is released only after processing has stopped. */
+FROST_GLOBAL_EQ_CODE static void frost_global_eq_idle(void)
 {
     for (unsigned j = 0; j < 3; ++j) {
-        FrostGlobalEqBand b = frost_global_eq_default(j);
-        frost_global_eq.target[j] = b;
+        const FrostGlobalEqBand b = frost_global_eq.target[j];
         frost_global_eq.current_db[j] = 0.0f;
         frost_global_eq.current_hz[j] = (float)b.hz;
         frost_global_eq.current_q[j] = (float)b.q;
@@ -50,6 +52,15 @@ FROST_GLOBAL_EQ_CODE void frost_global_eq_init(void)
     }
     frost_global_eq_clear_history();
     frost_global_eq.active = 0;
+    (void)FROST_GLOBAL_EQ_ADMIT(0);
+}
+
+FROST_GLOBAL_EQ_CODE void frost_global_eq_init(void)
+{
+    for (unsigned j = 0; j < 3; ++j) {
+        frost_global_eq.target[j] = frost_global_eq_default(j);
+    }
+    frost_global_eq_idle();
 }
 
 static inline __attribute__((always_inline)) void
@@ -103,7 +114,7 @@ FROST_GLOBAL_EQ_CODE int frost_global_eq_block(float *x, unsigned n)
             s->current_hz[j] =
                 frost_global_eq_glide(s->current_hz[j], (float)b.hz, 0.01f, &settled);
             s->current_q[j] = frost_global_eq_glide(s->current_q[j], (float)b.q, 0.001f, &settled);
-            if (b.gain_ddb) {
+            if (b.gain_ddb || s->current_db[j] != 0.0f) {
                 flat = 0;
             }
             const float db = s->current_db[j];
@@ -113,12 +124,12 @@ FROST_GLOBAL_EQ_CODE int frost_global_eq_block(float *x, unsigned n)
             const float rootA = b.shape ? frost_db_to_gain(db * 0.25f) : 1.0f;
             s->band[j] = frost_eq_prepare(g, 100.0f / s->current_q[j], A, rootA, b.shape);
         }
+        if (flat) {
+            frost_global_eq_idle();
+            return 1;
+        }
         if (settled) {
-            s->active = flat ? 0u : 1u;
-            if (flat) {
-                frost_global_eq_clear_history();
-                return 1;
-            }
+            s->active = 1u;
         }
     }
     frost_global_eq_filter(x, n, s->z, s->band);
@@ -199,18 +210,34 @@ FROST_GLOBAL_EQ_CODE void frost_global_eq_command(const uint8_t *p, unsigned n, 
                     }
                 }
                 if (status == FROST_SLOT_APPLIED) {
-                    status = FROST_GLOBAL_EQ_ADMIT(target[0].gain_ddb || target[1].gain_ddb ||
-                                                   target[2].gain_ddb);
-                }
-                if (status == FROST_SLOT_APPLIED) {
-                    for (i = 0; i < 3u; ++i) {
-                        const FrostGlobalEqBand old = frost_global_eq.target[i];
-                        if (old.hz == target[i].hz && old.q == target[i].q &&
-                            old.shape == target[i].shape && old.gain_ddb == target[i].gain_ddb) {
-                            continue;
+                    /* Current nonzero gain still consumes the full EQ budget
+                     * while gliding down to a zero target. Conversely a
+                     * frequency/Q/shape edit with all gains zero does not
+                     * start processing, so it needs no admission. */
+                    unsigned processing = target[0].gain_ddb || target[1].gain_ddb ||
+                                          target[2].gain_ddb ||
+                                          frost_global_eq.current_db[0] != 0.0f ||
+                                          frost_global_eq.current_db[1] != 0.0f ||
+                                          frost_global_eq.current_db[2] != 0.0f;
+                    if (processing) {
+                        status = FROST_GLOBAL_EQ_ADMIT(1);
+                    }
+                    if (status == FROST_SLOT_APPLIED) {
+                        for (i = 0; i < 3u; ++i) {
+                            const FrostGlobalEqBand old = frost_global_eq.target[i];
+                            if (old.hz == target[i].hz && old.q == target[i].q &&
+                                old.shape == target[i].shape &&
+                                old.gain_ddb == target[i].gain_ddb) {
+                                continue;
+                            }
+                            frost_global_eq.target[i] = target[i];
+                            if (processing) {
+                                frost_global_eq.active = 2u;
+                            }
                         }
-                        frost_global_eq.target[i] = target[i];
-                        frost_global_eq.active = 2u;
+                        if (!processing) {
+                            frost_global_eq_idle();
+                        }
                     }
                 }
             }

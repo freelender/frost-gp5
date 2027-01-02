@@ -1388,6 +1388,12 @@ fw_output_block(const int32_t *left,
         &line_output, &frost_output_meter, left, right, out_left, out_right, GP5_BLOCK, requested);
 #endif
 }
+#ifdef FROST_ANALOG_SOURCE_EXPERIMENT
+#if !defined(FROST_USB_AUDIO) || !defined(FROST_IR_LINK) || !defined(FROST_OVERLAYS)
+#error The analog source experiment requires the full native audio profile
+#endif
+#include "analog_experiment/analog_route_source.h"
+#endif
 #endif
 /* Boot only, before DMA/clock/interface enable. Exercise the same out-of-line
  * processing function, discard private scratch outputs, then restore normal
@@ -1854,6 +1860,11 @@ static int fw_command(uint32_t cmd, const uint8_t *p, uint32_t n)
         r[3] = h;
         gp5_reply((const uint8_t *)r, 16);
         return 1;
+    }
+#endif
+#ifdef FROST_ANALOG_SOURCE_EXPERIMENT
+    if (cmd == FROST_ANALOG_COMMAND) {
+        return frost_ana_command(p, n);
     }
 #endif
     if (cmd == FROST_GLOBAL_EQ_COMMAND) {

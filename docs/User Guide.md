@@ -1506,3 +1506,64 @@ the [Effects list](Effects%20list.md).
 
 More detail: [Website Guide](Website%20Guide.md) ·
 [Installation Guide](Installation%20Guide.MD).
+
+### Pedalboard home and global bypass
+
+Choose **GLOBAL SETTINGS → DISPLAY → HOME → BOARD** to use the carousel.
+PARA turns browse the existing effect chain; pressing PARA opens the selected
+effect's normal editor. Tap the footswitch to toggle the selected effect
+and leave other effects in their current states. Hold to open the tuner.
+The bottom count shows the number of enabled effects. On the preset-name
+card, tap for whole-pedal bypass, press PARA for the preset list, or hold
+the footswitch to tune.
+
+To color-code the large preset-name card, press PARA on that card, choose a
+saved native nine-slot preset, then choose **COLOR**. Turn PARA to preview one
+of 16 backgrounds and press to save; tap the footswitch to cancel. Text uses
+high-contrast black or white automatically, and the dedicated bypass indicators
+keep their own colors. The color travels with the saved preset, including rename
+and ordinary resave. For older or empty presets, save in the native v4 format
+first. Older firmware can play the record but may clear the color when resaving.
+
+A compatible Studio can change the same metadata using the negotiated color
+capability, without reloading the preset or saving any unsaved sound changes.
+The write is checked against the stored record; if it changed or storage is
+busy, refresh before retrying.
+
+The **CTL GROUP** card shares the preset's existing CTL assignments. Press
+PARA on that card, turn to an effect and press to toggle its assignment
+star; BACK or the footswitch returns to the carousel. This does not change
+effect enable states. Tap the group: if all assigned effects are on, all
+turn off in one request; otherwise all turn on, including a mixed group.
+Unassigned effects stay unchanged. Save the preset to retain assignments.
+In this home, the Chocolate Plus CTL gesture uses exactly the same group
+rule. The older CTL footswitch mode keeps its original per-effect inversion.
+
+In BOARD, whole-pedal bypass is requested automatically when the DSP has
+confirmed every nonempty block is disabled. Any enabled effect, including
+amp/IR/EQ, keeps the DSP active. A manual whole-pedal bypass request
+(MIDI CC 0 or the preset card's tap) overrides the automatic rule;
+releasing it returns to automatic behavior. Browse steps do not load a
+preset or change the signal. The dedicated **FOOTSWITCH → FOOTSW → BYPASS**
+mode in CHAIN/STOMP also taps for whole-pedal bypass and holds for tuner.
+
+**AUDIO → BYPASS → DIGITAL / TRUE** chooses the route. TRUE requires the
+matched experimental GP-5 DSP described in [Build Firmware](Build%20Firmware.md#experimental-gp-5-analog-bypass).
+Regular/unsupported DSP builds fall back to digital. True analog bypass
+is mono-only and is available only when the DSP confirms the route; it
+bypasses the device's volume, global EQ and effect tails. Use downstream
+amp volume and start low, especially if a model is acting as the preamp.
+Dim white indicates confirmed true bypass; dim green indicates digital
+bypass. A neutral CHECKING state during switching avoids misleading colour
+flashes. The preset card uses a full-screen status when bypass is requested.
+Tuner, incompatible output, fault and stale-link safety return to the
+processed route; follow the mode-specific release/re-request procedure
+if needed. A confirmed DSP route command is not electrical feedback.
+
+### Onboard gear illustrations (experimental)
+
+In **Pedalboard** or **Stomp** home mode, the selected effect includes a small illustrated pedal, amp head, combo, or cabinet. The model label and on/off state remain visible. NAM and user IR artwork uses recognizable names when available; an unknown or ambiguous name retains a neutral illustration. The artwork is cosmetic and does not alter any effect, stored preset, routing, or DSP parameter.
+
+**Display → Artwork:** ON (default, including earlier records) shows the illustrations; OFF restores the full text-only performance cards in both modes. The setting persists through reboot without changing presets or audio.
+
+DROP now requires stronger long-window correlation before joining pitch-shifted material, reducing false matches that could cause low notes to drift toward their original pitch as they decay. No new buffer or deliberate switching delay is introduced.

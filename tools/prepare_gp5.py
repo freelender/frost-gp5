@@ -104,7 +104,7 @@ def stage(platform,destination,controller='generic',bank=None,audio_input='synth
     shutil.copy2(ROOT/'effects/common/eq_section.h',eq_headers/'eq_section.h')
     (fw/'nds32/firmware/protocol').mkdir(parents=True)
     (fw/'nds32/firmware/version.h').write_text(staged_header(ROOT,channel,beta_number),encoding='utf-8')
-    for name in ('settings.h','slot_wire.h','sync_wire.h','preset_wire.h','quick_preset_wire.h','preset_read_wire.h','policy_wire.h','bank_read_wire.h','line_wire.h','dsp_usage_wire.h','global_wire.h','expression_wire.h','tuner_wire.h','ir_wire.h','ir_link_wire.h','media_audio.h'):
+    for name in ('settings.h','slot_wire.h','sync_wire.h','preset_wire.h','quick_preset_wire.h','preset_read_wire.h','policy_wire.h','bank_read_wire.h','line_wire.h','dsp_usage_wire.h','global_wire.h','analog_wire.h','expression_wire.h','tuner_wire.h','ir_wire.h','ir_link_wire.h','media_audio.h'):
         shutil.copy2(ROOT/'firmware/protocol'/name,fw/'nds32/firmware/protocol'/name)
     ui=fw/'nds32/firmware.c';ui.write_text(('#define FROST_FACTORY_PRESETS 1\n' if controller=='generic' and line_test else '')+('#define FROST_IR_LINK 1\n#define FROST_EMPTY_BOOT_CHAIN 1\n' if ir_link else '')+('#define FROST_LINE_TEST 1\n' if line_test else '')+('#define FROST_DSP_USAGE 1\n' if dsp_usage else '')+('#define FROST_SLOT_EDITOR 1\n' if controller=='generic' else '')+
         ('#define FROST_USER_BANK 1\n' if bank_header is not None else '')+'#define FROST_CHAIN_BENCH 1\n'+ui.read_text())

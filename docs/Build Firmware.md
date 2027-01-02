@@ -625,3 +625,125 @@ transient host-test output with `tools/clean_build.py`; it preserves these bundl
 by default (`--include-releases` explicitly archives them too). Source pushes,
 host tests and emulator runs do not constitute a physical firmware qualification
 or authorize deployment.
+
+## Experimental GP-5 analog bypass
+
+The analog route is an opt-in review experiment, not a regular firmware
+release or automatically published beta. The ordinary DSP build has no
+analog routing changes. The audio-processor GPIO route, bounded mute/drain
+state machine, versioned 0x7F54 preference/status command and fail-closed
+lease are in `firmware/dsp/analog_experiment/`. A controller built from
+this tree can still use ordinary digital bypass with an older DSP. It
+must not claim analog if the matching extension is absent or status stale.
+
+The exact image used for the initial hardware trial preserved the validated
+original DSP function layout by linking the extension separately into the
+erased XFLASH tail and changing four bounded Thumb BL call instructions
+(the audio render, loader quiet/flash control and command dispatcher).
+A source-integrated DSP rebuild moved executable layout and **did not
+pass the strict byte-for-byte startup/layout comparison**. Consequently
+this experiment does not replace the normal linker/build path, weaken
+its audits, or make a general binary patcher. The source integration
+and broader hardware qualification are review work before normal
+release/merge. GPIO writes are based on observed GP-5 routing transactions;
+there is no independent electrical sensor for the analog route.
+
+The old verified binary-patch experiment applies only to the original
+pre-parametric-EQ controller and the exact official Frost 0.5.1 image.
+Do not combine it with the newer EQ-enabled controller. The helper rejects
+that mixed profile. To reproduce the historical experiment, use the
+reviewed pre-EQ experimental source revision and its matching build stage,
+not the current checkout. Supply the official image and the pinned Arm toolchain. The following command checks the precise official input
+hash, stage controller/protocol source and platform pins, extension machine
+code, original call instructions, erased tail, and the exact already-tried
+DSP and DSP-data section hashes. The hardware-confirmed DROP correction is
+then applied to its verified 0.1f long-correlation literal in the pinned
+DSP-data, with the exact final SHA-256 checked; no additional executable
+bytes or addresses change. Ordinary firmware builds use the DROP C source
+correction and regenerated overlay-size catalog instead. Any mismatch fails closed.
+
+```sh
+python -B tools/build_analog_experiment.py \
+  --stage "$FROST_WORK/frost-merged-48k/stage" \
+  --baseline /path/to/official/Frost_GP5_0.5.1.bin \
+  --arm-bin "$FROST_WORK/toolchains/arm/bin" \
+  --out "$FROST_WORK/Frost_GP5_0.5.1_ANALOG_EXPERIMENTAL.bin" \
+  --audit-dir "$FROST_WORK/analog-audit"
+```
+
+This tool does not flash the pedal, download firmware, change the ordinary
+release packaging, or overwrite existing output. The separate experimental
+image carries only app, DSP and DSP-data. No loader, assets or preset storage
+are included. Verify the image with the stage's gp5tool and simulated web
+flasher as described above. With Unicorn installed in an isolated Python
+environment, the optional machine-code smoke test executes the linked ARM
+extension against controlled original audio/transport stubs:
+
+```sh
+python -B tools/verify_analog_experiment.py --elf "$FROST_WORK/analog-audit/extension.elf"
+```
+
+For the current EQ-enabled source, the review-only
+`--analog-source-experimental` option of `tools/build_native_frost.py`
+uses source symbols and the real receive buffer rather than old binary
+addresses. It requires `--analog-layout-baseline` pointing to the stage
+of an exact matching normal build. It runs the ordinary layout and RAM checks
+and refuses to copy out an experimental firmware image unless the strict
+boot-region comparison passes. The initial source-port trial compiled with
+the same pinned workspace addresses but changed the boot-sensitive function
+layout; **do not flash its intermediate build**. It remains review-only
+pending a layout-preserving integration and hardware validation. No release
+process enables this option.
+
+For the exact earlier native EQ-v3 profile (before the PLATE reverb
+was added) there is also a detached, layout-preserving review build. It uses the already-built normal stage
+produced by `tools/build_native_frost.py` with its default native profile,
+rather than trying to relink the DSP with the extension. The helper pins
+the exact normal container, DSP ELF, source manifest, packer, compiled
+extension, and output section hashes. It keeps the controller unchanged
+and adds only four verified runtime call instructions and 1,492 bytes in
+the previously erased XFLASH tail. All other resident and overlay bytes,
+the protected boot/rehearsal/guard/process routines, and section lengths
+must remain identical. The normal release packager rejects the exact
+experimental image even if accidentally copied over a normal stage.
+
+The following command is an **offline audit only** by default (install
+Unicorn 2.1.4 in an isolated Python environment). The compiled route
+regression, unchanged reset/rehearsal MMIO trace, no extension execution
+at boot, EQ/global replies, scripted 128-block digital service and
+simulated browser transfer must all pass before the audit can succeed.
+
+```sh
+python -B tools/build_analog_eq_experiment.py \
+  --stage "$FROST_WORK/frost-merged-48k/stage" \
+  --arm-bin "$FROST_WORK/toolchains/arm/bin" \
+  --audit-dir "$FROST_WORK/eq-analog-audit"
+```
+
+Only a matching exact build is accepted. Builds with PLATE or other
+changes to the pinned profile are rejected before packaging. The tool
+intentionally does not auto-relocate to future builds or search for
+replacement call sites. A
+new firmware revision requires a new reviewed profile, independent
+rebuild, and checks. An optional `--out` accepts only a new external
+explicitly `EXPERIMENTAL.bin` filename after all audits pass. None of
+these tests establishes physical timing, electrical routing, startup
+against a different installed firmware, or permission to flash; the
+source-integrated option still uses its original strict startup-layout
+gate and the earlier mismatched source build remains unsuitable.
+
+The EQ-enabled controller migrates the pre-EQ experiment's settings from
+bytes 34–37 to a tagged extension at bytes 50–51, preserving upstream EQ
+bands at bytes 34–49 and old whole-dB gains. A validated legacy EQ protocol
+reply selects a fixed-band projection without overwriting saved precision
+EQ settings. This does not make mixed controller/DSP flash images supported.
+Restore the matching earlier backup before rolling back to the pre-EQ
+experiment, whose old settings reader uses those overlapping bytes.
+
+Host and stubbed-DSP tests are not electrical measurements. The initial
+0.5.1-ANA7 private test build was reported working on one GP-5, including
+analog/digital selection and visual/footswitch/Pedalboard features.
+Subsequent source changes require independent verification. Recovery is
+not guaranteed: keep a fresh backup, a known-working official image,
+a stable USB connection and use a low amplifier volume. Never present
+this opt-in package as approved production firmware.

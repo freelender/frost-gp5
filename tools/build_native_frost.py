@@ -227,7 +227,13 @@ def main():
     parser.add_argument("--beta-number", type=int, default=1)
     parser.add_argument("--no-bluetooth-audio", dest="bluetooth_audio", action="store_false",
                         help="leave out music from a phone (Frost's own Bluetooth Classic link); Bluetooth MIDI stays")
+    parser.add_argument("--analog-source-experimental", action="store_true",
+                        help="Review-only source-integrated analog route; never a release or a flash authorization")
+    parser.add_argument("--analog-layout-baseline", type=Path,
+                        help="Exact matching normal build stage; required for analog source experiment")
     options = parser.parse_args()
+    if options.analog_source_experimental != bool(options.analog_layout_baseline):
+        parser.error("Source analog testing requires the matching normal stage; baseline is not used for normal builds")
     cabinet, taps = read_cab(options.cab)
     # As loud as an imported cabinet: those are levelled to a response peak of one when they load (ir_normalize.h).
     level = response_gain(taps)
@@ -244,6 +250,26 @@ def main():
         "--large-code", "--xflash", "--overlays", "--reverb-int16", "--dsp-usage", "--ir-link", *(["--bt-own", "--ble-beside"] if options.bluetooth_audio else []), cwd=source, env=env)
     frost = stage / "firmwares/frost"
     shutil.copyfile(source / "firmware/dsp/nam_link.h", frost / "dsp/nam_link.h")
+    if options.analog_source_experimental:
+        # Reuse the regular toolchain and all its guards. Wire the actual DMA
+        # path only, never the boot rehearsal. The old binary-patch tool stays
+        # pinned to the older official firmware and cannot be used here.
+        shutil.copytree(source / "firmware/dsp/analog_experiment", frost / "dsp/analog_experiment")
+        responder = stage / "platform/dsp/responder.c"
+        responder.write_text("#define FROST_ANALOG_SOURCE_EXPERIMENT 1\n" + responder.read_text())
+        edit(stage / "platform/dsp/audio.h",
+             ("static void fw_prepare(void);", "static void fw_prepare(void);\n"
+              "void frost_ana_render(const int32_t *,const int32_t *,volatile uint32_t *,volatile uint32_t *,uint32_t);"),
+             ("        fw_output_block(bl,br,outL,outR,(uint32_t)g);",
+              "        frost_ana_render(bl,br,outL,outR,(uint32_t)g);"))
+        info_path = stage / "frost-input.json"
+        info = json.loads(info_path.read_text())
+        baseline = options.analog_layout_baseline.resolve()
+        baseline_info = json.loads((baseline / "frost-input.json").read_text())
+        require(not baseline_info.get("analog_source_experimental") and baseline_info == info,
+                "Analog experiment requires identical source/profile metadata from a normal build")
+        info["analog_source_experimental"] = True
+        info_path.write_text(json.dumps(info, indent=2) + "\n")
     for processor in ("dsp", "nds32"):
         shutil.copytree(source / "firmware/native_link", frost / processor / "firmware/native_link")
     # The music from Bluetooth joins the sound in the audio interrupt: that part runs from RAM too.
@@ -260,7 +286,23 @@ def main():
         except BaseException:
             pool.shutdown(wait=False, cancel_futures=True)
             raise
-    image = shutil.copyfile(stage / "build/GP5_Frost_line_test.bin", work / "GP-5_Frost_Merged_48k.bin")
+    if options.analog_source_experimental:
+        from audit_gp5_layout import Elf, audit
+        original = baseline / "build/audit/dsp.elf"
+        candidate = stage / "build/audit/dsp.elf"
+        old, new = Elf(original), Elf(candidate)
+        stop = next(s for s in old.functions if s["name"] == "fw_process")
+        end = stop["address"] + stop["size"]
+        layout = lambda image: [(s["name"], s["address"], s["size"])
+                                for s in image.functions if s["address"] < end]
+        require(layout(old) == layout(new),
+                "Analog source experiment changed boot-sensitive layout; experimental image withheld")
+        report = audit(original, candidate)
+        (work / "analog-layout-audit.json").write_text(json.dumps(report, indent=2) + "\n")
+        require(report["passed"], "Analog source experiment failed boot byte audit; experimental image withheld")
+    image = shutil.copyfile(stage / "build/GP5_Frost_line_test.bin", work /
+                            ("GP-5_Frost_ANALOG_SOURCE_EXPERIMENTAL.bin" if options.analog_source_experimental
+                             else "GP-5_Frost_Merged_48k.bin"))
     elf = stage / "platform/nds32/out/app.elf"
     hot = check_hot_code(tool_output(andes / "nds32le-elf-nm", "--defined-only", elf),
                          tool_output(andes / "nds32le-elf-objdump", "-d", "-j", ".hot", elf), HOT_PRESENT + hot_bt[:1])
@@ -268,7 +310,7 @@ def main():
     record = {"frost_revision": git(ROOT, "rev-parse", "HEAD"),
               "source_dirty": bool(git(ROOT, "status", "--porcelain")),
               "nam_loader_revision": NAM_LOADER_COMMIT,
-              "bluetooth_audio": options.bluetooth_audio,
+              "bluetooth_audio": options.bluetooth_audio, "analog_source_experimental": options.analog_source_experimental,
               "built_in_capture": None, "cab_sha256": hashlib.sha256(cabinet).hexdigest(), "cab_gain": level,
               "image": image.name, "bytes": image.stat().st_size, "sha256": hashlib.sha256(image.read_bytes()).hexdigest()}
     (work / "build-input.json").write_text(json.dumps(record, indent=2) + "\n")

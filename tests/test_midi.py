@@ -137,6 +137,22 @@ class MidiTests(live_tests.LiveHostTests):
         self.assertEqual([c.ge_enabled(i) for i in range(N)],before)
         c.ge_set_ctl_mask(0);self.fsw_press(0);self.fsw_release(0);self.settle(40)     # a preset without CTL effects: nothing
         self.assertEqual([c.ge_enabled(i) for i in range(N)],before)
+    def test_queued_ctl_preserves_inversion_in_chain_mode(self):
+        c=self.c;CTL=(5,0,0,0)
+        self.assertEqual(c.ge_board_mode(),0)
+        c.ge_set_ctl_mask(0b000011)
+        self.cc(1,127);self.cc(2,0);self.settle(40)
+        before=[c.ge_enabled(i) for i in range(N)]
+        for presses in (2,3,4,1):
+            start=[c.ge_enabled(i) for i in range(N)]
+            c.ge_host_wrote_flash();self.assertEqual(c.ge_midi_editable(),0)
+            for _ in range(presses):
+                self.fsw_press(0,tap=CTL);self.fsw_release(0)
+            self.assertEqual([c.ge_enabled(i) for i in range(N)],start)
+            self.fsw_wait(2001);self.settle(40)
+            self.assertEqual([c.ge_enabled(i) for i in range(N)],
+                             [v^((presses&1)*(i in (0,1))) for i,v in enumerate(start)])
+        self.assertEqual([c.ge_enabled(i) for i in range(N)],before)
     # Two neighbours pressed together: the pair's action rides on the left footswitch (A+B on A).
     def test_footswitch_pair_runs_instead_of_both(self):
         c=self.c;TUNER=14;BYPASS=(3,0,0,0);VOL=(1,100,100,0);TUNER_TOGGLE=(3,105,0,0)

@@ -848,6 +848,8 @@ int main(int c, char **v)
     settle();
     settle();
     check("with room it plays", globals.eq_enabled && ge_dsp_eq(0) == 6);
+    ge_audio(100);
+    check("EQ is charged after it settles", ge_eq_active() == 1u && ge_eq_reserve() != 0u);
     put(8, FROST_RV6);
     check("  and then counts against a new block", ge_type(8) != FROST_RV6 && popup_kind == 2);
     now += 5000;
@@ -856,8 +858,15 @@ int main(int c, char **v)
     now += 5000;
     settle();
     settle();
+    /* The controller's UI can take long enough to finish the glide while
+     * navigating to another block. Exercise the DSP's in-flight admission
+     * directly in test_global_eq.py; here wait for actual processing to stop. */
+    ge_audio(100);
+    now += 5000;
+    settle();
     put(8, FROST_RV6);
-    check("  until it is off again", ge_type(8) == FROST_RV6 && !ge_dsp_eq(0));
+    check("the chain fits once the EQ processing stops",
+          ge_type(8) == FROST_RV6 && ge_eq_active() == 0u && !ge_eq_reserve());
     printf("%s\n", bad ? "FAILED" : "PASSED");
     return bad;
 }

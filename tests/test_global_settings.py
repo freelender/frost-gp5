@@ -44,8 +44,8 @@ class GlobalSettingsTests(unittest.TestCase):
             for pos in range(c.ge_settings_count()):
                 settings_nav.turn_to(c,pos);rows[top].append(c.ge_settings_row())
         N=settings_nav
-        self.assertEqual(rows[0][:4]+rows[0][5:],[N.IN_GAIN,N.OUT_LEVEL,N.OUT_MODE,N.CAB]+([N.DIRECT_MONITOR] if hasattr(c,"ge_monitor_now") else [])+[N.INSTRUMENT,N.BACK])
-        self.assertEqual(rows[1],[N.HOME,N.CHAIN,N.LIST,N.LOOP,N.BRIGHT,N.BACK])
+        self.assertEqual(rows[0][:5]+rows[0][6:],[N.IN_GAIN,N.OUT_LEVEL,N.OUT_MODE,N.BYPASS,N.CAB]+([N.DIRECT_MONITOR] if hasattr(c,"ge_monitor_now") else [])+[N.INSTRUMENT,N.BACK])
+        self.assertEqual(rows[1],[N.HOME,N.CHAIN,N.LIST,N.LOOP,N.BRIGHT,N.ARTWORK,N.BACK])
         self.assertEqual(rows[2],[N.FOOTSWITCH,N.HOLD,N.LED_ON,N.LED_OFF,N.BACK])   # the footswitch settings, out of DISPLAY
         self.assertEqual(rows[3],[N.TAP_TEMPO,N.TAP_NOTE,N.TAP_TARGET,N.TEMPO_LIGHT,N.BACK])
         self.assertEqual(rows[4],[N.FIRMWARE,N.VERSION]+([N.BLUETOOTH] if hasattr(c,"ge_bluetooth_now") else [])+[N.RESET,N.FACTORY,N.BACK])
@@ -54,11 +54,11 @@ class GlobalSettingsTests(unittest.TestCase):
         settings_nav.turn_to(c,4);c.ge_press();self.assertEqual((c.ge_settings_menu(),c.ge_settings_pos()),(0,3))   # on TAP TEMPO
         settings_nav.turn_to(c,2);c.ge_press();self.assertEqual(c.ge_settings_menu(),6)
         settings_nav.turn_to(c,4);c.ge_press();self.assertEqual((c.ge_settings_menu(),c.ge_settings_pos()),(0,2))   # on FOOTSWITCH
-        settings_nav.top(c);settings_nav.turn_to(c,0);c.ge_press();settings_nav.turn_to(c,4);c.ge_press()
+        settings_nav.top(c);settings_nav.turn_to(c,0);c.ge_press();settings_nav.turn_to(c,5);c.ge_press()
         self.assertEqual(c.ge_settings_menu(),4)
         self.assertEqual([(settings_nav.turn_to(c,p),c.ge_settings_row())[1] for p in range(12)],
                          [N.EQ_POWER,N.EQ_SHELVES,N.EQ_Q1,N.EQ_F1,N.EQ_BASS,N.EQ_Q2,N.EQ_F2,N.EQ_MIDDLE,N.EQ_Q3,N.EQ_F3,N.EQ_TREBLE,N.BACK])
-        c.ge_press();self.assertEqual((c.ge_settings_menu(),c.ge_settings_pos()),(1,4))   # BACK -> AUDIO, on GLOBAL EQ
+        c.ge_press();self.assertEqual((c.ge_settings_menu(),c.ge_settings_pos()),(1,5))   # BACK -> AUDIO, on GLOBAL EQ
         c.ge_foot();self.assertEqual((c.ge_settings_menu(),c.ge_settings_pos()),(0,0))    # footswitch -> top, on AUDIO
         self.assertEqual(c.ge_view(),SETTINGS);self.assertEqual(c.ge_paint(),0)
         c.ge_foot();self.settle();self.assertEqual(c.ge_view(),CHAIN)
@@ -111,8 +111,7 @@ class GlobalSettingsTests(unittest.TestCase):
         self.open_settings();self.go_row(RESET);c.ge_press();c.ge_turn(1);c.ge_press();self.settle()
         self.assertEqual(c.ge_chain_size(),1)
     def test_stomp_home_hides_signal_chain(self):
-        """2026-12-10: HOME = STOMP drops SIGNAL CHAIN (the chain grid size) from DISPLAY and FOOTSWITCH (BLOCK / CTL,
-        2026-12-14) from the FOOTSWITCH menu (2026-12-19): both act only in CHAIN, which brings them back."""
+        """HOME = STOMP hides SIGNAL CHAIN but retains FOOTSWITCH for the new whole-pedal BYPASS mode."""
         c=self.lib;N=settings_nav
         def display(menu=N.TOP_DISPLAY):
             N.top(c);N.turn_to(c,menu);c.ge_press()
@@ -121,11 +120,11 @@ class GlobalSettingsTests(unittest.TestCase):
         self.assertEqual(display(N.TOP_FOOT)[:2],[N.FOOTSWITCH,N.HOLD])
         self.go_row(N.HOME);c.ge_press();c.ge_turn(1);c.ge_press()
         self.assertEqual(c.ge_settings_row(),N.HOME)
-        self.assertEqual(display(),[N.HOME,N.LIST,N.LOOP,N.BRIGHT,N.BACK])
-        self.assertEqual(display(N.TOP_FOOT),[N.HOLD,N.LED_ON,N.LED_OFF,N.BACK])
+        self.assertEqual(display(),[N.HOME,N.LIST,N.LOOP,N.BRIGHT,N.ARTWORK,N.BACK])
+        self.assertEqual(display(N.TOP_FOOT),[N.FOOTSWITCH,N.HOLD,N.LED_ON,N.LED_OFF,N.BACK])
         self.go_row(N.BRIGHT);self.assertEqual(c.ge_settings_row(),N.BRIGHT);c.ge_paint()
         self.go_row(N.LED_ON);self.assertEqual(c.ge_settings_row(),N.LED_ON);c.ge_paint()
-        self.go_row(N.HOME);c.ge_press();c.ge_turn(1);c.ge_press()
+        self.go_row(N.HOME);c.ge_press();c.ge_turn(-1);c.ge_press()
         self.assertEqual(display()[:2],[N.HOME,N.CHAIN]);self.assertEqual(display(N.TOP_FOOT)[0],N.FOOTSWITCH);self.leave()
     def test_long_press_opens_settings_short_press_still_edits(self):
         c=self.lib;c.ge_press();self.assertEqual(c.ge_view(),PARAMS)
@@ -238,5 +237,80 @@ class GlobalSettingsTests(unittest.TestCase):
         c.ge_reboot();self.settle();self.blocks();self.settle()
         self.assertEqual([c.ge_global_eq(i) for i in range(3)],[-12,12,6])
         self.assertEqual([c.ge_dsp_eq(i) for i in range(3)],[-12,12,6])
+
+    def seed_globals(self, eq=0, flags=0, legacy=False, gains=(0,0,0)):
+        c=self.lib
+        c.ge_init()
+        r=bytearray(64)
+        r[:3]=b"FG\x01"
+        r[5]=r[8]=100
+        r[10]=255
+        r[11]=40
+        r[13]=1
+        r[14:17]=bytes(x%256 for x in gains)
+        if legacy:
+            r[34:38]=bytes((flags>>i)&1 for i in range(4))
+        elif eq:
+            r[34]=eq
+            for i,(hz,q,g,shape) in enumerate(((333,123,27,1),(990,230,-43,0),(3000,71,65,2))):
+                word=hz|(q<<15)|((int(g/10)+12)<<25)|(shape<<30)
+                r[35+4*i:39+4*i]=word.to_bytes(4,'little')
+                r[47+i]=g%256
+            if flags:r[50:52]=bytes((0xb1,flags))
+        buf=(ct.c_uint8*64).from_buffer_copy(r)
+        self.assertEqual(c.ge_glb_seed(buf),1)
+        c.ge_reboot()
+        self.settle()
+        return r
+
+    def test_settings_migrate_original_experiment_with_old_eq_gains(self):
+        c=self.lib
+        self.seed_globals(legacy=True,flags=15,gains=(4,-5,3))
+        self.assertEqual((c.ge_ana_pref(),c.ge_ctl_mode(),c.ge_board_mode(),c.ge_artwork_on()),(1,3,1,0))
+        self.assertEqual([c.ge_glb_eq_gain(i) for i in range(3)],[40,-50,30])
+        self.assertEqual(c.ge_glb_eq_enabled(),1)
+        self.assertEqual(c.ge_midi_bypass(),0)
+        c.ge_glb_save()
+        self.assertEqual((c.ge_bypass_glb_byte(34),c.ge_bypass_glb_byte(50),c.ge_bypass_glb_byte(51)),(2,0xb1,15))
+        c.ge_reboot();self.settle()
+        self.assertEqual((c.ge_ana_pref(),c.ge_ctl_mode(),c.ge_board_mode(),c.ge_artwork_on()),(1,3,1,0))
+        self.assertEqual([c.ge_glb_eq_gain(i) for i in range(3)],[40,-50,30])
+
+    def test_settings_preserve_upstream_eq_record_without_analog_flags(self):
+        c=self.lib
+        for enabled in (1,2):
+            with self.subTest(eq_record=enabled):
+                original=self.seed_globals(eq=enabled)
+                self.assertEqual((c.ge_ana_pref(),c.ge_ctl_mode(),c.ge_board_mode(),c.ge_artwork_on()),(0,0,0,1))
+                self.assertEqual(c.ge_glb_eq_enabled(),enabled==2)
+                self.assertEqual([c.ge_glb_eq_gain(i) for i in range(3)],[27,-43,65])
+                for i in range(3):
+                    self.assertEqual(c.ge_glb_eq_word(i)&0x01ffffff,int.from_bytes(original[35+4*i:39+4*i],'little')&0x01ffffff)
+                c.ge_glb_save()
+                self.assertEqual(c.ge_bypass_glb_byte(50),0xb1)
+                self.assertEqual(c.ge_bypass_glb_byte(51),0)
+                c.ge_reboot();self.settle()
+                self.assertEqual([c.ge_glb_eq_gain(i) for i in range(3)],[27,-43,65])
+
+    def test_new_settings_round_trip_eq_and_board_independently(self):
+        c=self.lib
+        self.seed_globals(eq=2,flags=15)
+        self.assertEqual((c.ge_ana_pref(),c.ge_ctl_mode(),c.ge_board_mode(),c.ge_artwork_on()),(1,3,1,0))
+        self.assertEqual([c.ge_glb_eq_gain(i) for i in range(3)],[27,-43,65])
+        self.assertEqual(c.ge_glb_eq_version(),3)
+        c.ge_glb_save();c.ge_reboot();self.settle()
+        self.assertEqual([c.ge_glb_eq_gain(i) for i in range(3)],[27,-43,65])
+        self.assertEqual(c.ge_bypass_glb_byte(51),15)
+
+    def test_valid_old_dsp_eq_reply_uses_v1_and_does_not_starve_analog(self):
+        c=self.lib
+        self.seed_globals(eq=2,flags=1)
+        c.ge_glb_legacy_dsp();c.ge_pump(120)
+        self.assertEqual(c.ge_glb_eq_version(),1)
+        self.assertGreater(c.ge_ana_ack(),0)
+        self.assertEqual([c.ge_dsp_eq(i) for i in range(3)],[2,-4,6])
+        self.assertEqual([c.ge_glb_eq_gain(i) for i in range(3)],[27,-43,65])
+        self.assertEqual(c.ge_ready(),1)
+
 
 if __name__=='__main__':unittest.main()

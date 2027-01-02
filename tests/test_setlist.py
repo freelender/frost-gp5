@@ -14,11 +14,17 @@ ROOT=Path(__file__).resolve().parents[1]
 
 @unittest.skipUnless(shutil.which('node'),'Node.js needed')
 class SetlistTests(unittest.TestCase):
+    usb = False
+
     @classmethod
     def setUpClass(cls):
-        c=cls.lib=ct.CDLL(str(W.build(ROOT/('build/setlist_editor.dll' if os.name=='nt' else 'build/setlist_editor.so'),ROOT/'tests/slot_editor_host.c',includes=[ROOT/'tests/stubs'])))
+        name = 'setlist_editor_usb' if cls.usb else 'setlist_editor'
+        suffix = '.dll' if os.name == 'nt' else '.so'
+        flags = ['-DFROST_TEST_USB_MONITOR=1'] if cls.usb else []
+        c=cls.lib=ct.CDLL(str(W.build(ROOT/'build'/(name+suffix),ROOT/'tests/slot_editor_host.c',includes=[ROOT/'tests/stubs'],flags=flags)))
         c.ge_host.argtypes=[ct.POINTER(ct.c_uint8),ct.c_uint,ct.POINTER(ct.c_uint8)]
         c.ge_preset_label.restype=ct.c_char_p
+        c.ge_footswitch_label.restype=ct.c_char_p
         for name in ('ge_song_name','ge_part_name'):
             getattr(cls.lib,name).restype=ct.c_char_p
     js=W.WebStoreTests.js
@@ -118,6 +124,59 @@ class SetlistTests(unittest.TestCase):
         c.ge_midi(0xc,0xc0,1,0);self.settle();self.assertEqual((self.at(),c.ge_view()),((1,0,1),0))
         self.cc(117,127);self.assertEqual((self.at(),c.ge_view()),((2,0,0),15))
         c.ge_press();self.assertEqual(c.ge_view(),0);c.ge_turn(-1);self.assertEqual(c.ge_view(),12)
+    def test_midi_song_returns_to_live_pedalboard_home(self):
+        c=self.lib;self.install();c.ge_set_global(3,0);c.ge_reboot();self.settle()
+        self.assertEqual(c.ge_view(),0)
+        c.ge_long_press();settings_nav.set_value(c,settings_nav.HOME,2)
+        settings_nav.leave(c);self.settle()
+        self.assertEqual((c.ge_view(),c.ge_board_mode()),(19,1))
+        self.cc(117,127);self.assertEqual(c.ge_view(),15)
+        c.ge_press();self.assertEqual((c.ge_view(),c.ge_board_mode()),(19,1))
+        self.assertEqual(c.ge_paint(),0)
+        self.cc(117,127);self.assertEqual(c.ge_view(),15)
+        c.ge_turn(1);self.assertNotEqual(c.ge_set_pick(),-1)
+        c.ge_press();self.settle();self.assertEqual(c.ge_view(),15)
+        c.ge_press();self.assertEqual((c.ge_view(),c.ge_board_mode()),(19,1))
+    def test_direct_midi_preset_from_board_song_and_tuner_keeps_tap(self):
+        c = self.lib
+        self.install()
+        c.ge_set_global(3, 0)
+        c.ge_reboot()
+        self.settle()
+        c.ge_long_press()
+        settings_nav.set_value(c, settings_nav.FOOTSWITCH, 3)
+        self.assertEqual(c.ge_footswitch_label(), b'BYPASS')
+        settings_nav.set_value(c, settings_nav.HOME, 2)
+        settings_nav.leave(c)
+        self.settle()
+        for tuner in (False, True):
+            self.cc(117, 127)
+            self.assertEqual(c.ge_view(), 15)
+            if tuner:
+                c.ge_midi(0xb, 0xb0, 105, 127)
+                self.settle()
+                self.assertEqual(c.ge_view(), 14)
+            target = (c.ge_current_preset()+1)%3
+            c.ge_midi(0xc, 0xc0, target, 0)
+            self.settle()
+            self.assertEqual(c.ge_current_preset(), target)
+            if tuner:
+                self.assertEqual(c.ge_view(), 14)
+                c.ge_midi(0xb, 0xb0, 105, 0)
+                self.settle()
+            self.assertEqual((c.ge_view(), c.ge_board_mode()), (19, 1))
+            selected = c.ge_selected()
+            for _ in range(12):
+                if c.ge_type(selected) != 255 and c.ge_view() == 19 and not c.ge_board_group():
+                    break
+                c.ge_turn(1)
+                selected = c.ge_selected()
+            self.assertNotEqual(c.ge_type(selected), 255)
+            before = c.ge_actual_enabled(selected)
+            c.ge_foot()
+            self.settle()
+            self.assertEqual(c.ge_actual_enabled(selected), 1-before)
+
     def test_midi_song_waits_for_the_tuner_and_a_later_preset_wins(self):
         c=self.lib;self.install();c.ge_foot_hold();self.settle();c.ge_midi(0xb,0xb0,117,127);self.settle();self.assertEqual((self.at(),c.ge_view()),((0,0,0),14))
         c.ge_foot();self.arrive();self.assertEqual((self.at(),c.ge_view()),((1,0,2),15))
@@ -199,5 +258,9 @@ class SetlistTests(unittest.TestCase):
         self.js(['restore',str(p)]);self.assertEqual(self.js(['setGet'])[0],self.data)
     def test_format_validation_in_node(self):
         subprocess.run(['node',str(ROOT/'tests/js/setlist.mjs')],cwd=ROOT,check=True,capture_output=True,text=True)
+
+class SetlistUSBTests(SetlistTests):
+    usb = True
+
 
 if __name__=='__main__':unittest.main()

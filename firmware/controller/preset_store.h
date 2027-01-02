@@ -44,6 +44,28 @@
 #define FROST_IR_SLOTS 63u
 #endif
 #define FROST_PST_FILES ((FROST_PRESETS + FROST_PST_SLOTS - 1u) / FROST_PST_SLOTS)
+/* Native v4, nine slots: the upper seven bits of the CTL word hold the
+ * tagged Pedalboard color. The low nine CTL bits and record size are unchanged. */
+#define FROST_PRESET_COLORS 16u
+static int store_rec_color_eligible(const volatile uint8_t *rec)
+{
+    return FROST_PST_VERSION == 4u && FROST_SLOT_COUNT == 9u && rec[2] == 4u && rec[3] == 9u;
+}
+static unsigned store_rec_color(const volatile uint8_t *rec)
+{
+    unsigned code;
+    if (!store_rec_color_eligible(rec)) {
+        return 0;
+    }
+    code = rec[31] >> 1;
+    return code >= 64u && code < 64u + FROST_PRESET_COLORS ? code - 64u : 0u;
+}
+static void store_rec_set_color(uint8_t *rec, unsigned color)
+{
+    if (store_rec_color_eligible(rec) && color < FROST_PRESET_COLORS) {
+        rec[31] = (uint8_t)((rec[31] & 1u) | (color ? (64u + color) << 1 : 0u));
+    }
+}
 /* Record fields by version (rec may be RAM or flash bytes). */
 static unsigned store_rec_stride(const volatile uint8_t *rec)
 {
@@ -59,7 +81,14 @@ static unsigned store_rec_refs(const volatile uint8_t *rec)
 }
 static unsigned store_rec_ctl(const volatile uint8_t *rec)
 {
-    return rec[2] >= 2u ? (unsigned)(rec[30] | rec[31] << 8) : rec[27];
+    if (rec[2] < 2u) {
+        return rec[27] & 63u;
+    }
+    unsigned slots = rec[3];
+    if (!slots || slots > 9u) {
+        return 0;
+    }
+    return (unsigned)(rec[30] | rec[31] << 8) & ((1u << slots) - 1u);
 }
 static void store_rec_set_ctl(uint8_t *rec, unsigned mask)
 {
@@ -339,6 +368,16 @@ static __attribute__((unused)) int store_preset_was_fcm(unsigned i)
         }
     }
     return 0;
+}
+static uint32_t store_color_record(unsigned i)
+{
+    uint32_t r = store_preset(i);
+    return r && store_rec_color_eligible(FROST_FILE_AT(r)) ? r : 0u;
+}
+static unsigned store_preset_color(unsigned i)
+{
+    uint32_t r = store_color_record(i);
+    return r ? store_rec_color(FROST_FILE_AT(r)) : 0u;
 }
 static void store_preset_name(unsigned i, char out[17])
 {
@@ -1000,6 +1039,41 @@ static int store_rename_preset(unsigned i, const char *label, uint32_t now)
     frost_wire_put32(rec + FROST_PST_BYTES - 4u, store_crc_ram(rec, FROST_PST_BYTES - 4u));
     return store_write_group(FROST_PST_FIRM, name, FROST_PST_SLOTS * FROST_PST_BYTES);
 }
+/* Metadata-only compare-and-save. No capture, load, audio or CTL changes.
+ * The expected CRC prevents overwriting a newer saved preset. The usual
+ * background copy-on-write group writer validates the new copy before replacing
+ * the old one, so an interrupted save retains a valid record. */
+static int store_color_preset(unsigned i, unsigned color, uint32_t expected, uint32_t now)
+{
+    char name[8];
+    uint32_t d;
+    uint32_t r;
+    unsigned k;
+    uint8_t *rec;
+    if (color >= FROST_PRESET_COLORS || store_job.step ||
+        (files_host_written && (uint32_t)(now - files_host_write_ms) < FROST_STORE_GUARD_MS)) {
+        return 0;
+    }
+    r = store_color_record(i);
+    if (!r || files_word(r + FROST_PST_BYTES - 4u) != expected) {
+        return 0;
+    }
+    if (store_rec_color(FROST_FILE_AT(r)) == color) {
+        return 1;
+    }
+    store_group_name(name, 'p', 's', FROST_PST_LETTER, i / FROST_PST_SLOTS);
+    d = store_group(FROST_PST_FIRM, name, FROST_PST_SLOTS * FROST_PST_BYTES);
+    if (!d) {
+        return 0;
+    }
+    for (k = 0; k < FROST_PST_SLOTS * FROST_PST_BYTES; ++k) {
+        store_buf[k] = FROST_FILE_AT(d)[k];
+    }
+    rec = store_buf + (i % FROST_PST_SLOTS) * FROST_PST_BYTES;
+    store_rec_set_color(rec, color);
+    frost_wire_put32(rec + FROST_PST_BYTES - 4u, store_crc_ram(rec, FROST_PST_BYTES - 4u));
+    return store_write_group(FROST_PST_FIRM, name, FROST_PST_SLOTS * FROST_PST_BYTES);
+}
 /* Save compact words as preset i. Keeps the stored name (or "PRESET NN") and
  * IR references. 1 = written; 0 = refused/failed (old copy intact). */
 static uint16_t store_ir_refs[2] = {0xffffu, 0xffffu};
@@ -1015,6 +1089,7 @@ static int store_save_preset(unsigned i, const uint32_t *w, uint32_t now)
     uint16_t refs[2] = {0xffffu, 0xffffu};
     uint32_t d;
     unsigned k;
+    unsigned color = store_preset_color(i);
     if (i >= FROST_PRESETS || w[0] != FROST_PRESET_VERSION_COMPACT) {
         return 0;
     }
@@ -1055,6 +1130,7 @@ static int store_save_preset(unsigned i, const uint32_t *w, uint32_t now)
     {
         uint8_t *rec = store_buf + (i % FROST_PST_SLOTS) * FROST_PST_BYTES;
         store_rec_set_ctl(rec, store_ctl_mask);
+        store_rec_set_color(rec, color);
         frost_wire_put32(rec + FROST_PST_BYTES - 4u, store_crc_ram(rec, FROST_PST_BYTES - 4u));
     }
     return store_write_group(FROST_PST_FIRM, name, FROST_PST_SLOTS * FROST_PST_BYTES);
