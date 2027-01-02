@@ -28,7 +28,7 @@ int frost_tuner_start(FrostTuner *t, void *mem, unsigned bytes)
     t->fine0 = 0;
     t->odd = 0;
     t->step = 0;
-    t->unused = 0;
+    t->low = 0.0f;
     t->cap = 0;
     t->fill = 0;
     t->phase = TUNER_IDLE;
@@ -114,23 +114,36 @@ void frost_tuner_coarse_pick(FrostTuner *t)
 }
 /* A pitch was found. A loud string always counts. A quiet one (a passive pickup, or a note
  * ringing out) counts while it stays on the note it had; a new quiet note must be clearer.
- * The mains hum of an idle pickup does not count. */
+ * Mains hum and its harmonics do not count. A string that fades into the hum reads lower and
+ * lower: a lower quiet note needs a new pluck, seen as a rise of the level. */
 void frost_tuner_publish(FrostTuner *t, float f);
 FROST_TUNER_PLACE void frost_tuner_publish(FrostTuner *t, float f)
 {
     float d = f - t->held;
     unsigned same = d < 0.03f * t->held && d > -0.03f * t->held;
-    unsigned hum = (f > 48.5f && f < 51.5f) || (f > 58.5f && f < 61.5f);
+    unsigned plucked = f > t->held || t->level > FROST_TUNER_RISE * t->low;
+    unsigned hum = 0;
     unsigned ok = t->level > FROST_TUNER_LOUD;
+    unsigned mains;
+    for (mains = 50; mains <= 60 && f < FROST_TUNER_HUM_MAX; mains += 10) {
+        unsigned k = (unsigned)(f / (float)mains + 0.5f);
+        float off = f - (float)(k * mains);
+        /* faint hum reads less exactly */
+        float near = k == 1u || t->level <= FROST_TUNER_QUIET ? 1.5f : 1.0f;
+        if (k && off < near && off > -near) {
+            hum = 1;
+        }
+    }
     if (!ok && !hum) {
         if (same) {
             ok = t->clarity >= FROST_TUNER_SAME;
         } else {
-            ok = t->level > FROST_TUNER_QUIET && t->clarity >= FROST_TUNER_CLEAR;
+            ok = plucked && t->level > FROST_TUNER_QUIET && t->clarity >= FROST_TUNER_CLEAR;
         }
     }
     if (ok) {
         t->held = f;
+        t->low = t->level;
         t->freq = f;
     } else {
         t->freq = 0.0f;
@@ -185,6 +198,9 @@ FROST_TUNER_PLACE void frost_tuner_snapshot(FrostTuner *t)
     }
     t->level = e / (float)FROST_TUNER_W;
     t->fill = FROST_TUNER_N - FROST_TUNER_HOP;
+    if (t->level < t->low) {
+        t->low = t->level;
+    }
     if (t->level <= FROST_TUNER_SILENT) {
         t->held = 0.0f;
         t->freq = 0.0f;

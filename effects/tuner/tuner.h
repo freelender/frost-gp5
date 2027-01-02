@@ -30,6 +30,9 @@
 #define FROST_TUNER_LOUD 1e-6f   /* -60 dBFS: any pitch counts */
 #define FROST_TUNER_QUIET 1e-7f  /* -70 dBFS: a new note counts if it is clear */
 #define FROST_TUNER_SILENT 1e-9f /* -90 dBFS: nothing; down to here a note rings out */
+#define FROST_TUNER_RISE 2.0f    /* +3 dB: a new pluck */
+/* Hz: mains harmonics up to here are ignored below LOUD */
+#define FROST_TUNER_HUM_MAX 310.0f
 /* Clarity a pitch below LOUD needs; hum and noise pull a less clear one off: */
 #define FROST_TUNER_CLEAR 0.9f /* a new note */
 #define FROST_TUNER_SAME 0.85f /* the note it had (a real string often reads 0.8 to 0.9) */
@@ -46,7 +49,7 @@ typedef struct {
     unsigned active;
     unsigned fill;
     unsigned cap;
-    unsigned unused; /* keeps the size, so no DSP memory moves */
+    float low; /* the lowest level since the last pitch that counted */
     unsigned step;
     unsigned phase;
     unsigned odd;

@@ -81,4 +81,36 @@ class TunerTests(unittest.TestCase):
     def test_hum_and_noise_of_an_idle_pickup_read_nothing(self):
         for hum,noise in ((-85.0,-85.0),(-72.0,-80.0),(-63.0,-75.0)):
             self.assertEqual([e for t,e in self.ring(0,0.0,0.0,hum,noise,2.0) if e],[],hum)
+    def mix(self,parts,seconds):
+        """(time, reading) of tones over faint noise; a part is (Hz, dBFS RMS at its start, dB a second it falls, start, harmonics)."""
+        r=random.Random(7);c=self.c;c.tu_start();last=0;out=[]
+        for b in range(int(seconds*750)):
+            x=[1e-9**0.5*r.gauss(0,1) for _ in range(64)]
+            for f,db,fall,start,tones in parts:
+                t=b/750-start
+                if t<0:continue
+                a=10**((db-fall*t)/20)*math.sqrt(2/sum(h*h for h in tones));w=2*math.pi*f/48000
+                for i in range(64):x[i]+=a*sum(h*math.sin((n+1)*w*(b*64+i)) for n,h in enumerate(tones))
+            c.tu_block((ct.c_float*64)(*x),64)
+            if c.tu_seq()!=last:last=c.tu_seq();out.append((b/750,c.tu_freq()))
+        return out
+    STRING=(1.0,0.6,0.3)
+    def test_harmonics_of_quiet_mains_hum_are_no_note(self):
+        for f in (50,60,100,120,150,180,240,250):
+            for db in (-63.0,-68.0):
+                self.assertEqual([e for t,e in self.mix([(f,db,0.0,0.0,(1.0,))],0.6) if e],[],(f,db))
+    def test_a_faded_string_does_not_stay_on_a_hum_harmonic(self):
+        for f,hum in ((146.832,150),(123.471,120),(97.999,100),(184.997,180)):
+            got=self.mix([(f,-50.0,24.0,0.0,self.STRING),(hum,-80.0,0.0,0.0,(1.0,))],2.6)
+            self.assertTrue(all(e for t,e in got if 0.2<t<0.8),f)
+            self.assertEqual([e for t,e in got if t>2.0 and e],[],(f,hum))
+    def test_a_string_fading_into_hum_does_not_turn_into_a_lower_note(self):
+        for f in (82.407,110.0,146.832):
+            for hum in (50,60):
+                heard=[e for t,e in self.mix([(f,-50.0,12.0,0.0,self.STRING),(hum,-75.0,0.0,0.0,(1.0,))],2.6) if e]
+                self.assertGreater(len(heard),30,(f,hum));self.assertLess(max(abs(self.cents(e,f)) for e in heard),50.0,(f,hum))
+    def test_a_quiet_lower_string_is_read_when_plucked(self):
+        got=self.mix([(110.0,-57.0,20.0,0.0,self.STRING),(82.407,-63.0,6.0,1.0,self.STRING)],1.6)
+        heard=[e for t,e in got if t>1.2];self.assertTrue(all(heard))
+        self.assertLess(max(abs(self.cents(e,82.407)) for e in heard),50.0)
 if __name__=='__main__':unittest.main()
