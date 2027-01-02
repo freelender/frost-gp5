@@ -1,11 +1,12 @@
 // index.html?demo: a simulated pedal for the live effects editor (7E 14..18,
 // same replies as firmware/controller/live_host.h), to try the page without
 // hardware. Nothing here talks to a real pedal.
-import { buildPresetRecord, readPresetRecord } from './demo_store.js?v=1.21.25';
-import { playedBlock, storedOtherwise, storedValues } from './gain_filters.js?v=1.21.25';
-import { pairOrder, ringAdmits } from './dsp_cost.js?v=1.21.25';
+import { buildPresetRecord, readPresetRecord } from './demo_store.js?v=1.21.27';
+import { playedBlock, storedOtherwise, storedValues } from './gain_filters.js?v=1.21.27';
+import { pairOrder, ringAdmits } from './dsp_cost.js?v=1.21.27';
 
-import { defaultGlobalEq, editGlobalEq, globalEqReply } from './global_eq.js?v=1.21.25';
+import { defaultGlobalEq, editGlobalEq, globalEqReply } from './global_eq.js?v=1.21.27';
+import { presetBoardColor, withPresetBoardColor } from './store.js?v=1.21.27';
 
 // A nine-slot pedal: six effects, then three empty blocks. store (optional, a demo_store.js DemoStore): the presets
 // 7E 1C / 1D / 20 recall and save, all in memory. Six-slot records load with blocks 7 to 9 empty.
@@ -66,7 +67,7 @@ export function simulatedPedal(catalog, store = null) {
       if (op === 0x20 && store && q.length > 2) {   // save: the live sound becomes preset s, in memory
         const name = new TextDecoder().decode(Uint8Array.from(q.slice(3))).replace(/\u0000.*$/s, '');
         if (!(s >= 0 && s < 60)) return Uint8Array.from([0x7e, 0x20, 0]);
-        store.put(s, buildPresetRecord(name, { native, types, enabled, values: values.map((v, k) => storedValues(types[k], v, catalog)), order, cabs })); current = s;
+        store.put(s, withPresetBoardColor(buildPresetRecord(name, { native, types, enabled, values: values.map((v, k) => storedValues(types[k], v, catalog)), order, cabs }), presetBoardColor(store.record(s), true), true)); current = s;
         return Uint8Array.from([0x7e, 0x20, 1]);
       }
       if (op === 0x20) return q.length === 2 ? Uint8Array.from([0x7e, 0x20, 1, 0, 0, 255, 0, 0]) : Uint8Array.from([0x7e, 0x20, 0]);   // the demo cannot save

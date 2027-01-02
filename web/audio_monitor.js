@@ -1,6 +1,6 @@
 // Live listening is a local USB audio stream, not the pedal's MIDI level meters.
 // Never monitor an arbitrary microphone or route it back into GP-5 USB playback.
-import { GP5_AUDIO, RAW_AUDIO, audioError, gp5Input } from './audio_input.js?v=1.21.25';
+import { GP5_AUDIO, RAW_AUDIO, audioError, gp5Input } from './audio_input.js?v=1.21.27';
 
 const ALIASES = /^(default|communications)$/;
 export function computerOutputs(devices) {
