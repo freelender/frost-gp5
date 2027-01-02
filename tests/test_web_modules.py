@@ -97,6 +97,10 @@ class WebModuleTests(unittest.TestCase):
         subprocess.run(['node',str(ROOT/'tests/js/audio_input.mjs')],cwd=ROOT,check=True,capture_output=True,text=True,timeout=60)
 
     @unittest.skipUnless(shutil.which('node'),'Node.js needed')
+    def test_audio_monitor(self):
+        subprocess.run(['node',str(ROOT/'tests/js/audio_monitor.mjs')],cwd=ROOT,check=True,capture_output=True,text=True,timeout=60)
+
+    @unittest.skipUnless(shutil.which('node'),'Node.js needed')
     def test_tuner_pedal(self):
         """tuner pedal"""
         subprocess.run(['node',str(ROOT/'tests/js/tuner_pedal.mjs')],cwd=ROOT,check=True,capture_output=True,text=True,timeout=60)

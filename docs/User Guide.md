@@ -19,8 +19,10 @@ heavy-chain load still need qualification.
 
 Install the supplied firmware using the [Installation Guide](Installation%20Guide.MD). Connect your
 guitar and normal audio output, starting with a low output volume. USB is used
-by the website for pedal control and file transfers; listen through the pedal's
-normal audio output and your headphones, interface, amplifier or powered speaker.
+by the website for pedal control and file transfers. Listen through the pedal's
+normal audio output and your headphones, interface, amplifier or powered speaker,
+or use Monitor Audio in the [website Editor](Website%20Guide.md#editor) for USB listening
+through the computer (with added computer audio latency).
 
 For website editing, use desktop Chrome, Edge or Opera. Open the website, connect the
 powered GP-5 using a USB data cable, and click **Connect GP-5**. Allow MIDI,

@@ -7,25 +7,25 @@
 <meta name="description" content="Install the Frost firmware on a Valeton GP-5, edit effects live, and load AMP models and cabinet IRs from your browser.">
 <meta name="theme-color" content="#080d16">
 <meta name="frost-build" content="">
-<link rel="manifest" href="manifest.webmanifest?v=1.21.26">
+<link rel="manifest" href="manifest.webmanifest?v=1.21.27">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="frost_mark.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=1.21.26">
-<link rel="stylesheet" href="rig.css?v=1.21.26">
-<link rel="stylesheet" href="color-shell.css?v=1.21.26">
-<link rel="stylesheet" href="color-kit.css?v=1.21.26">
-<link rel="stylesheet" href="color.css?v=1.21.26">
-<link rel="stylesheet" href="color-ui.css?v=1.21.26">
-<link rel="stylesheet" href="color-dark.css?v=1.21.26">
-<link rel="stylesheet" href="color-poster.css?v=1.21.26">
-<link rel="stylesheet" href="studio.css?v=1.21.26">
-<link rel="stylesheet" href="usage.css?v=1.21.26">
-<link rel="stylesheet" href="mobile.css?v=1.21.26">
-<link rel="stylesheet" href="studio-phone.css?v=1.21.26">
-<link rel="stylesheet" href="virtual-rig.css?v=1.21.26">
+<link rel="stylesheet" href="style.css?v=1.21.27">
+<link rel="stylesheet" href="rig.css?v=1.21.27">
+<link rel="stylesheet" href="color-shell.css?v=1.21.27">
+<link rel="stylesheet" href="color-kit.css?v=1.21.27">
+<link rel="stylesheet" href="color.css?v=1.21.27">
+<link rel="stylesheet" href="color-ui.css?v=1.21.27">
+<link rel="stylesheet" href="color-dark.css?v=1.21.27">
+<link rel="stylesheet" href="color-poster.css?v=1.21.27">
+<link rel="stylesheet" href="studio.css?v=1.21.27">
+<link rel="stylesheet" href="usage.css?v=1.21.27">
+<link rel="stylesheet" href="mobile.css?v=1.21.27">
+<link rel="stylesheet" href="studio-phone.css?v=1.21.27">
+<link rel="stylesheet" href="virtual-rig.css?v=1.21.27">
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
@@ -132,7 +132,14 @@
 
       <div id="live-panel" class="rig" hidden>
         <div class="rigstage">
-          <div class="rigbar"><strong class="boardtitle">Signal chain</strong><div class="levels" id="levels" role="group" aria-label="Input and output levels" hidden></div><span class="boardhint">Drag effects from the Effects list into the chain. Drag blocks to reorder. Click a block to edit.</span><span class="micro" id="live-state">Select a block to edit it.</span>
+          <div class="rigbar"><strong class="boardtitle">Signal chain</strong><div class="levels" id="levels" role="group" aria-label="Input and output levels" hidden></div><div class="audio-monitor" id="audio-monitor" role="group" aria-label="USB guitar monitoring" hidden>
+              <button class="btn small ghost" type="button" data-monitor-toggle aria-pressed="false" title="Listen to the processed GP-5 USB audio on this computer">Monitor Audio</button>
+              <div class="audio-monitor-controls" data-monitor-controls hidden>
+                <label class="audio-monitor-volume">Volume <input type="range" data-monitor-volume min="0" max="100" value="25" aria-label="Monitor volume"><span data-monitor-label>25%</span></label>
+                <select data-monitor-output aria-label="Monitor output"></select>
+              </div>
+              <span class="audio-monitor-status" data-monitor-status role="status" hidden></span>
+            </div><span class="boardhint">Drag effects from the Effects list into the chain. Drag blocks to reorder. Click a block to edit.</span><span class="micro" id="live-state">Select a block to edit it.</span>
             <div class="edittools" id="edit-tools" role="group" aria-label="Edit tools">
               <button id="undo-edit" class="btn small ghost iconbtn" type="button" aria-label="Undo" title="Undo (Ctrl+Z)" disabled><span class="glyph">↶</span><svg class="ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4L3 8l4 4"/><path d="M3 8h8a5 5 0 010 10H8"/></svg></button>
               <button id="redo-edit" class="btn small ghost iconbtn" type="button" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled><span class="glyph">↷</span><svg class="ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 4l4 4-4 4"/><path d="M17 8H9a5 5 0 000 10h3"/></svg></button>
@@ -483,6 +490,6 @@
   <div class="limithint">REMOVE AN EFFECT</div>
   <button class="btn small ghost" id="limit-close" type="button">OK</button>
 </div>
-<script type="module" src="app.js?v=1.21.26"></script>
+<script type="module" src="app.js?v=1.21.27"></script>
 </body>
 </html>
