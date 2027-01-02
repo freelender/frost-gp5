@@ -1731,3 +1731,28 @@ button.presetnavname:disabled { cursor:default; opacity:.6; }
 .library.nativequeue .info b { overflow-wrap: anywhere; }
 .library.nativequeue .inputrow { margin: 0 0 6px; }
 .library.nativequeue .info small { display: block; overflow-wrap: anywhere; }
+
+/* Saved pedalboard display color: compact title swatch, named accessible choices. */
+.preset-color-swatch { display:grid; place-items:center; flex:none; align-self:center; width:44px; height:44px; padding:8px; border:1px solid var(--stroke2); border-radius:9px; color:var(--txt); background:var(--surface); cursor:pointer; }
+.preset-color-swatch[hidden], .preset-color-swatch.not-editor { display:none; }
+.preset-color-swatch > span { display:block; width:100%; aspect-ratio:1; background:var(--preset-swatch); border-radius:6px; box-shadow:inset 0 0 0 1px #8888; }
+.preset-color-swatch:disabled { opacity:.55; cursor:not-allowed; }
+.preset-color-swatch:hover:not(:disabled), .preset-color-swatch:focus-visible { border-color:var(--blue); }
+#editor-color-palette { width:min(360px,calc(100vw - 32px)); box-sizing:border-box; padding:16px; max-height:calc(100dvh - 32px); overflow:auto; }
+.editor-color-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:4px; }
+.editor-color-head h2 { margin:0; }
+#editor-color-close { width:44px; height:44px; padding:0; font-size:22px; }
+.editor-color-options { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+.editor-color-choice { display:grid; justify-items:center; gap:4px; min-width:0; border:1px solid transparent; border-radius:8px; padding:6px 2px; background:transparent; color:inherit; cursor:pointer; font-family:inherit; font-size:12px; line-height:16px; font-weight:500; }
+.editor-color-chip { display:grid; place-items:center; width:min(40px,100%); aspect-ratio:1; border-radius:7px; box-shadow:inset 0 0 0 1px #8888; font-size:19px; }
+.editor-color-name { display:block; line-height:16px; min-height:16px; }
+.editor-color-choice[aria-pressed="true"] .editor-color-chip::after { content:""; width:9px; height:16px; border:solid currentColor; border-width:0 3px 3px 0; transform:rotate(45deg); }
+.editor-color-choice[aria-pressed="true"], .editor-color-choice:hover { border-color:var(--blue); background:var(--surface2); }
+.editor-color-choice:focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
+
+/* The Flat phone layouts put the preset title in the footer menu button. */
+.posterfoot > .preset-color-swatch { position:absolute; bottom:calc(10px + var(--m-safe-b, 0px)); right:calc(var(--m-gap, 14px) + 28px); z-index:1; }
+.posterfoot:has(> .preset-color-swatch:not([hidden]):not(.not-editor)) .mpname { margin-right:48px; }
+@media (min-width:560px) and (max-height:500px) {
+  .posterfoot > .preset-color-swatch { right:calc(var(--m-gap, 14px) + 420px); }
+}

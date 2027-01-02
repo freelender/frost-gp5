@@ -158,7 +158,7 @@ to browse or add effects, and use the **Effect category** dropdown to narrow
 the list. **Save to slot** and **Save as…** stay above the page
 navigation while you edit, with an **Unsaved changes** label when there are live
 edits to save. While you type, the bars at the bottom step aside for the keyboard.
-While a finger turns a knob, in every skin, its value floats above in large type.
+While you drag a knob with a mouse, finger or pen, its value floats above in large type in every skin.
 In Presets, tap a preset to open its chain.
 
 Each effect keeps its category colour, the same as on the pedal's
@@ -193,6 +193,12 @@ like with the arrows. To store the sound you hear in another slot, use **Save as
 (On regular 44.1 kHz Frost an empty slot is marked **Save here** and opens **Save as…**
 with that slot selected.) ↑/↓, Enter and Esc work from the keyboard. Like **Load**,
 the arrows and the list ask first when you have unsaved changes from this page.
+
+On firmware that supports Pedalboard display colors, the rounded color square
+next to the saved preset title shows its current color. Click it and choose any
+of the 16 named colors to save the display color immediately, without a second
+Save click. It does not change the sound or bypass indicators. Save unsaved
+sound edits first. Older firmware and empty presets do not show the square.
 
 The chain strip shows the pedal's blocks (nine; six with older firmware) in input-to-output order. Click a block
 to select it; the inspector below shows its controls. Left/right keyboard
@@ -271,7 +277,9 @@ With firmware 0.5.1 and earlier the editor shows that version's equalizers.
 
 
 1. Select a block. In the default Frost skin, all of its controls appear in
-   the panel below the chain, including MODEL or CAB when applicable. Its
+   the panel below the chain, including MODEL or CAB when applicable. In **Virtual Rig**,
+   the panel is a full-size version of that block’s gear: use the real knobs,
+   switch or rubber foot pad, EQ sliders or expression rocker. Its
    **ON/OFF** switch affects only that block; **CTL** includes it in the preset's
    footswitch CTL group (requires firmware support). Use the panel's **← →**
    buttons to move it earlier or later, or **Remove** to clear it after confirmation.
@@ -569,6 +577,12 @@ value, and these actions:
   you edited from this page. Finish file transfers first.
   Edits made only on the pedal cannot be detected by the page.
 - **Rename** (the pencil beside the name): up to 16 characters.
+- **Pedalboard display color**, only when a connected firmware advertises this
+  capability: choose one of the display palette colors, preview the contrasting
+  text and select **Save color**. This changes the saved preset's display
+  metadata only, not its sound, CTL assignments or live unsaved edits. The
+  control is hidden without a compatible pedal. If a saved preset uses an older
+  record format, save that preset in the compatible firmware first.
 - **Export:** save the preset as a `.frostpreset` file, for sharing or
   keeping single sounds. The file also contains the AMP models (NAM) and
   cabinet IRs the preset plays, so it is complete on another pedal.

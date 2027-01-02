@@ -1,6 +1,6 @@
 // Optional Virtual Rig artwork. This is a presentation layer only: the Frost
 // workbench owns every live control, value, state and editing operation.
-import { graphicBandIndex, graphicBandLabel } from './eq_models.js?v=1.21.24';
+import { graphicBandIndex, graphicBandLabel } from './eq_models.js?v=1.21.26';
 export const virtualRig = () => typeof document !== 'undefined' && document.documentElement?.dataset?.appearance === 'virtual-rig';
 const familyPaint = ['#b76828','#a93637','#466c45','#e4e4df','#326b6a','#953d35','#4a5057','#363a40','#5f8041'];
 // Reference silhouettes and finishes follow the manufacturer's product pages
@@ -289,6 +289,26 @@ function amplifier(eff,vals,id,name='',cabName='') {
     ${ports(5,155,91,id)}</g>`;
 }
 const compactTitles={BLUESY:'Blues Drive',YELLOW:'Super OD',ORANGE:'Distortion',MEGA:'Metal Dist',SAW:'Heavy Metal',BLAST:'Fuzz',DIGI:'Digital Delay',BBD:'Analog Delay',SPACE:'Reverb',WARM:'Chorus',WARBLE:'Vibrato',TREM:'Tremolo',ENVWAH:'Auto Wah',NOISE:'Noise Suppressor',NOISEX:'Noise Suppressor',ACOUST:'Acoustic Sim',BASS:'Bass Octave',SUBOCT:'Sub Octave',SLICER:'Slicer',SWELL:'Slow Swell'};
+/** Shared enclosure metadata for the full-size, interactive workbench.
+ * The large panel uses the same original model families as the chain art;
+ * controls are always built by the live editor, never baked into artwork. */
+export function rigPanelProfile(eff, name='', cabName='') {
+  const style=rigStyle(eff), amp=eff.category===7, cab=eff.short==='IR';
+  const look=amp?ampProfile(eff,name,cabName):'';
+  const family=amp?(look.endsWith('combo')?'combo':'head'):cab?'cab':
+    eff.peq_bands || /^PEQ-/.test(eff.short)?'parametric':(graphic(eff)||style==='graphic')?(eff.short==='BASSEQ'?'bass-eq':'eq'):style;
+  const raw=rigFinish(eff,name,cabName);
+  const dark=(amp && (/^blackface|silver-cone|blackstar|engl|diamond-head/.test(look))) ||
+    cab || family==='eq' || family==='bass-eq' || family==='parametric' || ['DIGI','SPACE','NOISEX'].includes(eff.short) || style==='rat' || style==='vibe';
+  const finish=dark?'#25282a':raw;
+  const luminance=color=>[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)/255).map(c=>c<=.04045?c/12.92:Math.pow((c+.055)/1.055,2.4)).reduce((n,c,i)=>n+c*[.2126,.7152,.0722][i],0);
+  const ink=luminance(finish)>.179?'#000000':'#ffffff', bodyInk=luminance(raw)>.179?'#000000':'#ffffff';
+  const title=amp?(eff.short==='NAM'?captureProfile(name,cabName).badge:eff.short):
+    cab?'CABINET IR':(compactTitles[eff.short] || eff.short);
+  const lettering=rigType(amp?look:style);
+  return {family,style,look,finish,ink,bodyInk,title,lettering,
+    cap:eff.short==='DIGI'?'blue':eff.short==='BLAST'?'silver':'black'};
+}
 function hingedPedal(short,controls,vals,id,ink) {
   const blackPanel=['DIGI','SPACE','NOISEX'].includes(short), panelInk=blackPanel?'#f0f2ed':ink;
   const cols=Math.max(1,Math.min(controls.length,controls.length>4?3:4)), rows=Math.ceil(controls.length/cols);

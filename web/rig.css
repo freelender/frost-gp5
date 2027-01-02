@@ -1249,3 +1249,17 @@ html[data-palette="poster"] .lp .frostonly, html:not([data-palette="poster"]) .l
 .eq-band-7 { --band-color: #f9a8d4; }
 .eq-band-8 { --band-color: #bef264; }
 .eq-band-9 { --band-color: #fdba74; }
+
+/* Preset detail: the preview uses the device's exact palette, independent of skin. */
+.lib-board-color { margin: 16px 0; display: grid; gap: 10px; min-width: 0; }
+.lib-board-color .libdsec { margin: 0; }
+.board-color-preview { width: min(100%, 320px); min-height: 88px; border-radius: 7px; padding: 10px 12px; display: grid; gap: 4px; justify-items: center; align-content: center; text-align: center; }
+.board-color-preview small { font: 600 12px/1.2 system-ui,sans-serif; }
+.board-color-preview strong { font: 700 clamp(17px,3vw,24px)/1.15 system-ui,sans-serif; max-width:100%; overflow-wrap:anywhere; }
+.board-color-label { display: grid; gap: 5px; font: inherit; }
+.board-color-label select { width: 100%; max-width: 320px; }
+.lib-board-color > .btn { justify-self: start; }
+.board-color-hint { margin: 0; font-size: .85em; line-height: 1.4; }
+#view-presets .libdetail:has(.lib-board-color) { overflow-y: auto; overscroll-behavior: contain; }
+#view-presets .libdetail:has(.lib-board-color) > * { flex-shrink: 0; }
+#view-presets .libdetail:has(.lib-board-color) .libdchain { flex: 0 0 auto; }

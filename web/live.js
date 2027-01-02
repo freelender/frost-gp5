@@ -2,23 +2,23 @@
 // 7E 20 save in slot_editor.h): the pedal's
 // editor does the work, so the pedal screen, SAVE and the DSP stay in sync.
 // effects.json is generated from the firmware catalog (tools/export_effects.py).
-import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, switchY, sliderCells, sliderGeom, eqLabel, PANEL, isNam, isCabKnob, namCells } from './gear.js?v=1.21.24';
-import { isColor, isPoster, paint, effectColor, colorFace, colorKnobHtml, toggleHtml, displaySvg, modelSvg, SCREEN, sliderXs, switchText, cabSpots, knobLabel, leverName, LEVER, LEVER_NUT, leverPos, leverHtml, SCREEN_COLORS, hqFirst } from './color.js?v=1.21.24';
-import { keepName } from './i18n.js?v=1.21.24';
-import { loadFavorites, saveFavorites, toggleFavorite, sortFavoritesFirst } from './favorites.js?v=1.21.24';
-import { addCost, costList, costText, loadedCost, offDspText, pairOrder, percent, refusal, roomFor, RING, tailCap } from './dsp_cost.js?v=1.21.24';
-import { chainPaths, railLevels, IN, OUT } from './chain_paths.js?v=1.21.24';
-import { TUNER_NAME, tunerArt } from './tuner_view.js?v=1.21.24';
-import { eqSuiteOf, fitSwitch, oldPair, useEqSuite, useOldPairs, wholeCatalog } from './gain_filters.js?v=1.21.24';
-import { ICONS } from './color_icons.js?v=1.21.24';
-import { tempo as globalTempo } from './tempo.js?v=1.21.24';
-import { effectInfo, useNativeInfo, infoButton, likeBlock, likeText } from './effect_info.js?v=1.21.24';
-import { showPhoneControls } from './phone_sections.js?v=1.21.24';
-import { valueBubble } from './value_bubble.js?v=1.21.24';
-import { virtualRig, virtualRigArt, rigFinish, paintRigValue, paintRigBands, paintRigOn, rigGraphic, rigStyle, ampProfile, virtualCabArt, rigLightFinish, patchCable, captureProfile } from './virtual_rig.js?v=1.21.24';
-import { EqView } from './eq_visualizer.js?v=1.21.24';
-import { eqModel, graphicBandIndex, graphicBandLabel, graphicInstrument } from './eq_models.js?v=1.21.24';
-import { newLastShelfShape, peqParameter, peqValue } from './parametric_eq.js?v=1.21.24';
+import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, switchY, sliderCells, sliderGeom, eqLabel, PANEL, isNam, isCabKnob, namCells } from './gear.js?v=1.21.26';
+import { isColor, isPoster, paint, effectColor, colorFace, colorKnobHtml, toggleHtml, displaySvg, modelSvg, SCREEN, sliderXs, switchText, cabSpots, knobLabel, leverName, LEVER, LEVER_NUT, leverPos, leverHtml, SCREEN_COLORS, hqFirst } from './color.js?v=1.21.26';
+import { keepName } from './i18n.js?v=1.21.26';
+import { loadFavorites, saveFavorites, toggleFavorite, sortFavoritesFirst } from './favorites.js?v=1.21.26';
+import { addCost, costList, costText, loadedCost, offDspText, pairOrder, percent, refusal, roomFor, RING, tailCap } from './dsp_cost.js?v=1.21.26';
+import { chainPaths, railLevels, IN, OUT } from './chain_paths.js?v=1.21.26';
+import { TUNER_NAME, tunerArt } from './tuner_view.js?v=1.21.26';
+import { eqSuiteOf, fitSwitch, oldPair, useEqSuite, useOldPairs, wholeCatalog } from './gain_filters.js?v=1.21.26';
+import { ICONS } from './color_icons.js?v=1.21.26';
+import { tempo as globalTempo } from './tempo.js?v=1.21.26';
+import { effectInfo, useNativeInfo, infoButton, likeBlock, likeText } from './effect_info.js?v=1.21.26';
+import { showPhoneControls } from './phone_sections.js?v=1.21.26';
+import { valueBubble } from './value_bubble.js?v=1.21.26';
+import { virtualRig, virtualRigArt, rigFinish, paintRigValue, paintRigBands, paintRigOn, rigGraphic, rigStyle, virtualCabArt, patchCable, captureProfile, rigPanelProfile } from './virtual_rig.js?v=1.21.26';
+import { EqView } from './eq_visualizer.js?v=1.21.26';
+import { eqModel, graphicBandIndex, graphicBandLabel, graphicInstrument } from './eq_models.js?v=1.21.26';
+import { newLastShelfShape, peqParameter, peqValue } from './parametric_eq.js?v=1.21.26';
 /** A phone-sized window (the layout of mobile.css). */
 const phone = () => typeof matchMedia === 'function' && matchMedia('(max-width: 760px), (max-width: 1000px) and (max-height: 500px)').matches;
 const lowScreen = () => window.innerHeight <= 500 && window.innerWidth >= 560;   // a phone on its side, not an upright one shortened by its keyboard
@@ -621,6 +621,7 @@ export class LiveView extends EventTarget {
   /** native: the pedal runs the 48 kHz firmware with native NAM (store.js NATIVE_STORAGE). */
   async attach(ask, { native = false } = {}) {
     if (await useCatalog(native)) this.ui.effects?.();
+    this.paused = false;   // a link lost while its storage was read leaves the pause behind
     this.live = new LiveChain(ask); this.pending = new Map(); this.paramWork = null; this.controlDrag = null; this.misses = 0; this.vals = {}; this.clearHistory(); if (wholeCatalog(await loadCatalog())) this.ui.effects?.();
     // Loading a preset replaces the whole chain: what was edited before cannot be undone onto it.
     const load = this.live.loadPreset.bind(this.live), live = this.live;
@@ -633,7 +634,7 @@ export class LiveView extends EventTarget {
     if (eq) {
       const r = await Promise.race([eq, new Promise(done => setTimeout(done, 50))]);
       if (this.live !== live) return false;
-      if (useEqSuite(catalog, r?.[1] === 0x24)) this.ui.effects?.();
+      if (useEqSuite(catalog, r?.length === 22 && r[0] === 0x7e && r[1] === 0x24 && r[2] === 1 && r[3] <= 1)) this.ui.effects?.();
     }
     this.selected = c.order[0]; this.refusalsSeen = c.refusals;
     await this.renderOwned(c);   // read the blocks even while another reading holds the poll: the first board shows the pedal's own values
@@ -1345,7 +1346,13 @@ export class LiveView extends EventTarget {
     if (this.switchText) this.switchText.textContent = on ? 'ON' : 'OFF';
     this.inspector.querySelector?.('.pedalface')?.classList.toggle('bypassed', !on);
     this.inspector.querySelector?.('.stripled')?.classList.toggle('lit', !!on);
-    if (virtualRig()) paintRigOn(this.inspector.querySelector?.('.virtual-gear'), on);
+    if (virtualRig()) {
+      paintRigOn(this.inspector.querySelector?.('.virtual-gear'), on);
+      const power=this.inspector.querySelector?.('.vr-power');
+      power?.setAttribute('aria-checked', !!on);
+      const caption=power?.querySelector('.vr-power-state'); if(caption)caption.textContent=on?'ON':'OFF';
+      this.inspector.querySelector?.('.vr-cab-preview > svg')?.classList.toggle('virtual-gear-off',!on);
+    }
   }
   /** Show a parameter value on the other copy of its knob (the pedal's and the inspector's stay equal). */
   mirror(s, p, v) {
@@ -1823,11 +1830,9 @@ export class LiveView extends EventTarget {
       box.dataset.rigFace = gearKind(d.type, eff);
       box.dataset.rigStyle = rigStyle(eff);
       const nam=d.type===NAM?this.rigNamContext(s,d):null;
-      if(rigLightFinish(eff,nam?.name,nam?.cabName)) box.dataset.rigLight = '';
-      if(eff.category===7) box.dataset.rigAmp = ampProfile(eff,nam?.name,nam?.cabName);
-      box.style.setProperty('--rig-finish', rigFinish(eff,nam?.name,nam?.cabName));
       if(nam) box.append(el('p','vr-nam-match',nam.hint));
       if (rigGraphic(eff)) box.dataset.rigEq = 'true';
+      this.paintRigPanel(box,eff,nam);
     }
     if (eff) {
       if (d.type === 33) box.append(this.modelField(s, d.values[0] ?? eff.params[0].initial));
@@ -1846,12 +1851,50 @@ export class LiveView extends EventTarget {
       box.append(knobs);
       if (qualityControl) box.append(qualityControl);
       if (!eff.params.length) box.append(el('p', 'noparams', 'This effect has no settings.'));
+      if(virtualRig()) this.buildRigPanel(box,s,d,eff);
     } else box.append(el('p', 'noparams', 'Choose an effect to fill this block.'));
     this.inspector.append(head);
     if (eff && effectInfo(d.type)) this.inspector.append(this.aboutBlock(d.type));
     this.inspector.append(box);
     this.mountEq(this.inspector, s, d, eff, current);
     if (eff?.params.length) this.inspector.append(el('p', 'workbench-help', 'Drag a knob up or down or scroll on it (Shift: fine), double-click for the default, or use the arrow keys.'));
+  }
+  /** Assemble the actual existing fields inside a model-specific enclosure.
+   * Move elements rather than clone or replace them: their live events,
+   * keyboard accessibility, disabled state, sync and undo remain intact. */
+  buildRigPanel(box,s,d,eff) {
+    const deck=el('div','vr-control-deck'), badge=el('div','vr-face-label'), grille=el('div','vr-amp-grille');
+    badge.append(keepName(el('strong','vr-face-title',''),true),keepName(el('span','vr-face-model',eff.short),true));
+    grille.setAttribute('aria-hidden','true');
+    const knobrow=box.querySelector('.knobrow'); if(knobrow)knobrow.title='Drag a knob up or down or scroll on it (Shift: fine), double-click for the default, or use the arrow keys.';
+    const picture=box.querySelector('.vr-cab-preview');
+    if(picture) picture.remove(); // move the original cabinet art, not a second copy
+    deck.append(...Array.from(box.children));
+    const status=el('div','vr-device-status'), lens=el('span','vr-led-lens');
+    lens.setAttribute('aria-hidden','true'); status.append(lens,el('span','','CHECK'));
+    deck.prepend(status);
+    const power=el('button','vr-power'); power.type='button'; power.setAttribute('role','switch');
+    power.setAttribute('aria-checked',d.enabled); power.setAttribute('aria-label',`${eff.name} hardware bypass switch`);
+    power.title='Switch this block on or off'; power.disabled=box.disabled;
+    const actuator=el('span','vr-power-actuator'); actuator.setAttribute('aria-hidden','true');
+    power.append(actuator,el('span','vr-power-state',d.enabled?'ON':'OFF'));
+    power.onclick=()=>this.toggle(s,power.getAttribute('aria-checked')!=='true');
+    const bottom=el('div','vr-device-footer'); bottom.append(badge,power);
+    if(picture) { const cab=el('div','vr-cab-grille'); cab.append(picture); grille.append(cab); }
+    box.append(grille,deck,bottom);
+    this.paintRigPanel(box,eff,d.type===NAM?this.rigNamContext(s,d):null);
+  }
+  paintRigPanel(box,eff,nam=null) {
+    const p=rigPanelProfile(eff,nam?.name,nam?.cabName);
+    box.dataset.rigEditor=p.family; box.dataset.rigCap=p.cap;
+    if(p.look)box.dataset.rigAmp=p.look;
+    box.style.setProperty('--rig-finish',rigFinish(eff,nam?.name,nam?.cabName));
+    box.style.setProperty('--vr-panel',p.finish); box.style.setProperty('--vr-panel-ink',p.ink); box.style.setProperty('--vr-body-ink',p.bodyInk);
+    box.style.setProperty('--vr-label-font',p.lettering[0]); box.style.setProperty('--vr-label-weight',p.lettering[1]);
+    box.style.setProperty('--vr-label-style',p.lettering[2]);
+    const title=box.querySelector('.vr-face-title');
+    if(title && title.textContent!==p.title)title.textContent=p.title;
+    const sub=box.querySelector('.vr-face-model'); if(sub)sub.hidden=p.title===eff.short;
   }
   /** What the selected effect does and the pedals or plugins it resembles, with an "i" for the full panel. */
   aboutBlock(type) {
@@ -1957,7 +2000,7 @@ export class LiveView extends EventTarget {
     if(s===this.stripSlot() && this.inspType===NAM){
       paint(this.inspector?.querySelector('.workbench-badge'));
       const box=this.inspector?.querySelector('.workbench-controls'), note=box?.querySelector('.vr-nam-match');
-      if(box){box.dataset.rigAmp=n.profile.style;box.style.setProperty('--rig-finish',n.profile.finish);box.toggleAttribute('data-rig-light',rigLightFinish(eff,n.name,n.cabName));}
+      if(box)this.paintRigPanel(box,eff,n);
       if(note && note.textContent!==n.hint)note.textContent=n.hint;
     }
   }
@@ -2141,7 +2184,10 @@ export class LiveView extends EventTarget {
     const knob = el('div', 'knob');
     let name = p.name;
     const hint = 'drag up or down, or scroll (Shift: fine). Double-click: default.';
-    knob.innerHTML = workbench() && !virtualRig() ? workbenchKnobSvg() : knobSvg(); knob.title = `${name}: ${hint}`;
+    if(workbench() && virtualRig() && p.name==='PEDAL' && rigStyle(this.faceEff(s))==='wah') {
+      knob.classList.add('vr-rocker'); knob.append(el('span','vr-rocker-grip'));
+    } else knob.innerHTML = workbench() && !virtualRig() ? workbenchKnobSvg() : knobSvg();
+    knob.title = `${name}: ${hint}`;
     const effect = catalog?.effects[this.chainState?.types?.[s]];
     const band = effect?.eq_bass_bands ? graphicBandIndex(effect, i) : -1;
     if (band >= 0) {
