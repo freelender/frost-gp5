@@ -2,7 +2,7 @@
 // Device protocols live in pedal.js / store.js / live.js / firmware.js; this file is the page glue.
 import { MidiPedal, PedalFiles, checkRecord, recordLabel, crc32 } from './pedal.js?v=1.21.26';
 import { BlePedal } from './ble.js?v=1.21.26';
-import { Store, groupCache, PRESETS, parsePresetFile, recordCrc, assetName, presetEffectPositions, defaultCopyPositions, copyPresetEffects, samePresetRecord, presetName, editorCopySource, BOARD_COLORS } from './store.js?v=1.21.26';
+import { Store, groupCache, PRESETS, parsePresetFile, recordCrc, assetName, presetEffectPositions, defaultCopyPositions, copyPresetEffects, samePresetRecord, presetName, editorCopySource, BOARD_COLORS, boardColorInfo } from './store.js?v=1.21.26';
 import { convertIr, readWav, irWav } from './ir.js?v=1.21.26';
 import { LiveView, loadCatalog, useCatalog, isNative, hasCab, formatValue } from './live.js?v=1.21.26';
 import { chainColor } from './color.js?v=1.21.26';
@@ -390,11 +390,13 @@ async function connect(link) {
     Object.assign(state, { pedal, files, store: who.storage >= 2 ? new Store(files, who.storage, ble ? groupCache(localStorage) : null) : null, mode: 'frost', dirty: false, current: null, reading: true, part: 0 });
     showStatus(); renderPresetNav(); toast('Connected to the GP-5.', 'ok');
     const store = state.store;
-    // Optional read-only discovery belongs after the first live chain, not on its critical path.
-    // Older native firmware may silently ignore 7E 25; the selector stays hidden in the meantime.
+    // Preset display colors are optional: ask once everything is on screen, so nobody waits for the answer.
     const detectColors = async () => {
       if (state.pedal !== pedal || state.store !== store) return;
-      try { await store?.detectBoardColors(p => pedal.ask(p)); } catch { /* optional feature; reconnect to retry */ }
+      try { if (!await store?.detectBoardColors(p => pedal.probe(p))) return; } catch { return; /* reconnect to retry */ }
+      if (state.pedal !== pedal || state.store !== store) return;
+      for (const [i, r] of Object.entries(state.presets.records || {})) Object.assign(state.presets[i], boardColorInfo(r));   // the list was read before the answer
+      renderPresets(); renderEditorColor();
     };
     // Bluetooth is slow: the chain comes first, so the pedals are on screen before the storage is read
     let on = false;
@@ -402,8 +404,6 @@ async function connect(link) {
     if (state.pedal !== pedal) return;
     if (on) { setLivePanel(); renderPresetNav(); await live.pause(true); }
     try {
-      if (ble) await detectColors(); // the first board is already visible; polling is paused for storage reads
-      if (state.pedal !== pedal || state.store !== store) return;
       if (store) await store.migrate();
     } finally { if (on && !state.op && state.pedal === pedal) live.pause(false); }
     if (state.pedal !== pedal || state.store !== store) return;
@@ -412,9 +412,8 @@ async function connect(link) {
     if (!on) notice(ble ? 'The pedal did not send its chain over Bluetooth. Move closer to it and connect again.' : 'This Frost version has no live editing yet (needs 31y18 or later). Install the latest Frost from the Firmware page.');
     else if (!ble) meters.start(p => pedal.ask(p), () => state.pedal === pedal && !state.op && !isBusy() && !live.paused && !state.reconnecting && document.visibilityState === 'visible');
     setLivePanel();
-    if (!ble) await detectColors();
-    if (state.pedal !== pedal || state.store !== store) return;
     await refreshAll();
+    detectColors();
   } catch (e) {
     disconnect(); status('error', 'Connection failed'); notice(e.message || String(e));
   } finally { if (state.mode === 'connecting') state.mode = 'off'; showStatus(); updateButtons(); backToDemo(); }

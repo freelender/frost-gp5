@@ -10,11 +10,12 @@ const original = buildPresetRecord('PRESENT',chain);
 original[30]=0x5a; original[31]=1;
 new DataView(original.buffer).setUint32(original.length-4,crc32(original.subarray(0,-4)),true);
 const le = x=>[x&255,(x>>>8)&255,(x>>>16)&255,x>>>24];
-let actual=original, calls=[], refuse=false, missAck=false, busy=false, wrongRead=false;
+let actual=original, calls=[], refuse=false, missAck=false, busy=false, wrongRead=false, lose=0;
 const files={ask:async q=>{
   calls.push(q);
   assert.equal(q[0],0x7e);assert.equal(q[1],0x25);
   if(q.length===2)return Uint8Array.of(0x7e,0x25,1,0x43,0x4c,16);
+  if(q.length===3&&lose>0&&calls.some(c=>c.length===8)){lose--;return null;}
   if(q.length===3)return Uint8Array.of(0x7e,0x25,1,q[2],presetBoardColor(actual),busy?1:0,...le(recordCrc(actual)));
   if(q.length===8){
     assert.deepEqual(q.slice(4),le(recordCrc(actual)));
@@ -38,6 +39,9 @@ refuse=true;await assert.rejects(store.presetSetBoardColor(0,saved,4),/refused/)
 assert.equal(actual,saved);refuse=false;
 missAck=true;await store.presetSetBoardColor(0,saved,4);missAck=false;
 assert.equal(presetBoardColor(actual),4);
+calls=[];lose=2;await store.presetSetBoardColor(0,actual,5);   // lost status replies: asked again, not a failed save
+assert.equal(presetBoardColor(actual),5);assert.equal(calls.filter(q=>q.length===8).length,1);
+calls=[];lose=9;await assert.rejects(store.presetSetBoardColor(0,actual,4),/could not be confirmed/);lose=0;
 wrongRead=true;await assert.rejects(store.presetSetBoardColor(0,actual,7),/verify/);wrongRead=false;
 assert.equal(presetBoardColor(actual),7);
 assert.equal(await new Store({ask:async()=>{throw Error('non-native probed');}},4).detectBoardColors(),false);
@@ -67,11 +71,8 @@ await demo.presetSwap(0,1);
 assert.equal((await demo.presets())[1].boardColor,8);
 console.log('Studio capability, palette contrast, stale/busy/refused/missing-ack/readback, demo roundtrip passed.');
 
-// Capability is optional and read-only. A native legacy pedal can stay silent for
-// the full BLE timeout. Keep this query after the first live board is rendered,
-// not ahead of LiveView.attach(), on both transport paths.
+// Older firmware never answers the question for colors: it is asked once everything is read, and nothing waits for it.
 const appSource=readFileSync(new URL('../../web/app.js',import.meta.url),'utf8');
 const connectSource=appSource.slice(appSource.indexOf('async function connect(link)'),appSource.indexOf('function disconnect()'));
-assert.ok(connectSource.indexOf('if (ble) await detectColors()')>connectSource.indexOf('if (on) { setLivePanel()'));
-assert.ok(connectSource.indexOf('if (!ble) await detectColors()')>connectSource.indexOf('if (!ble) on = await live.attach'));
-assert.ok(connectSource.lastIndexOf('await refreshAll()')>connectSource.indexOf('if (!ble) await detectColors()'));
+assert.ok(connectSource.lastIndexOf('detectColors();')>connectSource.lastIndexOf('await refreshAll()'));
+assert.ok(!connectSource.includes('await detectColors()'));

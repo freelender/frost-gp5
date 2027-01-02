@@ -621,6 +621,7 @@ export class LiveView extends EventTarget {
   /** native: the pedal runs the 48 kHz firmware with native NAM (store.js NATIVE_STORAGE). */
   async attach(ask, { native = false } = {}) {
     if (await useCatalog(native)) this.ui.effects?.();
+    this.paused = false;   // a link lost while its storage was read leaves the pause behind
     this.live = new LiveChain(ask); this.pending = new Map(); this.paramWork = null; this.controlDrag = null; this.misses = 0; this.vals = {}; this.clearHistory(); if (wholeCatalog(await loadCatalog())) this.ui.effects?.();
     // Loading a preset replaces the whole chain: what was edited before cannot be undone onto it.
     const load = this.live.loadPreset.bind(this.live), live = this.live;

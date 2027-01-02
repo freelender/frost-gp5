@@ -58,6 +58,18 @@ export class MidiPedal {
       try { this.out.send(buildSysex(payload)); } catch { /* port gone: the timeout answers null */ }
     });
   }
+  /** Ask something older firmware does not know: it stays silent. The pedal answers in order, so once a question every
+   *  Frost answers (7E 1C) has its reply, a missing one means "not known", without waiting for the timeout. Asked twice,
+   *  as a reply can get lost; null when there was none. */
+  async probe(payload, timeout = 1500) {
+    const ask = p => MidiPedal.prototype.ask.call(this, p, timeout);   // not BlePedal's, which sends one question at a time
+    let answer = null;
+    for (let i = 0; i < 2 && !answer; i++) {
+      ask(payload).then(r => { answer ||= r; });
+      await ask([0x7e, 0x1c]);
+    }
+    return answer;
+  }
   close() { this.inp.onmidimessage = null; if (this.access) this.access.onstatechange = null; this.onlost = null; }
 }
 

@@ -10,10 +10,10 @@ export const BLE_MIDI_IO = '7772e5db-3868-4112-a1a9-f2669d106bf3';
 // in a row is dropped for the rest of the connection and the next one is used: the old fixed 16 stays the floor.
 export const READS = [64, 32, 16];
 // Questions that change nothing on the pedal, asked again when the reply goes missing (flash reads have their own
-// retries, readFlash): the chain, a block, its cabinet, the preset playing, the CTL group. One lost reply to the first
+// retries, readFlash): the chain, a block, its cabinet, the preset playing, the CTL group, a preset's color. One lost reply to the first
 // 7E 18 used to leave the editor with the preset's name and no pedals until the next connection.
 export const QUERY_TRIES = 3;
-const isQuery = p => p[0] === 0x7e && (((p[1] === 0x18 || p[1] === 0x1c || p[1] === 0x23 || p[1] === 0x24) && p.length === 2) || ((p[1] === 0x14 || p[1] === 0x19) && p.length === 3));
+const isQuery = p => p[0] === 0x7e && (((p[1] === 0x18 || p[1] === 0x1c || p[1] === 0x23 || p[1] === 0x24) && p.length === 2) || ((p[1] === 0x14 || p[1] === 0x19 || p[1] === 0x25) && p.length === 3));
 const PACKET = 20;   // fits the smallest BLE MTU (23); the browser does not tell us the real one
 // A write the browser refuses (its GATT queue is busy, "operation already in progress") is sent again after a
 // short pause instead of dropping the rest of the message, which cost a 4 s reply time-out.
@@ -193,6 +193,16 @@ export class BlePedal extends MidiPedal {
       const drops = this.drops, r = await super.ask(payload, timeout);
       if (r || !again || this.gone || drops === this.drops) return r;
     }
+  }
+
+  /** MidiPedal's probe, in its turn among the other requests. */
+  probe(payload) {
+    const turn = (this.turn || Promise.resolve()).then(async () => {
+      while (this.back) await this.back;
+      return this.gone ? null : super.probe(payload, this.readTimeout);
+    });
+    this.turn = turn.catch(() => {});
+    return turn;
   }
 
   async query(payload) {

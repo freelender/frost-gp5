@@ -123,6 +123,8 @@ export function presetBoardColor(r, demo = false) {
   const code = r[31] >> 1;
   return code >= 64 && code < 64 + BOARD_COLORS.length ? code - 64 : 0;
 }
+/** What a preset's list entry says about its color, on a pedal that has them. */
+export const boardColorInfo = r => ({ boardColor: presetBoardColor(r), boardColorEligible: boardColorRecord(r) });
 export function withPresetBoardColor(rec, color, demo = false) {
   checkPreset(rec);
   if (!boardColorRecord(rec, demo) || !Number.isInteger(color) || color < 0 || color >= BOARD_COLORS.length)
@@ -443,7 +445,7 @@ export class Store {
     for (let g = 0; g < G.files; g++) {
       const d = await this.listGroup('pst', g, files); if (!d) continue;
       step?.(Math.min(1, ++done / stored));
-      for (let s = 0; s < G.slots && g * G.slots + s < PRESETS; s++) { const r = d.subarray(s * G.size, (s + 1) * G.size); if (this.plays(r)) { out[g * G.slots + s] = { name: presetName(r), ...(this.boardColors ? { boardColor: presetBoardColor(r), boardColorEligible: boardColorRecord(r) } : {}) }; records[g * G.slots + s] = Uint8Array.from(r); } }
+      for (let s = 0; s < G.slots && g * G.slots + s < PRESETS; s++) { const r = d.subarray(s * G.size, (s + 1) * G.size); if (this.plays(r)) { out[g * G.slots + s] = { name: presetName(r), ...(this.boardColors ? boardColorInfo(r) : {}) }; records[g * G.slots + s] = Uint8Array.from(r); } }
     }
     // the whole records came in this same read: the preset list draws every chain from them, with no read per preset
     // (not enumerable: the list's keys stay the slots)
@@ -465,16 +467,20 @@ export class Store {
     const desired = withPresetBoardColor(expected, color), crc = recordCrc(expected), target = recordCrc(desired);
     const status = async () => {
       const r = await this.f.ask([0x7e,0x25,i]);
-      if (!r || r.length !== 10 || r[0] !== 0x7e || r[1] !== 0x25 || r[2] !== 1 || r[3] !== i || r[4] >= BOARD_COLORS.length || r[5] > 1) throw new Error('Could not read preset color. Reconnect and refresh.');
+      if (!r) return null;   // the reply got lost
+      if (r.length !== 10 || r[0] !== 0x7e || r[1] !== 0x25 || r[2] !== 1 || r[3] !== i || r[4] >= BOARD_COLORS.length || r[5] > 1) throw new Error('Could not read preset color. Reconnect and refresh.');
       return {color:r[4], busy:!!r[5], crc:u32(r,6)};
     };
-    const before = await status();
+    const before = await status() || await status();
+    if (!before) throw new Error('Could not read preset color. Reconnect and refresh.');
     if (before.busy || before.crc !== crc) throw new Error('The preset changed or is busy. Refresh and try again.');
     if (before.color === color) return;
     // Even if an acknowledgement was lost, a repeated write cannot overwrite a changed preset.
     const reply = await this.f.ask([0x7e,0x25,i,color,crc&255,(crc>>>8)&255,(crc>>>16)&255,crc>>>24]);
-    for (let tries = 0; tries < 30; tries++) {
+    for (let tries = 0, lost = 0; tries < 30; tries++) {
       const s = await status();
+      if (!s) { if (++lost >= 3) break; continue; }   // the color may well be saved: ask again
+      lost = 0;
       if (!s.busy && s.crc === target && s.color === color) {
         if (!samePresetRecord(desired, await this.presetGet(i))) throw new Error('Could not verify the saved color record. Refresh before retrying.');
         return;

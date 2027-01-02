@@ -102,6 +102,10 @@ class WebModuleTests(unittest.TestCase):
         subprocess.run(['node',str(ROOT/'tests/js/tuner_pedal.mjs')],cwd=ROOT,check=True,capture_output=True,text=True,timeout=60)
 
     @unittest.skipUnless(shutil.which('node'),'Node.js needed')
+    def test_attach_clears_a_pause_left_by_a_lost_link(self):
+        subprocess.run(['node',str(ROOT/'tests/js/live_attach_pause.mjs')],cwd=ROOT,check=True,capture_output=True,text=True,timeout=30)
+
+    @unittest.skipUnless(shutil.which('node'),'Node.js needed')
     def test_usb_connect_opens_ports_and_names_a_busy_one(self):
         subprocess.run(['node',str(ROOT/'tests/js/usb_connect.mjs')],cwd=ROOT,check=True,capture_output=True,text=True,timeout=30)
 
