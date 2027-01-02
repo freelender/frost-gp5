@@ -1,7 +1,7 @@
 // The editor's library for the 48 kHz firmware with native NAM (app.js, NAMS & IRS): convert .nam files in the
 // browser, and load, rename and remove the captures. It shows in place of the FCM models; cabinets are the IR files (app.js).
-import { CAPTURES, NAME, cleanName } from './files.js?v=1.21.26';
-import { convertFile } from './convert.js?v=1.21.26';
+import { CAPTURES, NAME, cleanName } from './files.js?v=1.21.27';
+import { convertFile } from './convert.js?v=1.21.27';
 
 const pad2 = n => String(n).padStart(2, '0');
 function el(tag, props = {}, ...children) {
@@ -47,8 +47,8 @@ export class NativeLibrary {
   open(target) { this.target = target; this.pick.focus(); }
   get waiting() { return this.queue.some(item => item.state !== 'failed'); }
 
-  async take(files) {
-    for (const file of files) { const item = await convertFile(file, () => this.render()); this.queue.push(item); this.render(); }
+  async take(files, source = '') {
+    for (const file of files) { const item = await convertFile(file, () => this.render()); item.source = source; this.queue.push(item); this.render(); }
   }
   ready() { return this.queue.filter(item => item.state === 'ready'); }
   blocked() { const store = this.hooks.store(); return !store || store.fileAccess === false || this.hooks.busy(); }
@@ -116,6 +116,7 @@ export class NativeLibrary {
     const note = el('small', { textContent: item.state === 'ready' && !this.hooks.store() ? `${item.note} Connect the pedal to load it.` : item.note });
     if (item.state === 'failed' || item.bad) note.setAttribute('role', 'alert');
     info.append(note);
+    if (item.source) info.append(el('small',{textContent:item.source}));
     if (item.state === 'loading') {
       const bar = el('div', { className: 'meter' }, el('i')); bar.dataset.bar = item.id; bar.setAttribute('role', 'progressbar');
       for (const [k, v] of [['aria-label', `Loading ${item.file}`], ['aria-valuemin', 0], ['aria-valuemax', 100], ['aria-valuenow', 0]]) bar.setAttribute(k, v);
